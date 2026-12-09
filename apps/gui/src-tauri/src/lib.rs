@@ -113,6 +113,7 @@ pub fn run() {
             tools::cleanup_run,
             tools::large_files,
             tools::reveal_path,
+            tools::open_kofi,
             tools::components_status,
             tools::component_install,
             tools::device_problems,

@@ -116,6 +116,24 @@ pub async fn reveal_path(path: String) -> Result<(), String> {
     result.map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// The only web address `open_kofi` opens.
+const KOFI_URL: &str = "https://ko-fi.com/senseiissei";
+
+/// Open the Ko-fi page in the default browser. The address is fixed here,
+/// so the web view cannot use this command to open anything else.
+#[tauri::command]
+pub async fn open_kofi() -> Result<(), String> {
+    #[cfg(windows)]
+    let result = std::process::Command::new("explorer.exe")
+        .arg(KOFI_URL)
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(KOFI_URL).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let result = std::process::Command::new("xdg-open").arg(KOFI_URL).spawn();
+    result.map(|_| ()).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn components_status()
 -> Result<Vec<odysync_backends::components::ComponentStatus>, String> {
