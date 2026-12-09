@@ -281,6 +281,11 @@ export async function revealPath(path: string): Promise<void> {
   return invoke<void>("reveal_path", { path });
 }
 
+/** Open the Ko-fi page in the default browser. */
+export async function openKofi(): Promise<void> {
+  return invoke<void>("open_kofi");
+}
+
 export async function diskOptimizationPlan(): Promise<VolumeOptimization[]> {
   return invoke<VolumeOptimization[]>("disk_optimization_plan");
 }

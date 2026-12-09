@@ -1,5 +1,7 @@
+import { Coffee } from "lucide-react";
+import * as api from "../api";
 import { useStore } from "../store-context";
-import { Card, Facts } from "../components/ui";
+import { Button, Card, Facts } from "../components/ui";
 import { Logo } from "../components/Logo";
 
 /** What the app does, without naming a version: that would be wrong by the next one. */
@@ -56,6 +58,18 @@ export default function About() {
           </ul>
         </Card>
       </div>
+
+      <Card title="Keep it free">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted">
+            Odysync is free and stays free. I build it after work. If it keeps your machine in good
+            shape, you can buy me a coffee.
+          </p>
+          <Button icon={<Coffee aria-hidden className="w-4 h-4" />} onClick={() => void api.openKofi()}>
+            Support on Ko-fi
+          </Button>
+        </div>
+      </Card>
 
       {info && (
         <Card title="This installation">
