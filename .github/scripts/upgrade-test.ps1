@@ -36,8 +36,11 @@ function Assert([bool] $condition, [string] $what) {
 }
 
 # A setup that hangs must fail the test, not the job's time limit.
-function Invoke-Program([string] $file, [string] $arguments, [int] $seconds = 300) {
-    $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+function Invoke-Program([string] $file, [string] $arguments = '', [int] $seconds = 300) {
+    # An empty argument list is an error to Start-Process.
+    $extra = @{}
+    if ($arguments) { $extra.ArgumentList = $arguments }
+    $process = Start-Process -FilePath $file -PassThru @extra
     # Without this, Windows PowerShell forgets the exit code.
     $null = $process.Handle
     if (-not $process.WaitForExit($seconds * 1000)) {
@@ -64,9 +67,13 @@ function Write-QuietConfig {
     $ids = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
     $folder = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
     $null = New-Item -ItemType Directory -Force $folder
-    $json = ConvertTo-Json @{ disabled_backends = $ids }
+    $json = ConvertTo-Json @{ 'disabled-backends' = $ids }
     [IO.File]::WriteAllText((Join-Path $folder 'config.json'), $json)
     Write-Host "switched off: $($ids -join ', ')"
+    # A key Odysync does not know is ignored, and then this would install
+    # real updates.
+    $left = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ })
+    Assert ($left.Count -eq 0) 'every source is switched off'
 }
 
 function Assert-NewCareTask([string] $hour) {
@@ -135,6 +142,7 @@ for ($i = 0; $i -lt 300; $i++) {
     if ($state -ne 'Running' -and $state -ne 'Queued' -and $info.LastTaskResult -notin 267011, 267009) { $ran = $true; break }
     if ($i -ge 60 -and $state -ne 'Running') { break }
 }
+if ($state -eq 'Running') { throw 'FAILED: the old task did not end within five minutes' }
 if ($ran) {
     # 0: done. 2: no source answered, because all are switched off here.
     # Anything else means that rewriting the task stopped its own run.
@@ -143,6 +151,9 @@ if ($ran) {
     Write-Host '::warning::This runner does not start tasks for the signed-in user. The command of the task was started directly.'
     & $cli care --yes
     if ($LASTEXITCODE -notin 0, 2) { throw "care ended with $LASTEXITCODE" }
+    # 2 is also what a run says that found another one at work.
+    $file = [IO.File]::Open($lockFile, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')
+    try { $file.Lock(0, 1) } catch { throw 'FAILED: another run was still at work' } finally { $file.Close() }
 }
 Write-Host "started by: $(Assert-NewCareTask '12:00')"
 
@@ -159,11 +170,14 @@ Assert ($settings.frequency -eq 'daily') 'how often is remembered'
 
 if ($ran) {
     Start-ScheduledTask -TaskName 'OdysyncCare'
-    Start-Sleep 10
-    $info = Get-ScheduledTaskInfo -TaskName 'OdysyncCare'
-    Assert ($info.LastTaskResult -eq 0) 'the new task starts its program'
+    for ($i = 0; $i -lt 180; $i++) {
+        Start-Sleep 1
+        $info = Get-ScheduledTaskInfo -TaskName 'OdysyncCare'
+        if ($i -ge 5 -and (Get-ScheduledTask -TaskName 'OdysyncCare').State -notin 'Running', 'Queued') { break }
+    }
+    Assert ($info.LastTaskResult -eq 0) "the new task starts its program ($($info.LastTaskResult))"
 }
-Assert ((Invoke-Program $background '') -eq 0) 'the program itself runs and ends'
+Assert ((Invoke-Program $background) -eq 0) 'the program itself runs and ends'
 
 # --- 4. A setup removes the old version first -------------------------------
 
@@ -211,7 +225,8 @@ try {
     $null = New-Item -ItemType Directory -Force $folder
     $cli = "$env:ProgramFiles\Odysync\odysync.exe"
     $ids = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
-    [IO.File]::WriteAllText("$folder\config.json", (ConvertTo-Json @{ disabled_backends = $ids }))
+    [IO.File]::WriteAllText("$folder\config.json", (ConvertTo-Json @{ 'disabled-backends' = $ids }))
+    if (@(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ }).Count) { throw 'a source is still switched on' }
     $xml = [IO.File]::ReadAllText("$PSScriptRoot\old.xml").Replace('S-1-5-21-1-2-3-1001', $identity.User.Value)
     $null = Register-ScheduledTask -TaskName 'OdysyncCare' -Xml $xml
     # Windows PowerShell takes a line on standard error for a failure.
