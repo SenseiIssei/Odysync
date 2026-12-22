@@ -101,7 +101,7 @@ describe("Home", () => {
     });
 
     withStore(<Dashboard onNavigate={() => {}} />);
-    const fix = await screen.findByRole("button", { name: "Fix everything" }, { timeout: 8000 });
+    const fix = await screen.findByRole("button", { name: "Take care of it" }, { timeout: 8000 });
     fireEvent.click(fix);
 
     await waitFor(() => expect(api.apply).toHaveBeenCalledTimes(1), { timeout: 4000 });

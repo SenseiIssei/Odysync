@@ -2,26 +2,27 @@ import { Coffee } from "lucide-react";
 import * as api from "../api";
 import { useStore } from "../store-context";
 import { Button, Card, Facts } from "../components/ui";
+import { t } from "../i18n";
 import { Logo } from "../components/Logo";
 
 /** What the app does, without naming a version: that would be wrong by the next one. */
 const FEATURES = [
-  "Updates installed programs straight from their publishers; winget is optional",
-  "Every installer Odysync downloads must carry its publisher's signature",
-  "Drivers from Windows Update and the hardware makers, never installed without you",
-  "Mac apps through their own Sparkle feeds, checked against the app's own key",
-  "A care score that lists every point it takes off, and what could not be checked",
-  "Cleanup that measures first and asks before anything permanent",
-  "Runtimes, device problems and driver backups in one place",
-  "Automatic care on a schedule, for safe updates and junk files only",
-];
+  "about.does.publishers",
+  "about.does.signature",
+  "about.does.drivers",
+  "about.does.mac",
+  "about.does.honest",
+  "about.does.cleanup",
+  "about.does.runtimes",
+  "about.does.automatic",
+] as const;
 
 const PRINCIPLES = [
-  ["Never downgrade", "An update must be newer by real version comparison, not by string order."],
-  ["Never guess", "An unreadable version is a reason to skip, never a reason to install."],
-  ["Never reinstall", "A failed update stays failed; nothing is installed over a working copy."],
-  ["Name who checked", "Every source says who verified what it installs."],
-];
+  ["about.rule.downgrade", "about.rule.downgradeText"],
+  ["about.rule.guess", "about.rule.guessText"],
+  ["about.rule.reinstall", "about.rule.reinstallText"],
+  ["about.rule.name", "about.rule.nameText"],
+] as const;
 
 export default function About() {
   const { sysInfo } = useStore();
@@ -32,53 +33,52 @@ export default function About() {
       <section className="rounded-xl border border-line bg-surface p-8 flex flex-col items-center text-center">
         <Logo className="w-16 h-16" />
         <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight mt-4">Odysync</h1>
-        <p className="text-muted mt-1">Safe software and driver updates for Windows, macOS and Linux.</p>
-        <p className="text-sm text-faint mt-1">Version {info?.version ?? "…"} · free and open source (MIT)</p>
+        <p className="text-muted mt-1">{t("about.tagline")}</p>
+        <p className="text-sm text-faint mt-1">{t("about.version", { version: info?.version ?? "…" })}</p>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Card title="What Odysync does">
+        <Card title={t("about.does")}>
           <ul className="space-y-2 text-sm text-muted">
             {FEATURES.map((line) => (
               <li key={line} className="flex gap-2.5">
                 <span aria-hidden className="mt-2 w-1.5 h-1.5 rounded-full bg-accent flex-shrink-0" />
-                {line}
+                {t(line)}
               </li>
             ))}
           </ul>
         </Card>
-        <Card title="Rules it never breaks">
+        <Card title={t("about.rules")}>
           <ul className="space-y-3">
             {PRINCIPLES.map(([title, text]) => (
               <li key={title}>
-                <div className="text-sm font-medium">{title}</div>
-                <div className="text-sm text-muted">{text}</div>
+                <div className="text-sm font-medium">{t(title)}</div>
+                <div className="text-sm text-muted">{t(text)}</div>
               </li>
             ))}
           </ul>
         </Card>
       </div>
 
-      <Card title="Keep it free">
+      <Card title={t("about.free")}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-muted">
-            Odysync is free and stays free. I build it after work. If it keeps your machine in good
-            shape, you can buy me a coffee.
+            {t("about.freeText")}
           </p>
           <Button icon={<Coffee aria-hidden className="w-4 h-4" />} onClick={() => void api.openKofi()}>
-            Support on Ko-fi
+            {t("about.kofi")}
           </Button>
         </div>
       </Card>
 
       {info && (
-        <Card title="This installation">
+        <Card title={t("about.this")}>
           <Facts
             items={[
-              ["System", info.os],
+              [t("nav.system"), info.os],
               ["Odysync", info.version],
-              ["Running as", info.elevated ? "Administrator" : "Standard user"],
-              ["Source code", "github.com/SenseiIssei/Odysync"],
+              [t("about.runningAs"), t(info.elevated ? "about.admin" : "about.user")],
+              [t("about.source"), "github.com/SenseiIssei/Odysync"],
             ]}
           />
         </Card>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, History as HistoryIcon, RefreshCw, Trash2 } from "lucide-react";
+import { History as HistoryIcon, RefreshCw, Trash2 } from "lucide-react";
 import * as api from "../api";
 import { OutcomeIcon } from "../components/OutcomeIcon";
 import { useStore } from "../store-context";
@@ -13,19 +13,23 @@ import {
   SearchInput,
 } from "../components/ui";
 import { errorText, formatDate } from "../format";
+import { t, tn } from "../i18n";
 
 export default function History() {
-  const { history } = useStore();
+  const { history, backends } = useStore();
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [clearing, setClearing] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const entries = history.data;
+  const nameOf = (kind: string) => backends.data.find((b) => b.kind === kind)?.name ?? kind;
   const needle = search.trim().toLowerCase();
   const filtered = needle
     ? entries.filter(
-        (e) => e.package.toLowerCase().includes(needle) || e.backend.toLowerCase().includes(needle),
+        (e) =>
+          e.package.toLowerCase().includes(needle) ||
+          nameOf(e.backend).toLowerCase().includes(needle),
       )
     : entries;
 
@@ -49,11 +53,15 @@ export default function History() {
   return (
     <>
       <PageHeader
-        title="History"
+        title={t("nav.history")}
         subtitle={
           entries.length > 0
-            ? `${ok} updated, ${failed} failed, ${entries.length} in total.`
-            : "Every update Odysync installs is recorded here."
+            ? [
+                tn("result.updated", ok),
+                tn("result.failed", failed),
+                tn("history.total", entries.length),
+              ].join(" · ")
+            : t("history.subtitle")
         }
         actions={
           <>
@@ -62,7 +70,7 @@ export default function History() {
               busy={history.loading}
               icon={<RefreshCw className="w-4 h-4" />}
             >
-              Refresh
+              {t("action.refresh")}
             </Button>
             {entries.length > 0 && (
               <Button
@@ -72,7 +80,7 @@ export default function History() {
                 disabled={confirmClear}
                 icon={<Trash2 className="w-4 h-4" />}
               >
-                Clear
+                {t("history.clear")}
               </Button>
             )}
           </>
@@ -81,8 +89,8 @@ export default function History() {
 
       {confirmClear && entries.length > 0 && (
         <ConfirmBar
-          message={`All ${entries.length} entries are deleted. Nothing installed changes, but this list cannot be brought back.`}
-          confirmLabel="Clear the history"
+          message={tn("history.clearAsk", entries.length)}
+          confirmLabel={t("history.clearConfirm")}
           onConfirm={() => void clear()}
           onCancel={() => setConfirmClear(false)}
         />
@@ -93,7 +101,7 @@ export default function History() {
       <Card padded={false}>
         {entries.length > 0 && (
           <div className="px-5 py-3 border-b border-line">
-            <SearchInput value={search} onChange={setSearch} placeholder="Filter by name or source" />
+            <SearchInput value={search} onChange={setSearch} placeholder={t("history.filter")} />
           </div>
         )}
         {filtered.length === 0 ? (
@@ -101,12 +109,12 @@ export default function History() {
             icon={<HistoryIcon />}
             title={
               history.loading && history.loadedAt === null
-                ? "Loading history…"
+                ? t("history.loading")
                 : entries.length === 0
                   ? history.error
-                    ? "The history could not be read"
-                    : "Nothing installed yet"
-                  : "No entry matches the filter"
+                    ? t("history.unreadable")
+                    : t("history.none")
+                  : t("filter.none")
             }
           />
         ) : (
@@ -115,18 +123,18 @@ export default function History() {
               <li key={`${e.timestamp}-${e.package}-${i}`} className="flex items-start gap-3 px-5 py-3">
                 <OutcomeIcon status={e.status} />
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-fg">{e.package}</div>
+                  <div className="text-sm font-medium text-fg"><bdi>{e.package}</bdi></div>
                   <div className="text-sm text-muted">
-                    <span className="font-mono text-[13px] selectable">
-                      {e.from_version}
-                      <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1 -mt-0.5 text-faint" />
-                      <span className="sr-only"> to </span>
-                      {e.to_version}
-                    </span>
-                    <span className="text-faint"> · {e.backend} · {formatDate(e.timestamp)}</span>
+                    {/* Windows Update has no versions, only "not there" and "there". */}
+                    {e.from_version !== "0" && (
+                      <span className="selectable">
+                        {t("home.versionJump", { from: e.from_version, to: e.to_version })} ·{" "}
+                      </span>
+                    )}
+                    {nameOf(e.backend)} · {formatDate(e.timestamp)}
                   </div>
                   {e.status !== "updated" && e.detail && (
-                    <div className="text-sm text-danger mt-0.5 selectable">{e.detail}</div>
+                    <div className="text-sm text-danger mt-0.5 selectable"><bdi>{e.detail}</bdi></div>
                   )}
                 </div>
               </li>

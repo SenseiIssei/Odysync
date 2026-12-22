@@ -27,7 +27,7 @@ describe("theme", () => {
 
 describe("format", () => {
   it("formats sizes the way people read them", () => {
-    expect(formatSize(512)).toBe("512 B");
+    expect(formatSize(512)).toBe("512 bytes");
     expect(formatSize(5 * 1024 * 1024)).toBe("5.0 MB");
     expect(formatSize(3.4 * 1024 * 1024 * 1024)).toBe("3.4 GB");
     expect(formatSize(-1)).toBe("-");

@@ -4,7 +4,8 @@
  * Kept apart from `store.tsx`, which holds the provider component, so that a
  * change to the provider can be hot-reloaded on its own.
  */
-import { createContext, useContext } from "react";
+import { createContext, useContext, useEffect } from "react";
+import type { AutomaticCare } from "./automatic-care";
 import type { LoadOptions } from "./coalesce";
 import type { ScanHealth } from "./scan-health";
 import type {
@@ -48,13 +49,20 @@ export interface Resource<T> {
   /** Load again after a change: a load that is already running is not enough. */
   reload: () => Promise<void>;
   /** Replace the data locally, without a round-trip and until the next load. */
+  /** `refresh`, unless what is remembered from the last window is only minutes old. */
+  refreshIfOld: () => Promise<void>;
   set: (value: T) => void;
   /**
    * The data is what the previous session found, shown while the first load
    * of this session is still running.
    */
   fromCache: boolean;
+  /** Whether anything has asked for this data yet in this session. */
+  isUsed: () => boolean;
 }
+
+/** Any resource, for code that only looks at its state or reloads it. */
+export type AnyResource = Omit<Resource<unknown>, "set">;
 
 export interface OfflineData {
   status: OfflineCacheStatusDto | null;
@@ -138,9 +146,10 @@ export interface AppStore {
   health: Resource<HealthReportDto | null>;
   /** True until the initial background load of every resource has settled. */
   booting: boolean;
+  automaticCare: AutomaticCare;
   /** Fraction of the initial background load that has completed, 0..1. */
   bootProgress: number;
-  /** Refresh everything (used by the global refresh button). */
+  /** Refresh everything that has been loaded (Ctrl+R). */
   refreshAll: () => Promise<void>;
 }
 
@@ -151,3 +160,22 @@ export function useStore(): AppStore {
   if (!ctx) throw new Error("useStore must be used within <StoreProvider>");
   return ctx;
 }
+
+/**
+ * Load what only this page needs, the first time the page is opened.
+ *
+ * Only what Home shows is loaded at startup. Reading the installed programs or
+ * the restore points starts processes, which is a waste for somebody who came
+ * to look at one thing.
+ */
+export function useOnDemand(...resources: AnyResource[]): void {
+  useEffect(() => {
+    for (const r of resources) if (!r.isUsed()) void r.refresh();
+    // Once, when the page is first shown; pages stay mounted after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+/** Whether the page around is the one on screen; hidden pages stay mounted. */
+export const PageActiveContext = createContext(true);
+export const usePageActive = () => useContext(PageActiveContext);

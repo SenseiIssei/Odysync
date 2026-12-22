@@ -108,6 +108,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   none, and software and drivers are searched in one go instead of two.
 - Which package managers are there is seen from their files instead of by
   starting each one.
+- **German.** The app speaks German and English. It follows the system, and
+  Settings has a switch, kept as `language` in the config file. Messages from
+  programs and tools stay as they are.
+- The app is ready for more languages: every plural form, regions such as
+  Brazilian and European Portuguese, writing from right to left, the system's
+  own typeface for each script, and lists, sizes and percentages the way the
+  language writes them.
+
+### Changed
+- **A new Home.** One sentence says how the machine is doing, one button takes
+  care of it, and below stands what waits for you and what was done. The care
+  score is gone.
+- Seven areas instead of sixteen entries in the sidebar. Rarely used pages are
+  tabs of the area they belong to; nothing was removed.
+- A calmer look without glass, glow and endless animation, in the system's own
+  typeface. Pages are loaded when they are opened, what only one page needs is
+  read only for that page, and nothing is polled while the window is hidden.
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
   24 s. Naming one source asks only that one.
 - Windows schedules make up for a missed run and are not stopped when a laptop

@@ -1,57 +1,68 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   AlertTriangle,
-  ChevronDown,
   Minus,
-  Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   ShieldCheck,
   Square,
-  Sun,
   X,
 } from "lucide-react";
 import * as api from "./api";
 import { StoreProvider } from "./store";
-import { useStore } from "./store-context";
-import { MORE_TOOLS, NAV_GROUPS, NAV_ITEMS, TABS, isTab, type NavItem, type Tab } from "./nav";
+import { PageActiveContext, useStore } from "./store-context";
+import { AREAS, PAGE_LABELS, TABS, areaOf, isTab, type Area, type Tab } from "./nav";
 import { safeListen } from "./events";
 import { inTauri } from "./bridge";
-import { useTheme } from "./theme";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Logo } from "./components/Logo";
 import { ProgressAnnouncer } from "./components/Progress";
 import { Button, ConfirmBar, ErrorBar } from "./components/ui";
 import { errorText, isApplyRunning } from "./format";
+import { t, tn, useLanguage } from "./i18n";
 
 import Dashboard from "./pages/Dashboard";
-import Updates from "./pages/Updates";
-import Drivers from "./pages/Drivers";
-import Security from "./pages/Security";
-import History from "./pages/History";
-import Packages from "./pages/Packages";
-import Hardware from "./pages/Hardware";
-import Maintenance from "./pages/Maintenance";
-import Logs from "./pages/Logs";
-import Schedule from "./pages/Schedule";
-import Profiles from "./pages/Profiles";
-import Offline from "./pages/Offline";
-import Startup from "./pages/Startup";
-import BackupPage from "./pages/Backup";
-import Settings from "./pages/Settings";
-import About from "./pages/About";
+
+/** Every page but Home is fetched when it is first opened. */
+const PAGES: Record<Exclude<Tab, "dashboard">, ComponentType> = {
+  updates: lazy(() => import("./pages/Updates")),
+  drivers: lazy(() => import("./pages/Drivers")),
+  maintenance: lazy(() => import("./pages/Maintenance")),
+  startup: lazy(() => import("./pages/Startup")),
+  security: lazy(() => import("./pages/Security")),
+  backup: lazy(() => import("./pages/Backup")),
+  hardware: lazy(() => import("./pages/Hardware")),
+  packages: lazy(() => import("./pages/Packages")),
+  history: lazy(() => import("./pages/History")),
+  schedule: lazy(() => import("./pages/Schedule")),
+  profiles: lazy(() => import("./pages/Profiles")),
+  offline: lazy(() => import("./pages/Offline")),
+  settings: lazy(() => import("./pages/Settings")),
+  logs: lazy(() => import("./pages/Logs")),
+  about: lazy(() => import("./pages/About")),
+};
 
 const TAB_STORAGE_KEY = "odysync.activeTab";
 const SIDEBAR_KEY = "odysync.sidebar";
-const MORE_TOOLS_KEY = "odysync.moreTools";
 
 export default function App() {
+  // Every text is read while rendering, so a new language is a new shell. The
+  // data is kept: the store sits outside.
+  const language = useLanguage();
   return (
     <ErrorBoundary label="Odysync">
       <StoreProvider>
-        <Shell />
+        <Shell key={language} />
       </StoreProvider>
     </ErrorBoundary>
   );
@@ -65,13 +76,14 @@ function tabFromHash(): Tab | null {
 
 function Shell() {
   const store = useStore();
-  const theme = useTheme();
   const [tab, setTab] = useState<Tab>(() => {
     const fromHash = tabFromHash();
     if (fromHash) return fromHash;
     const saved = localStorage.getItem(TAB_STORAGE_KEY);
     return isTab(saved) ? saved : "dashboard";
   });
+  const [visited, setVisited] = useState<ReadonlySet<Tab>>(() => new Set([tab]));
+  if (!visited.has(tab)) setVisited(new Set(visited).add(tab));
   const [sidebarOpen, setSidebarOpen] = useState(
     () => localStorage.getItem(SIDEBAR_KEY) !== "collapsed",
   );
@@ -94,7 +106,10 @@ function Shell() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const navigate = useCallback((next: Tab) => setTab(next), []);
+  const navigate = useCallback((next: Tab) => {
+    navigated = true;
+    setTab(next);
+  }, []);
 
   // While an update is being installed the page shows that instead; a fresh
   // scan follows on its own.
@@ -118,7 +133,7 @@ function Shell() {
     setAskQuit(false);
     api.quitApp(force).catch((e: unknown) => {
       if (isApplyRunning(e) && !force) setAskQuit(true);
-      else setWindowError(`Odysync could not quit: ${errorText(e)}`);
+      else setWindowError(t("shell.quitFailed", { error: errorText(e) }));
     });
   }, []);
   useEffect(() => safeListen("tray-quit", () => setAskQuit(true)), []);
@@ -126,7 +141,7 @@ function Shell() {
     setWindowError(null);
     api
       .restartAsAdmin()
-      .catch((e: unknown) => setWindowError(`Not restarted as administrator. ${errorText(e)}`));
+      .catch((e: unknown) => setWindowError(t("shell.adminFailed", { error: errorText(e) })));
   }, []);
 
   // Ctrl+R refreshes the data rather than reloading the webview — a reload in a
@@ -153,7 +168,7 @@ function Shell() {
   const elevated = info?.elevated ?? false;
   const updateCount = store.scan.data?.actionable.length ?? 0;
 
-  const badges = useMemo<Partial<Record<Tab, number>>>(
+  const counts = useMemo<Partial<Record<Tab, number>>>(
     () => ({
       updates: updateCount,
       drivers: store.devices.data.length,
@@ -166,46 +181,24 @@ function Shell() {
       className="app-window h-screen flex flex-col text-fg bg-canvas"
       data-frameless={frameless ? "true" : "false"}
     >
-      <div className="aurora" aria-hidden />
       <TitleBar
         frameless={frameless}
         macOverlay={macOverlay}
-        version={info?.version}
         elevated={elevated}
         platform={platform}
-        busy={store.booting}
-        onRefresh={() => void store.refreshAll()}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
-        theme={theme.resolved}
-        onToggleTheme={() => theme.setChoice(theme.resolved === "dark" ? "light" : "dark")}
         onQuit={() => quit(false)}
         onRestartAsAdmin={restartAsAdmin}
       />
       <ProgressAnnouncer />
 
-      {store.booting && (
-        <div
-          role="progressbar"
-          aria-label="Loading"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(store.bootProgress * 100)}
-          className="h-0.5 bg-transparent flex-shrink-0 overflow-hidden"
-        >
-          <div
-            className="h-full bg-gradient-accent transition-[width] duration-300"
-            style={{ width: `${Math.round(store.bootProgress * 100)}%` }}
-          />
-        </div>
-      )}
-
       {askQuit && (
         <div className="mx-6 mt-4 flex-shrink-0">
           <ConfirmBar
-            message="An update is being installed. Quit anyway?"
-            cancelLabel="Stay"
-            confirmLabel="Quit anyway"
+            message={t("shell.quitAsk")}
+            cancelLabel={t("shell.stay")}
+            confirmLabel={t("shell.quitAnyway")}
             onCancel={() => setAskQuit(false)}
             onConfirm={() => quit(true)}
           />
@@ -217,7 +210,7 @@ function Shell() {
             message={windowError}
             action={
               <Button size="sm" variant="ghost" onClick={() => setWindowError(null)}>
-                Dismiss
+                {t("shell.dismiss")}
               </Button>
             }
           />
@@ -234,21 +227,27 @@ function Shell() {
       )}
 
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar open={sidebarOpen} tab={tab} onNavigate={navigate} badges={badges} />
+        <Sidebar open={sidebarOpen} tab={tab} onNavigate={navigate} updates={updateCount} />
 
-        {/*
-          Every page stays mounted for the lifetime of the app. Only the active
-          one is displayed. This is what makes navigation instant and keeps each
-          page's scroll position, filters and in-flight work intact.
-        */}
-        <main className="flex-1 relative min-w-0">
-          {TABS.map((id) => (
-            <Page key={id} active={tab === id}>
-              <ErrorBoundary label={NAV_ITEMS.find((n) => n.id === id)?.label ?? id}>
-                {renderPage(id, navigate)}
-              </ErrorBoundary>
-            </Page>
-          ))}
+        <main className="flex-1 min-w-0 flex flex-col">
+          <AreaPages tab={tab} onNavigate={navigate} counts={counts} />
+          {/*
+            A page is mounted when it is first opened and stays mounted, which
+            keeps its scroll position, filters and in-flight work. Pages nobody
+            opens cost nothing.
+          */}
+          <div className="flex-1 relative">
+            {TABS.filter((id) => visited.has(id)).map((id) => {
+              const View = id === "dashboard" ? null : PAGES[id];
+              return (
+                <Page key={id} active={tab === id}>
+                  <ErrorBoundary label={t(PAGE_LABELS[id])}>
+                    {View ? <View /> : <Dashboard onNavigate={navigate} />}
+                  </ErrorBoundary>
+                </Page>
+              );
+            })}
+          </div>
         </main>
       </div>
     </div>
@@ -258,29 +257,19 @@ function Shell() {
 function TitleBar({
   frameless,
   macOverlay,
-  version,
   elevated,
   platform,
-  busy,
-  onRefresh,
   sidebarOpen,
   onToggleSidebar,
-  theme,
-  onToggleTheme,
   onQuit,
   onRestartAsAdmin,
 }: {
   frameless: boolean;
   macOverlay: boolean;
-  version?: string;
   elevated: boolean;
   platform: string;
-  busy: boolean;
-  onRefresh: () => void;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  theme: "light" | "dark";
-  onToggleTheme: () => void;
   onQuit: () => void;
   onRestartAsAdmin: () => void;
 }) {
@@ -298,53 +287,44 @@ function TitleBar({
   return (
     <div
       data-tauri-drag-region={frameless || macOverlay ? true : undefined}
-      className={`titlebar h-12 flex items-center justify-between gap-3 border-b border-line bg-canvas/40 backdrop-blur-xl flex-shrink-0 ${
+      className={`titlebar h-11 flex items-center justify-between gap-3 border-b border-line flex-shrink-0 ${
+        // macOS keeps its three buttons on the left in every language.
         macOverlay ? "pl-[84px] pr-3" : "px-3"
       }`}
     >
       <div className="flex items-center gap-2 min-w-0" data-tauri-drag-region={frameless || macOverlay ? true : undefined}>
         <IconButton
-          label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          label={t(sidebarOpen ? "shell.collapse" : "shell.expand")}
           onClick={onToggleSidebar}
           expanded={sidebarOpen}
         >
-          {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+          {sidebarOpen ? <PanelLeftClose className="w-4 h-4 rtl:-scale-x-100" /> : <PanelLeftOpen className="w-4 h-4 rtl:-scale-x-100" />}
         </IconButton>
-        <Logo className="w-6 h-6 flex-shrink-0" />
-        <span className="text-sm font-bold tracking-tight font-display">Odysync</span>
-        {version && <span className="text-xs text-faint">v{version}</span>}
+        <Logo className="w-5 h-5 flex-shrink-0" />
+        <span className="text-sm font-semibold">Odysync</span>
       </div>
 
       <div className="flex items-center gap-1">
-        <IconButton label="Refresh everything (Ctrl+R)" onClick={onRefresh} disabled={busy}>
-          <RefreshCw className={`w-4 h-4 ${busy ? "animate-spin" : ""}`} />
-        </IconButton>
-        <IconButton
-          label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-          onClick={onToggleTheme}
-        >
-          {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-        </IconButton>
         {!elevated && platform === "windows" && (
           <button
             type="button"
             onClick={onRestartAsAdmin}
-            className="ml-1 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-line text-xs font-medium text-muted hover:text-fg hover:bg-raised transition-colors"
-            title="Windows updates, drivers and machine-wide apps need administrator rights"
+            className="ms-1 inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-line text-xs font-medium text-muted hover:text-fg hover:bg-raised transition-colors"
+            title={t("shell.adminWhy")}
           >
             <ShieldCheck className="w-3.5 h-3.5" />
-            Run as admin
+            {t("shell.runAsAdmin")}
           </button>
         )}
         {frameless && (
-          <div className="flex items-center ml-2 pl-2 border-l border-line gap-0.5">
-            <IconButton label="Minimize" onClick={() => windowAction("minimize")}>
+          <div className="flex items-center ms-2 ps-2 border-s border-line gap-0.5">
+            <IconButton label={t("shell.minimize")} onClick={() => windowAction("minimize")}>
               <Minus className="w-4 h-4" />
             </IconButton>
-            <IconButton label="Maximize" onClick={() => windowAction("toggleMaximize")}>
+            <IconButton label={t("shell.maximize")} onClick={() => windowAction("toggleMaximize")}>
               <Square className="w-3.5 h-3.5" />
             </IconButton>
-            <IconButton label="Quit Odysync" danger onClick={onQuit}>
+            <IconButton label={t("shell.quit")} danger onClick={onQuit}>
               <X className="w-4 h-4" />
             </IconButton>
           </div>
@@ -391,144 +371,73 @@ function Sidebar({
   open,
   tab,
   onNavigate,
-  badges,
+  updates,
 }: {
   open: boolean;
   tab: Tab;
   onNavigate: (t: Tab) => void;
-  badges: Partial<Record<Tab, number>>;
+  updates: number;
 }) {
-  const [moreOpen, setMoreOpen] = useState(() => {
-    try {
-      return localStorage.getItem(MORE_TOOLS_KEY) === "open";
-    } catch {
-      return false;
-    }
-  });
-  const toggleMore = () =>
-    setMoreOpen((v) => {
-      try {
-        localStorage.setItem(MORE_TOOLS_KEY, v ? "closed" : "open");
-      } catch {
-        /* remembered for convenience only */
-      }
-      return !v;
-    });
-  // A page inside the collapsed group stays reachable: its group opens.
-  const activeInMore = NAV_ITEMS.some((n) => n.id === tab && n.group === MORE_TOOLS);
-  const showMore = moreOpen || activeInMore || !open;
-
-  const item = (n: NavItem) => (
-    <NavButton
-      key={n.id}
-      item={n}
-      active={tab === n.id}
+  const current = areaOf(tab);
+  const item = (area: Area) => (
+    <AreaButton
+      key={area.id}
+      area={area}
+      active={area === current}
       compact={!open}
-      badge={badges[n.id]}
-      onClick={() => onNavigate(n.id)}
+      badge={area.id === "updates" ? updates : 0}
+      onClick={() => onNavigate(area.pages[0])}
     />
   );
-
   return (
     <nav
-      aria-label="Sections"
-      className={`flex flex-col border-r border-line bg-canvas/30 backdrop-blur-xl flex-shrink-0 transition-[width] duration-200 ${
-        open ? "w-[232px]" : "w-[64px]"
+      aria-label={t("shell.sections")}
+      className={`flex flex-col justify-between border-e border-line flex-shrink-0 p-2.5 ${
+        open ? "w-max min-w-[208px] max-w-[264px]" : "w-[62px]"
       }`}
     >
-      <div className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-2.5 space-y-4">
-        {NAV_GROUPS.map((group) => {
-          const items = NAV_ITEMS.filter((n) => n.group === group);
-          if (group === MORE_TOOLS) {
-            return (
-              <div key={group}>
-                {open ? (
-                  <button
-                    type="button"
-                    onClick={toggleMore}
-                    aria-expanded={showMore}
-                    className="w-full flex items-center justify-between px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-faint hover:text-muted transition-colors"
-                  >
-                    {group}
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 transition-transform duration-200 ${showMore ? "" : "-rotate-90"}`}
-                    />
-                  </button>
-                ) : (
-                  <div className="mx-2 mb-2 border-t border-line" />
-                )}
-                {showMore && <div className="space-y-0.5 animate-fade-in">{items.map(item)}</div>}
-              </div>
-            );
-          }
-          return (
-            <div key={group || "top"}>
-              {group && open && (
-                <div className="px-2.5 mb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-faint">
-                  {group}
-                </div>
-              )}
-              {group && !open && <div className="mx-2 mb-2 border-t border-line" />}
-              <div className="space-y-0.5">{items.map(item)}</div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="border-t border-line py-2 px-2.5 space-y-0.5">
-        {NAV_ITEMS.filter((n) => n.group === "footer").map(item)}
-      </div>
+      <div className="space-y-0.5">{AREAS.slice(0, -1).map(item)}</div>
+      {item(AREAS[AREAS.length - 1])}
     </nav>
   );
 }
 
-function NavButton({
-  item,
+function AreaButton({
+  area,
   active,
   compact,
   badge,
   onClick,
 }: {
-  item: NavItem;
+  area: Area;
   active: boolean;
   compact: boolean;
-  badge?: number;
+  badge: number;
   onClick: () => void;
 }) {
+  const label = t(area.label);
+  const Icon = area.icon;
   return (
     <button
       type="button"
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      title={compact ? item.label : undefined}
+      title={compact ? label : undefined}
       // Collapsed, the button is only an icon; and a bare number beside the
       // label says nothing about what it counts.
-      aria-label={
-        badge && badge > 0
-          ? `${item.label}, ${badge} ${badge === 1 ? "item" : "items"}`
-          : compact
-            ? item.label
-            : undefined
-      }
-      className={`group relative w-full flex items-center gap-3 h-9 rounded-xl text-sm transition-all duration-150 ${
-        compact ? "justify-center px-0" : "px-3"
-      } ${
-        active
-          ? "bg-accent/12 text-fg font-medium shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--accent)_22%,transparent)]"
-          : "text-muted hover:text-fg hover:bg-raised/60"
-      }`}
+      aria-label={badge > 0 ? tn("shell.areaCount", badge, { label }) : compact ? label : undefined}
+      className={`relative w-full flex items-center gap-3 h-10 rounded-lg text-sm transition-colors ${
+        compact ? "justify-center" : "px-3"
+      } ${active ? "bg-raised text-fg font-medium" : "text-muted hover:text-fg hover:bg-raised/60"}`}
     >
-      {active && (
-        <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-full bg-gradient-accent" aria-hidden />
-      )}
-      <span className={active ? "text-accent" : "text-faint group-hover:text-muted"}>
-        {item.icon}
-      </span>
-      {!compact && <span className="truncate">{item.label}</span>}
-      {!!badge && badge > 0 && (
+      <Icon aria-hidden className={`w-[18px] h-[18px] ${active ? "text-accent" : ""}`} strokeWidth={1.75} />
+      {!compact && <span className="truncate">{label}</span>}
+      {badge > 0 && (
         <span
-          className={`${
-            compact ? "absolute top-1 right-1.5 min-w-4 h-4 text-[10px]" : "ml-auto min-w-5 h-5 text-[11px]"
-          } px-1.5 inline-flex items-center justify-center rounded-full bg-accent text-accent-fg font-semibold tabular-nums`}
+          aria-hidden
+          className={`tabular-nums text-xs text-accent font-semibold ${
+            compact ? "absolute top-1 end-1.5" : "ms-auto"
+          }`}
         >
           {badge}
         </span>
@@ -537,68 +446,99 @@ function NavButton({
   );
 }
 
-/**
- * A permanently mounted page. Inactive pages are hidden rather than unmounted,
- * and are made inert so their controls stay out of the tab order.
- */
-function Page({ active, children }: { active: boolean; children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const wasActive = useRef(active);
-  // Opening a page moves the focus to its heading, so that a screen reader says
-  // where one is and Tab continues in the page. Not on the first render: the
-  // app has not been navigated yet.
-  useEffect(() => {
-    if (active && !wasActive.current) {
-      ref.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
-    }
-    wasActive.current = active;
-  }, [active]);
+/** The pages of the area one is in, when there is more than one. */
+function AreaPages({
+  tab,
+  onNavigate,
+  counts,
+}: {
+  tab: Tab;
+  onNavigate: (t: Tab) => void;
+  counts: Partial<Record<Tab, number>>;
+}) {
+  const area = areaOf(tab);
+  if (area.pages.length === 1) return null;
   return (
-    <div
-      ref={ref}
-      hidden={!active}
-      aria-hidden={!active}
-      className={`absolute inset-0 overflow-y-auto ${active ? "" : "pointer-events-none"}`}
-      style={{ display: active ? "block" : "none" }}
+    <nav
+      aria-label={t(area.label)}
+      className="flex-shrink-0 border-b border-line"
     >
-      <div className="page-enter mx-auto max-w-[1180px] px-8 py-7 space-y-6">{children}</div>
-    </div>
+      <div className="mx-auto max-w-[1040px] px-8 flex flex-wrap gap-x-6">
+        {area.pages.map((id) => {
+          const active = id === tab;
+          const label = t(PAGE_LABELS[id]);
+          const count = counts[id] ?? 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onNavigate(id)}
+              aria-current={active ? "page" : undefined}
+              aria-label={count > 0 ? tn("shell.areaCount", count, { label }) : undefined}
+              className={`h-11 -mb-px border-b-2 text-sm transition-colors ${
+                active
+                  ? "border-accent text-fg font-medium"
+                  : "border-transparent text-muted hover:text-fg"
+              }`}
+            >
+              {label}
+              {count > 0 && (
+                <span aria-hidden className="ms-1.5 text-xs text-accent font-semibold tabular-nums">
+                  {count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </nav>
   );
 }
 
-function renderPage(id: Tab, navigate: (tab: Tab) => void) {
-  switch (id) {
-    case "dashboard":
-      return <Dashboard onNavigate={navigate} />;
-    case "updates":
-      return <Updates />;
-    case "drivers":
-      return <Drivers />;
-    case "security":
-      return <Security />;
-    case "history":
-      return <History />;
-    case "packages":
-      return <Packages />;
-    case "hardware":
-      return <Hardware />;
-    case "maintenance":
-      return <Maintenance />;
-    case "logs":
-      return <Logs />;
-    case "schedule":
-      return <Schedule />;
-    case "profiles":
-      return <Profiles />;
-    case "offline":
-      return <Offline />;
-    case "startup":
-      return <Startup />;
-    case "backup":
-      return <BackupPage />;
-    case "settings":
-      return <Settings />;
-    case "about":
-      return <About />;
-  }
+/**
+ * A page that stays mounted once it has been opened. When another one is
+ * shown it is hidden, and made inert so its controls leave the tab order.
+ */
+function Page({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <PageActiveContext value={active}>
+      <div
+        ref={ref}
+        hidden={!active}
+        className="absolute inset-0 overflow-y-auto"
+        style={{ display: active ? "block" : "none" }}
+      >
+        <div className="mx-auto max-w-[1040px] px-8 py-7 space-y-5">
+          <Suspense fallback={null}>
+            {children}
+            <FocusHeading page={ref} active={active} />
+          </Suspense>
+        </div>
+      </div>
+    </PageActiveContext>
+  );
+}
+
+/** Set by the first navigation: until then the app was opened, not a page. */
+let navigated = false;
+
+/**
+ * Opening a page moves the focus to its heading, so that a screen reader says
+ * where one is and Tab continues in the page. It sits inside the suspense
+ * boundary, so that it only runs once the page itself is there.
+ */
+function FocusHeading({
+  page,
+  active,
+}: {
+  page: React.RefObject<HTMLDivElement | null>;
+  active: boolean;
+}) {
+  useEffect(() => {
+    if (active && navigated) {
+      page.current?.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+    }
+  }, [active, page]);
+  return null;
 }

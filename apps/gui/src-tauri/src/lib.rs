@@ -67,6 +67,7 @@ pub fn run() {
             commands::refresh_backends,
             commands::get_config,
             commands::save_config,
+            commands::set_language,
             commands::hold,
             commands::unhold,
             commands::run_maintenance,

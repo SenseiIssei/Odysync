@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
   Archive,
   CheckCircle2,
   Download,
@@ -10,7 +9,8 @@ import {
   Wrench,
 } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { backendReason } from "../i18n/backend";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
   Button,
@@ -22,9 +22,11 @@ import {
   InfoBar,
   PageHeader,
   SuccessBar,
+  VersionJump,
   WarningBar,
 } from "../components/ui";
-import { errorText, formatDate, formatSize } from "../format";
+import { errorText, formatDate, formatList, formatSize, joinSentences, labelled } from "../format";
+import { t, tn, type Key } from "../i18n";
 import { GROUP_LABELS, hardwareGroupOf, isHardwareBackend } from "../hardware-backends";
 import type { ApplyResultDto, ComponentStatus, UpdateDto } from "../types";
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
@@ -102,8 +104,8 @@ export default function Drivers() {
   return (
     <>
       <PageHeader
-        title="Drivers"
-        subtitle="Driver updates from Windows Update and the hardware makers, the runtimes games and apps need, and devices that are not working."
+        title={t("nav.drivers")}
+        subtitle={t("drivers.subtitle")}
         actions={
           <Button
             onClick={() => void scan.refresh()}
@@ -111,25 +113,25 @@ export default function Drivers() {
             disabled={apply.running}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Rescan
+            {t("action.checkAgain")}
           </Button>
         }
       />
 
       {windows && !elevated && (
-        <InfoBar message="Checking for drivers works without administrator rights; installing them does not. Use Run as admin in the title bar when you are ready to install." />
+        <InfoBar message={t("drivers.needsAdmin")} />
       )}
 
       {scanFailed && !scan.loading && scan.health.state === "failed" && (
         <ErrorBar
-          message={`Driver updates could not be checked: ${scan.health.error}`}
+          message={t("drivers.failed", { error: scan.health.error })}
           action={
             <Button
               size="sm"
               onClick={() => void scan.refresh()}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
             >
-              Try again
+              {t("action.tryAgain")}
             </Button>
           }
         />
@@ -138,15 +140,14 @@ export default function Drivers() {
         <WarningBar
           message={
             <>
-              {failures.length} driver source{failures.length === 1 ? "" : "s"} could not be
-              checked:{" "}
+              {tn("drivers.sourcesFailed", failures.length)}{" "}
               <span className="text-xs">
                 {failures
                   .map(
                     (f) =>
-                      `${backends.data.find((b) => b.kind === f.backend)?.name ?? f.backend}: ${errorText(f.error)}`,
+                      labelled(backends.data.find((b) => b.kind === f.backend)?.name ?? f.backend, errorText(f.error)),
                   )
-                  .join("; ")}
+                  .join(" · ")}
               </span>
             </>
           }
@@ -160,19 +161,24 @@ export default function Drivers() {
       {result && (
         <Card
           title={
-            result.failed > 0
-              ? "Finished, but not everything was installed"
-              : "Driver installation finished"
+            t(result.failed > 0 ? "result.partial" : "result.finished")
           }
-          description={`${result.updated} updated, ${result.failed} failed${result.skipped > 0 ? `, ${result.skipped} skipped` : ""}.${result.reboot_required ? " Restart to finish." : ""}`}
+          description={[
+            tn("result.updated", result.updated),
+            tn("result.failed", result.failed),
+            result.skipped > 0 ? tn("result.skipped", result.skipped) : null,
+            result.reboot_required ? t("result.restart") : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           padded={false}
         >
           <ul className="divide-y divide-line border-t border-line">
             {result.entries.map((e, i) => (
               <li key={`${e.name}-${i}`} className="flex items-start gap-3 px-5 py-3 text-sm">
                 <OutcomeIcon status={e.status} />
-                <span className="flex-1">{e.name}</span>
-                <span className="text-muted text-right max-w-[55%] break-words">{e.detail}</span>
+                <span className="flex-1"><bdi>{e.name}</bdi></span>
+                <span className="text-muted text-end max-w-[55%] break-words"><bdi>{e.detail}</bdi></span>
               </li>
             ))}
           </ul>
@@ -180,8 +186,8 @@ export default function Drivers() {
       )}
 
       <Card
-        title="Driver updates"
-        description="WHQL-certified drivers only, from Windows Update or straight from the maker. A restore point is taken first."
+        title={t("drivers.updates")}
+        description={t("drivers.updatesHint")}
         padded={false}
         actions={
           updates.length > 0 ? (
@@ -192,7 +198,9 @@ export default function Drivers() {
               disabled={scan.loading || scanFailed || confirming || selected.length === 0}
               icon={<Download className="w-4 h-4" />}
             >
-              {apply.running ? "Installing…" : `Install ${selected.length}`}
+              {apply.running
+                ? t("action.installing")
+                : t("action.installN", { n: selected.length })}
             </Button>
           ) : undefined
         }
@@ -201,7 +209,7 @@ export default function Drivers() {
           <div className="px-5 pb-4">
             <ConfirmBar
               message={<FirmwareWarning />}
-              confirmLabel={`Install ${selected.length}, including firmware`}
+              confirmLabel={t("firmware.confirm", { n: selected.length })}
               onConfirm={() => void install()}
               onCancel={() => setConfirmFor(null)}
             />
@@ -224,21 +232,21 @@ export default function Drivers() {
                   <AlertTriangle className="text-warning" />
                 )
               }
-              title={
+              title={t(
                 scan.loading
-                  ? "Checking driver sources…"
+                  ? "drivers.checking"
                   : allChecked
-                    ? "No driver updates"
+                    ? "drivers.none"
                     : scan.health.state === "unknown"
-                      ? "Not checked yet"
-                      : "Not every driver source could be checked"
-              }
+                      ? "home.unknown"
+                      : "drivers.partial",
+              )}
               hint={
                 scan.loading
                   ? undefined
                   : allChecked
-                    ? "Windows Update and the hardware makers have nothing newer for this machine."
-                    : "There may be driver updates nobody saw. Scan again to check."
+                    ? t("drivers.noneHint")
+                    : t("drivers.partialHint")
               }
             />
           </div>
@@ -249,13 +257,13 @@ export default function Drivers() {
               const checked = !deselected.has(key(u));
               return (
                 <li key={key(u)} className="flex items-center gap-3 px-5 py-3 text-sm">
-                  <Checkbox label={`Include ${u.name}`} checked={checked} onChange={() => toggle(u)} />
+                  <Checkbox label={t("updates.include", { name: u.name })} checked={checked} onChange={() => toggle(u)} />
                   <span className="flex-1 min-w-0 truncate font-medium" title={u.name}>
-                    {u.name}
+                    <bdi>{u.name}</bdi>
                   </span>
                   {group && (
                     <Badge tone={group === "firmware" ? "warning" : "neutral"}>
-                      {GROUP_LABELS[group]}
+                      {t(GROUP_LABELS[group])}
                     </Badge>
                   )}
                   <VersionJump from={u.installed} to={u.available} />
@@ -266,9 +274,9 @@ export default function Drivers() {
               <li key={`${s.backend}:${s.id}:${i}`} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="w-4" />
                 <span className="flex-1 min-w-0 truncate text-muted" title={s.name}>
-                  {s.name}
+                  <bdi>{s.name}</bdi>
                 </span>
-                <span className="text-sm text-faint">{s.reason}</span>
+                <span className="text-sm text-faint">{backendReason(s.reason)}</span>
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} />
                 )}
@@ -289,23 +297,12 @@ function key(u: UpdateDto) {
   return `${u.backend}:${u.id}`;
 }
 
-function VersionJump({ from, to }: { from: string; to: string }) {
-  return (
-    <span className="font-mono text-[13px] whitespace-nowrap selectable">
-      <span className="text-muted">{from || "-"}</span>
-      <span className="sr-only"> to </span>
-      <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1.5 text-faint -mt-0.5" />
-      <span className="text-fg">{to}</span>
-    </span>
-  );
-}
-
 function DeviceProblems() {
   const { devices } = useStore();
   return (
     <Card
-      title="Devices"
-      description="What Device Manager knows but hides behind a number, in plain words."
+      title={t("devices.title")}
+      description={t("devices.hint")}
       padded={false}
       actions={
         <Button
@@ -315,24 +312,24 @@ function DeviceProblems() {
           busy={devices.loading}
           icon={<RefreshCw className="w-3.5 h-3.5" />}
         >
-          Check again
+          {t("action.checkAgain")}
         </Button>
       }
     >
       {devices.error && (
         <div className="px-5 pb-4">
-          <ErrorBar message={`Devices could not be checked: ${devices.error}`} />
+          <ErrorBar message={t("devices.failed", { error: devices.error })} />
         </div>
       )}
       {devices.data.length === 0 ? (
         devices.error === null && (
           <div className="border-t border-line px-5 py-4 text-sm text-muted flex items-center gap-2">
             {devices.loadedAt === null ? (
-              "Checking devices…"
+              t("devices.checking")
             ) : (
               <>
                 <CheckCircle2 aria-hidden className="w-4 h-4 text-success" />
-                Every device reports that it is working.
+                {t("devices.fine")}
               </>
             )}
           </div>
@@ -343,12 +340,12 @@ function DeviceProblems() {
             <li key={d.deviceId} className="px-5 py-4">
               <div className="flex items-center gap-2">
                 <AlertTriangle aria-hidden className="w-4 h-4 text-warning flex-shrink-0" />
-                <span className="text-sm font-medium text-fg">{d.name}</span>
-                <Badge>{d.class || "Device"}</Badge>
-                <span className="text-xs text-faint ml-auto">code {d.code}</span>
+                <span className="text-sm font-medium text-fg"><bdi>{d.name}</bdi></span>
+                <Badge>{d.class || t("devices.device")}</Badge>
+                <span className="text-xs text-faint ms-auto">{t("devices.code", { code: String(d.code) })}</span>
               </div>
-              <p className="text-sm text-muted mt-1.5 ml-6">{d.meaning}</p>
-              <p className="text-sm text-fg mt-0.5 ml-6">{d.suggestion}</p>
+              <p className="text-sm text-muted mt-1.5 ms-6"><bdi>{d.meaning}</bdi></p>
+              <p className="text-sm text-fg mt-0.5 ms-6"><bdi>{d.suggestion}</bdi></p>
             </li>
           ))}
         </ul>
@@ -357,11 +354,11 @@ function DeviceProblems() {
   );
 }
 
-const STATE_BADGE: Record<ComponentStatus["state"], { tone: "success" | "warning" | "danger" | "neutral"; label: string }> = {
-  installed: { tone: "success", label: "Installed" },
-  outdated: { tone: "warning", label: "Update available" },
-  missing: { tone: "neutral", label: "Not installed" },
-  "out-of-support": { tone: "danger", label: "Out of support" },
+const STATE_BADGE: Record<ComponentStatus["state"], { tone: "success" | "warning" | "danger" | "neutral"; label: Key }> = {
+  installed: { tone: "success", label: "runtime.installed" },
+  outdated: { tone: "warning", label: "runtime.outdated" },
+  missing: { tone: "neutral", label: "runtime.missing" },
+  "out-of-support": { tone: "danger", label: "runtime.unsupported" },
 };
 
 function Runtimes({ elevated }: { elevated: boolean }) {
@@ -385,8 +382,8 @@ function Runtimes({ elevated }: { elevated: boolean }) {
 
   return (
     <Card
-      title="Game & app runtimes"
-      description="Visual C++, DirectX and .NET, installed or repaired with Microsoft's own installers, never with loose DLLs from a download site."
+      title={t("runtime.title")}
+      description={t("runtime.hint")}
       padded={false}
     >
       {message && (
@@ -397,7 +394,7 @@ function Runtimes({ elevated }: { elevated: boolean }) {
       {components.error && (
         <div className="px-5 pb-4">
           <ErrorBar
-            message={`Runtimes could not be checked: ${components.error}`}
+            message={t("runtime.failed", { error: components.error })}
             action={
               <Button
                 size="sm"
@@ -405,7 +402,7 @@ function Runtimes({ elevated }: { elevated: boolean }) {
                 onClick={() => void components.refresh()}
                 icon={<RefreshCw className="w-3.5 h-3.5" />}
               >
-                Try again
+                {t("action.tryAgain")}
               </Button>
             }
           />
@@ -413,35 +410,37 @@ function Runtimes({ elevated }: { elevated: boolean }) {
       )}
       <ul className="divide-y divide-line border-t border-line">
         {components.loadedAt === null && components.error === null && (
-          <li className="px-5 py-4 text-sm text-muted">Checking runtimes…</li>
+          <li className="px-5 py-4 text-sm text-muted">{t("runtime.checking")}</li>
         )}
         {components.data.map((c) => {
           const badge = STATE_BADGE[c.state];
           const action =
-            c.state === "outdated" ? "Update" : c.state === "missing" ? "Install" : "Repair";
+            c.state === "outdated"
+              ? t("runtime.update")
+              : t(c.state === "missing" ? "runtime.install" : "runtime.repair");
           return (
             <li key={c.id} className="flex items-center gap-4 px-5 py-3.5">
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-fg">{c.name}</span>
-                  <Badge tone={badge.tone}>{badge.label}</Badge>
+                  <span className="text-sm font-medium text-fg"><bdi>{c.name}</bdi></span>
+                  <Badge tone={badge.tone}>{t(badge.label)}</Badge>
                 </div>
-                <p className="text-sm text-muted mt-0.5">{c.note}</p>
+                <p className="text-sm text-muted mt-0.5"><bdi>{c.note}</bdi></p>
               </div>
-              <span className="font-mono text-[13px] text-muted whitespace-nowrap selectable">
-                {c.state === "outdated" && c.installed && c.latest ? (
-                  <VersionJump from={c.installed} to={c.latest} />
-                ) : (
-                  c.installed ?? ""
-                )}
-              </span>
+              {c.state === "outdated" && c.installed && c.latest ? (
+                <VersionJump from={c.installed} to={c.latest} />
+              ) : (
+                <span className="font-mono text-[13px] text-muted whitespace-nowrap selectable">
+                  {c.installed ?? ""}
+                </span>
+              )}
               {c.installable && (
                 <Button
                   size="sm"
                   variant={c.state === "installed" ? "ghost" : "secondary"}
                   busy={busy === c.id}
                   disabled={!elevated || (busy !== null && busy !== c.id)}
-                  title={elevated ? undefined : "Needs administrator rights"}
+                  title={elevated ? undefined : t("word.needsAdmin")}
                   icon={c.state === "installed" ? <Wrench className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
                   onClick={() => void install(c)}
                 >
@@ -458,6 +457,7 @@ function Runtimes({ elevated }: { elevated: boolean }) {
 
 function DriverBackups({ elevated }: { elevated: boolean }) {
   const { driverBackups } = useStore();
+  useOnDemand(driverBackups);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null);
@@ -477,11 +477,14 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
 
   const backupNow = () =>
     run("backup", async () => {
-      const b = await api.driverBackupCreate("taken from the Odysync app");
+      const b = await api.driverBackupCreate(t("driverBackup.reason"));
       return {
         // A backup with holes in it is not a success.
         ok: b.complete,
-        text: `Saved ${b.package_count} driver packages (${formatSize(b.size_bytes)}).${b.complete ? "" : " Some packages could not be exported, so this backup is incomplete."}`,
+        text: joinSentences([
+          tn("driverBackup.saved", b.package_count, { size: formatSize(b.size_bytes) }),
+          b.complete ? "" : t("driverBackup.holes"),
+        ]),
       };
     });
 
@@ -489,22 +492,22 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
     setConfirmRestore(null);
     void run(`restore:${id}`, async () => {
       const r = await api.driverBackupRestore(id);
-      const parts = [
-        `${r.restored.length} restored`,
-        `${r.already_current.length} already current`,
-        r.failed.length > 0 ? `${r.failed.length} failed` : null,
-      ].filter(Boolean);
       return {
         ok: r.failed.length === 0,
-        text: `${parts.join(", ")}.${r.reboot_required ? " Restart to finish." : ""}${r.failed.length > 0 ? ` Not restored: ${r.failed.join(", ")}.` : ""}`,
+        text: joinSentences([
+          tn("driverBackup.restored", r.restored.length),
+          r.already_current.length > 0 ? tn("driverBackup.current", r.already_current.length) : "",
+          r.reboot_required ? t("word.sentence", { text: t("result.restart") }) : "",
+          r.failed.length > 0 ? t("driverBackup.notRestored", { names: formatList(r.failed) }) : "",
+        ]),
       };
     });
   };
 
   return (
     <Card
-      title="Driver backups"
-      description="A copy of every third-party driver package, so a driver update can be undone. Windows keeps only the single previous driver on its own."
+      title={t("driverBackup.title")}
+      description={t("driverBackup.hint")}
       padded={false}
       actions={
         <Button
@@ -514,7 +517,7 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
           disabled={busy !== null && busy !== "backup"}
           icon={<Archive className="w-3.5 h-3.5" />}
         >
-          Back up now
+          {t("driverBackup.now")}
         </Button>
       }
     >
@@ -525,15 +528,13 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
       )}
       {driverBackups.error && (
         <div className="px-5 pb-4">
-          <ErrorBar message={`The backups could not be read: ${driverBackups.error}`} />
+          <ErrorBar message={t("driverBackup.failed", { error: driverBackups.error })} />
         </div>
       )}
       {driverBackups.data.length === 0 ? (
         driverBackups.error === null && (
           <div className="border-t border-line px-5 py-4 text-sm text-muted">
-            {driverBackups.loadedAt === null
-              ? "Reading the backups…"
-              : "No backups yet. A full backup is usually 3 to 6 GB, so Odysync takes one only when you ask."}
+            {t(driverBackups.loadedAt === null ? "driverBackup.reading" : "driverBackup.none")}
           </div>
         )
       ) : (
@@ -544,8 +545,8 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-fg">{formatDate(b.created_at)}</div>
                   <div className="text-sm text-muted">
-                    {b.package_count} packages · {formatSize(b.size_bytes)} · {b.reason}
-                    {!b.complete && " · incomplete"}
+                    {tn("word.packages", b.package_count)} · {formatSize(b.size_bytes)} · {b.reason}
+                    {!b.complete && ` · ${t("driverBackup.incomplete")}`}
                   </div>
                 </div>
                 <Button
@@ -553,19 +554,19 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
                   variant="ghost"
                   busy={busy === `restore:${b.id}`}
                   disabled={!elevated || busy !== null || confirmRestore === b.id}
-                  title={elevated ? undefined : "Needs administrator rights"}
-                  aria-label={`Restore the backup of ${formatDate(b.created_at)}`}
+                  title={elevated ? undefined : t("word.needsAdmin")}
+                  aria-label={t("driverBackup.restoreOf", { when: formatDate(b.created_at) })}
                   icon={<RotateCcw className="w-3.5 h-3.5" />}
                   onClick={() => setConfirmRestore(b.id)}
                 >
-                  Restore
+                  {t("action.restore")}
                 </Button>
               </div>
               {confirmRestore === b.id && (
                 <ConfirmBar
                   className="mt-3"
-                  message="Restoring adds the saved packages again and lets Windows install them where they fit. It does not force a downgrade: if a newer driver is still installed, Windows may keep preferring it."
-                  confirmLabel="Restore these drivers"
+                  message={t("driverBackup.ask")}
+                  confirmLabel={t("driverBackup.confirm")}
                   onConfirm={() => restore(b.id)}
                   onCancel={() => setConfirmRestore(null)}
                 />

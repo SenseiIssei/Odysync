@@ -79,6 +79,11 @@ export async function saveConfig(config: Config): Promise<void> {
   return invoke<void>("save_config", { config });
 }
 
+/** Keep the choice of language where the Rust side sees it; null is the system's. */
+export async function saveLanguage(language: string | null): Promise<void> {
+  return invoke<void>("set_language", { language });
+}
+
 export async function hold(request: HoldRequest): Promise<void> {
   return invoke<void>("hold", { request });
 }

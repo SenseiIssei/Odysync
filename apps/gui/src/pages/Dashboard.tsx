@@ -1,28 +1,23 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ArrowRight,
   Brush,
+  Check,
   CheckCircle2,
-  Circle,
   CircleAlert,
-  CircleHelp,
-  HardDrive,
-  Loader2,
-  MemoryStick,
-  Package,
-  PartyPopper,
+  Download,
+  Info,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
   TriangleAlert,
-  Wand2,
+  X,
 } from "lucide-react";
 import * as api from "../api";
-import { useStore, type Resource } from "../store-context";
-import { Badge, Button, Card, Segmented, Switch } from "../components/ui";
-import { CareRing, type RingMode, type RingTone } from "../components/CareRing";
-import { ScanProgressView } from "../components/Progress";
+import { useStore, type AnyResource } from "../store-context";
+import { Button, Card } from "../components/ui";
+import { AutomaticCareRow } from "../components/AutomaticCareRow";
+import { OutcomeIcon } from "../components/OutcomeIcon";
+import { CancelButton } from "../components/Progress";
+import { StateMark, type MarkTone } from "../components/StateMark";
 import {
   assess,
   safeCleanupBytes,
@@ -30,13 +25,20 @@ import {
   type CareIssue,
   type FailedCheck,
 } from "../care";
-import { errorText, formatSize } from "../format";
+import {
+  errorText,
+  formatList,
+  formatPercent,
+  formatRecent,
+  formatSize,
+  joinSentences,
+  labelled,
+} from "../format";
+import { t, tn, type Key } from "../i18n";
+import { applyText, scanText } from "../progress-text";
+import { nameList } from "../scan-health";
 import type { Tab } from "../nav";
-import type { ApplyEntryDto } from "../types";
-
-/** The schedule automatic care runs under, separate from a plain update schedule. */
-const CARE_TASK = "OdysyncCare";
-const CARE_FREQUENCY_KEY = "odysync.careFrequency";
+import type { ApplyEntryDto, HistoryEntryDto } from "../types";
 
 interface FixOutcome {
   updated: number;
@@ -50,192 +52,128 @@ interface FixOutcome {
   error: string | null;
 }
 
-type StepState = "unchecked" | "running" | "partial" | "failed" | "done";
-
-/** Where a set of background checks stands. A failed one is never "done". */
-function stepState(resources: Resource<unknown>[]): StepState {
-  if (resources.some((r) => r.loading)) return "running";
-  if (resources.some((r) => r.error !== null)) return "failed";
-  if (resources.some((r) => r.loadedAt === null)) return "unchecked";
-  return "done";
-}
-
+/**
+ * Home: how the machine is doing, the one button, what waits for a person and
+ * what Odysync has done. Everything else is on the page it belongs to.
+ */
 export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
   const store = useStore();
-  const {
-    sysInfo,
-    backends,
-    scan,
-    cleanup,
-    devices,
-    components,
-    security,
-    defender,
-    health,
-    config,
-    apply,
-  } = store;
+  const { sysInfo, backends, scan, cleanup, devices, components } = store;
+  const { security, defender, health, config, apply, history, automaticCare } = store;
   const windows = sysInfo.data?.platform === "windows";
 
   // ── What the machine looks like ──────────────────────────────────────────
-  const attendedKinds = useMemo(
-    () => new Set(backends.data.filter((b) => b.attended).map((b) => b.kind)),
-    [backends.data],
-  );
-  const developerKinds = useMemo(
-    () => new Set(backends.data.filter((b) => b.developer).map((b) => b.kind)),
-    [backends.data],
-  );
   // After a failed scan the list in hand is an old one. It cannot be installed
   // from (the command layer has nothing to match it against) and says nothing
   // about today.
   const scanUsable = scan.health.state !== "failed";
-  const actionable = useMemo(
-    () => (scanUsable ? (scan.data?.actionable ?? []) : []),
-    [scan.data, scanUsable],
-  );
-  // Only what unattended care may install: no drivers, no developer packages.
-  const updates = useMemo(
-    () =>
-      actionable.filter((u) => !attendedKinds.has(u.backend) && !developerKinds.has(u.backend)),
-    [actionable, attendedKinds, developerKinds],
-  );
-  const attendedUpdates = useMemo(
-    () => actionable.filter((u) => attendedKinds.has(u.backend)),
-    [actionable, attendedKinds],
-  );
-  const developerUpdates = useMemo(
-    () => actionable.filter((u) => developerKinds.has(u.backend)),
-    [actionable, developerKinds],
-  );
+  const { updates, attended, developer } = useMemo(() => {
+    const actionable = scanUsable ? (scan.data?.actionable ?? []) : [];
+    const source = new Map(backends.data.map((b) => [b.kind, b]));
+    const isAttended = (kind: string) => source.get(kind)?.attended ?? false;
+    const isDeveloper = (kind: string) => source.get(kind)?.developer ?? false;
+    return {
+      // Only what unattended care may install: no drivers, no developer packages.
+      updates: actionable.filter((u) => !isAttended(u.backend) && !isDeveloper(u.backend)),
+      attended: actionable.filter((u) => isAttended(u.backend)),
+      developer: actionable.filter((u) => isDeveloper(u.backend)),
+    };
+  }, [scan.data, scanUsable, backends.data]);
   const safeCleanup = useMemo(() => safeCleanupItems(cleanup.data), [cleanup.data]);
-  const findings = useMemo(
-    () => (security.data?.findings ?? []).filter((f) => f.severity !== "info"),
-    [security.data],
-  );
 
-  const failedChecks = useMemo(() => {
-    const checks: (FailedCheck | null)[] = [
-      failedCheck("devices", "Devices", devices, "drivers"),
-      failedCheck("runtimes", "Runtimes", components, "drivers"),
-      failedCheck("cleanup", "Junk files", cleanup, "maintenance"),
-      failedCheck("health", "Disk and battery health", health, "hardware"),
+  const issues = useMemo(() => {
+    const findings = security.data?.findings ?? [];
+    const count = (...severities: string[]) =>
+      findings.filter((f) => severities.includes(f.severity)).length;
+    const failedChecks = [
+      failedCheck("devices", "check.devices", devices, "drivers"),
+      failedCheck("runtimes", "check.runtimes", components, "drivers"),
+      failedCheck("cleanup", "check.junk", cleanup, "maintenance"),
+      failedCheck("health", "check.health", health, "hardware"),
       // Elsewhere these two have nothing to look at.
-      windows ? failedCheck("defender", "Microsoft Defender", defender, "security") : null,
-      windows ? failedCheck("security", "Security", security, "security") : null,
-    ];
-    return checks.filter((c) => c !== null);
-  }, [devices, components, cleanup, health, defender, security, windows]);
-
-  // Outside Windows there is no audit that could be incomplete.
-  const incompleteSecurity = windows
-    ? (security.data?.sections ?? []).filter((s) => !s.ok).length
-    : 0;
-  const assessment = useMemo(
-    () =>
-      assess({
-        scan: scan.health,
-        sourceName: (kind) => backends.data.find((b) => b.kind === kind)?.name ?? kind,
-        failedChecks,
-        incompleteSecurity,
-        updates,
-        attendedUpdates,
-        developerUpdates,
-        needsAdmin: scanUsable
-          ? (scan.data?.skipped ?? []).filter((s) =>
-              s.reason.toLowerCase().includes("administrator"),
-            ).length
-          : 0,
-        devices: devices.data.length,
-        outdatedRuntimes: components.data.filter((c) => c.state === "outdated").length,
-        seriousFindings: findings.filter((f) => f.severity === "critical" || f.severity === "high")
-          .length,
-        minorFindings: findings.filter((f) => f.severity === "medium" || f.severity === "low")
-          .length,
-        defender: windows ? defender.data : null,
-        safeCleanup,
-        health: health.data,
-      }),
-    [
-      scan.health,
-      scanUsable,
-      backends.data,
+      windows ? failedCheck("defender", "check.defender", defender, "security") : null,
+      windows ? failedCheck("security", "check.security", security, "security") : null,
+    ].filter((c) => c !== null);
+    return assess({
+      scan: scan.health,
+      sourceName: (kind) => backends.data.find((b) => b.kind === kind)?.name ?? kind,
       failedChecks,
-      incompleteSecurity,
-      windows,
+      // Outside Windows there is no audit that could be incomplete.
+      incompleteSecurity: windows
+        ? (security.data?.sections ?? []).filter((s) => !s.ok).length
+        : 0,
       updates,
-      attendedUpdates,
-      developerUpdates,
-      scan.data,
-      devices.data,
-      components.data,
-      findings,
-      defender.data,
+      attendedUpdates: attended,
+      developerUpdates: developer,
+      needsAdmin: scanUsable
+        ? (scan.data?.skipped ?? []).filter((s) => s.reason.toLowerCase().includes("administrator"))
+            .length
+        : 0,
+      devices: devices.data.length,
+      outdatedRuntimes: components.data.filter((c) => c.state === "outdated").length,
+      seriousFindings: count("critical", "high"),
+      minorFindings: count("medium", "low"),
+      defender: windows ? defender.data : null,
       safeCleanup,
-      health.data,
-    ],
-  );
+      health: health.data,
+    });
+  }, [
+    scan.health,
+    scan.data,
+    scanUsable,
+    backends.data,
+    windows,
+    updates,
+    attended,
+    developer,
+    devices,
+    components,
+    cleanup,
+    defender,
+    security,
+    safeCleanup,
+    health,
+  ]);
+  const ready = issues.filter((i) => i.who === "button");
+  const waiting = issues.filter((i) => i.who === "person");
+  const notes = issues.filter((i) => i.who === "note");
 
   // ── Checking ─────────────────────────────────────────────────────────────
-  const steps: { id: string; label: string; icon: ReactNode; resources: Resource<unknown>[] }[] = [
-    { id: "updates", label: "Updates", icon: <Package />, resources: [scan as Resource<unknown>] },
-    {
-      id: "drivers",
-      label: "Drivers & devices",
-      icon: <MemoryStick />,
-      resources: [devices as Resource<unknown>, components as Resource<unknown>],
-    },
-    { id: "cleanup", label: "Junk files", icon: <Brush />, resources: [cleanup as Resource<unknown>] },
-    {
-      id: "security",
-      label: "Security",
-      icon: <ShieldCheck />,
-      resources: [defender as Resource<unknown>, security as Resource<unknown>],
-    },
-    { id: "health", label: "Disk & battery", icon: <HardDrive />, resources: [health as Resource<unknown>] },
+  const checks: AnyResource[] = [
+    scan,
+    devices,
+    components,
+    cleanup,
+    defender,
+    security,
+    health,
   ];
-  const states = steps.map((s): StepState => {
-    const state = stepState(s.resources);
-    if (state !== "done") return state;
-    if (s.id === "security") {
-      const unread = windows && defender.data?.real_time_protection === null;
-      return unread || incompleteSecurity > 0 ? "partial" : state;
+  const checking = checks.some((r) => r.loading);
+  const booting = store.booting && scan.loadedAt === null;
+  // The update scan takes far longer than everything else together, so its
+  // sources are what the progress counts.
+  const otherChecks = checks.slice(1);
+  const scanPart =
+    scan.progress && scan.progress.total > 0
+      ? scan.progress.done / scan.progress.total
+      : scan.loading
+        ? 0
+        : 1;
+  const otherPart = otherChecks.filter((r) => !r.loading).length / otherChecks.length;
+  const checkEverything = useCallback(() => {
+    for (const r of [scan, devices, components, cleanup, defender, security, health]) {
+      void r.refresh();
     }
-    if (s.id !== "updates") return state;
-    return scan.health.state === "partial" || scan.health.state === "failed"
-      ? scan.health.state
-      : state;
-  });
-  const checking = states.some((s) => s === "running");
-  const checkedFraction = states.filter((s) => s !== "running").length / steps.length;
-  const runningStep = steps.find((_, i) => states[i] === "running");
-
-  const scanEverything = useCallback(() => {
-    void scan.refresh();
-    void devices.refresh();
-    void components.refresh();
-    void cleanup.refresh();
-    void defender.refresh();
-    void security.refresh();
-    void health.refresh();
   }, [scan, devices, components, cleanup, defender, security, health]);
 
-  // ── Fixing ───────────────────────────────────────────────────────────────
-  const [fixing, setFixing] = useState<{ step: string; progress: number } | null>(null);
+  // ── The one button ───────────────────────────────────────────────────────
+  const [fixing, setFixing] = useState<{ step: Key; progress: number } | null>(null);
   const [outcome, setOutcome] = useState<FixOutcome | null>(null);
-  // The tick in the ring after a fix, before it goes back to the score.
-  const [celebrating, setCelebrating] = useState(false);
-  useEffect(() => {
-    if (!celebrating) return;
-    const t = setTimeout(() => setCelebrating(false), 2600);
-    return () => clearTimeout(t);
-  }, [celebrating]);
 
   const fixEverything = useCallback(async () => {
     const toInstall = updates;
     const toClean = safeCleanup.map((c) => c.id);
     setOutcome(null);
-    setCelebrating(false);
     const done: FixOutcome = {
       updated: 0,
       failures: [],
@@ -247,7 +185,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     };
     try {
       if (toInstall.length > 0) {
-        setFixing({ step: "Installing updates", progress: 5 });
+        setFixing({ step: "home.stepInstall", progress: 0.05 });
         const { result, cancelled } = await apply.run({
           updates: toInstall,
           dry_run: false,
@@ -263,11 +201,11 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       }
       // Cancel means stop, not "skip to the next step".
       if (toClean.length > 0 && !done.cancelled) {
-        setFixing({ step: "Clearing junk files", progress: 70 });
+        setFixing({ step: "home.stepClean", progress: 0.7 });
         const results = await api.cleanupRun(toClean);
         done.cleared = results.reduce((sum, r) => sum + r.removed_bytes, 0);
       }
-      setFixing({ step: "Checking again", progress: 90 });
+      setFixing({ step: "home.stepCheck", progress: 0.9 });
       await Promise.allSettled([
         // The install already started a fresh scan; this waits for it.
         toInstall.length > 0 ? scan.refresh() : null,
@@ -278,374 +216,354 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     } finally {
       setFixing(null);
       setOutcome(done);
-      setCelebrating(done.error === null && done.failures.length === 0 && !done.cancelled);
     }
   }, [updates, safeCleanup, config.data, apply, scan, cleanup]);
 
-  // ── The ring ─────────────────────────────────────────────────────────────
-  const booting = store.booting && scan.loadedAt === null;
-  const { score, scoreKnown } = assessment;
   // An install started on another page shows here too.
   const installing = apply.running && !apply.dryRun;
-  const installed = apply.progress && apply.progress.total > 0
-    ? apply.progress.current / apply.progress.total
-    : 0;
-  let ringMode: RingMode = "idle";
-  let ringValue: number | null = scoreKnown ? score : null;
-  let ringTone: RingTone = scoreKnown ? assessment.tone : "warning";
-  let ringLabel = scoreKnown ? assessment.grade : "Not checked";
-  let ringCaption: string | undefined = scoreKnown ? "Care score" : "No score";
-  if (fixing) {
-    ringMode = "busy";
-    ringValue = installing ? 5 + Math.round(installed * 60) : fixing.progress;
-    ringTone = "accent";
-    ringLabel = "Fixing";
-    ringCaption =
-      installing && apply.progress?.package
-        ? `Installing ${apply.progress.package}`
-        : fixing.step;
-  } else if (installing) {
-    ringMode = "busy";
-    ringValue = Math.round(installed * 100);
-    ringTone = "accent";
-    ringLabel = "Installing";
-    ringCaption = apply.progress?.package || undefined;
-  } else if (booting || checking) {
-    ringMode = "busy";
-    ringValue = Math.round((booting ? store.bootProgress : checkedFraction) * 100);
-    ringTone = "accent";
-    ringLabel = "Checking";
-    ringCaption = runningStep?.label;
-  } else if (celebrating) {
-    ringMode = "done";
-  }
-
   const busy = !!fixing || installing || booting || checking;
   const canFix =
     !busy &&
     !apply.running &&
-    assessment.fixable > 0 &&
+    ready.length > 0 &&
     backends.loadedAt !== null &&
     !(updates.length > 0 && scan.fromCache);
 
-  const headline = fixing
-    ? "Taking care of it…"
-    : installing
-      ? "Installing updates…"
-      : busy
-        ? "Checking your PC…"
-        : scan.health.state === "failed"
-          ? "Updates could not be checked"
-          : !scoreKnown
-            ? "Nothing has been checked yet"
-            : assessment.issues.length === 0
-              ? "Everything is taken care of"
-              : assessment.fixable > 0
-                ? `${assessment.fixable === 1 ? "One thing" : `${assessment.fixable} things`} can be fixed in one click`
-                : `${assessment.issues.length === 1 ? "One thing needs" : `${assessment.issues.length} things need`} a look`;
+  // ── The state, in one sentence ───────────────────────────────────────────
+  const installed =
+    apply.progress && apply.progress.total > 0
+      ? apply.progress.current / apply.progress.total
+      : 0;
+  const reclaim = ready.some((i) => i.id === "cleanup") ? safeCleanupBytes(safeCleanup) : 0;
+  const checkedAt = scan.loadedAt === null ? null : formatRecent(scan.loadedAt);
 
-  const info = sysInfo.data;
-  const lastChecked = scan.loadedAt
-    ? new Date(scan.loadedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-    : null;
-  const showingLastTime = scan.fromCache && lastChecked !== null;
-  const platformName =
-    info?.platform === "macos" ? "Mac" : info?.platform === "linux" ? "computer" : "PC";
+  const state = ((): {
+    tone: MarkTone;
+    progress: number | null;
+    mark: React.ReactNode;
+    title: string;
+    text: string;
+  } => {
+    if (fixing || installing) {
+      const progress = fixing
+        ? installing
+          ? 0.05 + installed * 0.6
+          : fixing.progress
+        : installed;
+      return {
+        tone: "accent",
+        progress,
+        mark: percent(progress),
+        title: t(fixing ? "home.working" : "home.installing"),
+        text: installing ? applyText(apply) : t(fixing!.step),
+      };
+    }
+    if (busy) {
+      const progress = booting && !scan.progress ? 0 : scanPart * 0.8 + otherPart * 0.2;
+      return {
+        tone: "accent",
+        progress,
+        mark: percent(progress),
+        title: t("home.checking"),
+        text: scan.loading ? scanText(scan.progress) : t("home.checkingRest"),
+      };
+    }
+    if (scan.health.state === "failed") {
+      return {
+        tone: "danger",
+        progress: null,
+        mark: <X />,
+        title: t("care.scanFailed"),
+        text: scan.health.error,
+      };
+    }
+    if (scan.health.state === "unknown") {
+      return {
+        tone: "neutral",
+        progress: null,
+        mark: "?",
+        title: t("home.unknown"),
+        text: t("home.unknownText"),
+      };
+    }
+    if (ready.length > 0) {
+      const names = nameList(updates.map((u) => u.name));
+      const size = formatSize(reclaim);
+      return {
+        tone: "accent",
+        progress: null,
+        mark: updates.length > 0 ? <Download strokeWidth={1.75} /> : <Brush strokeWidth={1.75} />,
+        title:
+          updates.length === 0
+            ? t("home.readyJunk", { size })
+            : reclaim > 0
+              ? tn("home.readyBoth", updates.length, { size })
+              : tn("home.readyUpdates", updates.length),
+        text: joinSentences([
+          names && t("word.sentence", { text: names }),
+          automaticCare.enabled
+            ? t(automaticCare.frequency === "daily" ? "home.autoDaily" : "home.autoWeekly")
+            : t("home.readyText"),
+        ]),
+      };
+    }
+    if (waiting.length > 0) {
+      return {
+        tone: "warning",
+        progress: null,
+        mark: waiting.length,
+        title: tn("home.waiting", waiting.length),
+        text: t("home.waitingText"),
+      };
+    }
+    return {
+      tone: "success",
+      progress: null,
+      mark: <Check strokeWidth={2.5} />,
+      title: t("home.fine"),
+      text: t(automaticCare.enabled ? "home.fineAutomatic" : "home.fineText"),
+    };
+  })();
 
   return (
-    <div className="space-y-6">
-      {/* Hero: the ring and the one button. */}
-      <section className="relative overflow-hidden rounded-3xl border border-line glass px-8 py-8">
-        <div className="flex flex-wrap items-center gap-x-12 gap-y-8">
-          <CareRing
-            mode={ringMode}
-            value={ringValue}
-            tone={ringTone}
-            label={ringLabel}
-            caption={ringCaption}
-            center={
-              ringMode === "done" ? (
-                <CheckCircle2 className="w-16 h-16 text-success animate-pop" strokeWidth={1.5} />
-              ) : ringValue === null ? (
-                <CircleHelp className="w-16 h-16 text-warning" strokeWidth={1.5} />
-              ) : undefined
-            }
-          />
-
-          <div className="flex-1 min-w-[300px]">
-            <div className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-              Smart care
-            </div>
-            <h1 tabIndex={-1} className="mt-2 text-[30px] leading-tight font-bold text-fg">
-              {headline.replace("PC", platformName)}
-            </h1>
-            <p className="mt-2 text-[15px] text-muted max-w-[52ch]">
-              {fixing
-                ? "Installing safe updates, then clearing junk files. Drivers and firmware are left alone."
-                : installing
-                  ? "Started from another page. A scan follows when it is done."
-                  : busy && showingLastTime
-                    ? `Showing what Odysync found on ${lastChecked} while it checks again.`
-                    : busy
-                      ? "Updates, drivers, junk files, security and hardware health, all at once."
-                      : scan.health.state === "failed"
-                        ? `${scan.health.error} Without it there is no score; what the other checks found is listed below.`
-                        : assessment.fixable > 0
-                          ? "Safe updates and junk files, in one go. Drivers and anything risky always wait for you."
-                          : assessment.issues.length > 0
-                            ? "What is left needs a decision from you. Each item below says where to make it."
-                            : lastChecked
-                              ? `Last checked at ${lastChecked}.`
-                              : "Odysync checks updates, drivers, junk files, security and hardware health."}
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {canFix ? (
-                <>
-                  <Button
-                    size="lg"
-                    variant="primary"
-                    icon={<Wand2 className="w-5 h-5" />}
-                    onClick={() => void fixEverything()}
-                  >
-                    Fix everything
-                  </Button>
-                  <Button size="lg" variant="secondary" onClick={scanEverything} icon={<RefreshCw className="w-4 h-4" />}>
-                    Scan again
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="lg"
-                  variant={busy ? "secondary" : "primary"}
-                  busy={busy}
-                  icon={<Sparkles className="w-5 h-5" />}
-                  onClick={scanEverything}
-                >
-                  {fixing || installing
-                    ? "Working…"
-                    : busy
-                      ? "Checking…"
-                      : scan.health.state === "failed"
-                        ? "Try again"
-                        : "Scan now"}
+    <>
+      <section className="flex flex-wrap items-center gap-x-8 gap-y-5 pt-4 pb-6">
+        <StateMark tone={state.tone} progress={state.progress}>
+          {state.mark}
+        </StateMark>
+        <div className="flex-1 min-w-[300px]">
+          <h1 tabIndex={-1} className="text-[28px] leading-tight font-semibold text-fg">
+            {state.title}
+          </h1>
+          <p className="mt-1.5 text-[15px] text-muted max-w-[64ch] break-words">{state.text}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 min-h-11">
+            {canFix ? (
+              <>
+                <Button size="lg" variant="primary" onClick={() => void fixEverything()}>
+                  {t("home.fix")}
                 </Button>
-              )}
-              {installing && <CancelInstall />}
-            </div>
-
-            {scan.loading && !apply.running && (
-              <div className="mt-5 max-w-[560px]">
-                <ScanProgressView />
-              </div>
+                <Button variant="ghost" onClick={checkEverything}>
+                  {t("home.checkAgain")}
+                </Button>
+              </>
+            ) : busy ? (
+              installing ? (
+                <CancelButton
+                  size="lg"
+                  label={t("progress.cancelInstall")}
+                  cancelling={apply.cancelling}
+                  onCancel={apply.cancel}
+                />
+              ) : (
+                scan.loading && (
+                  <CancelButton
+                    size="lg"
+                    label={t("progress.cancelCheck")}
+                    cancelling={scan.cancelling}
+                    onCancel={scan.cancel}
+                  />
+                )
+              )
+            ) : (
+              <Button
+                size="lg"
+                variant={state.tone === "success" ? "secondary" : "primary"}
+                onClick={checkEverything}
+              >
+                {t(
+                  scan.health.state === "failed"
+                    ? "action.tryAgain"
+                    : scan.health.state === "unknown"
+                      ? "home.checkNow"
+                      : "home.checkAgain",
+                )}
+              </Button>
             )}
-
-            <ul className="mt-7 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-2.5">
-              {steps.map((s, i) => (
-                <StepRow key={s.id} label={s.label} icon={s.icon} state={booting && states[i] === "unchecked" ? "running" : states[i]} />
-              ))}
-            </ul>
+            {!busy && checkedAt && (
+              <span className="text-sm text-faint">{t("home.checkedAt", { when: checkedAt })}</span>
+            )}
           </div>
         </div>
       </section>
 
       {outcome && <OutcomeBanner outcome={outcome} onHistory={() => onNavigate("history")} />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-        <Card
-          title="What Odysync found"
-          description={
-            assessment.issues.length === 0
-              ? undefined
-              : "Every point off the score is listed here, with the reason."
-          }
-        >
-          {busy && assessment.issues.length === 0 ? (
-            <div className="space-y-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="skeleton w-9 h-9 rounded-xl" />
-                  <span className="skeleton h-4 flex-1" />
-                </div>
-              ))}
-            </div>
-          ) : assessment.issues.length === 0 ? (
-            <div className="flex items-center gap-4 py-2">
-              <div className="w-11 h-11 rounded-2xl bg-success/12 text-success flex items-center justify-center animate-pop">
-                <PartyPopper className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[15px] font-semibold">Nothing to do</div>
-                <div className="text-sm text-muted">
-                  {defender.data?.real_time_protection && security.data
-                    ? "Up to date, tidy, protected and healthy."
-                    : windows && !security.data
-                      ? "Up to date, tidy and healthy. The security audit has not run."
-                      : "Up to date, tidy and healthy."}{" "}
-                  Turn on automatic care to keep it that way.
-                </div>
-              </div>
-            </div>
-          ) : (
-            <ul className="divide-y divide-line -my-2 stagger">
-              {assessment.issues.map((issue) => (
-                <IssueRow
-                  key={issue.id}
-                  issue={issue}
-                  busy={busy}
-                  onOpen={() => onNavigate(issue.tab)}
-                  onRetry={scanEverything}
-                />
-              ))}
-            </ul>
-          )}
+      {waiting.length > 0 && (
+        <Card title={t("home.waitingTitle")} padded={false}>
+          <IssueList issues={waiting} busy={busy} onNavigate={onNavigate} onRetry={checkEverything} />
         </Card>
+      )}
 
-        <div className="space-y-6">
-          <AutomaticCare />
-          <Glance
-            onNavigate={onNavigate}
-            reclaimable={safeCleanupBytes(safeCleanup)}
-            windows={windows}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
+      <Done
+        entries={history.data}
+        loaded={history.loadedAt !== null}
+        error={history.error}
+        onHistory={() => onNavigate("history")}
+      />
 
-/** The entry for a check whose last attempt failed, or null when it did not. */
-function failedCheck<T>(
-  id: string,
-  label: string,
-  resource: Resource<T>,
-  tab: Tab,
-): FailedCheck | null {
-  return resource.error === null ? null : { id, label, error: resource.error, tab };
-}
+      <Card>
+        <AutomaticCareRow onSettings={() => onNavigate("schedule")} />
+      </Card>
 
-function CancelInstall() {
-  const { apply } = useStore();
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <>
-      <Button
-        size="lg"
-        busy={apply.cancelling}
-        onClick={() => {
-          setError(null);
-          apply.cancel().catch((e: unknown) => setError(errorText(e)));
-        }}
-      >
-        {apply.cancelling ? "Stopping after this package…" : "Cancel"}
-      </Button>
-      {error && <p className="text-sm text-danger break-words">Could not cancel: {error}</p>}
+      {notes.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm text-muted hover:text-fg w-fit">
+            {tn("home.notes", notes.length)}
+          </summary>
+          <Card padded={false} className="mt-3">
+            <IssueList issues={notes} busy={busy} onNavigate={onNavigate} onRetry={checkEverything} />
+          </Card>
+        </details>
+      )}
     </>
   );
 }
 
-const STEP: Record<StepState, { box: string; text: string }> = {
-  done: { box: "bg-success/12 text-success", text: "checked" },
-  running: { box: "bg-accent/12 text-accent", text: "being checked" },
-  partial: { box: "bg-warning/12 text-warning", text: "only partly checked" },
-  failed: { box: "bg-danger/12 text-danger", text: "could not be checked" },
-  unchecked: { box: "bg-raised text-faint", text: "not checked" },
-};
+const percent = (part: number) => (
+  <span className="text-[22px]">
+    {formatPercent(part)}
+  </span>
+);
 
-function StepRow({ label, icon, state }: { label: string; icon: ReactNode; state: StepState }) {
+/** The entry for a check whose last attempt failed, or null when it did not. */
+function failedCheck(
+  id: string,
+  label: Key,
+  resource: AnyResource,
+  tab: Tab,
+): FailedCheck | null {
+  return resource.error === null ? null : { id, label: t(label), error: resource.error, tab };
+}
+
+const TONE = {
+  danger: { colour: "text-danger", word: "tone.urgent", Icon: CircleAlert },
+  warning: { colour: "text-warning", word: "tone.attention", Icon: TriangleAlert },
+  info: { colour: "text-info", word: "tone.note", Icon: Info },
+} as const;
+
+function IssueList({
+  issues,
+  busy,
+  onNavigate,
+  onRetry,
+}: {
+  issues: CareIssue[];
+  busy: boolean;
+  onNavigate: (tab: Tab) => void;
+  onRetry: () => void;
+}) {
   return (
-    <li className="flex items-center gap-2.5 text-sm">
-      <span
-        aria-hidden
-        className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors [&>svg]:w-3.5 [&>svg]:h-3.5 ${STEP[state].box}`}
-      >
-        {state === "running" ? (
-          <Loader2 className="animate-spin" />
-        ) : state === "done" ? (
-          <CheckCircle2 key="done" className="animate-pop" />
-        ) : state === "partial" ? (
-          <TriangleAlert />
-        ) : state === "failed" ? (
-          <CircleAlert />
-        ) : (
-          icon
-        )}
-      </span>
-      <span className={state === "unchecked" ? "text-faint" : "text-fg"}>
-        {label}
-        {state === "done" || state === "running" ? (
-          <span className="sr-only">: {STEP[state].text}</span>
-        ) : (
-          <span className="block text-xs text-muted">{STEP[state].text}</span>
-        )}
-      </span>
-    </li>
+    <ul className="divide-y divide-line border-t border-line first:border-t-0">
+      {issues.map((issue) => {
+        const { colour, word, Icon } = TONE[issue.tone];
+        return (
+          <li key={issue.id} className="flex items-center gap-4 px-5 py-3">
+            <Icon aria-hidden className={`w-[18px] h-[18px] flex-shrink-0 ${colour}`} />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium text-fg">
+                <span className="sr-only">{t(word)}: </span>
+                {issue.title}
+              </div>
+              <div className="text-sm text-muted line-clamp-2 break-words" title={issue.detail}>
+                {issue.detail}
+              </div>
+            </div>
+            {issue.retry ? (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={onRetry}
+                aria-label={t("home.recheckIssue", { title: issue.title })}
+                icon={<RefreshCw className="w-3.5 h-3.5" />}
+              >
+                {t("home.checkAgain")}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => onNavigate(issue.tab)}
+                aria-label={t("home.viewIssue", { title: issue.title })}
+              >
+                {t("home.view")}
+              </Button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function IssueRow({
-  issue,
-  busy,
-  onOpen,
-  onRetry,
+/** How many entries Home shows of what was done. */
+const DONE_SHOWN = 5;
+const DAYS_COUNTED = 30;
+const isRecent = (timestamp: string) =>
+  Date.now() - new Date(timestamp).getTime() <= DAYS_COUNTED * 86_400_000;
+
+function Done({
+  entries,
+  loaded,
+  error,
+  onHistory,
 }: {
-  issue: CareIssue;
-  busy: boolean;
-  onOpen: () => void;
-  onRetry: () => void;
+  entries: HistoryEntryDto[];
+  loaded: boolean;
+  error: string | null;
+  onHistory: () => void;
 }) {
-  const tone = {
-    danger: { box: "bg-danger/12 text-danger", word: "Urgent", icon: <ShieldAlert className="w-4.5 h-4.5" /> },
-    warning: { box: "bg-warning/12 text-warning", word: "Attention", icon: <TriangleAlert className="w-4.5 h-4.5" /> },
-    info: { box: "bg-info/12 text-info", word: "Note", icon: <CircleAlert className="w-4.5 h-4.5" /> },
-  }[issue.tone];
+  // Counted when the list changes: a day more or less does not matter.
+  const recent = useMemo(
+    () => entries.filter((e) => e.status === "updated" && isRecent(e.timestamp)).length,
+    [entries],
+  );
+  const shown = entries.slice(0, DONE_SHOWN);
   return (
-    <li className="flex items-center gap-4 py-3">
-      <span aria-hidden className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${tone.box}`}>
-        {tone.icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="text-[14.5px] font-medium text-fg truncate">
-          <span className="sr-only">{tone.word}: </span>
-          {issue.title}
-        </div>
-        <div className="text-sm text-muted line-clamp-2 break-words" title={issue.detail}>
-          {issue.detail}
-        </div>
-      </div>
-      {issue.points > 0 && (
-        <span className="text-xs font-semibold tabular-nums text-faint w-9 text-right" title="Points off the care score">
-          <span aria-hidden>−{issue.points}</span>
-          <span className="sr-only">{issue.points} points off the care score</span>
-        </span>
-      )}
-      {issue.fix ? (
-        <Badge tone="accent">
-          <Wand2 className="w-3 h-3" /> In the fix
-        </Badge>
-      ) : issue.retry ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={busy}
-          onClick={onRetry}
-          aria-label={`Check again: ${issue.title}`}
-          icon={<RefreshCw className="w-3.5 h-3.5" />}
-        >
-          Check again
-        </Button>
+    <Card
+      title={t("home.doneTitle")}
+      padded={false}
+      actions={
+        <>
+          {recent > 0 && (
+            <span className="text-sm text-muted">{tn("home.doneRecently", recent, { days: DAYS_COUNTED })}</span>
+          )}
+          {entries.length > 0 && (
+            <Button size="sm" variant="ghost" onClick={onHistory} icon={<ArrowRight className="w-3.5 h-3.5 rtl:-scale-x-100" />}>
+              {t("home.allHistory")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {shown.length === 0 ? (
+        <p className="px-5 pb-4 text-sm text-muted">
+          {error ?? t(loaded ? "home.doneNothing" : "history.loading")}
+        </p>
       ) : (
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={onOpen}
-          aria-label={`Review: ${issue.title}`}
-          icon={<ArrowRight className="w-3.5 h-3.5" />}
-        >
-          Review
-        </Button>
+        <ul className="divide-y divide-line border-t border-line">
+          {shown.map((e, i) => (
+            <li key={`${e.timestamp}-${i}`} className="flex items-start gap-4 px-5 py-2.5 text-sm">
+              <OutcomeIcon status={e.status} />
+              <div className="min-w-0 flex-1">
+                <span className="text-fg"><bdi>{e.package}</bdi></span>
+                {/* Windows Update has no versions, only "not there" and "there". */}
+                {e.status === "updated" && e.from_version !== "0" && (
+                  <span className="text-muted">
+                    {" "}
+                    {t("home.versionJump", { from: e.from_version, to: e.to_version })}
+                  </span>
+                )}
+                {e.status !== "updated" && e.detail && (
+                  <span className="block text-muted break-words"><bdi>{e.detail}</bdi></span>
+                )}
+              </div>
+              <span className="text-faint whitespace-nowrap tabular-nums">
+                {formatRecent(e.timestamp)}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-    </li>
+    </Card>
   );
 }
 
@@ -654,255 +572,63 @@ const FAILURES_SHOWN = 3;
 
 function OutcomeBanner({ outcome, onHistory }: { outcome: FixOutcome; onHistory: () => void }) {
   const { updated, failures, skipped, cancelled, cleared, reboot, error } = outcome;
-  const parts: string[] = [];
-  if (updated > 0) parts.push(`${updated} update${updated === 1 ? "" : "s"} installed`);
-  if (cleared > 0) parts.push(`${formatSize(cleared)} cleared`);
-  const did = parts.join(", ");
+  const did = formatList([
+    updated > 0 ? tn("outcome.installed", updated) : null,
+    cleared > 0 ? t("outcome.cleared", { size: formatSize(cleared) }) : null,
+  ].filter((x) => x !== null));
 
   const tone = error !== null ? "danger" : failures.length > 0 || cancelled ? "warning" : "success";
-  const box = {
-    danger: "border-danger/30 bg-danger/10",
-    warning: "border-warning/30 bg-warning/10",
-    success: "border-success/30 bg-success/10",
+  const look = {
+    danger: { box: "border-danger/30 bg-danger/10", icon: "text-danger" },
+    warning: { box: "border-warning/30 bg-warning/10", icon: "text-warning" },
+    success: { box: "border-success/30 bg-success/10", icon: "text-success" },
   }[tone];
-  const title =
+  const title = t(
     error !== null
-      ? "The fix stopped"
+      ? "outcome.stopped"
       : cancelled
-        ? "Cancelled"
+        ? "outcome.cancelled"
         : failures.length > 0
-          ? "Finished, but not everything worked"
-          : "Done";
+          ? "outcome.partial"
+          : "outcome.done",
+  );
+  const Icon = tone === "success" ? CheckCircle2 : TriangleAlert;
 
   return (
     <div
       role={tone === "danger" ? "alert" : "status"}
-      className={`rounded-2xl border px-5 py-4 flex flex-wrap items-start gap-x-4 gap-y-2 animate-rise ${box}`}
+      className={`rounded-xl border px-5 py-4 flex flex-wrap items-start gap-x-4 gap-y-2 ${look.box}`}
     >
-      {tone === "success" ? (
-        <CheckCircle2 aria-hidden className="w-5 h-5 text-success flex-shrink-0" />
-      ) : (
-        <TriangleAlert
-          aria-hidden
-          className={`w-5 h-5 flex-shrink-0 ${tone === "danger" ? "text-danger" : "text-warning"}`}
-        />
-      )}
+      <Icon aria-hidden className={`w-5 h-5 flex-shrink-0 ${look.icon}`} />
       <div className="flex-1 min-w-[240px] text-sm text-fg">
         <p>
           <span className="font-semibold">
-            {title}
-            {did ? `: ${did}` : ""}.
+            {t("word.sentence", { text: did ? labelled(title, did) : title })}
           </span>
-          {cancelled && skipped > 0 && ` ${skipped} update${skipped === 1 ? " was" : "s were"} left for later.`}
-          {reboot && " Restart when convenient to finish."}
+          {cancelled && skipped > 0 && ` ${tn("outcome.left", skipped)}`}
+          {reboot && ` ${t("outcome.restart")}`}
         </p>
         {error !== null && <p className="mt-1 break-words">{error}</p>}
         {failures.length > 0 && (
           <ul className="mt-1.5 space-y-1">
             {failures.slice(0, FAILURES_SHOWN).map((f, i) => (
               <li key={`${f.name}-${i}`} className="break-words">
-                <span className="font-medium">{f.name}</span> was not installed
-                {f.detail ? `: ${f.detail}` : "."}
+                {f.detail
+                  ? t("outcome.failedBecause", { name: f.name, reason: f.detail })
+                  : t("outcome.failed", { name: f.name })}
               </li>
             ))}
             {failures.length > FAILURES_SHOWN && (
-              <li>
-                {failures.length - FAILURES_SHOWN} more could not be installed. History lists them
-                with the reason.
-              </li>
+              <li>{tn("outcome.moreFailed", failures.length - FAILURES_SHOWN)}</li>
             )}
           </ul>
         )}
       </div>
       {failures.length > 0 && (
-        <Button size="sm" variant="secondary" onClick={onHistory}>
-          Open History
+        <Button size="sm" onClick={onHistory}>
+          {t("outcome.openHistory")}
         </Button>
       )}
     </div>
-  );
-}
-
-/**
- * The switch that makes Odysync look after the machine on its own: a
- * scheduled `odysync care` run.
- */
-function AutomaticCare() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [frequency, setFrequency] = useState<"daily" | "weekly">(() => {
-    try {
-      return localStorage.getItem(CARE_FREQUENCY_KEY) === "weekly" ? "weekly" : "daily";
-    } catch {
-      return "daily";
-    }
-  });
-  const [working, setWorking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    api
-      .checkSchedule(CARE_TASK)
-      .then((v) => live && setEnabled(v))
-      .catch((e: unknown) => {
-        if (!live) return;
-        // The switch stays usable: turning it on writes the schedule anew.
-        setEnabled(false);
-        setError(`Whether automatic care is on could not be read: ${errorText(e)}`);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  const apply = async (on: boolean, freq: "daily" | "weekly") => {
-    setWorking(true);
-    setError(null);
-    try {
-      if (on) {
-        await api.createSchedule({ frequency: freq, time: "12:00", task_name: CARE_TASK, care: true });
-      } else {
-        await api.removeSchedule(CARE_TASK);
-      }
-      setEnabled(on);
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setWorking(false);
-    }
-  };
-
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-[16px] font-semibold flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-accent" /> Automatic care
-          </h2>
-          <p className="text-sm text-muted mt-1">
-            {enabled
-              ? `${frequency === "daily" ? "Every day" : "Every week"} at noon, Odysync installs safe updates and clears junk files on its own.`
-              : "Let Odysync install safe updates and clear junk files on its own. Drivers always wait for you."}
-          </p>
-        </div>
-        <Switch
-          label="Automatic care"
-          checked={!!enabled}
-          disabled={enabled === null || working}
-          onChange={(v) => void apply(v, frequency)}
-        />
-      </div>
-      {enabled && (
-        <div className="mt-4">
-          <Segmented
-            label="How often"
-            value={frequency}
-            options={[
-              { value: "daily", label: "Daily" },
-              { value: "weekly", label: "Weekly" },
-            ]}
-            onChange={(v) => {
-              setFrequency(v);
-              try {
-                localStorage.setItem(CARE_FREQUENCY_KEY, v);
-              } catch {
-                /* a remembered choice is a convenience */
-              }
-              void apply(true, v);
-            }}
-          />
-        </div>
-      )}
-      {error && <p role="alert" className="mt-3 text-sm text-danger break-words">{error}</p>}
-    </Card>
-  );
-}
-
-function Glance({
-  onNavigate,
-  reclaimable,
-  windows,
-}: {
-  onNavigate: (tab: Tab) => void;
-  reclaimable: number;
-  windows: boolean;
-}) {
-  const { scan, cleanup, defender, health } = useStore();
-
-  const ready = scan.data?.actionable.length ?? 0;
-  const updates: { value: string; ok: boolean | null } =
-    scan.health.state === "failed"
-      ? { value: "Not checked", ok: null }
-      : scan.health.state === "unknown"
-        ? { value: "-", ok: null }
-        : ready > 0
-          ? { value: `${ready} ready`, ok: false }
-          : scan.health.state === "partial"
-            ? { value: "Not fully checked", ok: null }
-            : { value: "Up to date", ok: true };
-
-  const junk: { value: string; ok: boolean | null } = cleanup.error
-    ? { value: "Not measured", ok: null }
-    : cleanup.loadedAt === null
-      ? { value: "-", ok: null }
-      : {
-          value: reclaimable > 0 ? formatSize(reclaimable) : "Tidy",
-          ok: reclaimable < 200 * 1024 * 1024,
-        };
-
-  const realTime = defender.data?.real_time_protection ?? null;
-  const protection: { value: string; ok: boolean | null } =
-    defender.error || (defender.data && realTime === null)
-      ? { value: "Could not be read", ok: null }
-      : realTime === null
-        ? { value: "-", ok: null }
-        : { value: realTime ? "On" : "Off", ok: realTime };
-
-  const disks = health.data?.disks ?? [];
-  const reported = disks.filter((d) => d.state !== "unknown");
-  const disk: { value: string; ok: boolean | null } = health.error
-    ? { value: "Could not be read", ok: null }
-    : health.data === null
-      ? { value: "-", ok: null }
-      : reported.length === 0
-        ? { value: "Not reported", ok: null }
-        : reported.every((d) => d.state === "good")
-          ? { value: "Healthy", ok: true }
-          : { value: "Check", ok: false };
-
-  const rows: { tab: Tab; icon: ReactNode; label: string; value: string; ok: boolean | null }[] = [
-    { tab: "updates", icon: <Package />, label: "Updates", ...updates },
-    { tab: "maintenance", icon: <Brush />, label: "Junk files", ...junk },
-    ...(windows
-      ? [{ tab: "security" as const, icon: <ShieldCheck />, label: "Protection", ...protection }]
-      : []),
-    { tab: "hardware", icon: <HardDrive />, label: "Disks", ...disk },
-  ];
-  return (
-    <Card title="At a glance" padded>
-      <ul className="-my-1.5">
-        {rows.map((r) => (
-          <li key={r.tab}>
-            <button
-              type="button"
-              onClick={() => onNavigate(r.tab)}
-              className="group w-full flex items-center gap-3 py-2 text-sm rounded-lg hover:bg-raised/50 -mx-2 px-2 transition-colors"
-            >
-              <span className="text-faint [&>svg]:w-4 [&>svg]:h-4">{r.icon}</span>
-              <span className="text-muted">{r.label}</span>
-              <span className="ml-auto flex items-center gap-2 font-medium text-fg">
-                {r.ok === null ? (
-                  <Circle aria-hidden className="w-2 h-2 text-faint" />
-                ) : (
-                  <span aria-hidden className={`w-2 h-2 rounded-full ${r.ok ? "bg-success" : "bg-warning"}`} />
-                )}
-                {r.value}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-faint opacity-0 group-hover:opacity-100 transition-opacity" />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Card>
   );
 }

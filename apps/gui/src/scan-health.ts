@@ -4,6 +4,8 @@
  * "No updates found" and "nobody could be asked" both arrive as an empty list.
  * Everything that wants to say "up to date" asks here first.
  */
+import { t, tn } from "./i18n";
+import { formatList } from "./format";
 import type { BackendDto, BackendErrorDto, ScanResult } from "./types";
 
 export type ScanHealth =
@@ -33,8 +35,8 @@ export function scanHealth(
     return {
       state: "failed",
       error: failed.every(isCancelled)
-        ? "The check was cancelled before any source answered."
-        : "None of the update sources could be reached.",
+        ? t("scan.cancelledEarly")
+        : t("scan.noneReached"),
       failed,
     };
   }
@@ -45,8 +47,8 @@ export function isCancelled(f: BackendErrorDto): boolean {
   return f.error === "cancelled";
 }
 
-/** "Windows Update, winget and 3 more", for a line of text. */
+/** "Windows Update, winget, and 3 more", for a line of text. */
 export function nameList(names: string[], limit = 3): string {
-  if (names.length <= limit) return names.join(", ");
-  return `${names.slice(0, limit).join(", ")} and ${names.length - limit} more`;
+  if (names.length <= limit) return formatList(names);
+  return formatList([...names.slice(0, limit), tn("list.others", names.length - limit)]);
 }

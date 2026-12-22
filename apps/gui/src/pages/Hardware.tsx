@@ -1,6 +1,6 @@
 import { BatteryMedium, Cpu, HardDrive, HeartPulse, MemoryStick, Monitor, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
-import { useStore } from "../store-context";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
   Button,
@@ -10,25 +10,27 @@ import {
   PageHeader,
   ResourceView,
 } from "../components/ui";
-import { formatSize } from "../format";
+import { formatCelsius, formatPercent, formatSize } from "../format";
+import { t, tn, type Key } from "../i18n";
 import type { HealthReportDto, HealthState } from "../types";
 
-const STATE_LABEL: Record<HealthState, { text: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
-  good: { text: "Healthy", tone: "success" },
-  warning: { text: "Needs attention", tone: "warning" },
-  bad: { text: "Failing", tone: "danger" },
-  unknown: { text: "Not reported", tone: "neutral" },
+const STATE_LABEL: Record<HealthState, { text: Key; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  good: { text: "health.good", tone: "success" },
+  warning: { text: "health.warning", tone: "warning" },
+  bad: { text: "health.bad", tone: "danger" },
+  unknown: { text: "health.unknown", tone: "neutral" },
 };
 
 export default function Hardware() {
   const { hardware, health } = useStore();
+  useOnDemand(hardware);
   const info = hardware.data;
 
   return (
     <>
       <PageHeader
-        title="System & health"
-        subtitle="What this machine is made of, and how its disks and battery are holding up, read from the hardware itself."
+        title={t("nav.health")}
+        subtitle={t("health.subtitle")}
         actions={
           <Button
             onClick={() => {
@@ -38,30 +40,30 @@ export default function Hardware() {
             busy={hardware.loading || health.loading}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t("action.checkAgain")}
           </Button>
         }
       />
 
-      <ResourceView resource={health} loadingLabel="Asking the disks how they are…">
+      <ResourceView resource={health} loadingLabel={t("health.loading")}>
         {health.data && <HealthCard report={health.data} />}
       </ResourceView>
 
-      <ResourceView resource={hardware} loadingLabel="Reading system information…">
+      <ResourceView resource={hardware} loadingLabel={t("hardware.loading")}>
         {info ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <Fact icon={<Monitor />} label="System" value={info.os} hint={info.machine ?? undefined} />
-              <Fact icon={<Cpu />} label="Processor" value={info.cpu} hint={`${info.cpu_threads} threads`} />
+              <Fact icon={<Monitor />} label={t("nav.system")} value={info.os} hint={info.machine ?? undefined} />
+              <Fact icon={<Cpu />} label={t("hardware.cpu")} value={info.cpu} hint={tn("hardware.threads", info.cpu_threads)} />
               <Fact
                 icon={<MemoryStick />}
-                label="Memory"
-                value={info.memory_bytes > 0 ? formatSize(info.memory_bytes) : "Unknown"}
+                label={t("hardware.memory")}
+                value={info.memory_bytes > 0 ? formatSize(info.memory_bytes) : t("word.unknown")}
               />
             </div>
 
             {info.gpus.length > 0 && (
-              <Card title="Graphics" padded={false}>
+              <Card title={t("hardware.graphics")} padded={false}>
                 <ul className="divide-y divide-line border-t border-line">
                   {info.gpus.map((g, i) => (
                     <li key={`${g.name}-${i}`} className="flex items-center gap-4 px-5 py-3">
@@ -71,7 +73,7 @@ export default function Hardware() {
                       </div>
                       {g.driver_version && (
                         <span className="text-sm text-muted font-mono selectable">
-                          driver {g.driver_version}
+                          {t("hardware.driver", { version: g.driver_version })}
                         </span>
                       )}
                     </li>
@@ -81,7 +83,7 @@ export default function Hardware() {
             )}
 
             {info.disks.length > 0 && (
-              <Card title="Storage" padded={false}>
+              <Card title={t("hardware.storage")} padded={false}>
                 <ul className="divide-y divide-line border-t border-line">
                   {info.disks.map((d) => {
                     const used = d.size_bytes > 0 ? 1 - d.free_bytes / d.size_bytes : 0;
@@ -94,11 +96,14 @@ export default function Hardware() {
                             {d.label && <span className="text-muted font-normal"> · {d.label}</span>}
                           </span>
                           <span className="text-xs text-faint">{d.filesystem}</span>
-                          <span className="ml-auto text-sm text-muted tabular-nums">
-                            {formatSize(d.free_bytes)} free of {formatSize(d.size_bytes)}
+                          <span className="ms-auto text-sm text-muted tabular-nums">
+                            {t("hardware.free", {
+                              free: formatSize(d.free_bytes),
+                              size: formatSize(d.size_bytes),
+                            })}
                           </span>
                         </div>
-                        <Meter label={`Space used on ${d.mount}`} value={used} tone={used > 0.9 ? "danger" : used > 0.8 ? "warning" : "accent"} />
+                        <Meter label={t("hardware.used", { disk: d.mount })} value={used} tone={used > 0.9 ? "danger" : used > 0.8 ? "warning" : "accent"} />
                       </li>
                     );
                   })}
@@ -108,7 +113,7 @@ export default function Hardware() {
           </>
         ) : (
           <Card>
-            <EmptyState icon={<Cpu />} title="No system information yet" />
+            <EmptyState icon={<Cpu />} title={t("hardware.none")} />
           </Card>
         )}
       </ResourceView>
@@ -128,7 +133,7 @@ function Fact({
   hint?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line glass p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-center gap-2 text-sm text-muted [&>svg]:w-4 [&>svg]:h-4">
         {icon}
         {label}
@@ -144,10 +149,10 @@ function HealthCard({ report }: { report: HealthReportDto }) {
     <Card
       title={
         <span className="flex items-center gap-2">
-          <HeartPulse className="w-4 h-4 text-accent" /> Hardware health
+          <HeartPulse className="w-4 h-4 text-muted" /> {t("health.title")}
         </span>
       }
-      description="Disks and batteries wear out on their own. Odysync reads what they report about themselves; nothing is estimated."
+      description={t("health.hint")}
       padded={false}
     >
       <ul className="divide-y divide-line border-t border-line">
@@ -156,33 +161,33 @@ function HealthCard({ report }: { report: HealthReportDto }) {
           const facts = [
             d.kind,
             d.size_bytes > 0 ? formatSize(d.size_bytes) : null,
-            d.temperature_c !== null ? `${d.temperature_c} °C` : null,
-            d.power_on_hours !== null ? `${d.power_on_hours.toLocaleString()} h on` : null,
+            d.temperature_c !== null ? formatCelsius(d.temperature_c) : null,
+            d.power_on_hours !== null ? tn("health.hours", d.power_on_hours) : null,
           ].filter(Boolean);
           return (
             <li key={`${d.name}-${i}`} className="px-5 py-3.5">
               <div className="flex items-center gap-3">
                 <HardDrive className="w-4 h-4 text-faint flex-shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium text-fg truncate">{d.name}</div>
+                  <div className="text-sm font-medium text-fg truncate"><bdi>{d.name}</bdi></div>
                   <div className="text-sm text-muted truncate">{facts.join(" · ")}</div>
                 </div>
-                <Badge tone={state.tone}>{state.text}</Badge>
+                <Badge tone={state.tone}>{t(state.text)}</Badge>
               </div>
               {d.wear_percent !== null && (
-                <div className="mt-2.5 pl-7">
+                <div className="mt-2.5 ps-7">
                   <div className="flex justify-between text-xs text-muted mb-1">
-                    <span>Write endurance used</span>
-                    <span className="tabular-nums">{d.wear_percent}%</span>
+                    <span>{t("health.wear")}</span>
+                    <span className="tabular-nums">{formatPercent(d.wear_percent / 100)}</span>
                   </div>
                   <Meter
-                    label={`Write endurance used, ${d.name}`}
+                    label={`${t("health.wear")}, ${d.name}`}
                     value={d.wear_percent / 100}
                     tone={d.wear_percent >= 80 ? "danger" : d.wear_percent >= 50 ? "warning" : "success"}
                   />
                 </div>
               )}
-              {d.state !== "good" && <p className="text-sm text-muted mt-1.5 pl-7">{d.summary}</p>}
+              {d.state !== "good" && <p className="text-sm text-muted mt-1.5 ps-7"><bdi>{d.summary}</bdi></p>}
             </li>
           );
         })}
@@ -191,20 +196,20 @@ function HealthCard({ report }: { report: HealthReportDto }) {
             <div className="flex items-center gap-3">
               <BatteryMedium className="w-4 h-4 text-faint flex-shrink-0" />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-fg">Battery</div>
+                <div className="text-sm font-medium text-fg">{t("health.battery")}</div>
                 <div className="text-sm text-muted">
                   {report.battery.summary}
-                  {report.battery.cycle_count !== null && ` · ${report.battery.cycle_count} charge cycles`}
+                  {report.battery.cycle_count !== null && ` · ${tn("health.cycles", report.battery.cycle_count)}`}
                 </div>
               </div>
               <Badge tone={STATE_LABEL[report.battery.state].tone}>
-                {STATE_LABEL[report.battery.state].text}
+                {t(STATE_LABEL[report.battery.state].text)}
               </Badge>
             </div>
             {report.battery.capacity_percent !== null && (
-              <div className="mt-2.5 pl-7">
+              <div className="mt-2.5 ps-7">
                 <Meter
-                  label="Battery capacity left"
+                  label={t("health.capacity")}
                   value={report.battery.capacity_percent / 100}
                   tone={
                     report.battery.capacity_percent >= 80
@@ -219,7 +224,7 @@ function HealthCard({ report }: { report: HealthReportDto }) {
           </li>
         )}
         {report.disks.length === 0 && !report.battery && (
-          <li className="px-5 py-4 text-sm text-muted">Nothing could be read on this machine.</li>
+          <li className="px-5 py-4 text-sm text-muted">{t("health.none")}</li>
         )}
       </ul>
       {report.notes.length > 0 && (

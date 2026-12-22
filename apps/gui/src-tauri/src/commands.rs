@@ -248,6 +248,9 @@ pub struct ConfigDto {
     pub notifications: bool,
     pub max_retries: u32,
     pub backend_timeout_secs: u32,
+    /// Read-only here; `set_language` changes it at once, without Save.
+    #[serde(skip_deserializing)]
+    pub language: Option<String>,
 }
 
 impl From<&Config> for ConfigDto {
@@ -284,6 +287,7 @@ impl From<&Config> for ConfigDto {
             notifications: c.notifications,
             max_retries: c.max_retries,
             backend_timeout_secs: c.backend_timeout_secs,
+            language: c.language.clone(),
         }
     }
 }
@@ -538,6 +542,17 @@ pub async fn refresh_backends(state: State<'_, AppState>) -> Result<Vec<BackendD
 #[tauri::command]
 pub async fn get_config(state: State<'_, AppState>) -> Result<ConfigDto, String> {
     Ok(ConfigDto::from(&state.config()))
+}
+
+/// Remember the language of the app; `None` follows the system.
+#[tauri::command]
+pub async fn set_language(
+    language: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let mut config = state.config();
+    config.set_language(language).map_err(|e| e.to_string())?;
+    state.save_config(config).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1785,8 +1800,10 @@ mod tests {
         )
         .unwrap();
 
+        config.set_language(Some("de".into())).unwrap();
         dto.apply_to(&mut config);
 
+        assert_eq!(config.language.as_deref(), Some("de"), "not the form's");
         assert_eq!(config.policy.holds.len(), 1, "holds must survive a save");
         assert_eq!(config.profiles.len(), 1, "profiles must survive a save");
         assert_eq!(config.policy.exclude, vec!["Some.Package".to_string()]);

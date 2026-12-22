@@ -30,6 +30,10 @@ import type {
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
+
+/** The demo's dates, moved so that its "today" is the real one. */
+const DEMO_NOW = Date.parse("2026-10-15T20:30:00Z");
+const at = (time: string) => new Date(Date.parse(time) - DEMO_NOW + Date.now()).toISOString();
 const MB = 1024 * 1024;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -200,15 +204,15 @@ const devices: DeviceProblem[] = [
 ];
 
 const driverBackups: DriverBackupDto[] = [
-  { id: "2026-10-12T19-04-11Z", created_at: "2026-10-12T19:04:11Z", reason: "before applying 2 driver updates", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
+  { id: "2026-10-12T19-04-11Z", created_at: at("2026-10-12T19:04:11Z"), reason: "before applying 2 driver updates", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
 ];
 
 const history: HistoryEntryDto[] = [
-  { timestamp: "2026-10-14T18:21:03Z", package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "" },
-  { timestamp: "2026-10-12T19:06:44Z", package: "Realtek Audio Driver", backend: "windows-drivers", from_version: "6.0.9990.1", to_version: "6.0.9998.1", status: "updated", detail: "" },
-  { timestamp: "2026-10-12T19:05:02Z", package: "2026-10 Cumulative Update (KB5101650)", backend: "windows-update", from_version: "0", to_version: "1", status: "updated", detail: "" },
-  { timestamp: "2026-10-09T08:40:19Z", package: "Node.js", backend: "direct", from_version: "24.17.0", to_version: "24.18.0", status: "updated", detail: "" },
-  { timestamp: "2026-10-07T21:12:55Z", package: "Telegram Desktop", backend: "direct", from_version: "7.2.3", to_version: "7.2.4", status: "failed", detail: "Telegram Desktop is running (Telegram.exe); close it and try again" },
+  { timestamp: at("2026-10-14T18:21:03Z"), package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "" },
+  { timestamp: at("2026-10-12T19:06:44Z"), package: "Realtek Audio Driver", backend: "windows-drivers", from_version: "6.0.9990.1", to_version: "6.0.9998.1", status: "updated", detail: "" },
+  { timestamp: at("2026-10-12T19:05:02Z"), package: "2026-10 Cumulative Update (KB5101650)", backend: "windows-update", from_version: "0", to_version: "1", status: "updated", detail: "" },
+  { timestamp: at("2026-10-09T08:40:19Z"), package: "Node.js", backend: "direct", from_version: "24.17.0", to_version: "24.18.0", status: "updated", detail: "" },
+  { timestamp: at("2026-10-07T21:12:55Z"), package: "Telegram Desktop", backend: "direct", from_version: "7.2.3", to_version: "7.2.4", status: "failed", detail: "Telegram Desktop is running (Telegram.exe); close it and try again" },
 ];
 
 const hardware: HardwareInfoDto = {
@@ -246,7 +250,7 @@ const startup: StartupProgramDto[] = [
 ];
 
 const security: ScanReport = {
-  scannedAt: "2026-10-15T20:14:02Z",
+  scannedAt: at("2026-10-15T20:14:02Z"),
   sections: [
     { name: "Microsoft Defender", ok: true, error: null, durationMs: 840 },
     { name: "Persistence", ok: true, error: null, durationMs: 2210 },
@@ -393,6 +397,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       if (applyRunning) throw "apply-running";
       throw "Restarting as administrator is not available in the browser demo.";
     case "save_config":
+    case "set_language":
     case "report_frontend_error":
     case "create_profile":
     case "delete_profile":
@@ -418,9 +423,9 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(installed);
     case "get_logs":
       return answer([
-        { level: "INFO", message: "scan complete backend=direct count=6", timestamp: "2026-10-15T20:12:44Z" },
-        { level: "INFO", message: "installer signature verified app=vscode subject=CN=Microsoft Corporation", timestamp: "2026-10-15T20:13:31Z" },
-        { level: "WARN", message: "could not read the latest release app=obs-studio error=timeout", timestamp: "2026-10-15T20:12:44Z" },
+        { level: "INFO", message: "scan complete backend=direct count=6", timestamp: at("2026-10-15T20:12:44Z") },
+        { level: "INFO", message: "installer signature verified app=vscode subject=CN=Microsoft Corporation", timestamp: at("2026-10-15T20:13:31Z") },
+        { level: "WARN", message: "could not read the latest release app=obs-studio error=timeout", timestamp: at("2026-10-15T20:12:44Z") },
       ]);
     case "open_log_folder":
       return answer("C:\\Users\\demo\\AppData\\Roaming\\SenseiIssei\\Odysync\\data\\logs");
@@ -434,7 +439,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(startup);
     case "list_backups":
       return answer([
-        { name: "Odysync: before applying 4 updates", created_at: "2026-10-12T19:03:40Z", sequence_number: 41, backup_type: "APPLICATION_INSTALL" },
+        { name: "Odysync: before applying 4 updates", created_at: at("2026-10-12T19:03:40Z"), sequence_number: 41, backup_type: "APPLICATION_INSTALL" },
       ]);
     case "is_system_protection_enabled":
       return answer(true);
@@ -450,8 +455,8 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         antivirus_enabled: true,
         signature_age_days: 0,
         signature_version: "1.441.212.0",
-        last_quick_scan: "2026-10-15T07:02:11Z",
-        last_full_scan: "2026-10-01T03:12:40Z",
+        last_quick_scan: at("2026-10-15T07:02:11Z"),
+        last_full_scan: at("2026-10-01T03:12:40Z"),
       });
     case "check_schedule":
       return answer(schedules.has(String(args?.taskName ?? args?.task_name ?? "")));

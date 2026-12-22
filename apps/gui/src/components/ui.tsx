@@ -1,6 +1,6 @@
 /** Shared presentational building blocks used across every page. */
 
-import { AlertTriangle, CheckCircle2, Info, Loader2, Search } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, Info, Loader2, Search } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { isRightToLeft, t } from "../i18n";
 import type { Resource } from "../store-context";
 
 export function PageHeader({
@@ -25,7 +26,7 @@ export function PageHeader({
     <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 pb-1">
       <div className="min-w-0">
         {/* Focusable so that navigation can move the focus here. */}
-        <h1 tabIndex={-1} className="text-[26px] leading-tight font-bold text-fg">
+        <h1 tabIndex={-1} className="text-[24px] leading-tight font-semibold text-fg">
           {title}
         </h1>
         {subtitle && <p className="text-sm text-muted mt-1 max-w-[70ch]">{subtitle}</p>}
@@ -38,9 +39,9 @@ export function PageHeader({
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
-  primary: "bg-gradient-accent text-accent-fg border border-transparent btn-glow",
+  primary: "bg-accent text-accent-fg border border-transparent hover:bg-accent-hover",
   secondary:
-    "bg-surface/70 text-fg border border-line hover:bg-raised hover:border-line-strong backdrop-blur",
+    "bg-surface text-fg border border-line-strong hover:bg-raised",
   ghost: "text-muted hover:text-fg hover:bg-raised border border-transparent",
   danger:
     "bg-danger/10 text-danger border border-danger/25 hover:bg-danger/12 hover:border-danger/40",
@@ -63,16 +64,16 @@ export function Button({
 }) {
   const sizing =
     size === "sm"
-      ? "h-7 px-2.5 text-xs gap-1.5 rounded-lg"
+      ? "min-h-7 px-2.5 py-1 text-xs gap-1.5 rounded-lg"
       : size === "lg"
-        ? "h-12 px-6 text-[15px] gap-2.5 rounded-xl font-semibold"
-        : "h-9 px-3.5 text-sm gap-2 rounded-lg";
+        ? "min-h-11 px-6 py-2 text-[15px] gap-2.5 rounded-lg font-semibold"
+        : "min-h-9 px-3.5 py-1.5 text-sm gap-2 rounded-lg";
   return (
     <button
       type="button"
       {...rest}
       disabled={rest.disabled || busy}
-      className={`inline-flex items-center justify-center font-medium whitespace-nowrap transition-colors disabled:opacity-50 disabled:pointer-events-none ${sizing} ${BUTTON_STYLES[variant]} ${className}`}
+      className={`inline-flex items-center justify-center flex-shrink-0 max-w-full font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none ${sizing} ${BUTTON_STYLES[variant]} ${className}`}
     >
       {busy ? <Loader2 aria-hidden className="w-4 h-4 animate-spin" /> : icon}
       {children}
@@ -167,13 +168,53 @@ export function EmptyState({
 }) {
   return (
     <div className="text-center py-12 px-6">
-      <div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-accent/10 border border-accent/15 flex items-center justify-center text-accent [&>svg]:w-5 [&>svg]:h-5">
+      <div className="mx-auto mb-3 w-12 h-12 rounded-2xl bg-raised flex items-center justify-center text-muted [&>svg]:w-5 [&>svg]:h-5">
         {icon}
       </div>
       <p className="text-sm font-medium text-fg">{title}</p>
       {hint && <p className="text-sm text-muted mt-1 max-w-[52ch] mx-auto">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
+  );
+}
+
+/** From one version to the next. The numbers never turn around, the arrow does. */
+export function VersionJump({ from, to, quiet }: { from: string; to: string; quiet?: boolean }) {
+  return (
+    <span className="whitespace-nowrap text-[13px] selectable">
+      <span className="font-mono text-muted">{from || "-"}</span>
+      <span className="sr-only"> {t("word.to")} </span>
+      <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1.5 text-faint -mt-0.5 rtl:-scale-x-100" />
+      <span className={`font-mono ${quiet ? "text-muted" : "text-fg"}`}>{to}</span>
+    </span>
+  );
+}
+
+/** A choice from a list too long for buttons side by side. */
+export function Select<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+}: {
+  value: T;
+  options: { value: T; label: string; lang?: string }[];
+  onChange: (v: T) => void;
+  label: string;
+}) {
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as T)}
+      className="h-9 px-2.5 rounded-lg border border-control bg-canvas text-sm text-fg cursor-pointer"
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value} lang={o.lang}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -257,12 +298,14 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-[22px] w-[38px] flex-shrink-0 items-center rounded-full border transition-colors disabled:opacity-50 ${
-        checked ? "bg-gradient-accent border-transparent" : "bg-raised border-control"
+        checked ? "bg-accent border-transparent" : "bg-raised border-control"
       }`}
     >
       <span
         className={`inline-block h-4 w-4 rounded-full shadow-sm transition-transform duration-150 ${
-          checked ? "translate-x-[18px] bg-accent-fg" : "translate-x-[2px] bg-faint"
+          checked
+            ? "translate-x-[18px] rtl:-translate-x-[18px] bg-accent-fg"
+            : "translate-x-[2px] rtl:-translate-x-[2px] bg-faint"
         }`}
       />
     </button>
@@ -306,12 +349,9 @@ export function Segmented<T extends string>({
   // One tab stop for the group; the arrow keys move the choice within it, as
   // they do in a group of native radio buttons.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const [forward, back] = isRightToLeft() ? ["ArrowLeft", "ArrowRight"] : ["ArrowRight", "ArrowLeft"];
     const step =
-      e.key === "ArrowRight" || e.key === "ArrowDown"
-        ? 1
-        : e.key === "ArrowLeft" || e.key === "ArrowUp"
-          ? -1
-          : 0;
+      e.key === forward || e.key === "ArrowDown" ? 1 : e.key === back || e.key === "ArrowUp" ? -1 : 0;
     if (step === 0 && e.key !== "Home" && e.key !== "End") return;
     e.preventDefault();
     const at = options.findIndex((o) => o.value === value);
@@ -330,7 +370,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5"
+      className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-line bg-canvas p-0.5"
     >
       {options.map((o, i) => (
         <button
@@ -371,14 +411,14 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-line glass ${padded ? "p-5" : ""} ${className}`}
+      className={`rounded-xl border border-line bg-surface ${padded ? "p-5" : ""} ${className}`}
     >
       {(title || actions) && (
         <div
           className={`flex flex-wrap items-start justify-between gap-x-6 gap-y-3 ${padded ? "mb-4" : "px-5 pt-4 pb-3"}`}
         >
           <div className="min-w-[240px] flex-1">
-            {title && <h2 className="text-[16px] font-semibold text-fg">{title}</h2>}
+            {title && <h2 className="text-[15px] font-semibold text-fg">{title}</h2>}
             {description && <p className="text-sm text-muted mt-0.5">{description}</p>}
           </div>
           {actions && <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>}
@@ -399,7 +439,7 @@ export function SearchInput({
   placeholder: string;
 }) {
   return (
-    <label className="flex items-center gap-2 h-9 px-3 rounded-lg border border-control bg-canvas/60 focus-within:border-accent min-w-[220px] flex-1">
+    <label className="flex items-center gap-2 h-9 px-3 rounded-lg border border-control bg-canvas focus-within:border-accent min-w-[220px] flex-1">
       <Search aria-hidden className="w-4 h-4 text-faint flex-shrink-0" />
       <input
         type="search"
@@ -441,7 +481,7 @@ export function Meter({
   const pct = Math.max(0, Math.min(100, value * 100));
   const bar: Record<Tone, string> = {
     neutral: "bg-faint",
-    accent: "bg-gradient-accent",
+    accent: "bg-accent",
     success: "bg-success",
     warning: "bg-warning",
     danger: "bg-danger",
@@ -475,7 +515,7 @@ export function ConfirmBar({
   confirmLabel,
   onConfirm,
   onCancel,
-  cancelLabel = "Cancel",
+  cancelLabel = t("action.cancel"),
   className = "",
 }: {
   message: ReactNode;
@@ -505,7 +545,7 @@ export function ConfirmBar({
     <div
       ref={barRef}
       role="alertdialog"
-      aria-label="Please confirm"
+      aria-label={t("action.confirm")}
       aria-describedby={messageId}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -513,7 +553,7 @@ export function ConfirmBar({
           onCancel();
         }
       }}
-      className={`rounded-lg border border-danger/25 bg-danger/10 px-3.5 py-3 text-sm animate-fade-in ${className}`}
+      className={`rounded-lg border border-danger/25 bg-danger/10 px-3.5 py-3 text-sm ${className}`}
     >
       <div id={messageId} className="flex items-start gap-2.5 break-words text-fg">
         <AlertTriangle aria-hidden className="w-4 h-4 mt-0.5 flex-shrink-0 text-danger" />

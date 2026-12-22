@@ -6,10 +6,7 @@ import { describe, expect, it } from "vitest";
  * The colour tokens in index.css, measured against WCAG 2.2 AA: 4.5:1 for
  * text, 3:1 for the outline of a control.
  *
- * Translucent colours are composited the way the browser does it. The aurora
- * behind the window is counted at full strength, which is brighter (dark
- * theme) or darker (light theme) than it ever gets, so the real ratios are a
- * little better than the ones asserted here.
+ * Translucent colours are composited the way the browser does it.
  */
 
 // Read from disk: vitest hands out an empty module for a stylesheet import.
@@ -66,17 +63,11 @@ function ratio(a: Rgba, b: Rgba): number {
 
 /** Everything text can sit on. */
 function backgrounds(t: Record<string, Rgba>): Record<string, Rgba> {
-  const litViolet = over(t["glow-1"], t.canvas);
-  const litBlue = over(t["glow-2"], t.canvas);
-  const glass = over(t.glass, litViolet);
   return {
     canvas: t.canvas,
     surface: t.surface,
     raised: t.raised,
-    "canvas with the violet glow": litViolet,
-    "canvas with the blue glow": litBlue,
-    glass,
-    "hovered row": over(t.raised, glass, 0.5),
+    "hovered row": over(t.raised, t.surface, 0.5),
   };
 }
 
@@ -89,7 +80,7 @@ describe.each(["dark", "light"] as const)("contrast, %s theme", (theme) => {
   const surfaces = Object.entries(backgrounds(t));
 
   it("reads the tokens it measures", () => {
-    for (const name of ["canvas", "fg", "muted", "faint", "control", "accent-fg", "accent-2", ...TONES]) {
+    for (const name of ["canvas", "fg", "muted", "faint", "control", "accent-fg", "accent-hover", ...TONES]) {
       expect(t[name], name).toBeDefined();
     }
   });
@@ -111,19 +102,17 @@ describe.each(["dark", "light"] as const)("contrast, %s theme", (theme) => {
     }
   });
 
-  it("button text reaches 4.5:1 across the whole primary gradient", () => {
-    for (const p of [0, 0.25, 0.5, 0.75, 1]) {
-      const stop = over(t["accent-2"], t.accent, p);
-      expect(ratio(t["accent-fg"], stop), `at ${p}`).toBeGreaterThanOrEqual(4.5);
+  it("button text reaches 4.5:1, hovered or not", () => {
+    for (const name of ["accent", "accent-hover"]) {
+      expect(ratio(t["accent-fg"], t[name]), name).toBeGreaterThanOrEqual(4.5);
     }
   });
 
   it("control outlines reach 3:1 inside and out", () => {
     for (const [surface, bg] of surfaces) {
       expect(ratio(t.control, bg), `outline on ${surface}`).toBeGreaterThanOrEqual(3);
-      // A switch that is on has no outline: the gradient has to carry it.
+      // A switch that is on has no outline: its colour has to carry it.
       expect(ratio(t.accent, bg), `switch that is on, over ${surface}`).toBeGreaterThanOrEqual(3);
-      expect(ratio(t["accent-2"], bg), `its far end, over ${surface}`).toBeGreaterThanOrEqual(3);
     }
     // The thumb of a switch that is off.
     expect(ratio(t.faint, t.raised)).toBeGreaterThanOrEqual(3);
@@ -140,12 +129,11 @@ describe("class names", () => {
     }
   });
 
-  it("outline inputs with the control token and put no white text on the gradient", () => {
+  it("outline inputs with the control token", () => {
     for (const [file, text] of Object.entries(sources)) {
       for (const m of text.matchAll(/<(?:input|select|textarea)\b[^]*?className="([^"]*)"/g)) {
         expect(m[1], `in ${file}`).not.toMatch(/\bborder-line(?![-a-z])/);
       }
-      expect(text, `in ${file}`).not.toMatch(/bg-gradient-accent text-white/);
     }
   });
 });

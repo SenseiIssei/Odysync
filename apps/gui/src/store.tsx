@@ -2,7 +2,8 @@
  * Central application store.
  *
  * Every page reads its data from here rather than fetching on mount, so that:
- *   - all data is loaded once in the background at startup,
+ *   - what Home shows is loaded once in the background at startup, and what
+ *     only one page needs when that page is first opened (`useOnDemand`),
  *   - switching pages never triggers a refetch or loses in-flight work,
  *   - a page that is opened before its data has landed shows a live loading
  *     state instead of an empty screen.
@@ -14,9 +15,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as api from "./api";
+import { useAutomaticCare } from "./automatic-care";
 import { coalesce } from "./coalesce";
 import { safeListen } from "./events";
 import { errorText, isApplyRunning } from "./format";
+import { adoptLanguage, useLanguage } from "./i18n";
+import { sourceName } from "./i18n/backend";
 import { scanHealth } from "./scan-health";
 import {
   StoreContext,
@@ -104,6 +108,8 @@ interface ResourceOptions {
 const CACHE_VERSION = 1;
 /** Older than this, a remembered result says more about the past than now. */
 const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Younger than this, a check is not run again just because the window opened. */
+const CACHE_FRESH_MS = 10 * 60 * 1000;
 const cacheKey = (name: string) => `odysync.cache.${name}`;
 
 function readCache<T>(name: string): { at: number; data: T } | null {
@@ -143,8 +149,9 @@ function useResource<T>(
 
   // Built once, from the first render's loader: every loader is a plain call
   // to the command layer and closes over nothing that changes.
-  const [{ refresh, reload, mount }] = useState(() => {
+  const [{ refresh, reload, refreshIfOld, mount, isUsed }] = useState(() => {
     const heavy = options.heavy ?? false;
+    let used = false;
     let everLoaded = cached !== null;
     let mounted = true;
     const ifMounted = (update: () => void) => {
@@ -160,6 +167,7 @@ function useResource<T>(
       },
       // A quiet poll stays invisible once there is something to show.
       onRequest: (quiet) => {
+        used = true;
         if (!quiet || !everLoaded) setLoading(true);
       },
       onValue: (value) =>
@@ -180,6 +188,11 @@ function useResource<T>(
     });
     return {
       ...loads,
+      refreshIfOld: () =>
+        cached !== null && !used && Date.now() - cached.at < CACHE_FRESH_MS
+          ? Promise.resolve()
+          : loads.refresh(),
+      isUsed: () => used,
       /** An effect: nothing is stored or remembered after an unmount. */
       mount: () => {
         mounted = true;
@@ -196,8 +209,8 @@ function useResource<T>(
   const set = useCallback((value: T) => setData(value), []);
 
   return useMemo(
-    () => ({ data, loading, error, loadedAt, refresh, reload, set, fromCache }),
-    [data, loading, error, loadedAt, refresh, reload, set, fromCache],
+    () => ({ data, loading, error, loadedAt, refresh, refreshIfOld, reload, set, fromCache, isUsed }),
+    [data, loading, error, loadedAt, refresh, refreshIfOld, reload, set, fromCache, isUsed],
   );
 }
 
@@ -214,7 +227,7 @@ function summarise(sources: SourceStates): ScanProgress | null {
     done: Math.max(...events.map((e) => e.done)),
     total: Math.max(...events.map((e) => e.total)),
     found: events.reduce((n, e) => n + e.found, 0),
-    waiting: events.filter((e) => e.state === "started").map((e) => e.name),
+    waiting: events.filter((e) => e.state === "started").map((e) => sourceName(e.backend, e.name)),
   };
 }
 
@@ -298,13 +311,45 @@ const EMPTY_OFFLINE: OfflineData = { status: null, entries: [] };
 const EMPTY_BACKUP: BackupData = { backups: [], protectionEnabled: false };
 const SCAN_ON_STARTUP_KEY = "odysync.securityScanOnStartup";
 
-/** Defender state is one cheap CIM read; poll it often enough to feel live. */
-const DEFENDER_POLL_MS = 60_000;
+/** Every read of Defender's state starts a process, so not every minute. */
+const DEFENDER_POLL_MS = 5 * 60_000;
 
 /** The full audit spawns many PowerShell queries; keep it well clear of idle. */
 const SECURITY_POLL_MS = 10 * 60_000;
 
+/**
+ * Repeat something while the window can be seen. In the tray or minimised
+ * nobody reads the result, so nothing is started; what was missed is made up
+ * for when the window comes back.
+ */
+function pollWhileVisible(work: () => void, everyMs: number): () => void {
+  let last = Date.now();
+  const run = () => {
+    if (document.hidden) return;
+    last = Date.now();
+    work();
+  };
+  const onVisible = () => {
+    if (!document.hidden && Date.now() - last >= everyMs) run();
+  };
+  const timer = setInterval(run, everyMs);
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+  };
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
+  // The audit follows the rest of the boot; not when there is no window left.
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
   const sysInfo = useResource<SystemInfoDto | null>(
     "system info",
     () => api.getSystemInfo(),
@@ -314,7 +359,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // The first load fills the backend cache on the Rust side; every later
   // refresh is an explicit re-probe, which is what the user means by "refresh".
   const backendsProbed = useRef(false);
-  const backends = useResource<BackendDto[]>(
+  const backendsRead = useResource<BackendDto[]>(
     "backends",
     async () => {
       const result = backendsProbed.current
@@ -326,8 +371,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
     { heavy: true, persist: true },
   );
+  // Named in the language in use; what is kept is the original.
+  const language = useLanguage();
+  const backends = useMemo(
+    () => ({
+      ...backendsRead,
+      data: backendsRead.data.map((b) => ({ ...b, name: sourceName(b.kind, b.name) })),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `sourceName` reads the language
+    [backendsRead, language],
+  );
 
   const config = useResource<Config | null>("config", () => api.getConfig(), null);
+  const savedLanguage = config.data?.language;
+  useEffect(() => {
+    // Undefined in the demo, which has no config file.
+    if (savedLanguage !== undefined) adoptLanguage(savedLanguage);
+  }, [savedLanguage]);
 
   const [scanSources, setScanSources] = useState<SourceStates>(() => new Map());
   const [scanCancelling, setScanCancelling] = useState(false);
@@ -442,7 +502,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const securityScan = useResource<ScanReport | null>(
     "security audit",
     () => {
-      setAuditSections({});
+      if (alive.current) setAuditSections({});
       return api.securityScan();
     },
     null,
@@ -506,7 +566,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setScanOnStartupState(v);
   }, []);
 
-  // Everything that is loaded at startup. The order is the order of the heavy
+  const automaticCare = useAutomaticCare();
+
+  // Everything that is loaded at startup: what Home shows. The order is the order of the heavy
   // queue: the update scan is what the user is waiting for and the slowest by
   // far, so it goes first and the rest shares the remaining slots.
   const startupLoads = useMemo(
@@ -514,18 +576,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scanBase.refresh,
       sysInfo.refresh,
       config.refresh,
-      autostart.refresh,
       backends.refresh,
       history.refresh,
-      logs.refresh,
-      profiles.refresh,
-      offline.refresh,
-      hardware.refresh,
       defender.refresh,
-      packages.refresh,
-      startup.refresh,
-      backup.refresh,
-      driverBackups.refresh,
       components.refresh,
       devices.refresh,
       health.refresh,
@@ -535,18 +588,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scanBase.refresh,
       sysInfo.refresh,
       config.refresh,
-      autostart.refresh,
       backends.refresh,
       history.refresh,
-      logs.refresh,
-      profiles.refresh,
-      offline.refresh,
-      hardware.refresh,
       defender.refresh,
-      packages.refresh,
-      startup.refresh,
-      backup.refresh,
-      driverBackups.refresh,
       components.refresh,
       devices.refresh,
       health.refresh,
@@ -555,11 +599,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const refreshSecurity = securityScan.refresh;
+  const auditIfOld = securityScan.refreshIfOld;
+  // The window is built anew every time it is opened. What was checked minutes
+  // ago is still true then, and each of these starts processes.
+  const bootLoads = useMemo(() => {
+    const checks = [components, devices, health, cleanup];
+    return startupLoads.map(
+      (load) => checks.find((c) => c.refresh === load)?.refreshIfOld ?? load,
+    );
+  }, [startupLoads, components, devices, health, cleanup]);
   const [booting, setBooting] = useState(true);
   const [bootDone, setBootDone] = useState(0);
   const bootTotal = startupLoads.length;
 
-  // Background-load everything, once, at startup.
+  // Background-load that, once.
   //
   // The full audit is the heaviest thing the app does (about 15 PowerShell and
   // CIM calls) and the least time-critical. In the initial batch it slowed the
@@ -570,27 +623,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (booted.current) return;
     booted.current = true;
 
-    const tasks = startupLoads.map((load) => load().finally(() => setBootDone((n) => n + 1)));
+    const tasks = bootLoads.map((load) => load().finally(() => setBootDone((n) => n + 1)));
     void Promise.allSettled(tasks).then(() => {
+      if (!alive.current) return;
       setBooting(false);
-      if (scanOnStartup) void refreshSecurity();
+      if (scanOnStartup) void auditIfOld();
     });
     // Runs once: `booted` guards it, whatever changes later.
-  }, [startupLoads, scanOnStartup, refreshSecurity]);
+  }, [bootLoads, scanOnStartup, auditIfOld]);
+
+  // What only one page needs, and only once it has been opened.
+  const onDemand = useMemo(
+    () =>
+      [hardware, packages, logs, profiles, offline, startup, backup, driverBackups, autostart].map(
+        ({ refresh, isUsed }) => ({ refresh, isUsed }),
+      ),
+    [hardware, packages, logs, profiles, offline, startup, backup, driverBackups, autostart],
+  );
 
   // A finished apply invalidates almost everything.
   const reloadScan = scanBase.reload;
   const reloadHistory = history.reload;
-  const reloadPackages = packages.reload;
-  const reloadBackups = backup.reload;
-  const refreshLogs = logs.refresh;
+  const { reload: reloadPackages, isUsed: packagesUsed } = packages;
+  const { reload: reloadBackups, isUsed: backupsUsed } = backup;
+  const { refresh: refreshLogs, isUsed: logsUsed } = logs;
   const onChanged = useCallback(() => {
     void reloadScan();
     void reloadHistory();
-    void reloadPackages();
-    void reloadBackups();
-    void refreshLogs({ quiet: true });
-  }, [reloadScan, reloadHistory, reloadPackages, reloadBackups, refreshLogs]);
+    if (packagesUsed()) void reloadPackages();
+    if (backupsUsed()) void reloadBackups();
+    if (logsUsed()) void refreshLogs({ quiet: true });
+  }, [
+    reloadScan,
+    reloadHistory,
+    reloadPackages,
+    packagesUsed,
+    reloadBackups,
+    backupsUsed,
+    refreshLogs,
+    logsUsed,
+  ]);
   const apply = useApply(onChanged);
 
   // While an update is being installed a scan would look at a machine that is
@@ -599,32 +671,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refreshScan = scanBase.refresh;
   const refreshAll = useCallback(async () => {
     const loads = startupLoads.filter((load) => !(applying && load === refreshScan));
+    for (const r of onDemand) if (r.isUsed()) loads.push(r.refresh);
     if (scanOnStartup) loads.push(refreshSecurity);
     await Promise.allSettled(loads.map((load) => load()));
-  }, [startupLoads, applying, refreshScan, scanOnStartup, refreshSecurity]);
+  }, [startupLoads, onDemand, applying, refreshScan, scanOnStartup, refreshSecurity]);
 
   const security: SecurityResource = useMemo(
     () => ({ ...securityScan, scanOnStartup, setScanOnStartup, sections: auditSections }),
     [securityScan, scanOnStartup, setScanOnStartup, auditSections],
   );
 
-  // Keep the security view live rather than a snapshot from startup. Defender's
-  // own state is cheap to read and changes on its own (a scan finishes, a
-  // signature update lands, something gets quarantined), so it polls often; the
-  // full audit shells out to WMI and CIM, so it refreshes far more slowly, and
-  // not at all for someone who turned the startup audit off.
+  // Keep the security view live rather than a snapshot from startup: Defender's
+  // state changes on its own (a scan finishes, a signature update lands). The
+  // full audit shells out to WMI and CIM, so it refreshes more slowly, and not
+  // at all for someone who turned the startup audit off.
   //
   // Both are quiet: a poll nobody asked for must not turn Home into "Checking
-  // your PC" every minute.
+  // your PC".
   const refreshDefender = defender.refresh;
-  useEffect(() => {
-    const timer = setInterval(() => void refreshDefender({ quiet: true }), DEFENDER_POLL_MS);
-    return () => clearInterval(timer);
-  }, [refreshDefender]);
+  useEffect(
+    () => pollWhileVisible(() => void refreshDefender({ quiet: true }), DEFENDER_POLL_MS),
+    [refreshDefender],
+  );
   useEffect(() => {
     if (!scanOnStartup) return;
-    const timer = setInterval(() => void refreshSecurity({ quiet: true }), SECURITY_POLL_MS);
-    return () => clearInterval(timer);
+    return pollWhileVisible(() => void refreshSecurity({ quiet: true }), SECURITY_POLL_MS);
   }, [scanOnStartup, refreshSecurity]);
 
   const value: AppStore = useMemo(
@@ -650,6 +721,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       devices,
       driverBackups,
       health,
+      automaticCare,
       booting,
       bootProgress: bootTotal === 0 ? 1 : bootDone / bootTotal,
       refreshAll,
@@ -676,6 +748,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       devices,
       driverBackups,
       health,
+      automaticCare,
       booting,
       bootDone,
       bootTotal,

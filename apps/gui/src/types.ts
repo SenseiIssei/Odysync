@@ -188,6 +188,8 @@ export interface Config {
   notifications: boolean;
   max_retries: number;
   backend_timeout_secs: number;
+  /** The chosen language, null for the system's. Read-only: see saveLanguage. */
+  language?: string | null;
 }
 
 export interface HistoryEntryDto {
