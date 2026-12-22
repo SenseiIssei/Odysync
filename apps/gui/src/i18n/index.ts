@@ -116,7 +116,9 @@ export const isRightToLeft = () => rightToLeft;
  */
 export const isolate = (text: string) => (rightToLeft ? `\u2068${text}\u2069` : text);
 
-function fill(text: string, params?: Params): string {
+function fill(message: string, params?: Params): string {
+  // A command in backticks reads left to right in every language.
+  const text = rightToLeft ? message.replace(/`[^`]+`/g, isolate) : message;
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = params[name];
