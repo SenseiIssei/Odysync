@@ -115,8 +115,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Brazilian and European Portuguese, writing from right to left, the system's
   own typeface for each script, and lists, sizes and percentages the way the
   language writes them.
-
-### Changed
 - **A new Home.** One sentence says how the machine is doing, one button takes
   care of it, and below stands what waits for you and what was done. The care
   score is gone.

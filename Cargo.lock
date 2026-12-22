@@ -2664,8 +2664,10 @@ dependencies = [
  "odysync-core",
  "serde",
  "sha2",
+ "tempfile",
  "tokio",
  "tracing",
+ "windows 0.101.0",
 ]
 
 [[package]]
