@@ -17,7 +17,7 @@ export function AutomaticCareRow({ onSettings }: { onSettings?: () => void }) {
     ? t("auto.off")
     : status.paused_until
       ? t("auto.paused", { date: formatRecent(status.paused_until) })
-      : t(status.frequency === "daily" ? "auto.onDaily" : "auto.onWeekly", { time: status.time });
+      : t(status.frequency === "daily" ? "auto.onDaily" : "auto.onWeekly");
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -54,7 +54,7 @@ export function AutomaticCareRow({ onSettings }: { onSettings?: () => void }) {
 
 /** How often, when, and a pause. */
 function Settings() {
-  const { status, working, change, pause } = useStore().automaticCare;
+  const { status, change, pause } = useStore().automaticCare;
   if (!status) return null;
   const setTime = (time: string) => {
     if (time && time !== status.time) void change({ time });
@@ -92,17 +92,19 @@ function Settings() {
         {status.quiet && (
           <div>
             <div className="text-sm font-medium mb-1.5">{t("auto.pause")}</div>
+            {/* Never disabled: leaving the time field with a click on one of these
+                saves the time first, and the click must still count. */}
             <div className="flex gap-2">
               {status.paused_until ? (
-                <Button disabled={working} onClick={() => void pause(null)}>
+                <Button onClick={() => void pause(null)}>
                   {t("auto.resume")}
                 </Button>
               ) : (
                 <>
-                  <Button disabled={working} onClick={() => void pause(inDays(1))}>
+                  <Button onClick={() => void pause(inDays(1))}>
                     {t("auto.pauseDay")}
                   </Button>
-                  <Button disabled={working} onClick={() => void pause(inDays(7))}>
+                  <Button onClick={() => void pause(inDays(7))}>
                     {t("auto.pauseWeek")}
                   </Button>
                 </>

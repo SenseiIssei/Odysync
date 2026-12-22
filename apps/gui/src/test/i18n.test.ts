@@ -160,6 +160,7 @@ const COMING = [
   "automation.badTime",
   "automation.programMissing",
   "automation.notHere",
+  "automation.alreadyRunning",
   "automation.didNotRun",
 ];
 

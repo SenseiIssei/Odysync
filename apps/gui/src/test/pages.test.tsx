@@ -201,14 +201,14 @@ describe("Automatic care", () => {
     expect(api.automationSet).toHaveBeenCalledTimes(calls);
     fireEvent.blur(time);
     await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(true, "daily", "18:30"));
-    await screen.findByText(/^Every day at 18:30/);
+    expect(await screen.findByDisplayValue("18:30")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "For one week" }));
     await screen.findByText(/^Paused until/);
     const until = new Date(vi.mocked(api.automationPause).mock.calls[0][0]!).getTime();
     expect(Math.round((until - Date.now()) / 86_400_000)).toBe(7);
     fireEvent.click(screen.getByRole("button", { name: "Go on now" }));
-    await screen.findByText(/^Every day at 18:30/);
+    await screen.findByText(/^Once a day/);
   });
 
   it("says what the last run did and why something waits", async () => {

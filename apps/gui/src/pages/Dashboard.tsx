@@ -303,7 +303,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
         text: joinSentences([
           names && t("word.sentence", { text: names }),
           caring
-            ? t(automatic.frequency === "daily" ? "home.autoDaily" : "home.autoWeekly", { time: automatic.time })
+            ? t(automatic.frequency === "daily" ? "home.autoDaily" : "home.autoWeekly")
             : t("home.readyText"),
         ]),
       };
