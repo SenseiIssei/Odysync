@@ -124,7 +124,7 @@ fn check_task_name(name: &str) -> Result<()> {
 
 /// `text` inside an XML element.
 #[cfg(any(windows, target_os = "macos", test))]
-fn xml_text(text: &str) -> String {
+pub fn xml_text(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -199,7 +199,7 @@ fn task_xml(spec: &ScheduleSpec, program: &str, now: jiff::civil::DateTime) -> R
 
 /// The next `h:m` after `now`, in the same local time.
 #[cfg(any(windows, test))]
-fn next_start(now: jiff::civil::DateTime, h: i32, m: i32) -> Result<jiff::civil::DateTime> {
+pub fn next_start(now: jiff::civil::DateTime, h: i32, m: i32) -> Result<jiff::civil::DateTime> {
     use jiff::ToSpan;
     let bad = |e: jiff::Error| Error::Config(format!("could not work out the first run: {e}"));
     let time = jiff::civil::Time::new(h as i8, m as i8, 0, 0).map_err(bad)?;
@@ -213,7 +213,7 @@ fn next_start(now: jiff::civil::DateTime, h: i32, m: i32) -> Result<jiff::civil:
 
 /// Local time as Windows shows it.
 #[cfg(windows)]
-fn local_now() -> Result<jiff::civil::DateTime> {
+pub fn local_now() -> Result<jiff::civil::DateTime> {
     // SAFETY: no arguments, returns a plain structure.
     let t = unsafe { windows::Win32::System::SystemInformation::GetLocalTime() };
     jiff::civil::DateTime::new(
@@ -609,7 +609,7 @@ pub async fn schedule_exists(_task_name: &str) -> bool {
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
 /// Parse "HH:MM" into (hour, minute).
-fn parse_time(time: &str) -> Result<(i32, i32)> {
+pub fn parse_time(time: &str) -> Result<(i32, i32)> {
     let (h, m) = time
         .split_once(':')
         .ok_or_else(|| Error::Config(format!("invalid time format: '{time}', expected HH:MM")))?;

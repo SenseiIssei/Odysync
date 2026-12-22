@@ -1,10 +1,11 @@
 {
   "build": {
-    "beforeBuildCommand": "npm run build && cargo build --release -p odysync-cli"
+    "beforeBuildCommand": "npm run build && cargo build --release -p odysync-cli -p odysync-auto"
   },
   "bundle": {
     "resources": {
-      "../../../target/release/odysync.exe": "odysync.exe"
+      "../../../target/release/odysync.exe": "odysync.exe",
+      "../../../target/release/odysync-background.exe": "odysync-background.exe"
     }
   }
 }

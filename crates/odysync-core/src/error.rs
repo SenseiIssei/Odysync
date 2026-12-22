@@ -2,6 +2,8 @@
 
 use thiserror::Error;
 
+use crate::said::Said;
+
 pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, Error)]
@@ -54,6 +56,10 @@ pub enum Error {
     /// Stopped by the user before it was done.
     #[error("cancelled")]
     Cancelled,
+
+    /// Refused or put off for a reason that has an id of its own.
+    #[error("{0}")]
+    Said(Said),
 
     #[error("configuration error: {0}")]
     Config(String),
@@ -129,6 +135,81 @@ impl Error {
             }
             _ => false,
         }
+    }
+
+    /// This error as an id with values, for a front-end or a report to
+    /// translate. What a tool or Windows said stays as it is, in `detail`.
+    ///
+    /// Sanitized like [`sanitize`](Self::sanitize).
+    pub fn said(&self) -> Said {
+        let mut said = match self {
+            Error::Said(said) => said.clone(),
+            Error::BackendUnavailable { backend, detail } => {
+                Said::new("error.unavailable", "{source} is not available: {detail}")
+                    .with("source", backend.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::CommandFailed {
+                command,
+                code,
+                stderr,
+            } => Said::new("error.exit", "{tool} exited with code {code}: {detail}")
+                .with("tool", command.as_str())
+                .with("code", *code)
+                .with("detail", stderr.as_str()),
+            Error::CommandTimeout { command, seconds } => {
+                Said::new("error.timeout", "{tool} did not finish within {n} seconds")
+                    .with("tool", command.as_str())
+                    .with("n", *seconds)
+            }
+            Error::Parse { what, detail } => {
+                Said::new("error.parse", "{what} could not be understood: {detail}")
+                    .with("what", what.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::Verification { package, detail } => {
+                Said::new("error.verification", "{name} was refused: {detail}")
+                    .with("name", package.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::Transient {
+                backend, detail, ..
+            } => Said::new("error.transient", "{source} did not answer: {detail}")
+                .with("source", backend.as_str())
+                .with("detail", detail.as_str()),
+            Error::SecurityViolation { context, detail } => {
+                Said::new("error.security", "{context} was refused: {detail}")
+                    .with("context", context.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::InvalidPackageId { id, detail } => {
+                Said::new("error.invalidId", "{package} is not a valid name: {detail}")
+                    .with("package", id.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::HealthCheckFailed { check, detail } => {
+                Said::new("error.health", "{check}: {detail}")
+                    .with("check", check.as_str())
+                    .with("detail", detail.as_str())
+            }
+            Error::Cancelled => Said::new("error.cancelled", "Cancelled"),
+            Error::Config(detail) => {
+                Said::new("error.config", "The settings are not valid: {detail}")
+                    .with("detail", detail.as_str())
+            }
+            Error::Io(e) => Said::new("error.system", "The system reports: {detail}")
+                .with("detail", e.to_string()),
+            Error::Json(e) => Said::new("error.parse", "{what} could not be understood: {detail}")
+                .with("what", "JSON")
+                .with("detail", e.to_string()),
+        };
+        said.en = sanitize_text(&said.en);
+        for value in said.args.values_mut() {
+            if let serde_json::Value::String(text) = value {
+                *text = sanitize_text(text);
+            }
+        }
+        said
     }
 
     /// Sanitize sensitive information from the error message for safe display.
@@ -305,5 +386,23 @@ mod tests {
 
         let e = Error::health_check_failed("disk", "low space");
         assert!(matches!(e, Error::HealthCheckFailed { .. }));
+    }
+
+    #[test]
+    fn an_error_is_told_by_id_and_keeps_its_secrets() {
+        let e = Error::CommandFailed {
+            command: "setup".into(),
+            code: 5,
+            stderr: "password=hunter2".into(),
+        };
+        let said = e.said();
+        assert_eq!(said.id, "error.exit");
+        assert_eq!(said.args["code"], 5);
+        let all = serde_json::to_string(&said).unwrap();
+        assert!(!all.contains("hunter2"), "{all}");
+
+        let own = Error::Said(Said::new("signature.revoked", "Revoked."));
+        assert_eq!(own.said().id, "signature.revoked");
+        assert_eq!(own.to_string(), "Revoked.");
     }
 }

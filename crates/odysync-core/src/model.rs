@@ -4,6 +4,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::said::Said;
 use crate::version::Version;
 
 /// Which package manager / update mechanism a package came from.
@@ -616,6 +617,29 @@ pub enum SkipReason {
     RequiresElevation,
     /// The run was cancelled before this update was started.
     Cancelled,
+}
+
+impl SkipReason {
+    /// The reason as an id with values, for a front-end to translate.
+    pub fn said(&self) -> Said {
+        let id = match self {
+            SkipReason::UnknownInstalledVersion => "reason.installedUnknown",
+            SkipReason::UnknownAvailableVersion => "reason.offeredUnknown",
+            SkipReason::NotAnUpgrade => "reason.notNewer",
+            SkipReason::PrereleaseBlocked { .. } => "reason.prerelease",
+            SkipReason::Held { .. } => "reason.held",
+            SkipReason::Excluded => "reason.excluded",
+            SkipReason::RequiresUnelevated => "reason.storeElevated",
+            SkipReason::RequiresElevation => "reason.admin",
+            SkipReason::Cancelled => "reason.cancelled",
+        };
+        let said = Said::new(id, &self.to_string());
+        match self {
+            SkipReason::PrereleaseBlocked { version } => said.with("version", version.as_str()),
+            SkipReason::Held { note: Some(note) } => said.with("note", note.as_str()),
+            _ => said,
+        }
+    }
 }
 
 impl fmt::Display for SkipReason {

@@ -98,6 +98,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   deleted. History, cookies and passwords are never touched.
 - The cleanup scan reads several folders at once and takes about a quarter of
   the time.
+- `odysync-background`, automatic care without a console window. It works when
+  nobody is at the computer, and not on battery, during a game, film or
+  presentation, or on a connection that costs money. Somebody who comes back
+  gets the computer after the program being installed. It keeps a report of
+  the last ten runs.
+- Automatic care starts when the computer rests, and at the chosen time as a
+  fallback. The schedule 3.1.1 created is brought up to date by itself and keeps
+  its time, how often it runs, and whether it is switched off. An old update
+  schedule leaves developer packages alone from now on. Schedules changed by
+  hand are not touched.
+- The setup waits for a run that is installing updates instead of replacing its
+  program in the middle. Uninstalling removes the schedules that would start
+  nothing afterwards; updating keeps them.
+- Why an update was not installed or an installer was refused is available as an
+  id with values, so that it can be shown in every language. An update that
+  meets another running installation is no longer reported as an unknown error.
 - Scans show which sources are still busy, have a time limit each, and can be
   cancelled; installs can be cancelled between packages, with Ctrl-C too.
 - Only one Odysync installs at a time, across app, terminal and schedule.
