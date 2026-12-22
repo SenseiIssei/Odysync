@@ -52,12 +52,12 @@ export default function Startup() {
     setError(null);
     try {
       await api.toggleStartupProgram(name, location, enable);
-      await Promise.all([startup.reload(), changes.reload()]);
     } catch (e) {
       setError(errorText(e));
-    } finally {
-      setToggling(null);
     }
+    // Also after an error: the entry may be gone.
+    await Promise.allSettled([startup.reload(), changes.reload()]);
+    setToggling(null);
   };
 
   return (

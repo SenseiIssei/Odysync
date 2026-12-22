@@ -119,7 +119,7 @@ function Notice({
       className={`flex items-start gap-2.5 text-sm rounded-lg px-3.5 py-2.5 border ${TONE_BADGE[tone]}`}
     >
       <span className="flex-shrink-0 mt-0.5">{icon}</span>
-      <div className="min-w-0 flex-1 break-words text-fg">{message}</div>
+      <div className="min-w-0 flex-1 break-words whitespace-pre-line text-fg">{message}</div>
       {action && <div className="flex-shrink-0">{action}</div>}
     </div>
   );

@@ -17,6 +17,7 @@ import type {
   HardwareInfoDto,
   InstalledPackageDto,
   LogEntryDto,
+  MaintenanceResultDto,
   ProfileDto,
   OfflineCacheStatusDto,
   OfflineManifestEntryDto,
@@ -34,7 +35,6 @@ import type {
   DriverBackupDto,
   DriverRestoreDto,
   VolumeOptimization,
-  MaintenanceResultDto,
 } from "./types";
 
 /**
