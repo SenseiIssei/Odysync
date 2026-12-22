@@ -14,6 +14,7 @@ on:
     branches: [main]
     paths:
       - "crates/odysync-backends/catalog/**"
+      - "crates/odysync-backends/examples/catalog_tool/**"
       - "crates/odysync-backends/src/direct/catalog.json"
       - ".github/workflows/catalog.yml"
   workflow_dispatch:
@@ -54,7 +55,7 @@ jobs:
             echo "there are no drafts"
             exit 0
           fi
-          cargo run -p odysync-backends --example catalog_tool -- prove "${ENTRY:---drafts}" catalog-evidence
+          cargo run --locked -p odysync-backends --example catalog_tool -- prove "${ENTRY:---drafts}" catalog-evidence
 
       # Also when some failed: the others are proven all the same. Only what
       # was read, never an installer.
