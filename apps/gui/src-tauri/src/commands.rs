@@ -655,7 +655,7 @@ pub async fn list_maintenance() -> Result<Vec<String>, String> {
 ///
 /// Release builds bundle it as a resource (see `release-*.conf.json`); a
 /// development build finds it next to the GUI in `target/`.
-fn bundled_cli(app: &AppHandle) -> Option<std::path::PathBuf> {
+pub(crate) fn bundled_cli(app: &AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     let name = if cfg!(windows) {
         "odysync.exe"
@@ -702,9 +702,17 @@ pub async fn create_schedule(app: AppHandle, request: ScheduleRequest) -> Result
     // Automatic care has a program of its own that opens no window. Where it is
     // missing, in a development build, the command line does the work.
     #[cfg(windows)]
-    if request.care && crate::automation::takes(&task_name, &cli) {
-        let weekly = freq == ScheduleFrequency::Weekly;
-        crate::automation::turn_on(cli, weekly, request.time).await?;
+    if request.care
+        && task_name.eq_ignore_ascii_case(odysync_auto::task::CARE_TASK)
+        && crate::automation::quiet_program(&cli).is_some()
+    {
+        let frequency = match freq {
+            ScheduleFrequency::Daily => odysync_auto::store::Frequency::Daily,
+            ScheduleFrequency::Weekly => odysync_auto::store::Frequency::Weekly,
+        };
+        crate::automation::set(&app, true, frequency, request.time)
+            .await
+            .map_err(|e| e.en)?;
         return Ok(task_name);
     }
 

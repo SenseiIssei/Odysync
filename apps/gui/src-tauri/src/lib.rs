@@ -1,4 +1,3 @@
-#[cfg(windows)]
 mod automation;
 mod background;
 mod commands;
@@ -79,6 +78,11 @@ pub fn run() {
             commands::create_schedule,
             commands::remove_schedule,
             commands::check_schedule,
+            automation::automation_status,
+            automation::automation_set,
+            automation::automation_pause,
+            automation::automation_reports,
+            automation::automation_run_now,
             commands::create_diagnostics,
             commands::get_system_info,
             commands::report_frontend_error,
