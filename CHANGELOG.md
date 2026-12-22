@@ -127,6 +127,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A setting or a source in the config file that Odysync does not know is named
   in a warning, in the terminal and in the app's log. `disabled_backends`
   instead of `disabled-backends` used to leave every source on without a word.
+- The Windows setup speaks 30 languages instead of two and suggests the one
+  Windows is set to.
 - Release files carry provenance attestations.
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
