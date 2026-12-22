@@ -6,6 +6,7 @@
 
 pub mod care;
 pub mod moment;
+pub mod notify;
 pub mod run;
 pub mod store;
 #[cfg(windows)]

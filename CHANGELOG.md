@@ -103,6 +103,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   presentation, or on a connection that costs money. Somebody who comes back
   gets the computer after the program being installed. It keeps a report of
   the last ten runs.
+- Automatic care says afterwards what it did, in a notification that waits in
+  the notification centre, in the language of the app. It keeps quiet when there
+  is nothing new, and never restarts the computer. If a restart is needed it says
+  so, and once more at the first sign-in after it.
+- Automatic care can be paused, started right away, and shows its last ten runs
+  with the reason for everything that was left out.
 - Automatic care starts when the computer rests, and at the chosen time as a
   fallback. The schedule 3.1.1 created is brought up to date by itself and keeps
   its time, how often it runs, and whether it is switched off. An old update
