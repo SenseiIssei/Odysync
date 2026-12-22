@@ -15,6 +15,8 @@ use std::path::Path;
 #[cfg(any(windows, target_os = "macos"))]
 use std::time::Duration;
 
+use odysync_core::Said;
+
 /// Outcome of checking a file's code signature.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SignatureStatus {
@@ -24,7 +26,7 @@ pub enum SignatureStatus {
     Unsigned,
     /// Signed, but the signature does not validate (expired, revoked,
     /// tampered, untrusted root).
-    Invalid { detail: String },
+    Invalid { detail: Said },
     /// This platform has no per-file signature model.
     Unsupported,
 }
@@ -50,13 +52,17 @@ pub async fn verify_signature(path: &Path) -> SignatureStatus {
     match tokio::time::timeout(VERIFY_TIMEOUT, asked).await {
         Ok(Ok(status)) => status,
         Ok(Err(_)) => SignatureStatus::Invalid {
-            detail: "the signature check ended without an answer".into(),
+            detail: Said::new(
+                "signature.noAnswer",
+                "the signature check ended without an answer",
+            ),
         },
         Err(_) => SignatureStatus::Invalid {
-            detail: format!(
-                "the signature check took longer than {} seconds",
-                VERIFY_TIMEOUT.as_secs()
-            ),
+            detail: Said::new(
+                "signature.timeout",
+                "the signature check took longer than {n} seconds",
+            )
+            .with("n", VERIFY_TIMEOUT.as_secs()),
         },
     }
 }
@@ -76,7 +82,8 @@ pub async fn verify_signature(path: &Path) -> SignatureStatus {
         Ok(o) => o,
         Err(e) => {
             return SignatureStatus::Invalid {
-                detail: format!("could not run codesign: {e}"),
+                detail: Said::new("signature.tool", "could not run codesign: {detail}")
+                    .with("detail", e.to_string()),
             };
         }
     };
@@ -95,7 +102,8 @@ pub async fn verify_signature(path: &Path) -> SignatureStatus {
         SignatureStatus::Unsigned
     } else {
         SignatureStatus::Invalid {
-            detail: text.trim().lines().next().unwrap_or("invalid").to_string(),
+            detail: Said::new("signature.refused", "the system refused it: {detail}")
+                .with("detail", text.trim().lines().next().unwrap_or("invalid")),
         }
     }
 }

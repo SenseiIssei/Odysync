@@ -18,6 +18,7 @@ path = "src/main.rs"
 [dependencies]
 odysync-core.workspace = true
 odysync-backends.workspace = true
+odysync-auto.workspace = true
 clap.workspace = true
 tokio.workspace = true
 anyhow.workspace = true

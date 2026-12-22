@@ -78,6 +78,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights.
 
 ### Added
+- `odysync-background`, automatic care without a console window. It works when
+  nobody is at the computer, and not on battery, during a game, film or
+  presentation, or on a connection that costs money. Somebody who comes back
+  gets the computer after the program being installed. It keeps a report of
+  the last ten runs. The schedule does not use it yet.
+- Why an update was not installed or an installer was refused is available as an
+  id with values, so that it can be shown in every language. An update that
+  meets another running installation is no longer reported as an unknown error.
 - Scans show which sources are still busy, have a time limit each, and can be
   cancelled; installs can be cancelled between packages, with Ctrl-C too.
 - Only one Odysync installs at a time, across app, terminal and schedule.

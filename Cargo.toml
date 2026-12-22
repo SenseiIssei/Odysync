@@ -6,6 +6,7 @@ members = [
     "crates/odysync-core",
     "crates/odysync-verify",
     "crates/odysync-backends",
+    "crates/odysync-auto",
     "crates/odysync-cli",
     "apps/gui/src-tauri",
 ]
@@ -31,6 +32,7 @@ linker_messages = "allow"
 odysync-core = { path = "crates/odysync-core" }
 odysync-verify = { path = "crates/odysync-verify" }
 odysync-backends = { path = "crates/odysync-backends" }
+odysync-auto = { path = "crates/odysync-auto" }
 
 anyhow = "1"
 thiserror = "2"

@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::said::Said;
+
 /// What must stay free on the system drive whatever is installed.
 const RESERVE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -18,21 +20,25 @@ const SPACE_PER_DOWNLOADED_BYTE: u64 = 3;
 /// `None` as well when the free space cannot be read, or says nothing (a
 /// read-only system image reports none at all): that is no reason to keep
 /// updates away from a machine.
-pub fn not_enough_space(size: Option<u64>) -> Option<String> {
+pub fn not_enough_space(size: Option<u64>) -> Option<Said> {
     let drive = system_drive();
-    shortage(free_space(&drive)?, size).map(|s| format!("{s} on {}", drive.display()))
+    shortage(free_space(&drive)?, size).map(|s| s.with("drive", drive.display().to_string()))
 }
 
-fn shortage(free: u64, size: Option<u64>) -> Option<String> {
+fn shortage(free: u64, size: Option<u64>) -> Option<Said> {
     let needed =
         RESERVE_BYTES.saturating_add(size.unwrap_or(0).saturating_mul(SPACE_PER_DOWNLOADED_BYTE));
     let gb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0 * 1024.0);
     (free < needed).then(|| {
-        format!(
-            "only {:.1} GB are free and {:.1} GB are needed",
+        // The values are bytes; how a size is written depends on the language.
+        let en = format!(
+            "only {:.1} GB are free and {:.1} GB are needed on {{drive}}",
             gb(free),
             gb(needed)
-        )
+        );
+        Said::new("apply.noSpace", &en)
+            .with("free", free)
+            .with("needed", needed)
     })
 }
 
@@ -113,7 +119,9 @@ mod tests {
     fn a_large_download_needs_room_to_unpack() {
         assert!(shortage(4 * GB, Some(GB)).is_some(), "2 + 3 GB needed");
         assert_eq!(shortage(5 * GB, Some(GB)), None);
-        let text = shortage(GB, Some(GB)).expect("too little");
+        let said = shortage(GB, Some(GB)).expect("too little");
+        assert_eq!(said.args["needed"], 5 * GB);
+        let text = said.en;
         assert!(text.contains("1.0 GB") && text.contains("5.0 GB"), "{text}");
     }
 

@@ -1,0 +1,47 @@
+[package]
+name = "odysync-auto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Not published to crates.io; also lets cargo-deny's allow-wildcard-paths
+# apply to our path dependencies on each other.
+publish = false
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Unattended care for Odysync: when to work, what to do, what came of it"
+
+[[bin]]
+name = "odysync-background"
+path = "src/main.rs"
+
+[dependencies]
+odysync-core.workspace = true
+odysync-backends.workspace = true
+anyhow.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    # Is anybody at the computer?
+    "Win32_System_SystemInformation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    # A full-screen program, or a presentation.
+    "Win32_UI_Shell",
+    # Battery and energy saver.
+    "Win32_System_Power",
+    # A connection that costs money.
+    "Win32_Networking_NetworkListManager",
+    "Win32_System_Com",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

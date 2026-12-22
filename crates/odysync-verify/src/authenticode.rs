@@ -44,6 +44,8 @@ use windows::Win32::Security::WinTrust::{
 };
 use windows::core::{GUID, HRESULT, PCWSTR, w};
 
+use odysync_core::Said;
+
 use crate::SignatureStatus;
 
 /// `DRIVER_ACTION_VERIFY`: the catalog database Windows keeps its own in. Only
@@ -56,7 +58,15 @@ pub fn check(path: &Path) -> SignatureStatus {
     // One handle for everything below, so that all of it is about one file.
     let file = match File::open(path) {
         Ok(file) => file,
-        Err(e) => return invalid(format!("the file could not be read: {e}")),
+        Err(e) => {
+            return invalid(
+                Said::new(
+                    "signature.unreadable",
+                    "the file could not be read: {detail}",
+                )
+                .with("detail", e.to_string()),
+            );
+        }
     };
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
     match embedded(&file, &wide) {
@@ -65,10 +75,14 @@ pub fn check(path: &Path) -> SignatureStatus {
     }
 }
 
-fn invalid(detail: impl Into<String>) -> SignatureStatus {
-    SignatureStatus::Invalid {
-        detail: detail.into(),
-    }
+fn invalid(detail: Said) -> SignatureStatus {
+    SignatureStatus::Invalid { detail }
+}
+
+/// The catalogs could not be asked, so nobody knows.
+fn no_catalogs(e: &windows::core::Error) -> SignatureStatus {
+    let en = "the signature catalogs could not be searched: {detail}";
+    invalid(Said::new("signature.catalogs", en).with("detail", e.to_string()))
 }
 
 /// The signature inside the file.
@@ -117,7 +131,7 @@ fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
         })
     };
     if let Err(e) = hashed {
-        return invalid(format!("the signature catalogs could not be searched: {e}"));
+        return no_catalogs(&e);
     }
     let hash = &mut hash[..len as usize];
     // The name a catalog lists a file under is its hash in upper case.
@@ -139,7 +153,7 @@ fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
         };
         // SAFETY: `found` is a live context, `catalog` has its size set.
         answer = match unsafe { CryptCATCatalogInfoFromContext(found, &mut catalog, 0) } {
-            Err(e) => invalid(format!("a signature catalog could not be read: {e}")),
+            Err(e) => no_catalogs(&e),
             Ok(()) => {
                 let mut info = WINTRUST_CATALOG_INFO {
                     cbStruct: size_of::<WINTRUST_CATALOG_INFO>() as u32,
@@ -207,7 +221,10 @@ unsafe fn ask(choice: WINTRUST_DATA_UNION_CHOICE, subject: WINTRUST_DATA_0) -> S
         let status = if code == 0 {
             match signer(data.hWVTStateData) {
                 Some(subject) => SignatureStatus::Valid { subject },
-                None => invalid("the signature names no signer"),
+                None => invalid(Said::new(
+                    "signature.noSigner",
+                    "the signature names no signer",
+                )),
             }
         } else {
             refusal(HRESULT(code), HRESULT(reason))
@@ -232,24 +249,47 @@ fn refusal(code: HRESULT, reason: HRESULT) -> SignatureStatus {
         return if code != TRUST_E_NOSIGNATURE || NOT_SIGNED.contains(&reason) {
             SignatureStatus::Unsigned
         } else {
-            invalid(format!(
-                "a signature that Windows does not accept ({:#010X})",
-                reason.0
-            ))
+            let en = "a signature that Windows does not accept ({code})";
+            invalid(Said::new("signature.notAccepted", en).with("code", hex(reason)))
         };
     }
-    let what = match code {
-        TRUST_E_BAD_DIGEST => "the file was changed after it was signed",
-        CERT_E_REVOKED | CRYPT_E_REVOKED => "the signer's certificate was revoked",
-        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => {
-            "whether the signer's certificate was revoked could not be checked"
-        }
-        CERT_E_EXPIRED => "the signer's certificate has expired",
-        CERT_E_UNTRUSTEDROOT | CERT_E_CHAINING => "the signer's certificate is not trusted",
-        TRUST_E_EXPLICIT_DISTRUST => "the signer is blocked on this computer",
-        _ => "Windows refused the signature",
+    let (id, en) = match code {
+        TRUST_E_BAD_DIGEST => (
+            "signature.changed",
+            "the file was changed after it was signed ({code})",
+        ),
+        CERT_E_REVOKED | CRYPT_E_REVOKED => (
+            "signature.revoked",
+            "the signer's certificate was revoked ({code})",
+        ),
+        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => (
+            "signature.revocationUnknown",
+            "whether the signer's certificate was revoked could not be checked ({code})",
+        ),
+        CERT_E_EXPIRED => (
+            "signature.expired",
+            "the signer's certificate has expired ({code})",
+        ),
+        CERT_E_UNTRUSTEDROOT | CERT_E_CHAINING => (
+            "signature.untrusted",
+            "the signer's certificate is not trusted ({code})",
+        ),
+        TRUST_E_EXPLICIT_DISTRUST => (
+            "signature.blocked",
+            "the signer is blocked on this computer ({code})",
+        ),
+        _ => ("signature.refused", "the system refused it: {detail}"),
     };
-    invalid(format!("{what} ({:#010X})", code.0))
+    let said = Said::new(id, en);
+    invalid(if id == "signature.refused" {
+        said.with("detail", hex(code))
+    } else {
+        said.with("code", hex(code))
+    })
+}
+
+fn hex(code: HRESULT) -> String {
+    format!("{:#010X}", code.0)
 }
 
 /// The subject of the certificate the file was signed with, spelled the way
@@ -349,7 +389,7 @@ mod tests {
         let changed = copy_with_a_changed_byte(&signed_itself(), dir.path());
         match check(&changed) {
             SignatureStatus::Invalid { detail } => {
-                assert!(detail.contains("changed after it was signed"), "{detail}");
+                assert_eq!(detail.id, "signature.changed", "{detail}");
             }
             other => panic!("{other:?}"),
         }
@@ -425,6 +465,27 @@ mod tests {
                 refusal(code, code),
                 SignatureStatus::Invalid { .. }
             ));
+        }
+    }
+
+    /// Front-ends translate by these ids. Renaming one loses the sentence in
+    /// every language.
+    #[test]
+    fn every_refusal_has_an_id_of_its_own() {
+        for (code, id) in [
+            (TRUST_E_BAD_DIGEST, "signature.changed"),
+            (CERT_E_REVOKED, "signature.revoked"),
+            (CRYPT_E_REVOCATION_OFFLINE, "signature.revocationUnknown"),
+            (CERT_E_EXPIRED, "signature.expired"),
+            (CERT_E_UNTRUSTEDROOT, "signature.untrusted"),
+            (TRUST_E_EXPLICIT_DISTRUST, "signature.blocked"),
+            (HRESULT(-1), "signature.refused"),
+        ] {
+            let SignatureStatus::Invalid { detail } = refusal(code, code) else {
+                panic!("{id}");
+            };
+            assert_eq!(detail.id, id);
+            assert!(!detail.en.contains('{'), "{detail}");
         }
     }
 
