@@ -31,6 +31,7 @@ import type {
   DriverBackupDto,
   DriverRestoreDto,
   VolumeOptimization,
+  MaintenanceDto,
 } from "./types";
 
 /**
@@ -93,8 +94,8 @@ export async function unhold(request: HoldRequest): Promise<void> {
   return invoke<void>("unhold", { request });
 }
 
-export async function runMaintenance(action: string): Promise<string> {
-  return invoke<string>("run_maintenance", { action });
+export async function runMaintenance(action: string): Promise<MaintenanceDto> {
+  return invoke<MaintenanceDto>("run_maintenance", { action });
 }
 
 export async function createSchedule(request: ScheduleRequest): Promise<string> {

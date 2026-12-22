@@ -20,7 +20,9 @@ export interface SkippedDto {
   backend: string;
   id: string;
   name: string;
+  /** In English, for the log; `said` is what is shown. */
   reason: string;
+  said?: Said;
   installed: string;
   available: string;
 }
@@ -28,6 +30,7 @@ export interface SkippedDto {
 export interface BackendErrorDto {
   backend: string;
   error: string;
+  said?: Said;
 }
 
 /** One source's step in a running scan, from the `scan-progress` event. */
@@ -97,6 +100,8 @@ export interface ApplyEntryDto {
   name: string;
   status: ApplyStatus;
   detail: string;
+  /** `detail`, translatable; null for an update that was installed. */
+  said?: Said | null;
 }
 
 export interface ApplyResultDto {
@@ -379,6 +384,18 @@ export interface Said {
   id: string;
   args: Record<string, string | number>;
   en: string;
+}
+
+/** A `Said` as it is kept in a file: without its English sentence. */
+export interface Reason {
+  id: string;
+  args?: Record<string, string | number>;
+}
+
+export interface MaintenanceDto {
+  summary: string;
+  /** `summary`, line by line; empty when it is a tool's own output. */
+  said: Said[];
 }
 
 // ── Maintenance tools ───────────────────────────────────────────────────────

@@ -329,7 +329,7 @@ describe("scanning", () => {
       event("pip", "pip", "failed", 2);
     });
     expect(
-      screen.getByText("Checked 2 of 3 sources, still waiting for Windows Update"),
+      screen.getByText("Checked 2 of 3 sources, still waiting for Windows Update (security & quality)"),
     ).toBeTruthy();
     const bar = screen.getByRole("progressbar", { name: "Update sources checked" });
     expect(bar.getAttribute("aria-valuenow")).toBe("67");

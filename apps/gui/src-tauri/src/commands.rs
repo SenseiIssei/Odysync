@@ -10,6 +10,7 @@ use odysync_core::model::{ApplyOutcome, BackendKind, PackageId, UpdateCandidate}
 use odysync_core::proc;
 use odysync_core::report::RunReport;
 use odysync_core::runner::{ProgressEmitter, ProgressEvent, Runner};
+use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -94,6 +95,8 @@ pub struct ScanResult {
 pub struct BackendErrorDto {
     pub backend: String,
     pub error: String,
+    /// `error`, translatable.
+    pub said: Said,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +118,8 @@ pub struct SkippedDto {
     /// The versions involved, so a held-back update still says what it is.
     pub installed: String,
     pub available: String,
+    /// `reason`, translatable.
+    pub said: Said,
 }
 
 #[derive(Serialize)]
@@ -168,6 +173,8 @@ pub struct ApplyEntryDto {
     /// `failed`, `skipped`.
     pub status: String,
     pub detail: String,
+    /// `detail`, translatable; `None` for an update that was installed.
+    pub said: Option<Said>,
 }
 
 #[derive(Deserialize)]
@@ -479,6 +486,7 @@ pub async fn apply(
                 name: e.name.clone(),
                 status: status.to_string(),
                 detail,
+                said: e.said(),
             }
         })
         .collect();
@@ -625,8 +633,16 @@ pub async fn unhold(request: HoldRequest, state: State<'_, AppState>) -> Result<
     state.save_config(config).map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+pub struct MaintenanceDto {
+    summary: String,
+    /// `summary`, line by line and translatable. Empty when it is a tool's
+    /// own output.
+    said: Vec<Said>,
+}
+
 #[tauri::command]
-pub async fn run_maintenance(action: String) -> Result<String, String> {
+pub async fn run_maintenance(action: String) -> Result<MaintenanceDto, String> {
     let kind = match action.as_str() {
         "temp_cleanup" => MaintenanceKind::TempCleanup,
         "clean_recycle_bin" => MaintenanceKind::CleanRecycleBin,
@@ -638,7 +654,10 @@ pub async fn run_maintenance(action: String) -> Result<String, String> {
     let result = odysync_backends::maintenance::run_maintenance(kind)
         .await
         .map_err(|e| e.to_string())?;
-    Ok(result.summary)
+    Ok(MaintenanceDto {
+        summary: result.summary,
+        said: result.said,
+    })
 }
 
 #[tauri::command]
@@ -1423,7 +1442,7 @@ pub struct StartupProgramDto {
     #[serde(flatten)]
     item: odysync_backends::startup_items::StartupItem,
     /// Why someone may want to keep it on.
-    caution: Option<odysync_core::said::Said>,
+    caution: Option<Said>,
 }
 
 #[tauri::command]

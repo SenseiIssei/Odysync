@@ -1,12 +1,12 @@
 /// <reference types="node" />
 /** The language files, and that the code takes every word from them. */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import en from "../i18n/en.json";
 import { waitFor } from "@testing-library/react";
 import { adoptLanguage, languageChoice, setLanguage, t, tn } from "../i18n";
 import { directionOf, languageName, LANGUAGES, matchLanguage, resolveLanguage } from "../i18n/languages";
-import { backendReason, cleanupLabel, verifiedBy } from "../i18n/backend";
+import { cleanupLabel, said, saidOr, verifiedBy } from "../i18n/backend";
 import { formatList, formatPercent, formatSize, joinSentences } from "../format";
 
 const files = Object.fromEntries(
@@ -14,7 +14,6 @@ const files = Object.fromEntries(
     import.meta.glob<Record<string, string>>("../i18n/*.json", { import: "default", eager: true }),
   ).map(([path, texts]) => [path.slice("../i18n/".length, -".json".length), texts]),
 );
-const others = Object.keys(files).filter((l) => l !== "en");
 
 /** Every source file outside the tests and the demo's made-up data. */
 const sources = import.meta.glob<string>(
@@ -68,17 +67,11 @@ function wrongPlaces(language: string, texts: Record<string, string>): string[] 
 
 describe("language files", () => {
   it.each(Object.keys(files))("%s has every key, with exactly the plural forms of the language", (language) => {
-    const own = Object.keys(files[language]).filter((k) => !k.startsWith("rust."));
-    expect(own.sort()).toEqual(wantedKeys(language));
+    expect(Object.keys(files[language]).sort()).toEqual(wantedKeys(language));
   });
 
   it.each(Object.keys(files))("%s fills in the same values", (language) => {
     expect(wrongPlaces(language, files[language])).toEqual([]);
-  });
-
-  it.each(others)("%s translates the same words of the Rust side", (language) => {
-    const rust = (l: string) => Object.keys(files[l]).filter((k) => k.startsWith("rust.")).sort();
-    expect(rust(language)).toEqual(rust("de"));
   });
 
   it("would notice a form or a number that is missing", () => {
@@ -100,7 +93,9 @@ describe("language files", () => {
   });
 
   it("have no key that nothing uses", () => {
-    expect(Object.keys(en).filter((k) => !literals.has(k) && !literals.has(baseOf(k)))).toEqual([]);
+    // Those of the Rust side are checked against its sources below.
+    const own = Object.keys(en).filter((k) => !k.startsWith("rust."));
+    expect(own.filter((k) => !literals.has(k) && !literals.has(baseOf(k)))).toEqual([]);
   });
 
   it("have every key the code asks for", () => {
@@ -118,27 +113,95 @@ describe("language files", () => {
   });
 });
 
+/** Every Rust file of the project without its tests, by path. */
+function rustSources(): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const root of ["../../crates", "src-tauri/src"]) {
+    for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
+      const path = `${root}/${file.replaceAll("\\", "/")}`;
+      if (!path.endsWith(".rs") || !path.includes("/src/")) continue;
+      const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
+      found.set(path, text.replace(/#\[cfg\((?:all\()?test[^\n]*\n(?:#[^\n]*\n)*mod \w+ \{\n[^]*?\n\}\n/g, ""));
+    }
+  }
+  return found;
+}
+
+/** Looks like an id and is none: the names of files, programs and settings. */
+const NO_ID = /^(?:com|org|io)\.|\.(?:json|exe|dll|toml|log|lnk|desktop|conf|sqlite|db|rs|ps1|plist|tmp|lock|bin)$/;
+
 describe("words from the Rust side", () => {
-  const rust = (file: string) => readFileSync(`../../crates/odysync-core/src/${file}`, "utf8");
+  const sources = rustSources();
+  const texts = new Set(Object.keys(en).flatMap((k) => [k, baseOf(k)]));
+  /** The ids in every file that says something, with the files they are in. */
+  const ids = new Map<string, string>();
+  for (const [path, text] of sources) {
+    if (!/\bSaid\b/.test(text)) continue;
+    const code = text.replace(/^\s*\/\/.*$/gm, "");
+    for (const [, id] of code.matchAll(/"([a-z]+(?:\.[a-z][A-Za-z]*)+)"/g)) {
+      if (!NO_ID.test(id)) ids.set(id, path);
+    }
+  }
+
+  it("have a text for every id the Rust side can send", () => {
+    expect(ids.size).toBeGreaterThan(80);
+    // A sample of every way an id is written there.
+    for (const id of ["cleanup.skip.running", "reason.admin", "apply.timeLimit", "signature.revoked"]) {
+      expect([...ids.keys()]).toContain(id);
+    }
+    const missing = [...ids].filter(([id]) => !texts.has(`rust.${id}`));
+    expect(missing.map(([id, path]) => `${id} from ${path}`)).toEqual([]);
+  });
+
+  it("are never made up from parts, where the test above could not see them", () => {
+    const made = [...sources].flatMap(([path, text]) =>
+      [...text.matchAll(/Said::new\((?!\s*(?:"|id\b))([^,]{0,40})/g)].map((m) => `${path}: ${m[1]}`),
+    );
+    expect(made).toEqual([]);
+  });
+
+  it("have no text for an id that is gone", () => {
+    const said = /^rust\.(reason|apply|signature|error|maintenance|component|disk|battery|health|change|startup)\./;
+    const cleaning = /^rust\.cleanup\.(note|skip|part)\./;
+    const gone = Object.keys(en)
+      .filter((k) => said.test(k) || cleaning.test(k))
+      .map((k) => baseOf(k).slice("rust.".length))
+      // Said by the app itself, and the form of `reason.held` with a note.
+      .filter((id) => !["reason.released", "reason.heldNote"].includes(id) && !ids.has(id));
+    expect(gone).toEqual([]);
+  });
+
+  it("only ask for values the Rust side fills in", () => {
+    const all = [...sources.values()].join("\n");
+    const given = new Set([...all.matchAll(/\.with\(\s*"(\w+)"/g)].map((m) => m[1]));
+    const wrong = Object.entries(en)
+      .filter(([k]) => k.startsWith("rust."))
+      .flatMap(([k, text]) => placeholders(text).filter((p) => !given.has(p)).map((p) => `${k}: ${p}`));
+    expect(wrong).toEqual([]);
+  });
 
   it("are translated for every cleanup category there is", () => {
-    const ids = [...rust("cleanup.rs").matchAll(/CleanupCategory::\w+ => "([a-z-]+)",/g)].map((m) => m[1]);
-    expect(ids.length).toBeGreaterThan(10);
-    for (const language of others) {
-      for (const id of ids) {
-        expect(files[language], id).toHaveProperty([`rust.cleanup.${id}`]);
-        expect(files[language], id).toHaveProperty([`rust.cleanup.${id}.cost`]);
-      }
+    const source = sources.get("../../crates/odysync-core/src/cleanup.rs") ?? "";
+    const categories = [...source.matchAll(/CleanupCategory::\w+ => "([a-z-]+)",/g)].map((m) => m[1]);
+    expect(categories.length).toBeGreaterThan(10);
+    for (const id of categories) {
+      expect(texts).toContain(`rust.cleanup.${id}`);
+      expect(texts).toContain(`rust.cleanup.${id}.cost`);
     }
   });
 
-  it("are recognised by the text the Rust side really sends", async () => {
-    const reasons = [...rust("model.rs").matchAll(/SkipReason::[^\n]*=> (?:\{\s*)?f\.write_str\("([^"]+)"\)/g)]
-      .map((m) => m[1]);
-    expect(reasons.length).toBeGreaterThan(5);
+  it("are written the way of the language, values included", async () => {
+    const say = (id: string, args: Record<string, string | number>) => said({ id, args });
     await setLanguage("de");
-    for (const reason of reasons) expect(backendReason(reason), reason).not.toBe(reason);
-    expect(backendReason("held by policy: too new")).toMatch(/: too new$/);
+    expect(say("error.timeout", { tool: "winget", n: 1 })).toBe("winget war nach 1 Sekunde nicht fertig.");
+    expect(say("error.exit", { tool: "winget", code: 1603, detail: "x" })).toContain("Code 1603");
+    expect(say("cleanup.note.recent", { hours: 24 })).toContain("24 Stunden");
+    expect(say("disk.hot", { celsius: 74 })).toMatch(/74\s°C/);
+    expect(say("battery.good", { percent: 91 })).toMatch(/91\s%/);
+    expect(say("apply.noSpace", { drive: "C:\\", free: 1024 ** 3, needed: 2 * 1024 ** 3 })).toMatch(/1,0\sGB frei/);
+    expect(say("apply.noBackend", { source: "direct" })).toContain("Direkt vom Hersteller");
+    expect(say("reason.held", {})).toBe("Von dir zurückgehalten.");
+    expect(say("reason.held", { note: "zu neu" })).toMatch(/: zu neu$/);
     expect(verifiedBy("verified by winget")).toContain("winget");
     await setLanguage("en");
     expect(verifiedBy("verified by the Windows Update Agent")).toBe("verified by the Windows Update Agent");
@@ -146,7 +209,9 @@ describe("words from the Rust side", () => {
 
   it("stay as they came when they are not known", async () => {
     await setLanguage("de");
-    expect(backendReason("exit code 1603")).toBe("exit code 1603");
+    expect(said({ id: "new.thing", args: {}, en: "Something new." })).toBe("Something new.");
+    expect(said({ id: "new.thing", args: { detail: "exit code 1603" } })).toBe("exit code 1603");
+    expect(saidOr(undefined, "exit code 1603")).toBe("exit code 1603");
     expect(cleanupLabel({ id: "new-category", label: "Something new" })).toBe("Something new");
     await setLanguage("en");
   });

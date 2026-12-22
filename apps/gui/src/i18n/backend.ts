@@ -1,35 +1,47 @@
 /**
- * Words the Rust side sends in English. The fixed ones are translated here by
- * their id or their exact text; whatever is not known is shown as it came.
+ * Words the Rust side sends. Every one comes with a stable id, and the texts
+ * are the `rust.` keys of the language files. What a tool, Windows or a program
+ * called itself said is a value inside them and stays as it is.
  *
- * The translations are the `rust.` keys of a language file. English has none:
- * there the original is the text. Comparing texts is the way out for as long
- * as the Rust side sends no id for them.
+ * An id without a text is shown in the English the Rust side sent along;
+ * src/test/i18n.test.ts looks through the Rust sources so that this only
+ * happens between two versions.
  */
-import { t, tOr } from "./index";
-import type { CleanupItemDto } from "../types";
+import { formatCelsius, formatPercent, formatSize } from "../format";
+import { t, tnOr, tOr } from "./index";
+import type { CleanupItemDto, Reason, Said } from "../types";
 
-/** Why an update was held back; the wording is `SkipReason` in odysync-core. */
-const REASONS: Record<string, string> = {
-  "requires administrator privileges": "admin",
-  "held by policy": "held",
-  "excluded by configuration": "excluded",
-  "offered version is not newer": "notNewer",
-  "installed version could not be determined": "installedUnknown",
-  "offered version could not be determined": "offeredUnknown",
-  "Microsoft Store apps cannot be updated from an elevated process": "storeElevated",
-  "cancelled before it was started": "cancelled",
-  cancelled: "cancelled",
-  "released, offered again after the next scan": "released",
+/** Values that are written differently from language to language. */
+const WRITTEN: Record<string, (value: number) => string> = {
+  free: formatSize,
+  needed: formatSize,
+  percent: (value) => formatPercent(value / 100),
+  celsius: formatCelsius,
+  // A name, not a number: no thousands separator.
+  code: String,
 };
 
-export function backendReason(reason: string): string {
-  // A hold can carry a note of the user's own.
-  const note = /^held by policy: (.*)$/s.exec(reason);
-  if (note) return tOr("rust.reason.heldNote", reason, { note: note[1] });
-  const id = Object.hasOwn(REASONS, reason) ? REASONS[reason] : null;
-  return id ? tOr(`rust.reason.${id}`, reason) : reason;
+/** A sentence from the Rust side in the chosen language. */
+export function said(sentence: Said | Reason): string {
+  const { id, args } = sentence;
+  const values = Object.fromEntries(
+    Object.entries(args ?? {}).map(([name, value]) => {
+      if (typeof value === "number") {
+        return [name, Object.hasOwn(WRITTEN, name) ? WRITTEN[name](value) : value];
+      }
+      return [name, name === "source" ? sourceName(value, value) : value];
+    }),
+  );
+  const key = id === "reason.held" && values.note ? "rust.reason.heldNote" : `rust.${id}`;
+  // What decides between singular and plural.
+  const count = Number(args?.n ?? args?.hours);
+  const english = "en" in sentence ? sentence.en : String(values.detail ?? id);
+  return Number.isNaN(count) ? tOr(key, english, values) : tnOr(key, count, english, values);
 }
+
+/** The same for a field that older versions sent without an id. */
+export const saidOr = (sentence: Said | null | undefined, plain: string): string =>
+  sentence ? said(sentence) : plain;
 
 /** An update source; most of them are called by a product name. */
 export const sourceName = (kind: string, name: string) => tOr(`rust.source.${kind}`, name);

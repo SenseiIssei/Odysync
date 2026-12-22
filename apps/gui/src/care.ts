@@ -19,6 +19,7 @@ import type {
 } from "./types";
 import { formatSize } from "./format";
 import { t, tn } from "./i18n";
+import { saidOr } from "./i18n/backend";
 import { isCancelled, nameList, type ScanHealth } from "./scan-health";
 
 export type CareTone = "danger" | "warning" | "info";
@@ -70,23 +71,45 @@ export interface CareInput {
   seriousFindings: number;
   minorFindings: number;
   defender: DefenderStatusDto | null;
-  /** The cleanup categories that are safe to clear without asking. */
-  safeCleanup: CleanupItemDto[];
+  /** What is safe to clear without asking. */
+  safeCleanup: SafeCleanup;
   health: HealthReportDto | null;
 }
 
 /** Below this, clearing caches is not worth a line. */
 const CLEANUP_WORTH_MENTIONING = 200 * 1024 * 1024;
 
-export function safeCleanupBytes(items: CleanupItemDto[]): number {
-  return items.reduce((sum, c) => sum + c.bytes, 0);
+export interface SafeCleanup {
+  categories: string[];
+  /** Ids of the programs whose caches go, for the categories that have them. */
+  parts: string[];
+  bytes: number;
 }
 
-/** Cleanup categories the one button and automatic care may clear. */
-export function safeCleanupItems(items: CleanupItemDto[]): CleanupItemDto[] {
-  return items.filter(
-    (c) => c.selected_by_default && !c.error && c.reversibility !== "loses-capability" && c.bytes > 0,
-  );
+/**
+ * What the one button clears: the same as automatic care, whose rule is
+ * `unattended` in odysync-core. Of the caches that belong to a program only
+ * those that say so themselves.
+ */
+export function safeCleanup(items: CleanupItemDto[]): SafeCleanup {
+  const out: SafeCleanup = { categories: [], parts: [], bytes: 0 };
+  for (const item of items) {
+    if (item.error || item.reversibility !== "regenerated") continue;
+    if (item.selected_by_default) {
+      if (item.bytes === 0) continue;
+      out.categories.push(item.id);
+      out.bytes += item.bytes;
+      continue;
+    }
+    const parts = (item.parts ?? []).filter((p) => p.automatic);
+    if (parts.length === 0) continue;
+    out.categories.push(item.id);
+    for (const part of parts) {
+      out.parts.push(part.id);
+      out.bytes += part.bytes;
+    }
+  }
+  return out;
 }
 
 /** Everything there is to say, the most urgent first. */
@@ -168,7 +191,7 @@ export function assess(input: CareInput): CareIssue[] {
         title: t(disk.state === "bad" ? "care.diskFailing" : "care.diskWarning", {
           disk: disk.name,
         }),
-        detail: disk.summary,
+        detail: saidOr(disk.said, disk.summary),
         tone: disk.state === "bad" ? "danger" : "warning",
         who: "person",
         tab: "hardware",
@@ -223,7 +246,7 @@ export function assess(input: CareInput): CareIssue[] {
     add({
       id: "battery",
       title: t(battery.state === "bad" ? "care.batteryBad" : "care.batteryWarning"),
-      detail: battery.summary,
+      detail: saidOr(battery.said, battery.summary),
       tone: "warning",
       who: "person",
       tab: "hardware",
@@ -241,7 +264,7 @@ export function assess(input: CareInput): CareIssue[] {
     });
   }
 
-  const reclaim = safeCleanupBytes(input.safeCleanup);
+  const reclaim = input.safeCleanup.bytes;
   if (reclaim >= CLEANUP_WORTH_MENTIONING) {
     add({
       id: "cleanup",

@@ -20,8 +20,7 @@ import { CancelButton } from "../components/Progress";
 import { StateMark, type MarkTone } from "../components/StateMark";
 import {
   assess,
-  safeCleanupBytes,
-  safeCleanupItems,
+  safeCleanup as pickSafeCleanup,
   type CareIssue,
   type FailedCheck,
 } from "../care";
@@ -37,6 +36,7 @@ import {
 import { t, tn, type Key } from "../i18n";
 import { applyText, scanText } from "../progress-text";
 import { nameList } from "../scan-health";
+import { saidOr } from "../i18n/backend";
 import type { Tab } from "../nav";
 import type { ApplyEntryDto, HistoryEntryDto } from "../types";
 
@@ -79,7 +79,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       developer: actionable.filter((u) => isDeveloper(u.backend)),
     };
   }, [scan.data, scanUsable, backends.data]);
-  const safeCleanup = useMemo(() => safeCleanupItems(cleanup.data), [cleanup.data]);
+  const safeCleanup = useMemo(() => pickSafeCleanup(cleanup.data), [cleanup.data]);
 
   const issues = useMemo(() => {
     const findings = security.data?.findings ?? [];
@@ -106,7 +106,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       attendedUpdates: attended,
       developerUpdates: developer,
       needsAdmin: scanUsable
-        ? (scan.data?.skipped ?? []).filter((s) => s.reason.toLowerCase().includes("administrator"))
+        ? (scan.data?.skipped ?? []).filter((s) => s.said?.id === "reason.admin")
             .length
         : 0,
       devices: devices.data.length,
@@ -172,7 +172,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
 
   const fixEverything = useCallback(async () => {
     const toInstall = updates;
-    const toClean = safeCleanup.map((c) => c.id);
     setOutcome(null);
     const done: FixOutcome = {
       updated: 0,
@@ -200,9 +199,9 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
         done.reboot = result.reboot_required;
       }
       // Cancel means stop, not "skip to the next step".
-      if (toClean.length > 0 && !done.cancelled) {
+      if (safeCleanup.categories.length > 0 && !done.cancelled) {
         setFixing({ step: "home.stepClean", progress: 0.7 });
-        const results = await api.cleanupRun(toClean);
+        const results = await api.cleanupRun(safeCleanup.categories, safeCleanup.parts);
         done.cleared = results.reduce((sum, r) => sum + r.removed_bytes, 0);
       }
       setFixing({ step: "home.stepCheck", progress: 0.9 });
@@ -234,7 +233,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     apply.progress && apply.progress.total > 0
       ? apply.progress.current / apply.progress.total
       : 0;
-  const reclaim = ready.some((i) => i.id === "cleanup") ? safeCleanupBytes(safeCleanup) : 0;
+  const reclaim = ready.some((i) => i.id === "cleanup") ? safeCleanup.bytes : 0;
   const checkedAt = scan.loadedAt === null ? null : formatRecent(scan.loadedAt);
 
   const state = ((): {
@@ -614,7 +613,7 @@ function OutcomeBanner({ outcome, onHistory }: { outcome: FixOutcome; onHistory:
             {failures.slice(0, FAILURES_SHOWN).map((f, i) => (
               <li key={`${f.name}-${i}`} className="break-words">
                 {f.detail
-                  ? t("outcome.failedBecause", { name: f.name, reason: f.detail })
+                  ? t("outcome.failedBecause", { name: f.name, reason: saidOr(f.said, f.detail) })
                   : t("outcome.failed", { name: f.name })}
               </li>
             ))}

@@ -6,6 +6,7 @@
  */
 import { t, tn } from "./i18n";
 import { formatList } from "./format";
+import { saidOr } from "./i18n/backend";
 import type { BackendDto, BackendErrorDto, ScanResult } from "./types";
 
 export type ScanHealth =
@@ -46,6 +47,10 @@ export function scanHealth(
 export function isCancelled(f: BackendErrorDto): boolean {
   return f.error === "cancelled";
 }
+
+/** Why a source could not be asked. */
+export const sourceError = (f: BackendErrorDto): string =>
+  isCancelled(f) ? t("error.cancelled") : saidOr(f.said, f.error);
 
 /** "Windows Update, winget, and 3 more", for a line of text. */
 export function nameList(names: string[], limit = 3): string {
