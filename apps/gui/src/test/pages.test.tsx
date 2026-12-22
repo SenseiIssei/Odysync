@@ -11,8 +11,9 @@ vi.mock("../api", async (importOriginal) => {
     apply: vi.fn(real.apply),
     cleanupRun: vi.fn(async () => []),
     saveConfig: vi.fn(async () => undefined),
-    checkSchedule: vi.fn(async () => false),
-    createSchedule: vi.fn(async () => "OdysyncCare"),
+    undoChange: vi.fn(real.undoChange),
+    automationSet: vi.fn(real.automationSet),
+    automationPause: vi.fn(real.automationPause),
   };
 });
 
@@ -20,7 +21,9 @@ import * as api from "../api";
 import { StoreProvider } from "../store";
 import Dashboard from "../pages/Dashboard";
 import Maintenance from "../pages/Maintenance";
+import Schedule from "../pages/Schedule";
 import Settings from "../pages/Settings";
+import Startup from "../pages/Startup";
 import Updates from "../pages/Updates";
 
 function withStore(node: React.ReactNode) {
@@ -35,7 +38,7 @@ describe("Updates", () => {
     expect(within(row as HTMLElement).getByText("1.140.0")).toBeTruthy();
     expect(within(row as HTMLElement).getByText("1.142.0")).toBeTruthy();
     // Held-back updates say why.
-    expect(screen.getAllByText("requires administrator privileges").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Needs administrator rights.").length).toBeGreaterThan(0);
   });
 });
 
@@ -58,8 +61,61 @@ describe("Cleanup", () => {
     expect(ids).toContain("recycle-bin");
     // Defaults ride along; opt-in categories that were not ticked do not.
     expect(ids).toContain("temp-files");
-    expect(ids).not.toContain("browser-cache");
+    expect(ids).not.toContain("shader-cache");
     expect(ids).not.toContain("previous-windows");
+  });
+
+  it("clears program caches one by one, and never one whose program runs", async () => {
+    vi.mocked(api.cleanupRun).mockClear();
+    withStore(<Maintenance />);
+    const box = async (name: string) =>
+      (await screen.findByLabelText(`Clean the cache of ${name}`, {}, { timeout: 4000 })) as HTMLInputElement;
+    // What automatic care would take is ticked, the rest is a choice.
+    expect((await box("Microsoft Edge")).checked).toBe(true);
+    expect((await box("Discord")).checked).toBe(true);
+    expect((await box("npm")).checked).toBe(false);
+    expect((await box("Google Chrome")).disabled).toBe(true);
+    // Shown only: nothing to tick at all.
+    expect(screen.queryByLabelText("Clean the cache of NuGet packages")).toBeNull();
+    expect(screen.queryByLabelText("Clean Browser caches")).toBeNull();
+
+    fireEvent.click(await box("npm"));
+    fireEvent.click(await box("Microsoft Edge"));
+    fireEvent.click(screen.getByRole("button", { name: /Clean \d+ categor/ }));
+    await waitFor(() => expect(api.cleanupRun).toHaveBeenCalledTimes(1));
+    const [categories, parts] = vi.mocked(api.cleanupRun).mock.calls[0];
+    expect(categories).toContain("app-caches");
+    expect(categories).not.toContain("browser-cache");
+    expect(parts?.toSorted()).toEqual(["discord", "npm"]);
+  });
+});
+
+describe("Startup", () => {
+  it("writes a switch down, takes it back, and asks when something else came since", async () => {
+    withStore(<Startup />);
+    const spotify = await screen.findByRole("switch", { name: "Stop Spotify from starting at sign-in" }, { timeout: 4000 });
+    // For all users: only an administrator can switch it.
+    expect(
+      (screen.getByRole("switch", { name: "Stop Windows Security from starting at sign-in" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(spotify);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Take back: Spotify no longer starts when you sign in" }),
+    );
+    expect(await screen.findByRole("switch", { name: "Stop Spotify from starting at sign-in" })).toBeTruthy();
+    expect(await screen.findByText("taken back")).toBeTruthy();
+    expect(api.undoChange).toHaveBeenLastCalledWith(expect.any(String), false);
+
+    // Something else has changed OneDrive since.
+    const calls = vi.mocked(api.undoChange).mock.calls.length;
+    const older = "Take back: OneDrive no longer starts when you sign in";
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: older }) as HTMLButtonElement).disabled).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: older }));
+    expect(api.undoChange).toHaveBeenCalledTimes(calls);
+    fireEvent.click(screen.getByRole("button", { name: "Take back anyway" }));
+    await waitFor(() => expect(api.undoChange).toHaveBeenLastCalledWith("1", true));
   });
 });
 
@@ -116,21 +172,49 @@ describe("Home", () => {
     const ids = vi.mocked(api.cleanupRun).mock.calls.at(-1)![0];
     expect(ids).toContain("temp-files");
     expect(ids).not.toContain("recycle-bin");
-    expect(ids).not.toContain("browser-cache");
+    expect(ids).not.toContain("shader-cache");
+    // The same caches automatic care would take, and no other.
+    expect(vi.mocked(api.cleanupRun).mock.calls.at(-1)![1]).toEqual(["edge", "discord"]);
 
     // The driver is still there, for a person to start.
     expect(await screen.findByText(/driver or system update to review/, {}, { timeout: 4000 })).toBeTruthy();
   }, 20000);
 
-  it("turns automatic care on as a scheduled care run", async () => {
+  it("switches automatic care and keeps when it runs", async () => {
     withStore(<Dashboard onNavigate={() => {}} />);
     const toggle = await screen.findByRole("switch", { name: "Automatic care" });
     await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(toggle);
-    await waitFor(() => expect(api.createSchedule).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(api.createSchedule).mock.calls[0][0]).toMatchObject({
-      task_name: "OdysyncCare",
-      care: true,
-    });
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(false, "daily", "12:00"));
+    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(true, "daily", "12:00"));
+  });
+});
+
+describe("Automatic care", () => {
+  it("takes a new time when the field is left, and a pause that ends again", async () => {
+    withStore(<Schedule />);
+    const time = await screen.findByLabelText("At", { selector: "#care-time" }, { timeout: 4000 });
+    const calls = vi.mocked(api.automationSet).mock.calls.length;
+    fireEvent.change(time, { target: { value: "18:30" } });
+    expect(api.automationSet).toHaveBeenCalledTimes(calls);
+    fireEvent.blur(time);
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(true, "daily", "18:30"));
+    expect(await screen.findByDisplayValue("18:30")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "For one week" }));
+    await screen.findByText(/^Paused until/);
+    const until = new Date(vi.mocked(api.automationPause).mock.calls[0][0]!).getTime();
+    expect(Math.round((until - Date.now()) / 86_400_000)).toBe(7);
+    fireEvent.click(screen.getByRole("button", { name: "Go on now" }));
+    await screen.findByText(/^Once a day/);
+  });
+
+  it("says what the last run did and why something waits", async () => {
+    withStore(<Schedule />);
+    expect(await screen.findByText("Telegram Desktop", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText("Firefox is open. Close it, then the update works.")).toBeTruthy();
+    expect(screen.getByText(/Stopped because you were using the PC/)).toBeTruthy();
   });
 });

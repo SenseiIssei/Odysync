@@ -12,11 +12,10 @@ use odysync_core::error::Error;
 /// `exe` is what was found running, when that is known: an updater next to
 /// the program counts as well, and it is not what the user would look for.
 pub fn running(name: &str, exe: Option<&Path>) -> Error {
-    const ID: &str = "apply.running";
     let said = match exe {
-        Some(exe) => Said::new(ID, "{name} is running ({path}); close it and try again")
+        Some(exe) => Said::new("apply.running", "{name} is running ({path}); close it and try again")
             .with("path", exe.display().to_string()),
-        None => Said::new(ID, "{name} is running; close it and try again"),
+        None => Said::new("apply.running", "{name} is running; close it and try again"),
     };
     Error::Said(said.with("name", name))
 }

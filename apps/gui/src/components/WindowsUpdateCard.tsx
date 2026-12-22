@@ -1,7 +1,7 @@
 import { labelled } from "../format";
 import { ShieldCheck, ShieldAlert, Cpu, ArrowUpCircle } from "lucide-react";
 import { t, tn } from "../i18n";
-import { backendReason } from "../i18n/backend";
+import { saidOr } from "../i18n/backend";
 import { Badge, Card } from "./ui";
 import type { ScanResult } from "../types";
 
@@ -72,15 +72,15 @@ export default function WindowsUpdateCard({
       blocked: blocked.length,
       // Deduplicated: fifteen updates blocked for the same reason should say
       // that reason once.
-      reasons: [...new Set(blocked.map((s) => s.reason))],
+      reasons: [...new Set(blocked.map((s) => saidOr(s.said, s.reason)))],
     };
   }).filter((r) => r.actionable > 0 || r.blocked > 0);
 
   if (rows.length === 0) return null;
 
   const total = rows.reduce((n, r) => n + r.actionable + r.blocked, 0);
-  const blockedByElevation = rows.some((r) =>
-    r.reasons.some((reason) => reason.toLowerCase().includes("administrator")),
+  const blockedByElevation = scan.skipped.some(
+    (s) => s.said?.id === "reason.admin" && WINDOWS_UPDATE_BACKENDS.some((b) => b.id === s.backend),
   );
 
   return (
@@ -92,7 +92,7 @@ export default function WindowsUpdateCard({
       <ul className="divide-y divide-line border-t border-line">
         {rows.map((row) => {
           const Icon = row.icon;
-          const reasons = row.reasons.map(backendReason).join(" · ");
+          const reasons = row.reasons.join(" · ");
           return (
             <li key={row.label} className="flex items-center gap-3 px-5 py-3 text-sm">
               <Icon className={`w-4 h-4 flex-shrink-0 ${row.tone}`} />

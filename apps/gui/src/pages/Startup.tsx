@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Power, RefreshCw } from "lucide-react";
 import * as api from "../api";
+import { Changes } from "../components/Changes";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -10,16 +11,22 @@ import {
   ErrorBar,
   PageHeader,
   SearchInput,
+  Segmented,
   Switch,
 } from "../components/ui";
-import { errorText } from "../format";
+import { errorText, formatSeconds, formatSize } from "../format";
 import { t, tn } from "../i18n";
+import { said } from "../i18n/backend";
+import type { StartupProgramDto } from "../types";
+
+const memoryOf = (p: StartupProgramDto) => p.measured?.private_bytes ?? -1;
 
 export default function Startup() {
-  const { startup, sysInfo } = useStore();
+  const { startup, changes, sysInfo } = useStore();
   useOnDemand(startup);
   const [toggling, setToggling] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<"name" | "memory">("name");
   const [error, setError] = useState<string | null>(null);
 
   const programs = startup.data;
@@ -28,13 +35,13 @@ export default function Startup() {
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    if (!needle) return programs;
-    return programs.filter(
-      (p) =>
-        (p.label ?? p.name).toLowerCase().includes(needle) ||
-        p.command.toLowerCase().includes(needle),
+    const found = programs.filter((p) =>
+      [p.label ?? p.name, p.publisher ?? "", p.command].some((x) => x.toLowerCase().includes(needle)),
     );
-  }, [programs, search]);
+    // By name is how they arrive.
+    return sort === "name" ? found : found.sort((a, b) => memoryOf(b) - memoryOf(a));
+  }, [programs, search, sort]);
+  const measured = programs.some((p) => p.measured);
 
   const enabledCount = programs.filter((p) => p.enabled).length;
   const rowKey = (name: string, location: string) => `${location}\u0000${name}`;
@@ -45,12 +52,12 @@ export default function Startup() {
     setError(null);
     try {
       await api.toggleStartupProgram(name, location, enable);
-      await startup.reload();
     } catch (e) {
       setError(errorText(e));
-    } finally {
-      setToggling(null);
     }
+    // Also after an error: the entry may be gone.
+    await Promise.allSettled([startup.reload(), changes.reload()]);
+    setToggling(null);
   };
 
   return (
@@ -79,11 +86,32 @@ export default function Startup() {
       <Card padded={false}>
         {programs.length > 0 && (
           <div className="px-5 py-3 border-b border-line">
-            <SearchInput
-              value={search}
-              onChange={setSearch}
-              placeholder={t("startup.filter")}
-            />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[200px]">
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={t("startup.filter")}
+                />
+              </div>
+              {measured && (
+                <Segmented
+                  label={t("startup.sort")}
+                  value={sort}
+                  onChange={setSort}
+                  options={[
+                    { value: "name", label: t("startup.byName") },
+                    { value: "memory", label: t("startup.byMemory") },
+                  ]}
+                />
+              )}
+            </div>
+            {/* Only Windows says what a program took. */}
+            {platform === "windows" && (
+              <p className="text-sm text-faint mt-2">
+                {t(measured ? "startup.costHint" : "startup.costLater")}
+              </p>
+            )}
           </div>
         )}
 
@@ -104,17 +132,29 @@ export default function Startup() {
           <ul className="divide-y divide-line">
             {filtered.map((p) => {
               const k = rowKey(p.name, p.location);
-              const machineWide = p.location.toUpperCase().startsWith("HKLM");
-              const blocked = platform === "windows" && machineWide && !elevated;
+              const blocked = p.needs_admin && !elevated;
               return (
                 <li key={k} className="flex items-center gap-4 px-5 py-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className={`text-sm font-medium truncate ${p.enabled ? "text-fg" : "text-muted"}`}>
-                        {p.label ?? p.name}
+                        <bdi>{p.label ?? p.name}</bdi>
                       </span>
-                      {machineWide && <Badge>{t("startup.allUsers")}</Badge>}
+                      {p.publisher && (
+                        <span className="text-sm text-faint truncate"><bdi>{p.publisher}</bdi></span>
+                      )}
+                      {p.needs_admin && <Badge>{t("startup.allUsers")}</Badge>}
                     </div>
+                    {p.measured && (
+                      <div className="text-sm text-muted mt-0.5 tabular-nums">
+                        {t("startup.cost", {
+                          memory: formatSize(p.measured.private_bytes),
+                          read: formatSize(p.measured.read_bytes),
+                          cpu: formatSeconds(p.measured.cpu_ms),
+                        })}
+                      </div>
+                    )}
+                    {p.caution && <p className="text-sm text-muted mt-0.5">{said(p.caution)}</p>}
                     <div
                       className="text-xs text-faint mt-0.5 truncate font-mono selectable"
                       title={p.command}
@@ -140,6 +180,8 @@ export default function Startup() {
           </ul>
         )}
       </Card>
+
+      <Changes onUndone={startup.reload} />
     </>
   );
 }

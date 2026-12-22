@@ -12,6 +12,7 @@ import {
 } from "../components/ui";
 import { formatCelsius, formatPercent, formatSize } from "../format";
 import { t, tn, type Key } from "../i18n";
+import { said, saidOr } from "../i18n/backend";
 import type { HealthReportDto, HealthState } from "../types";
 
 const STATE_LABEL: Record<HealthState, { text: Key; tone: "success" | "warning" | "danger" | "neutral" }> = {
@@ -187,7 +188,7 @@ function HealthCard({ report }: { report: HealthReportDto }) {
                   />
                 </div>
               )}
-              {d.state !== "good" && <p className="text-sm text-muted mt-1.5 ps-7"><bdi>{d.summary}</bdi></p>}
+              {d.state !== "good" && <p className="text-sm text-muted mt-1.5 ps-7"><bdi>{saidOr(d.said, d.summary)}</bdi></p>}
             </li>
           );
         })}
@@ -198,7 +199,7 @@ function HealthCard({ report }: { report: HealthReportDto }) {
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-fg">{t("health.battery")}</div>
                 <div className="text-sm text-muted">
-                  {report.battery.summary}
+                  {saidOr(report.battery.said, report.battery.summary)}
                   {report.battery.cycle_count !== null && ` · ${tn("health.cycles", report.battery.cycle_count)}`}
                 </div>
               </div>
@@ -229,7 +230,7 @@ function HealthCard({ report }: { report: HealthReportDto }) {
       </ul>
       {report.notes.length > 0 && (
         <div className="px-5 py-3 border-t border-line text-sm text-muted space-y-1">
-          {report.notes.map((n) => (
+          {(report.notes_said?.map(said) ?? report.notes).map((n) => (
             <p key={n}>{n}</p>
           ))}
         </div>

@@ -9,7 +9,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import * as api from "../api";
-import { backendReason } from "../i18n/backend";
+import { saidOr } from "../i18n/backend";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -29,9 +29,9 @@ import { OutcomeIcon } from "../components/OutcomeIcon";
 import { errorText, formatDate, formatSize, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
 import { hardwareGroupOf, isHardwareBackend } from "../hardware-backends";
-import { isCancelled, nameList } from "../scan-health";
+import { isCancelled, nameList, sourceError } from "../scan-health";
 import WindowsUpdateCard from "../components/WindowsUpdateCard";
-import type { ApplyResultDto, SkippedDto, UpdateDto } from "../types";
+import type { ApplyResultDto, Said, SkippedDto, UpdateDto } from "../types";
 
 /** Short, friendly names for where an update comes from. */
 const SOURCE_LABELS: Record<string, string> = {
@@ -157,7 +157,8 @@ export default function Updates() {
       name,
       installed,
       available,
-      reason: held ? HELD : RELEASED,
+      reason: (held ? HELD : RELEASED).en,
+      said: held ? HELD : RELEASED,
     };
     const isRow = (x: { backend: string; id: string }) => x.backend === backend && x.id === id;
     scan.set({
@@ -235,7 +236,7 @@ export default function Updates() {
               <ul className="mt-2 space-y-1 text-muted">
                 {unanswered.map((f) => (
                   <li key={f.backend} className="text-xs break-words selectable">
-                    {labelled(sourceName(f.backend), errorText(f.error))}
+                    {labelled(sourceName(f.backend), sourceError(f))}
                   </li>
                 ))}
               </ul>
@@ -416,8 +417,8 @@ export default function Updates() {
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} quiet />
                 )}
-                <span className="w-[260px] text-sm text-muted text-end">{backendReason(s.reason)}</span>
-                {s.reason.startsWith(HELD) ? (
+                <span className="w-[260px] text-sm text-muted text-end">{saidOr(s.said, s.reason)}</span>
+                {s.said?.id === HELD.id ? (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -486,10 +487,14 @@ export default function Updates() {
   );
 }
 
-/** How the command layer words a hold; a note may follow. */
-const HELD = "held by policy";
-/** Set here, not by the command layer; `backendReason` knows it too. */
-const RELEASED = "released, offered again after the next scan";
+/** What the command layer says of a hold. */
+const HELD: Said = { id: "reason.held", args: {}, en: "held by policy" };
+/** Said here, not by the command layer. */
+const RELEASED: Said = {
+  id: "reason.released",
+  args: {},
+  en: "released, offered again after the next scan",
+};
 
 function key(u: UpdateDto): string {
   return `${u.backend}:${u.id}`;
@@ -559,7 +564,7 @@ function ApplyResults({
               <span className="flex-1 text-fg"><bdi>{e.name}</bdi></span>
               {e.detail && (
                 <span className="text-muted max-w-[55%] text-end break-words selectable">
-                  <bdi>{e.detail}</bdi>
+                  <bdi>{saidOr(e.said, e.detail)}</bdi>
                 </span>
               )}
             </li>

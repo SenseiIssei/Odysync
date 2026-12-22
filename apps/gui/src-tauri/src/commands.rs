@@ -95,6 +95,8 @@ pub struct ScanResult {
 pub struct BackendErrorDto {
     pub backend: String,
     pub error: String,
+    /// `error`, translatable.
+    pub said: Said,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -116,6 +118,8 @@ pub struct SkippedDto {
     /// The versions involved, so a held-back update still says what it is.
     pub installed: String,
     pub available: String,
+    /// `reason`, translatable.
+    pub said: Said,
 }
 
 #[derive(Serialize)]
@@ -169,6 +173,8 @@ pub struct ApplyEntryDto {
     /// `failed`, `skipped`.
     pub status: String,
     pub detail: String,
+    /// `detail`, translatable; `None` for an update that was installed.
+    pub said: Option<Said>,
 }
 
 #[derive(Deserialize)]
@@ -399,7 +405,7 @@ pub async fn apply(
     let _lock = if request.dry_run {
         None
     } else {
-        Some(odysync_core::ApplyLock::acquire().map_err(|e| e.to_string())?)
+        Some(crate::state::apply_lock()?)
     };
     tracing::info!(
         count = request.updates.len(),
@@ -480,6 +486,7 @@ pub async fn apply(
                 name: e.name.clone(),
                 status: status.to_string(),
                 detail,
+                said: e.said(),
             }
         })
         .collect();

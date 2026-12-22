@@ -264,7 +264,7 @@ fn nothing_done(started: Timestamp, end: End, dry_run: bool) -> AutoReport {
 }
 
 /// Reasons that solve themselves: the next run finds the program closed.
-const LATER: [&str; 2] = ["apply.running", "apply.installerBusy"];
+const LATER: [&str; 3] = ["apply.running", "apply.installerBusy", "apply.windowsBusy"];
 
 fn summarise(started: Timestamp, end: End, dry_run: bool, work: Work) -> AutoReport {
     let mut auto = nothing_done(started, end, dry_run);
@@ -347,6 +347,7 @@ mod tests {
             skipped(SkipReason::RequiresElevation),
             failed("apply.running"),
             failed("apply.installerBusy"),
+            failed("apply.windowsBusy"),
             failed("signature.changed"),
             skipped(SkipReason::Excluded),
             skipped(SkipReason::NotAnUpgrade),
@@ -356,7 +357,12 @@ mod tests {
         assert_eq!(auto.updated.len(), 1);
         assert_eq!(
             ids(&auto.waiting),
-            ["reason.admin", "apply.running", "apply.installerBusy"]
+            [
+                "reason.admin",
+                "apply.running",
+                "apply.installerBusy",
+                "apply.windowsBusy"
+            ]
         );
         assert_eq!(ids(&auto.failed), ["signature.changed"]);
         assert_eq!(auto.reclaimed_bytes, 7);

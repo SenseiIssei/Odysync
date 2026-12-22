@@ -20,7 +20,9 @@ export interface SkippedDto {
   backend: string;
   id: string;
   name: string;
+  /** In English, for the log; `said` is what is shown. */
   reason: string;
+  said?: Said;
   installed: string;
   available: string;
 }
@@ -28,6 +30,7 @@ export interface SkippedDto {
 export interface BackendErrorDto {
   backend: string;
   error: string;
+  said?: Said;
 }
 
 /** One source's step in a running scan, from the `scan-progress` event. */
@@ -97,6 +100,8 @@ export interface ApplyEntryDto {
   name: string;
   status: ApplyStatus;
   detail: string;
+  /** `detail`, translatable; null for an update that was installed. */
+  said?: Said | null;
 }
 
 export interface ApplyResultDto {

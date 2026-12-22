@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   Brush,
   FileSearch,
@@ -8,7 +8,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import * as api from "../api";
-import { cleanupConsequence, cleanupLabel } from "../i18n/backend";
+import { cleanupConsequence, cleanupLabel, said } from "../i18n/backend";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -19,11 +19,13 @@ import {
   ErrorBar,
   PageHeader,
   SuccessBar,
+  WarningBar,
 } from "../components/ui";
 import { errorText, formatSize, joinSentences, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
 import type {
   CleanupItemDto,
+  CleanupPartDto,
   CleanupResultDto,
   LargeFileReport,
   VolumeOptimization,
@@ -61,12 +63,34 @@ function groupOf(item: CleanupItemDto): Group {
   return "choice";
 }
 
+/** The notes that only list the programs; they have rows of their own here. */
+const LISTED = ["cleanup.note.browsers", "cleanup.note.apps"];
+
+const notesOf = (item: CleanupItemDto): string[] =>
+  item.said
+    ? item.said.filter((s) => !item.parts?.length || !LISTED.includes(s.id)).map(said)
+    : item.note
+      ? [item.note]
+      : [];
+
+/** The programs of a category, the largest first. */
+const partsOf = (item: CleanupItemDto): CleanupPartDto[] =>
+  [...(item.parts ?? [])].sort((a, b) => b.bytes - a.bytes);
+
+const partSelectable = (p: CleanupPartDto) => !p.running && !p.report_only && p.bytes > 0;
+/** Two categories may each have a program of the same name. */
+const partKey = (item: CleanupItemDto, p: CleanupPartDto) => `${item.id}/${p.id}`;
+
+/** How many of the things that stayed are spelled out. */
+const STAYED_SHOWN = 30;
+
 export default function Maintenance() {
   const { cleanup, sysInfo } = useStore();
   const windows = (sysInfo.data?.platform ?? "windows") === "windows";
   const elevated = sysInfo.data?.elevated ?? false;
 
-  // Choices the user made, layered over each category's default.
+  // Choices the user made, layered over the default of each category and, by
+  // "category/program", of each program in one.
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   // The selection the question was asked about; any other one closes it.
   const [confirmFor, setConfirmFor] = useState<string | null>(null);
@@ -76,18 +100,22 @@ export default function Maintenance() {
 
   const items = cleanup.data;
   // The component store's size is only known after DISM analyses it, which
-  // takes minutes; it stays selectable at t("cleanup.sizeUnknown") rather than never.
+  // takes minutes; it stays selectable with an unknown size rather than never.
   const selectable = (i: CleanupItemDto) =>
     !i.report_only && !i.error && (i.bytes > 0 || i.id === "component-store");
   const isSelected = (i: CleanupItemDto) =>
     selectable(i) && (choices[i.id] ?? i.selected_by_default);
-  const selected = useMemo(
-    () => items.filter((i) => selectable(i) && (choices[i.id] ?? i.selected_by_default)),
-    [items, choices],
+  const partSelected = (i: CleanupItemDto, p: CleanupPartDto) =>
+    !i.error && partSelectable(p) && (choices[partKey(i, p)] ?? p.automatic);
+  const selected = items.filter((i) =>
+    i.parts?.length ? i.parts.some((p) => partSelected(i, p)) : isSelected(i),
   );
-  const selectedBytes = selected.reduce((n, i) => n + i.bytes, 0);
+  const selectedParts = items.flatMap((i) => (i.parts ?? []).filter((p) => partSelected(i, p)));
+  const selectedBytes =
+    selected.reduce((n, i) => n + (i.parts?.length ? 0 : i.bytes), 0) +
+    selectedParts.reduce((n, p) => n + p.bytes, 0);
   const permanent = selected.filter((i) => i.needs_confirmation);
-  const selection = selected.map((i) => i.id).join("|");
+  const selection = [...selected, ...selectedParts].map((x) => x.id).join("|");
   const confirming = confirmFor !== null && confirmFor === selection;
 
   const clean = async () => {
@@ -96,7 +124,12 @@ export default function Maintenance() {
     setError(null);
     setResults(null);
     try {
-      setResults(await api.cleanupRun(selected.map((i) => i.id)));
+      setResults(
+        await api.cleanupRun(
+          selected.map((i) => i.id),
+          selectedParts.map((p) => p.id),
+        ),
+      );
       setChoices({});
       await cleanup.reload();
     } catch (e) {
@@ -113,7 +146,9 @@ export default function Maintenance() {
   };
 
   const removed = results?.reduce((n, r) => n + r.removed_bytes, 0) ?? 0;
-  const skippedCount = results?.reduce((n, r) => n + r.skipped.length, 0) ?? 0;
+  // Windows does not say how much its own cleanup freed, so size is not all.
+  const done = results?.some((r) => r.removed_files > 0 || r.skipped.length === 0) ?? false;
+  const stayed = (results ?? []).flatMap((r) => r.skipped_said?.map(said) ?? r.skipped);
 
   return (
     <>
@@ -148,13 +183,29 @@ export default function Maintenance() {
           }
         />
       )}
-      {results && (
-        <SuccessBar
-          message={joinSentences([
-            t("cleanup.reclaimed", { size: formatSize(removed) }),
-            skippedCount > 0 ? tn("cleanup.leftAlone", skippedCount) : "",
-          ])}
-        />
+      {results &&
+        (done ? (
+          <SuccessBar
+            message={joinSentences([
+              removed > 0 ? t("cleanup.reclaimed", { size: formatSize(removed) }) : t("cleanup.done"),
+              stayed.length > 0 ? tn("cleanup.leftAlone", stayed.length) : "",
+            ])}
+          />
+        ) : (
+          <WarningBar message={t("cleanup.nothing")} />
+        ))}
+      {stayed.length > 0 && (
+        <details className="text-sm text-muted">
+          <summary className="cursor-pointer w-fit">{t("cleanup.whatStayed")}</summary>
+          <ul className="mt-2 space-y-1 selectable">
+            {stayed.slice(0, STAYED_SHOWN).map((text, i) => (
+              <li key={i} className="break-words"><bdi>{text}</bdi></li>
+            ))}
+            {stayed.length > STAYED_SHOWN && (
+              <li>{tn("list.others", stayed.length - STAYED_SHOWN)}</li>
+            )}
+          </ul>
+        </details>
       )}
 
       <Card padded={false}>
@@ -208,9 +259,10 @@ export default function Maintenance() {
           <Card key={group.id} title={t(group.title)} description={t(group.hint)} padded={false}>
             <ul className="divide-y divide-line border-t border-line">
               {rows.map((item) => (
-                <li key={item.id} className="flex items-start gap-3 px-5 py-3.5">
+                <li key={item.id} className="px-5 py-3.5">
+                 <div className="flex items-start gap-3">
                   <div className="pt-0.5 w-4">
-                    {group.id !== "report" && (
+                    {group.id !== "report" && !item.parts?.length && (
                       <Checkbox
                         label={t("cleanup.include", { name: cleanupLabel(item) })}
                         checked={isSelected(item)}
@@ -222,7 +274,9 @@ export default function Maintenance() {
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-fg">{cleanupLabel(item)}</div>
                     <p className="text-sm text-muted mt-0.5">{cleanupConsequence(item)}</p>
-                    {item.note && <p className="text-sm text-faint mt-1"><bdi>{item.note}</bdi></p>}
+                    {notesOf(item).map((note) => (
+                      <p key={note} className="text-sm text-faint mt-1"><bdi>{note}</bdi></p>
+                    ))}
                   </div>
                   <div className="text-end flex-shrink-0">
                     {item.error ? (
@@ -233,13 +287,13 @@ export default function Maintenance() {
                     ) : (
                       <>
                         <div className="text-sm font-medium tabular-nums text-fg">
-                          {item.bytes > 0
-                            ? formatSize(item.bytes)
+                          {sizeOf(item) > 0
+                            ? formatSize(sizeOf(item))
                             : item.id === "component-store"
-                              ? "size unknown"
+                              ? t("cleanup.sizeUnknown")
                               : "-"}
                         </div>
-                        {item.file_count > 0 && (
+                        {item.file_count > 0 && !item.parts?.length && (
                           <div className="text-xs text-faint tabular-nums">
                             {tn("word.files", item.file_count)}
                           </div>
@@ -247,6 +301,15 @@ export default function Maintenance() {
                       </>
                     )}
                   </div>
+                 </div>
+                 {!item.error && item.parts && item.parts.length > 0 && (
+                    <Programs
+                      parts={partsOf(item)}
+                      selected={(p) => partSelected(item, p)}
+                      disabled={cleaning}
+                      onChange={(p, v) => setChoices((c) => ({ ...c, [partKey(item, p)]: v }))}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -257,6 +320,68 @@ export default function Maintenance() {
       <LargeFiles />
       {windows && <DiskTools elevated={elevated} />}
     </>
+  );
+}
+
+/** What is there in all, picked or not. */
+const sizeOf = (item: CleanupItemDto) =>
+  item.parts?.length ? item.parts.reduce((n, p) => n + p.bytes, 0) : item.bytes;
+
+/** The caches of a category, program by program. */
+function Programs({
+  parts,
+  selected,
+  disabled,
+  onChange,
+}: {
+  parts: CleanupPartDto[];
+  selected: (p: CleanupPartDto) => boolean;
+  disabled: boolean;
+  onChange: (p: CleanupPartDto, v: boolean) => void;
+}) {
+  return (
+    <div className="ms-7 mt-2">
+      <ul>
+        {parts.map((p) => (
+          <li key={p.id}>
+            <label className="flex items-start gap-3 py-1.5">
+              <span className="pt-0.5 w-4 flex-shrink-0">
+                {!p.report_only && (
+                  <Checkbox
+                    label={t("cleanup.partInclude", { name: p.name })}
+                    checked={selected(p)}
+                    disabled={disabled || !partSelectable(p)}
+                    onChange={(v) => onChange(p, v)}
+                  />
+                )}
+              </span>
+              <span className="flex-1 min-w-0 text-sm">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className={p.running || p.report_only ? "text-muted" : "text-fg"}>
+                    <bdi>{p.name}</bdi>
+                  </span>
+                  {p.report_only ? (
+                    <Badge>{t("cleanup.onlyShown")}</Badge>
+                  ) : p.running ? (
+                    <Badge tone="warning">{t("cleanup.running")}</Badge>
+                  ) : (
+                    p.automatic && <Badge tone="success">{t("cleanup.automatic")}</Badge>
+                  )}
+                </span>
+                {/* What every cache costs is already said above. */}
+                {p.said.id !== "cleanup.part.cache" && (
+                  <span className="block text-faint mt-0.5">{said(p.said)}</span>
+                )}
+              </span>
+              <span className="text-sm tabular-nums text-muted">{formatSize(p.bytes)}</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      {parts.some((p) => p.running && !p.report_only) && (
+        <p className="text-sm text-faint mt-1">{t("cleanup.runningHint")}</p>
+      )}
+    </div>
   );
 }
 
@@ -421,7 +546,12 @@ function DiskTools({ elevated }: { elevated: boolean }) {
             disabled={!elevated || busy !== null}
             busy={busy === t("repair.system")}
             title={elevated ? undefined : t("word.needsAdmin")}
-            onClick={() => void run(t("repair.system"), async () => (await api.runMaintenance("system_health")).summary)}
+            onClick={() => void run(t("repair.system"), async () => {
+              const { success, said: lines, summary } = await api.runMaintenance("system_health");
+              const text = lines.length > 0 ? lines.map(said).join("\n") : summary;
+              if (!success) throw text;
+              return text;
+            })}
           >
             {t("repair.run")}
           </Button>

@@ -100,6 +100,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Automatic care clears large browser and program caches,** from 500 MB per
   program and only while it is closed. If that cannot be told, nothing is
   deleted. History, cookies and passwords are never touched.
+- **Clean up shows each program's cache on its own,** with what is running right
+  now and what automatic care clears too, and says afterwards what stayed and
+  why.
+- **The Startup page** shows what each program costs, sorts by memory, warns
+  before a virus scanner or device program is turned off, and takes back what
+  you changed there.
+- **A page for automatic care:** on or off, the time, how often, a pause for a
+  day or a week, and what the last run did and what is still waiting.
+- Reasons, notes and errors from the engine appear in the language of the app. A
+  test reports every one that has no text.
 - The cleanup scan reads several folders at once and takes about a quarter of
   the time.
 - `odysync-background`, automatic care without a console window. It works when

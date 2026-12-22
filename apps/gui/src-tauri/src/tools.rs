@@ -171,7 +171,7 @@ pub async fn component_install(
 ) -> Result<String, String> {
     // An installer like any other: one at a time, and quitting asks first.
     let _claim = state.claim_apply()?;
-    let _lock = odysync_core::ApplyLock::acquire().map_err(|e| e.to_string())?;
+    let _lock = crate::state::apply_lock()?;
     odysync_backends::components::install(&id)
         .await
         .map_err(|e| e.to_string())
@@ -267,7 +267,7 @@ pub async fn driver_backup_restore(
     let _claim = state.claim_apply()?;
     #[cfg(windows)]
     {
-        let _lock = odysync_core::ApplyLock::acquire().map_err(|e| e.to_string())?;
+        let _lock = crate::state::apply_lock()?;
         if !odysync_core::platform::is_elevated() {
             return Err("restoring drivers needs administrator rights — use Run as admin".into());
         }

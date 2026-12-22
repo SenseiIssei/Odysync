@@ -1,6 +1,7 @@
 /** Formatting helpers shared by every page. */
 
-import { getLocale, isolate, t, tOr, type Key } from "./i18n";
+import { getLocale, isolate, t, type Key } from "./i18n";
+import { said } from "./i18n/backend";
 import type { Said } from "./types";
 
 const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
@@ -82,6 +83,7 @@ export function formatRecent(value: string | number): string {
 /** Codes the command layer rejects with, in words. */
 const ERROR_CODES: Record<string, Key> = {
   "apply-running": "error.applyRunning",
+  "other-run": "rust.apply.otherRun",
   cancelled: "error.cancelled",
 };
 
@@ -97,7 +99,7 @@ const isSaid = (e: unknown): e is Said =>
 export function errorText(e: unknown): string {
   if (e instanceof Error) return errorText(e.message);
   if (typeof e === "string") return Object.hasOwn(ERROR_CODES, e) ? t(ERROR_CODES[e]) : e;
-  if (isSaid(e)) return tOr(`rust.${e.id}`, e.en, e.args);
+  if (isSaid(e)) return said(e);
   try {
     return JSON.stringify(e);
   } catch {

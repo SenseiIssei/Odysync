@@ -144,3 +144,9 @@ export function tOr(key: string, fallback: string, params?: Params): string {
   const text = messages[key];
   return text === undefined ? fallback : fill(text, params);
 }
+
+/** `tOr` in the form for `n`, if the text has forms. */
+export function tnOr(key: string, n: number, fallback: string, params?: Params): string {
+  const form = [`${key}.${plurals.select(n)}`, `${key}.other`].find((k) => k in messages);
+  return tOr(form ?? key, fallback, params);
+}

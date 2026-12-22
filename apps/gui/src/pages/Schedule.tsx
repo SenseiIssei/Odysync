@@ -13,8 +13,11 @@ import {
 import { errorText } from "../format";
 import { t } from "../i18n";
 import { AutomaticCareRow } from "../components/AutomaticCareRow";
+import { CareReports } from "../components/CareReports";
+import { useStore } from "../store-context";
 
 export default function Schedule() {
+  const { automaticCare } = useStore();
   const [frequency, setFrequency] = useState("daily");
   const [time, setTime] = useState("09:00");
   const [taskName, setTaskName] = useState("Odysync");
@@ -87,6 +90,7 @@ export default function Schedule() {
       <Card>
         <AutomaticCareRow />
       </Card>
+      {automaticCare.status?.quiet && <CareReports />}
 
       {message && <SuccessBar message={message} />}
       {error && <ErrorBar message={error} />}
