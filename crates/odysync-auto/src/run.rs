@@ -21,6 +21,8 @@ pub struct Options {
     pub dry_run: bool,
     /// Somebody asked for it: neither the calendar nor their presence counts.
     pub now: bool,
+    /// Whoever asked shows the result, so no notification is needed.
+    pub silent: bool,
     /// Keep configuration, reports and history here instead of in the user's
     /// configuration directory.
     pub dir: Option<PathBuf>,
@@ -43,17 +45,22 @@ pub fn run(options: &Options) -> Result<(End, Option<AutoReport>)> {
     run_on(&computer, options)
 }
 
-fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoReport>)> {
-    let started = Timestamp::now();
-    let config_file = match &options.dir {
+pub(crate) fn config_and_store(options: &Options) -> Result<(odysync_core::Result<Config>, Store)> {
+    let file = match &options.dir {
         Some(dir) => dir.join("config.json"),
         None => Config::default_path()?,
     };
-    let store = Store::at(config_file.parent().unwrap_or(&config_file));
+    let store = Store::at(file.parent().unwrap_or(&file));
+    Ok((Config::load(&file), store))
+}
+
+fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoReport>)> {
+    let started = Timestamp::now();
+    let (config, store) = config_and_store(options)?;
     // A dry run leaves no trace, except in a directory made for it.
     let keep = !options.dry_run || options.dir.is_some();
 
-    let (mut config, settings) = match (Config::load(&config_file), store.settings()) {
+    let (mut config, settings) = match (config, store.settings()) {
         (Ok(config), Ok(settings)) => (config, settings),
         _ => {
             let report = nothing_done(started, End::SettingsUnreadable, options.dry_run);

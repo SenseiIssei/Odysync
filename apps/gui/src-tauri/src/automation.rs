@@ -9,6 +9,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jiff::Timestamp;
 use odysync_auto::store::{AutoReport, Frequency, Settings, Store};
@@ -297,17 +298,45 @@ async fn changed(app: &AppHandle) -> Result<AutomationStatus> {
     Ok(status)
 }
 
+/// One run from the app at a time, whether the page or the tray asked.
+#[derive(Debug)]
+struct Running;
+
+static RUNNING: AtomicBool = AtomicBool::new(false);
+
+impl Running {
+    fn begin() -> Result<Self> {
+        if RUNNING.swap(true, Ordering::AcqRel) {
+            return Err(Said::new(
+                "automation.alreadyRunning",
+                "Automatic care is already running.",
+            ));
+        }
+        Ok(Self)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        RUNNING.store(false, Ordering::Release);
+    }
+}
+
 /// Care now, whoever is at the computer. Returns when it has ended, which can
 /// take minutes, with what it did or why it did not begin.
 ///
 /// In a process of its own: closing the app must not cut an installer short.
 pub async fn run_now(app: &AppHandle) -> Result<AutoReport> {
     let program = quiet(app).ok_or_else(unsupported)?;
+    let _running = Running::begin()?;
     let started = Timestamp::now();
-    let ended = tokio::process::Command::new(program)
-        .arg("--now")
-        .status()
-        .await;
+    let mut command = tokio::process::Command::new(program);
+    command.arg("--now");
+    // The page shows the result. Without a window a notification does.
+    if crate::window::is_visible(app) {
+        command.arg("--silent");
+    }
+    let ended = command.status().await;
     let newest = aside(|| Ok(store()?.log().runs.into_iter().next())).await?;
     let _ = changed(app).await;
     newest
@@ -400,6 +429,17 @@ mod tests {
         let json = serde_json::to_value(&off).unwrap();
         assert_eq!(json["frequency"], "weekly");
         assert_eq!(json["paused_until"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn a_second_click_starts_no_second_run() {
+        let first = Running::begin().unwrap();
+        assert_eq!(
+            Running::begin().unwrap_err().id,
+            "automation.alreadyRunning"
+        );
+        drop(first);
+        assert!(Running::begin().is_ok());
     }
 
     #[test]

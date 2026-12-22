@@ -12,5 +12,19 @@
   "failed.one": "{n} Update konnte nicht installiert werden.",
   "failed.other": "{n} Updates konnten nicht installiert werden.",
   "nothing": "Es wurde nichts installiert.",
-  "restart": "Zum Abschließen ist ein Neustart nötig."
+  "restart": "Zum Abschließen ist ein Neustart nötig.",
+  "care.freed": "{size} frei gemacht.",
+  "care.openOne": "{name} wartet, weil es geöffnet ist.",
+  "care.open.one": "{n} Update wartet auf ein geöffnetes Programm.",
+  "care.open.other": "{n} Updates warten auf geöffnete Programme.",
+  "care.restarted": "Der Neustart hat die letzten Updates abgeschlossen.",
+  "care.end.not-due": "Der letzte Durchgang ist noch nicht lange her.",
+  "care.end.paused": "Die Automatik ist pausiert.",
+  "care.end.battery": "Die Automatik hat aufgehört: Der Computer läuft auf Akku oder spart Energie.",
+  "care.end.fullscreen": "Die Automatik hat aufgehört: Ein Programm läuft im Vollbild.",
+  "care.end.metered": "Die Automatik hat aufgehört: Die Internetverbindung ist getaktet.",
+  "care.end.user-returned": "Die Automatik hat aufgehört, weil jemand den Computer benutzt.",
+  "care.end.busy": "Ein anderes Odysync installiert gerade.",
+  "care.end.offline": "Keine Quelle war erreichbar.",
+  "care.end.settings-unreadable": "Die Einstellungen sind nicht lesbar, deshalb läuft die Automatik nicht."
 }
