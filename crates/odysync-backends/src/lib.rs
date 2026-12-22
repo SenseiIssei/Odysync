@@ -34,6 +34,7 @@ pub mod nix;
 pub mod offline;
 pub mod pacman;
 pub mod scan;
+pub mod scan_cache;
 pub mod scheduler;
 pub mod scoop;
 pub mod security;

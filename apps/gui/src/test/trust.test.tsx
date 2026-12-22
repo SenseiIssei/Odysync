@@ -130,14 +130,13 @@ describe("a check that failed", () => {
     expect(await screen.findByText("Everything is up to date", {}, slow)).toBeTruthy();
   });
 
-  it("takes the score off Home instead of showing 100", async () => {
+  it("says on Home that nothing is known instead of calling it fine", async () => {
     vi.mocked(api.scan).mockRejectedValue("no network");
     withStore(<Dashboard onNavigate={() => {}} />);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Updates could not be checked" }, slow),
     ).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Not checked" })).toBeTruthy();
-    expect(screen.queryByText("Everything is taken care of")).toBeNull();
+    expect(screen.queryByText("Everything is in order")).toBeNull();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   }, 15000);
 
@@ -148,8 +147,7 @@ describe("a check that failed", () => {
     withStore(<Dashboard onNavigate={() => {}} />);
     expect(await screen.findByText("1 update source could not be checked", {}, slow)).toBeTruthy();
     expect(await screen.findByText(/security . quality.*There may be updates/, {}, slow)).toBeTruthy();
-    expect(screen.getByText("Not fully checked")).toBeTruthy();
-    expect(screen.queryByText("Everything is taken care of")).toBeNull();
+    expect(screen.queryByText("Everything is in order")).toBeNull();
   }, 15000);
 
   it("is shown on Drivers rather than passing for a healthy machine", async () => {
@@ -255,12 +253,12 @@ describe("installing", () => {
         <Dashboard onNavigate={() => {}} />
       </>,
     );
-    await screen.findByRole("button", { name: "Fix everything" }, slow);
+    await screen.findByRole("button", { name: "Take care of it" }, slow);
     fireEvent.click(screen.getByRole("button", { name: "Install 1" }));
 
     // Home sees the install and offers no second one.
     expect(await screen.findByRole("heading", { level: 1, name: "Installing updates…" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Fix everything" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Take care of it" })).toBeNull();
     expect(api.apply).toHaveBeenCalledTimes(1);
 
     act(() =>
@@ -273,9 +271,11 @@ describe("installing", () => {
       }),
     );
     expect(screen.getByRole("progressbar", { name: "Installation progress" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel the installation" }));
+    // Both pages offer it; it is the same install.
+    fireEvent.click(screen.getAllByRole("button", { name: "Cancel the installation" })[0]);
     await waitFor(() => expect(api.cancelApply).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText("Finishing Editor, then stopping")).toBeTruthy();
+    // Both pages say so.
+    expect((await screen.findAllByText("Finishing Editor, then stopping")).length).toBe(2);
 
     act(() =>
       finish(resultOf({ skipped: 1, entries: [{ name: "Editor", status: "skipped", detail: "cancelled" }] })),
@@ -291,7 +291,7 @@ describe("installing", () => {
       resultOf({ failed: 1, entries: [{ name: "Editor", status: "failed", detail: "it is running" }] }),
     );
     withStore(<Dashboard onNavigate={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Fix everything" }, slow));
+    fireEvent.click(await screen.findByRole("button", { name: "Take care of it" }, slow));
     expect(await screen.findByText(/Finished, but not everything worked/, {}, slow)).toBeTruthy();
     expect(screen.getByText(/was not installed: it is running/)).toBeTruthy();
     expect(screen.queryByText("Done.")).toBeNull();
@@ -443,10 +443,11 @@ describe("settings", () => {
 
   it("moves a choice with the arrow keys", async () => {
     withStore(<Settings />);
-    const system = await screen.findByRole("radio", { name: "System" });
+    const theme = within(await screen.findByRole("radiogroup", { name: "Theme" }));
+    const system = theme.getByRole("radio", { name: "System" });
     expect(system.tabIndex).toBe(0);
     fireEvent.keyDown(system, { key: "ArrowRight" });
-    const light = screen.getByRole("radio", { name: "Light" });
+    const light = theme.getByRole("radio", { name: "Light" });
     expect(light.getAttribute("aria-checked")).toBe("true");
     expect(document.activeElement).toBe(light);
     expect(system.tabIndex).toBe(-1);

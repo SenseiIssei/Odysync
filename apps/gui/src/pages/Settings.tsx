@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import { CheckCircle2, Lock, LockOpen, Monitor, Moon, Sun } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { verifiedBy } from "../i18n/backend";
+import { useOnDemand, useStore } from "../store-context";
 import { useTheme, type ThemeChoice } from "../theme";
 import {
   Badge,
@@ -11,10 +12,13 @@ import {
   PageHeader,
   ResourceView,
   Segmented,
+  Select,
   Switch,
   Toggle,
 } from "../components/ui";
 import { errorText } from "../format";
+import { languageChoice, setLanguage, t } from "../i18n";
+import { languageName, LANGUAGES } from "../i18n/languages";
 import type { BackendDto, Config, Hold } from "../types";
 
 /** The exclusion list as it is stored, from what was typed. */
@@ -76,6 +80,15 @@ export default function Settings() {
     }
   };
 
+  // Takes effect at once and is not part of the form.
+  const chooseLanguage = (choice: string) => {
+    setError(null);
+    void setLanguage(choice);
+    api
+      .saveLanguage(choice === "system" ? null : choice)
+      .catch((e: unknown) => setError(errorText(e)));
+  };
+
   const revert = async () => {
     await config.refresh();
     setEdits(null);
@@ -124,45 +137,63 @@ export default function Settings() {
   return (
     <>
       <PageHeader
-        title="Settings"
-        subtitle="How Odysync looks, where it gets updates from, and the rules it never breaks."
+        title={t("nav.settings")}
+        subtitle={t("settings.subtitle")}
       />
 
-      <Card title="Appearance">
+      <Card title={t("settings.appearance")}>
+        <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-sm font-medium">Theme</div>
-            <div className="text-sm text-muted">Follow the system, or pick one.</div>
+            <div className="text-sm font-medium">{t("settings.language")}</div>
+            <div className="text-sm text-muted">{t("settings.languageHint")}</div>
           </div>
-          <Segmented<ThemeChoice>
-            label="Theme"
-            value={theme.choice}
-            onChange={theme.setChoice}
+          <Select
+            label={t("settings.language")}
+            value={languageChoice()}
+            onChange={chooseLanguage}
             options={[
-              { value: "system", label: "System", icon: <Monitor className="w-3.5 h-3.5" /> },
-              { value: "light", label: "Light", icon: <Sun className="w-3.5 h-3.5" /> },
-              { value: "dark", label: "Dark", icon: <Moon className="w-3.5 h-3.5" /> },
+              { value: "system", label: t("settings.system") },
+              ...LANGUAGES.map((id) => ({ value: id, label: languageName(id), lang: id })).sort((a, b) =>
+                a.label.localeCompare(b.label),
+              ),
             ]}
           />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="text-sm font-medium">{t("settings.theme")}</div>
+            <div className="text-sm text-muted">{t("settings.themeHint")}</div>
+          </div>
+          <Segmented<ThemeChoice>
+            label={t("settings.theme")}
+            value={theme.choice}
+            onChange={theme.setChoice}
+            options={[
+              { value: "system", label: t("settings.system"), icon: <Monitor className="w-3.5 h-3.5" /> },
+              { value: "light", label: t("settings.light"), icon: <Sun className="w-3.5 h-3.5" /> },
+              { value: "dark", label: t("settings.dark"), icon: <Moon className="w-3.5 h-3.5" /> },
+            ]}
+          />
+        </div>
+        </div>
       </Card>
 
-      <ResourceView resource={config} loadingLabel="Loading settings…">
+      <ResourceView resource={config} loadingLabel={t("settings.loading")}>
         {draft && (
           <>
             <Card
-              title="Update sources"
-              description="Everything that is installed on this machine is used by default. Each source names who verifies what it installs."
+              title={t("settings.sources")}
+              description={t("settings.sourcesHint")}
               padded={false}
             >
               <SourceList backends={standard} isOn={isOn} setOn={setOn} />
               {optional.length > 0 && (
                 <>
                   <div className="px-5 pt-5 pb-2 border-t border-line">
-                    <div className="text-sm font-medium">Optional sources</div>
+                    <div className="text-sm font-medium">{t("settings.optional")}</div>
                     <p className="text-sm text-muted">
-                      Off until you turn them on. Odysync does not need winget: installed
-                      programs are updated straight from their publishers.
+                      {t("settings.optionalHint")}
                     </p>
                   </div>
                   <SourceList backends={optional} isOn={isOn} setOn={setOn} />
@@ -170,24 +201,24 @@ export default function Settings() {
               )}
             </Card>
 
-            <Card title="Safety rules">
+            <Card title={t("settings.safety")}>
               <div className="space-y-5">
                 <Toggle
-                  label="Stable releases only"
-                  description="Never install alpha, beta, release-candidate or nightly builds."
+                  label={t("settings.stable")}
+                  description={t("settings.stableHint")}
                   checked={draft.policy.stable_only}
                   onChange={(v) => patchPolicy({ stable_only: v })}
                 />
                 <Toggle
-                  label="Require known versions"
-                  description="Skip an update when either version cannot be read. A guess is how downgrades happen."
+                  label={t("settings.known")}
+                  description={t("settings.knownHint")}
                   checked={draft.policy.require_known_versions}
                   onChange={(v) => patchPolicy({ require_known_versions: v })}
                 />
                 {platform === "windows" && (
                   <Toggle
-                    label="Create a restore point before installing"
-                    description="A Windows system restore point before each run. Needs administrator rights."
+                    label={t("settings.restore")}
+                    description={t("settings.restoreHint")}
                     checked={draft.restore_point}
                     onChange={(v) => patch({ restore_point: v })}
                   />
@@ -198,34 +229,34 @@ export default function Settings() {
 
             <StartupCard platform={platform} />
 
-            <Card title="Automation">
+            <Card title={t("settings.background")}>
               <div className="space-y-5">
                 <Toggle
-                  label="Notifications"
-                  description="When a scan finds updates and when an installation finishes."
+                  label={t("settings.notifications")}
+                  description={t("settings.notificationsHint")}
                   checked={draft.notifications}
                   onChange={(v) => patch({ notifications: v })}
                 />
                 <div className="grid gap-5 sm:grid-cols-3 pt-1">
                   <NumberField
-                    label="Scan every (hours)"
-                    hint="0 means only when you ask"
+                    label={t("settings.interval")}
+                    hint={t("settings.intervalHint")}
                     min={0}
                     max={168}
                     value={draft.scan_interval_hours}
                     onChange={(v) => patch({ scan_interval_hours: v })}
                   />
                   <NumberField
-                    label="Retries"
-                    hint="For network hiccups"
+                    label={t("settings.retries")}
+                    hint={t("settings.retriesHint")}
                     min={0}
                     max={10}
                     value={draft.max_retries}
                     onChange={(v) => patch({ max_retries: v })}
                   />
                   <NumberField
-                    label="Timeout (seconds)"
-                    hint="Per source"
+                    label={t("settings.timeout")}
+                    hint={t("settings.timeoutHint")}
                     min={10}
                     max={3600}
                     value={draft.backend_timeout_secs}
@@ -235,9 +266,9 @@ export default function Settings() {
               </div>
             </Card>
 
-            <Card title="Network">
+            <Card title={t("settings.network")}>
               <label htmlFor="proxy" className="block text-sm font-medium mb-1.5">
-                HTTP proxy
+                {t("settings.proxy")}
               </label>
               <input
                 id="proxy"
@@ -249,16 +280,16 @@ export default function Settings() {
                 placeholder="http://proxy.example.com:8080"
               />
               <p id="proxy-hint" className="text-sm text-muted mt-1.5">
-                Leave empty for a direct connection.
+                {t("settings.proxyHint")}
               </p>
             </Card>
 
             <Card
-              title="Excluded packages"
-              description="One per line, as a bare id (vscode) or source:id (pip:requests). Excluded packages are never updated."
+              title={t("settings.excluded")}
+              description={t("settings.excludedHint")}
             >
               <textarea
-                aria-label="Excluded packages, one per line"
+                aria-label={t("settings.excludedLabel")}
                 value={excludeText ?? draft.policy.exclude.join("\n")}
                 onChange={(e) => {
                   setExcludeText(e.target.value);
@@ -270,7 +301,7 @@ export default function Settings() {
                   setExcludeText(null);
                 }}
                 rows={4}
-                className="w-full px-3 py-2 rounded-lg border border-control bg-canvas text-sm font-mono placeholder:text-faint focus:border-accent outline-none selectable"
+                dir="ltr" className="w-full px-3 py-2 rounded-lg border border-control bg-canvas text-sm font-mono placeholder:text-faint focus:border-accent outline-none selectable"
                 placeholder={"vscode\npip:requests"}
               />
             </Card>
@@ -279,17 +310,17 @@ export default function Settings() {
 
             <div className="sticky bottom-0 -mx-8 px-8 py-3 bg-canvas border-t border-line flex items-center gap-3">
               <Button variant="primary" onClick={() => void save()} busy={saving} disabled={!dirty}>
-                Save changes
+                {t("settings.save")}
               </Button>
               {dirty && (
                 <Button variant="ghost" onClick={() => void revert()}>
-                  Discard
+                  {t("settings.discard")}
                 </Button>
               )}
               {saved && !dirty && (
                 <span className="text-sm text-success flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
-                  Saved
+                  {t("settings.saved")}
                 </span>
               )}
             </div>
@@ -333,10 +364,10 @@ function Holds({ holds }: { holds: Hold[] }) {
     <div className="pt-4 border-t border-line">
       <div className="text-sm font-medium flex items-center gap-1.5 mb-1">
         <Lock aria-hidden className="w-3.5 h-3.5 text-muted" />
-        Held packages
+        {t("settings.held")}
       </div>
       <p className="text-sm text-muted">
-        Never updated until released. Hold a package from the Updates page.
+        {t("settings.heldHint")}
       </p>
       <ul className="mt-2 divide-y divide-line">
         {holds.map((h) => {
@@ -344,30 +375,30 @@ function Holds({ holds }: { holds: Hold[] }) {
             <li key={h.package} className="flex items-center gap-3 py-2">
               <span className="flex-1 min-w-0">
                 <span className="block text-sm font-mono break-all selectable">
-                  {h.package}
+                  <bdi>{h.package}</bdi>
                   {h.pin ? ` @ ${h.pin}` : ""}
                 </span>
-                {h.note && <span className="block text-xs text-muted">{h.note}</span>}
+                {h.note && <span className="block text-xs text-muted"><bdi>{h.note}</bdi></span>}
               </span>
               <Button
                 size="sm"
                 variant="ghost"
                 busy={busy === h.package}
                 disabled={busy !== null}
-                aria-label={`Release ${h.package}`}
+                aria-label={t("updates.releaseName", { name: h.package })}
                 icon={<LockOpen className="w-3.5 h-3.5" />}
                 onClick={() => void release(h.package)}
               >
-                Release
+                {t("updates.release")}
               </Button>
             </li>
           );
         })}
       </ul>
-      {error && <ErrorBar message={`Could not release: ${error}`} />}
+      {error && <ErrorBar message={t("settings.releaseFailed", { error })} />}
       {released && (
         <p role="status" className="text-sm text-muted mt-1">
-          {released} is offered again after the next scan.
+          {t("settings.released", { name: released })}
         </p>
       )}
     </div>
@@ -389,15 +420,15 @@ function SourceList({
         <li key={b.kind} className="flex items-center gap-4 px-5 py-3">
           <div className="flex-1 min-w-0">
             <div className="text-sm text-fg truncate" title={b.kind}>
-              {b.name}
+              <bdi>{b.name}</bdi>
             </div>
             <div className="text-xs text-faint" title={b.verification_detail}>
-              {b.verification}
+              {verifiedBy(b.verification)}
             </div>
           </div>
-          {!b.available && <Badge>not installed</Badge>}
+          {!b.available && <Badge>{t("settings.notInstalled")}</Badge>}
           <Switch
-            label={`Use ${b.name}`}
+            label={t("settings.use", { name: b.name })}
             checked={b.available && isOn(b)}
             disabled={!b.available}
             onChange={(v) => setOn(b, v)}
@@ -417,6 +448,7 @@ function SourceList({
  */
 function StartupCard({ platform }: { platform: string }) {
   const { autostart, security } = useStore();
+  useOnDemand(autostart);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -437,32 +469,32 @@ function StartupCard({ platform }: { platform: string }) {
   };
 
   return (
-    <Card title="Startup">
+    <Card title={t("settings.startup")}>
       <div className="space-y-5">
         <Toggle
-          label="Start Odysync when you sign in"
-          description="Registered for your user only. No administrator rights needed."
+          label={t("settings.autostart")}
+          description={t("settings.autostartHint")}
           checked={cfg?.enabled ?? false}
           disabled={busy || autostart.loading}
           onChange={(v) => void set(v, cfg?.minimized ?? true)}
         />
         <Toggle
-          label="Start in the background"
-          description="Stay in the tray instead of opening the window."
+          label={t("settings.minimized")}
+          description={t("settings.minimizedHint")}
           checked={cfg?.minimized ?? false}
           disabled={busy || autostart.loading || !(cfg?.enabled ?? false)}
           onChange={(v) => void set(true, v)}
         />
         {platform === "windows" && (
           <Toggle
-            label="Run the security audit at startup"
-            description="Checks for persistence, tampering and weak settings each time Odysync starts."
+            label={t("settings.audit")}
+            description={t("settings.auditHint")}
             checked={security.scanOnStartup}
             onChange={security.setScanOnStartup}
           />
         )}
         {autostart.error && (
-          <ErrorBar message={`Whether Odysync starts with you could not be read: ${autostart.error}`} />
+          <ErrorBar message={t("settings.autostartFailed", { error: autostart.error })} />
         )}
         {error && <ErrorBar message={error} />}
       </div>

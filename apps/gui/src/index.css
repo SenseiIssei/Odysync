@@ -1,7 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/jetbrains-mono";
 
 /*
  * Design tokens.
@@ -9,74 +6,63 @@
  * Every colour in the app is one of these semantic names, so the light and
  * dark themes are a swap of variables rather than a second set of classes.
  *
- * The look: a near-black canvas lit by two soft, slowly drifting glows
- * (violet and blue, with a warm amber accent for what needs attention),
- * glass cards on top, and one gradient for the things you press. Text colours
- * meet WCAG AA (4.5:1) against every surface and tint they sit on, and
- * `--control`, the outline of inputs and switches, meets 3:1. The numbers are
- * asserted in src/test/contrast.test.ts, which reads this file.
+ * The look: quiet paper and slate, flat surfaces, hairlines, and the blue of
+ * the logo for the one thing to press. Green, amber and red only ever mean
+ * something. Nothing moves unless something is happening, nothing is blurred
+ * or glows, and the text is set in the system's own typeface, so the app costs
+ * nothing while it sits there.
+ *
+ * Text colours meet WCAG AA (4.5:1) against every surface and tint they sit
+ * on, and `--control`, the outline of inputs and switches, meets 3:1. The
+ * numbers are asserted in src/test/contrast.test.ts, which reads this file.
  */
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #0a0c11;
-  --surface: #12151d;
-  --raised: #1a1e28;
-  --line: #232835;
-  --line-strong: #323949;
-  --control: #6b7488;
-  --fg: #eceef3;
-  --muted: #a4abb9;
-  --faint: #8b94a6;
-  --accent: #9c99ff;
-  --accent-2: #4fb2ff;
-  --accent-fg: #0b0d14;
-  --warm: #ffc66d;
-  --success: #4fd39a;
-  --warning: #f2bc5c;
-  --danger: #ff7a7a;
-  --info: #6fb8ff;
-  --glass: rgb(20 24 33 / 0.66);
-  --glass-edge: rgb(255 255 255 / 0.05);
-  --glow-1: rgb(124 108 255 / 0.22);
-  --glow-2: rgb(56 152 255 / 0.16);
-  --glow-3: rgb(255 184 77 / 0.08);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -8px rgb(0 0 0 / 0.45);
+  --canvas: #121417;
+  --surface: #191c20;
+  --raised: #22262b;
+  --line: #2a2f35;
+  --line-strong: #3b4149;
+  --control: #7a828d;
+  --fg: #eceef0;
+  --muted: #abb1ba;
+  --faint: #949ba6;
+  --accent: #9fb0ff;
+  --accent-hover: #b6c3ff;
+  --accent-fg: #10142a;
+  --success: #6bcf9e;
+  --warning: #e6b95f;
+  --danger: #ff8d87;
+  --info: #8fbdf2;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --canvas: #f4f5fa;
+  --canvas: #f6f6f4;
   --surface: #ffffff;
-  --raised: #eef0f6;
-  --line: #e2e5ee;
-  --line-strong: #cdd2de;
-  --control: #7a8293;
-  --fg: #141821;
-  --muted: #515b6b;
-  --faint: #596171;
-  --accent: #4841d6;
-  --accent-2: #1668bd;
+  --raised: #ecece9;
+  --line: #e1e1dd;
+  --line-strong: #c9c9c4;
+  --control: #7b7d80;
+  --fg: #1a1c1f;
+  --muted: #4f5359;
+  --faint: #585c62;
+  --accent: #3f51bd;
+  --accent-hover: #3342a3;
   --accent-fg: #ffffff;
-  --warm: #b97a06;
-  --success: #0b6844;
-  --warning: #7b4d08;
-  --danger: #a82424;
-  --info: #12548f;
-  --glass: rgb(255 255 255 / 0.72);
-  --glass-edge: rgb(255 255 255 / 0.9);
-  --glow-1: rgb(110 96 255 / 0.13);
-  --glow-2: rgb(40 140 255 / 0.1);
-  --glow-3: rgb(255 176 64 / 0.08);
-  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 12px 32px -12px rgb(16 24 40 / 0.12);
+  --success: #11623c;
+  --warning: #744a05;
+  --danger: #a12722;
+  --info: #205287;
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
-  --font-sans: "Inter Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-display: "Plus Jakarta Sans Variable", "Inter Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", monospace;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", var(--script-font, system-ui), system-ui, -apple-system, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", var(--script-font, system-ui), system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", monospace;
 
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
@@ -88,88 +74,12 @@
   --color-muted: var(--muted);
   --color-faint: var(--faint);
   --color-accent: var(--accent);
-  --color-accent-2: var(--accent-2);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-fg: var(--accent-fg);
-  --color-warm: var(--warm);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
   --color-info: var(--info);
-
-  --animate-fade-in: fade-in 0.18s ease-out;
-  --animate-rise: rise 0.42s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  --animate-pop: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
-  --animate-spin-slow: spin 12s linear infinite;
-  --animate-spin-fast: spin 1.1s linear infinite;
-  --animate-spin-reverse: spin-reverse 18s linear infinite;
-  --animate-breathe: breathe 3.2s ease-in-out infinite;
-  --animate-ripple: ripple 1.6s ease-out infinite;
-  --animate-shimmer: shimmer 2.2s linear infinite;
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-      transform: translateY(2px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  @keyframes pop {
-    0% {
-      opacity: 0;
-      transform: scale(0.6);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-  @keyframes spin-reverse {
-    to {
-      transform: rotate(-360deg);
-    }
-  }
-  @keyframes breathe {
-    0%,
-    100% {
-      opacity: 0.55;
-      transform: scale(1);
-    }
-    50% {
-      opacity: 0.9;
-      transform: scale(1.04);
-    }
-  }
-  @keyframes ripple {
-    0% {
-      opacity: 0.5;
-      transform: scale(0.9);
-    }
-    100% {
-      opacity: 0;
-      transform: scale(1.35);
-    }
-  }
-  @keyframes shimmer {
-    from {
-      background-position: -200% 0;
-    }
-    to {
-      background-position: 200% 0;
-    }
-  }
 }
 
 html,
@@ -185,10 +95,10 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
-  font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
+  overflow-wrap: break-word;
   user-select: none;
 }
 
@@ -197,7 +107,44 @@ h2,
 h3,
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Segoe UI has Latin, Greek, Cyrillic, Arabic and Hebrew. For the scripts it
+ * lacks, the face Windows itself uses comes right after it; the right one of
+ * the four Chinese, Japanese and Korean ones also decides how a sign is drawn.
+ * Elsewhere system-ui knows.
+ */
+:root:lang(ja) {
+  --script-font: "Yu Gothic UI";
+}
+:root:lang(ko) {
+  --script-font: "Malgun Gothic";
+}
+:root:lang(zh-Hans) {
+  --script-font: "Microsoft YaHei UI";
+}
+:root:lang(zh-Hant) {
+  --script-font: "Microsoft JhengHei UI";
+}
+:root:lang(th) {
+  --script-font: "Leelawadee UI";
+}
+:root:lang(hi) {
+  --script-font: "Nirmala UI";
+}
+
+/* Joined letters must touch, and headings of whole signs need no tightening. */
+:root:is([dir="rtl"], :lang(ja), :lang(ko), :lang(zh), :lang(th), :lang(hi)) * {
+  letter-spacing: normal;
+}
+
+/* Paths, ids and versions read from left to right in every language. */
+[dir="rtl"] .font-mono:not([dir]) {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
 }
 
 /* Text the user may want to copy — versions, ids, paths — stays selectable. */
@@ -217,120 +164,6 @@ pre {
   border-radius: 10px;
   border: 1px solid var(--line);
   overflow: hidden;
-}
-
-/*
- * The light behind everything: three blurred glows that drift very slowly.
- * Fixed to the window, so scrolling a page moves the glass over the light
- * rather than the light with the page.
- */
-.aurora {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.aurora::before,
-.aurora::after {
-  content: "";
-  position: absolute;
-  inset: -20%;
-  background:
-    radial-gradient(38% 42% at 18% 8%, var(--glow-1), transparent 70%),
-    radial-gradient(34% 40% at 88% 16%, var(--glow-2), transparent 70%),
-    radial-gradient(40% 36% at 72% 104%, var(--glow-3), transparent 70%);
-  animation: drift 38s ease-in-out infinite alternate;
-}
-.aurora::after {
-  background: radial-gradient(30% 30% at 40% 60%, var(--glow-2), transparent 70%);
-  opacity: 0.6;
-  animation-duration: 52s;
-  animation-direction: alternate-reverse;
-}
-@keyframes drift {
-  from {
-    transform: translate3d(-2%, -1%, 0) rotate(0deg);
-  }
-  to {
-    transform: translate3d(3%, 2%, 0) rotate(6deg);
-  }
-}
-
-/* Glass: what cards, the sidebar and the title bar are made of. */
-.glass {
-  background: var(--glass);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
-  box-shadow:
-    inset 0 1px 0 var(--glass-edge),
-    var(--shadow);
-}
-
-/* The one gradient: for the main action, the score and the active page. */
-.bg-gradient-accent {
-  background-image: linear-gradient(135deg, var(--accent), var(--accent-2));
-}
-.text-gradient {
-  background-image: linear-gradient(135deg, var(--fg) 20%, var(--accent) 60%, var(--accent-2));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-.btn-glow {
-  box-shadow:
-    0 10px 28px -10px color-mix(in oklab, var(--accent) 80%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.22);
-  transition:
-    transform 0.15s ease,
-    box-shadow 0.2s ease,
-    filter 0.2s ease;
-}
-.btn-glow:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.08);
-  box-shadow:
-    0 14px 34px -10px color-mix(in oklab, var(--accent) 95%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.28);
-}
-.btn-glow:active:not(:disabled) {
-  transform: translateY(0);
-}
-
-/* A shimmering placeholder for values that are still loading. */
-.skeleton {
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    var(--raised) 0%,
-    color-mix(in oklab, var(--raised) 60%, var(--line-strong)) 50%,
-    var(--raised) 100%
-  );
-  background-size: 200% 100%;
-  animation: var(--animate-shimmer);
-}
-
-/* Pages animate in each time they are shown (display:none → block restarts it). */
-.page-enter {
-  animation: var(--animate-rise);
-}
-.stagger > * {
-  animation: var(--animate-rise);
-}
-.stagger > *:nth-child(2) {
-  animation-delay: 40ms;
-}
-.stagger > *:nth-child(3) {
-  animation-delay: 80ms;
-}
-.stagger > *:nth-child(4) {
-  animation-delay: 120ms;
-}
-.stagger > *:nth-child(5) {
-  animation-delay: 160ms;
-}
-.stagger > *:nth-child(n + 6) {
-  animation-delay: 200ms;
 }
 
 .titlebar {
@@ -367,6 +200,14 @@ pre {
  */
 h1[tabindex="-1"]:focus {
   outline: none;
+}
+
+/* The default centres a heading whose row only says "start". */
+th {
+  text-align: start;
+}
+th.text-end {
+  text-align: end;
 }
 
 button {

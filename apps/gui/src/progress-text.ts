@@ -1,0 +1,22 @@
+/** What the running check and the running install are doing, in one line. */
+import { t, tn } from "./i18n";
+import { nameList } from "./scan-health";
+import type { ApplyState, ScanProgress } from "./store-context";
+
+/** "Checked 12 of 21 sources, still waiting for Windows Update". */
+export function scanText(p: ScanProgress | null): string {
+  if (p === null) return t("progress.scanStarting");
+  const { done, total } = p;
+  return p.waiting.length > 0
+    ? tn("progress.scanWaiting", total, { done, names: nameList(p.waiting) })
+    : tn("progress.scanDone", total, { done });
+}
+
+/** What the running install is doing right now. */
+export function applyText({ cancelling, dryRun, progress: p }: ApplyState): string {
+  const name = p?.package;
+  if (cancelling) return name ? t("progress.finishing", { name }) : t("progress.stopping");
+  if (p?.phase === "done") return t("progress.finishingUp");
+  if (name) return t(dryRun ? "progress.simulatingName" : "progress.installingName", { name });
+  return t(dryRun ? "progress.simulating" : "progress.preparing");
+}

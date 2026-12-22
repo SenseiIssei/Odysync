@@ -4,11 +4,14 @@
 
 pub mod apply_lock;
 pub mod backend;
+#[cfg(windows)]
+pub mod clean_env;
 pub mod cleanup;
 pub mod config;
 pub mod error;
 pub mod health;
 pub mod history;
+pub mod language;
 pub mod maintenance;
 pub mod model;
 pub mod platform;
@@ -17,6 +20,7 @@ pub mod proc;
 pub mod report;
 pub mod restore;
 pub mod runner;
+pub mod said;
 pub mod verification;
 pub mod version;
 pub mod version_native;
@@ -37,6 +41,7 @@ pub use policy::{Hold, Policy};
 pub use report::RunReport;
 pub use restore::RestorePointGuard;
 pub use runner::{ProgressEmitter, ProgressEvent, Runner};
+pub use said::Said;
 pub use verification::{Verification, verification_of};
 pub use version::Version;
 pub use windows_update::UpdateClass;

@@ -8,6 +8,7 @@ import {
   Stethoscope,
 } from "lucide-react";
 import * as api from "../api";
+import { cleanupConsequence, cleanupLabel } from "../i18n/backend";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -19,7 +20,8 @@ import {
   PageHeader,
   SuccessBar,
 } from "../components/ui";
-import { errorText, formatSize } from "../format";
+import { errorText, formatSize, joinSentences, labelled } from "../format";
+import { t, tn, type Key } from "../i18n";
 import type {
   CleanupItemDto,
   CleanupResultDto,
@@ -29,26 +31,26 @@ import type {
 
 type Group = "safe" | "choice" | "permanent" | "report";
 
-const GROUPS: { id: Group; title: string; hint: string }[] = [
+const GROUPS: { id: Group; title: Key; hint: Key }[] = [
   {
     id: "safe",
-    title: "Safe to remove",
-    hint: "Caches and leftovers that rebuild themselves. Selected by default.",
+    title: "cleanup.safe",
+    hint: "cleanup.safeHint",
   },
   {
     id: "choice",
-    title: "Your choice",
-    hint: "Harmless, but with a small cost. Read the line under each before ticking it.",
+    title: "cleanup.choice",
+    hint: "cleanup.choiceHint",
   },
   {
     id: "permanent",
-    title: "Cannot be undone",
-    hint: "These remove something you might want back. Odysync asks again before deleting them.",
+    title: "cleanup.permanent",
+    hint: "cleanup.permanentHint",
   },
   {
     id: "report",
-    title: "Measured only",
-    hint: "Shown so you know where the space went. Remove these with the tool named in each note.",
+    title: "cleanup.report",
+    hint: "cleanup.reportHint",
   },
 ];
 
@@ -74,7 +76,7 @@ export default function Maintenance() {
 
   const items = cleanup.data;
   // The component store's size is only known after DISM analyses it, which
-  // takes minutes; it stays selectable at "size unknown" rather than never.
+  // takes minutes; it stays selectable at t("cleanup.sizeUnknown") rather than never.
   const selectable = (i: CleanupItemDto) =>
     !i.report_only && !i.error && (i.bytes > 0 || i.id === "component-store");
   const isSelected = (i: CleanupItemDto) =>
@@ -116,8 +118,8 @@ export default function Maintenance() {
   return (
     <>
       <PageHeader
-        title="Cleanup"
-        subtitle="Measure first, then remove only what you tick. Nothing outside the folders listed here is ever touched."
+        title={t("nav.cleanup")}
+        subtitle={t("cleanup.subtitle")}
         actions={
           <Button
             onClick={() => void cleanup.refresh()}
@@ -125,7 +127,7 @@ export default function Maintenance() {
             disabled={cleaning}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Measure again
+            {t("cleanup.measure")}
           </Button>
         }
       />
@@ -133,7 +135,7 @@ export default function Maintenance() {
       {error && <ErrorBar message={error} />}
       {cleanup.error && (
         <ErrorBar
-          message={`The junk files could not be measured: ${cleanup.error}`}
+          message={t("cleanup.failed", { error: cleanup.error })}
           action={
             <Button
               size="sm"
@@ -141,31 +143,30 @@ export default function Maintenance() {
               onClick={() => void cleanup.refresh()}
               icon={<RefreshCw className="w-3.5 h-3.5" />}
             >
-              Try again
+              {t("action.tryAgain")}
             </Button>
           }
         />
       )}
       {results && (
         <SuccessBar
-          message={`Reclaimed ${formatSize(removed)}.${
-            skippedCount > 0
-              ? ` ${skippedCount} item${skippedCount === 1 ? " was" : "s were"} in use or protected and left alone.`
-              : ""
-          }`}
+          message={joinSentences([
+            t("cleanup.reclaimed", { size: formatSize(removed) }),
+            skippedCount > 0 ? tn("cleanup.leftAlone", skippedCount) : "",
+          ])}
         />
       )}
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
           <div>
-            <div className="text-sm text-muted">Selected</div>
+            <div className="text-sm text-muted">{t("cleanup.selected")}</div>
             <div className="text-2xl font-semibold tracking-tight">
               {cleanup.loadedAt !== null
                 ? formatSize(selectedBytes)
                 : cleanup.error
-                  ? "Not measured"
-                  : "Measuring…"}
+                  ? t("cleanup.notMeasured")
+                  : t("cleanup.measuring")}
             </div>
           </div>
           <Button
@@ -175,7 +176,7 @@ export default function Maintenance() {
             disabled={selected.length === 0 || cleanup.loading || confirming}
             icon={<Brush className="w-4 h-4" />}
           >
-            {`Clean ${selected.length} categor${selected.length === 1 ? "y" : "ies"}`}
+            {tn("cleanup.clean", selected.length)}
           </Button>
         </div>
         {confirming && (
@@ -183,16 +184,16 @@ export default function Maintenance() {
             <ConfirmBar
               message={
                 <>
-                  You selected {permanent.length === 1 ? "something" : "things"} that cannot be
-                  undone:{" "}
+                  {t("cleanup.ask")}{" "}
                   {permanent.map((p) => (
                     <span key={p.id} className="block mt-1">
-                      <strong className="font-medium">{p.label}</strong>: {p.consequence}
+                      <strong className="block font-medium">{cleanupLabel(p)}</strong>
+                      {cleanupConsequence(p)}
                     </span>
                   ))}
                 </>
               }
-              confirmLabel="Yes, delete permanently"
+              confirmLabel={t("cleanup.confirm")}
               onConfirm={() => void clean()}
               onCancel={() => setConfirmFor(null)}
             />
@@ -204,14 +205,14 @@ export default function Maintenance() {
         const rows = items.filter((i) => groupOf(i) === group.id);
         if (rows.length === 0) return null;
         return (
-          <Card key={group.id} title={group.title} description={group.hint} padded={false}>
+          <Card key={group.id} title={t(group.title)} description={t(group.hint)} padded={false}>
             <ul className="divide-y divide-line border-t border-line">
               {rows.map((item) => (
                 <li key={item.id} className="flex items-start gap-3 px-5 py-3.5">
                   <div className="pt-0.5 w-4">
                     {group.id !== "report" && (
                       <Checkbox
-                        label={`Clean ${item.label}`}
+                        label={t("cleanup.include", { name: cleanupLabel(item) })}
                         checked={isSelected(item)}
                         disabled={!selectable(item) || cleaning}
                         onChange={(v) => setChoices((c) => ({ ...c, [item.id]: v }))}
@@ -219,14 +220,14 @@ export default function Maintenance() {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-fg">{item.label}</div>
-                    <p className="text-sm text-muted mt-0.5">{item.consequence}</p>
-                    {item.note && <p className="text-sm text-faint mt-1">{item.note}</p>}
+                    <div className="text-sm font-medium text-fg">{cleanupLabel(item)}</div>
+                    <p className="text-sm text-muted mt-0.5">{cleanupConsequence(item)}</p>
+                    {item.note && <p className="text-sm text-faint mt-1"><bdi>{item.note}</bdi></p>}
                   </div>
-                  <div className="text-right flex-shrink-0">
+                  <div className="text-end flex-shrink-0">
                     {item.error ? (
                       <span title={item.error}>
-                        <Badge tone="warning">could not measure</Badge>
+                        <Badge tone="warning">{t("cleanup.notMeasured")}</Badge>
                         <span className="sr-only">: {item.error}</span>
                       </span>
                     ) : (
@@ -240,7 +241,7 @@ export default function Maintenance() {
                         </div>
                         {item.file_count > 0 && (
                           <div className="text-xs text-faint tabular-nums">
-                            {item.file_count.toLocaleString()} files
+                            {tn("word.files", item.file_count)}
                           </div>
                         )}
                       </>
@@ -278,12 +279,12 @@ function LargeFiles() {
 
   return (
     <Card
-      title="Large files"
-      description="The biggest files in your home folder. Odysync only lists them; what is worth keeping is your call."
+      title={t("large.title")}
+      description={t("large.hint")}
       padded={false}
       actions={
         <Button size="sm" onClick={() => void find()} busy={busy} icon={<FileSearch className="w-3.5 h-3.5" />}>
-          {report ? "Search again" : "Find large files"}
+          {t(report ? "large.again" : "large.find")}
         </Button>
       }
     >
@@ -296,7 +297,7 @@ function LargeFiles() {
         <>
           <ul className="divide-y divide-line border-t border-line">
             {report.files.length === 0 && (
-              <li className="px-5 py-4 text-sm text-muted">No file is larger than 100 MB.</li>
+              <li className="px-5 py-4 text-sm text-muted">{t("large.none", { size: formatSize(100 * 1024 * 1024) })}</li>
             )}
             {report.files.map((f) => (
               <li key={f.path} className="flex items-center gap-4 px-5 py-2.5">
@@ -310,22 +311,23 @@ function LargeFiles() {
                   size="sm"
                   variant="ghost"
                   icon={<FolderOpen className="w-3.5 h-3.5" />}
-                  aria-label={`Show ${f.path} in its folder`}
+                  aria-label={t("large.showName", { name: f.path })}
                   onClick={() => {
                     setError(null);
                     api
                       .revealPath(f.path)
-                      .catch((e: unknown) => setError(`${f.path} could not be shown: ${errorText(e)}`));
+                      .catch((e: unknown) => 
+                        setError(t("large.showFailed", { name: f.path, error: errorText(e) })),
+                      );
                   }}
                 >
-                  Show
+                  {t("large.show")}
                 </Button>
               </li>
             ))}
           </ul>
           <p className="px-5 py-3 border-t border-line text-xs text-faint">
-            {report.scanned.toLocaleString()} files looked at
-            {report.truncated ? ", stopped at the time limit, so larger files may exist." : "."}
+            {tn(report.truncated ? "large.stopped" : "large.looked", report.scanned)}
           </p>
         </>
       )}
@@ -354,34 +356,34 @@ function DiskTools({ elevated }: { elevated: boolean }) {
 
   return (
     <Card
-      title="Disk and system repair"
-      description="Windows' own tools, run the right way: TRIM for SSDs and defragmentation only for hard disks; DISM and SFC to repair system files."
+      title={t("repair.title")}
+      description={t("repair.hint")}
       padded={false}
     >
       <ul className="divide-y divide-line border-t border-line">
         <li className="flex items-center gap-4 px-5 py-3.5">
           <HardDrive className="w-4 h-4 text-faint flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">Optimise drives</div>
+            <div className="text-sm font-medium">{t("repair.drives")}</div>
             <p className="text-sm text-muted">
               {plan
-                ? plan.map((v) => `${v.drive} ${v.media_type} → ${v.operation === "Retrim" ? "TRIM" : "defragment"}`).join(" · ")
-                : "Odysync picks the operation from the drive type; defragmenting an SSD only wears it out."}
+                ? plan.map((v) => labelled(`${v.drive} ${v.media_type}`, v.operation === "Retrim" ? "TRIM" : t("repair.defragment"))).join(" · ")
+                : t("repair.drivesHint")}
             </p>
           </div>
           {plan ? (
             <Button
               size="sm"
               disabled={!elevated || busy !== null}
-              busy={busy === "Optimise drives"}
-              title={elevated ? undefined : "Needs administrator rights"}
+              busy={busy === t("repair.drives")}
+              title={elevated ? undefined : t("word.needsAdmin")}
               onClick={() =>
-                void run("Optimise drives", async () =>
+                void run(t("repair.drives"), async () =>
                   (await api.diskOptimizationRun()).join("\n"),
                 )
               }
             >
-              Optimise
+              {t("repair.optimise")}
             </Button>
           ) : (
             <Button
@@ -402,26 +404,26 @@ function DiskTools({ elevated }: { elevated: boolean }) {
                 })()
               }
             >
-              Check drives
+              {t("repair.check")}
             </Button>
           )}
         </li>
         <li className="flex items-center gap-4 px-5 py-3.5">
           <Stethoscope className="w-4 h-4 text-faint flex-shrink-0" />
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">Repair system files</div>
+            <div className="text-sm font-medium">{t("repair.system")}</div>
             <p className="text-sm text-muted">
-              Runs DISM and SFC to find and fix damaged Windows files. Takes 10 to 30 minutes.
+              {t("repair.systemHint")}
             </p>
           </div>
           <Button
             size="sm"
             disabled={!elevated || busy !== null}
-            busy={busy === "Repair system files"}
-            title={elevated ? undefined : "Needs administrator rights"}
-            onClick={() => void run("Repair system files", () => api.runMaintenance("system_health"))}
+            busy={busy === t("repair.system")}
+            title={elevated ? undefined : t("word.needsAdmin")}
+            onClick={() => void run(t("repair.system"), () => api.runMaintenance("system_health"))}
           >
-            Run
+            {t("repair.run")}
           </Button>
         </li>
       </ul>
@@ -433,8 +435,8 @@ function DiskTools({ elevated }: { elevated: boolean }) {
       {output && (
         <div className="px-5 py-4 border-t border-line">
           <div className="text-sm font-medium mb-2">{output.title}</div>
-          <pre className="text-xs whitespace-pre-wrap break-words text-muted font-mono max-h-64 overflow-y-auto selectable">
-            {output.text || "(no output)"}
+          <pre dir="ltr" className="text-xs whitespace-pre-wrap break-words text-muted font-mono max-h-64 overflow-y-auto selectable">
+            {output.text || t("repair.noOutput")}
           </pre>
         </div>
       )}

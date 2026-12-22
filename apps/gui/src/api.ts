@@ -32,8 +32,13 @@ import type {
   VolumeOptimization,
 } from "./types";
 
-export async function scan(): Promise<ScanResult> {
-  return invoke<ScanResult>("scan");
+/**
+ * Look for updates. `fresh: false` lets sources that answered a moment ago, or
+ * whose packages have not changed, answer from memory. Left out, a new
+ * window's first scan does that and every later one asks every source.
+ */
+export async function scan(fresh?: boolean): Promise<ScanResult> {
+  return invoke<ScanResult>("scan", { fresh });
 }
 
 /**
@@ -72,6 +77,11 @@ export async function getConfig(): Promise<Config> {
 
 export async function saveConfig(config: Config): Promise<void> {
   return invoke<void>("save_config", { config });
+}
+
+/** Keep the choice of language where the Rust side sees it; null is the system's. */
+export async function saveLanguage(language: string | null): Promise<void> {
+  return invoke<void>("set_language", { language });
 }
 
 export async function hold(request: HoldRequest): Promise<void> {

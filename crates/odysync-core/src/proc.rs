@@ -481,8 +481,27 @@ async fn run_and_settle<S: AsRef<OsStr>>(
     })
 }
 
-/// True when `program` can be executed at all.
+/// The full path a bare program name stands for, without starting it.
+#[cfg(windows)]
+pub fn find(program: &str) -> Option<std::path::PathBuf> {
+    Some(resolve_program(program)).filter(|p| p.is_absolute() && p.is_file())
+}
+
+/// True when `program` is there to be used.
+///
+/// On Windows a file found on `PATH` is answer enough. Starting every manager
+/// once with `--version` took longer than some of the scans that followed:
+/// npm, pip and pwsh each load a whole runtime for it. One that is there but
+/// broken then fails its scan and says why, instead of vanishing silently.
+///
+/// What is not found that way is still tried: Store apps such as winget are
+/// links that only starting them resolves. Elsewhere the program is always
+/// started, because macOS has placeholders that only offer to install a tool.
 pub async fn exists(program: &str, probe_args: &[&str]) -> bool {
+    #[cfg(windows)]
+    if find(program).is_some() {
+        return true;
+    }
     matches!(
         run(program, probe_args, Duration::from_secs(15)).await,
         Ok(o) if o.success()
@@ -518,6 +537,52 @@ pub async fn powershell(script: &str, timeout: Duration) -> Result<Output> {
     .await
 }
 
+/// [`run_installer`] for an installer that runs with administrator rights:
+/// nothing of the user's environment reaches it, and it unpacks into `temp`,
+/// which only administrators should be able to write to. See
+/// [`crate::clean_env`].
+///
+/// What it prints is dropped. Installers have windows, not output, and nobody
+/// has to wait for a pipe that the installed program keeps open.
+#[cfg(windows)]
+pub async fn run_installer_isolated<S: AsRef<OsStr>>(
+    program: &str,
+    args: &[S],
+    timeout: Duration,
+    temp: &std::path::Path,
+) -> Result<Output> {
+    let mut cmd = build(program, args);
+    cmd.env_clear()
+        .envs(crate::clean_env::for_installer(temp)?)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+
+    let mut child = cmd.spawn()?;
+    let mut tree = ProcessTree::of(&child);
+    let status = match tokio::time::timeout(timeout, child.wait()).await {
+        Ok(status) => status?,
+        Err(_) => {
+            return Err(Error::CommandTimeout {
+                command: program.to_string(),
+                seconds: timeout.as_secs(),
+            });
+        }
+    };
+    if let Some(tree) = &mut tree {
+        tree.release();
+        let until = tokio::time::Instant::now() + INSTALLER_SETTLE;
+        while tree.running() > 0 && tokio::time::Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+    }
+    Ok(Output {
+        code: status.code().unwrap_or(-1),
+        stdout: String::new(),
+        stderr: String::new(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,6 +603,16 @@ mod tests {
         let resolved = resolve_program("cmd");
         assert!(resolved.is_file(), "did not resolve cmd: {resolved:?}");
         assert!(resolved.extension().is_some());
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_program_on_path_exists_without_being_started() {
+        assert!(find("cmd").is_some_and(|p| p.is_absolute()));
+        // Started like this it would fail.
+        assert!(exists("where", &["/no-such-option"]).await);
+        assert!(find("odysync-no-such-program").is_none());
+        assert!(!exists("odysync-no-such-program", &[]).await);
     }
 
     /// The signature check must not go through whatever `powershell.exe` is
@@ -755,5 +830,70 @@ mod tests {
         );
         let out = powershell(&query, Duration::from_secs(60)).await.unwrap();
         assert_eq!(out.stdout.trim(), "0", "the grandchild is still running");
+    }
+
+    /// Other programs of the user can set these for a process that is about to
+    /// be elevated. An installer must not see them.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn an_isolated_installer_sees_nothing_of_this_environment() {
+        let dir = tempfile::tempdir().unwrap();
+        let seen = dir.path().join("seen.txt");
+        let script = dir.path().join("setup.cmd");
+        std::fs::write(
+            &script,
+            format!("@set > \"{}\"\r\n@exit /b 7\r\n", seen.display()),
+        )
+        .unwrap();
+        // A process of its own carries the hostile variables: changing those of
+        // the test runner would reach the tests next to this one.
+        if std::env::var_os("COR_PROFILER").is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "proc::tests::an_isolated_installer_sees_nothing_of_this_environment",
+                ])
+                .env("COR_ENABLE_PROFILING", "1")
+                .env("COR_PROFILER", "{odysync-test}")
+                .env("ODYSYNC_TEST_MARK", "planted")
+                .env("PATH", r"C:\odysync-planted")
+                .stdout(Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let script = script.to_string_lossy().into_owned();
+        let out =
+            run_installer_isolated("cmd", &["/c", &script], Duration::from_secs(30), dir.path())
+                .await
+                .unwrap();
+        assert_eq!(out.code, 7, "the exit code is passed on");
+        let seen = std::fs::read(&seen).unwrap();
+        let seen = String::from_utf8_lossy(&seen).to_ascii_lowercase();
+        for planted in ["cor_", "planted", "odysync-test"] {
+            assert!(!seen.contains(planted), "{planted} in\n{seen}");
+        }
+        let temp = format!("temp={}", dir.path().display()).to_ascii_lowercase();
+        assert!(
+            seen.lines().any(|l| l.trim() == temp),
+            "{temp} not in\n{seen}"
+        );
+        assert!(seen.contains("systemroot="));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn an_isolated_installer_is_stopped_at_the_timeout() {
+        let dir = tempfile::tempdir().unwrap();
+        let err = run_installer_isolated(
+            "cmd",
+            &["/c", "ping", "-n", "30", "127.0.0.1"],
+            Duration::from_millis(500),
+            dir.path(),
+        )
+        .await
+        .unwrap_err();
+        assert!(matches!(err, Error::CommandTimeout { .. }));
     }
 }

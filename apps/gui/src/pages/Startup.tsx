@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Power, RefreshCw } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
   Button,
@@ -13,9 +13,11 @@ import {
   Switch,
 } from "../components/ui";
 import { errorText } from "../format";
+import { t, tn } from "../i18n";
 
 export default function Startup() {
   const { startup, sysInfo } = useStore();
+  useOnDemand(startup);
   const [toggling, setToggling] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -54,11 +56,11 @@ export default function Startup() {
   return (
     <>
       <PageHeader
-        title="Startup"
+        title={t("nav.startup")}
         subtitle={
           programs.length > 0
-            ? `${enabledCount} of ${programs.length} programs start when you sign in. Turning one off only stops it starting. Nothing is uninstalled, and you can turn it back on here.`
-            : "Programs that start when you sign in."
+            ? tn("startup.counts", programs.length, { on: enabledCount })
+            : t("startup.subtitle")
         }
         actions={
           <Button
@@ -66,7 +68,7 @@ export default function Startup() {
             busy={startup.loading}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t("action.refresh")}
           </Button>
         }
       />
@@ -80,7 +82,7 @@ export default function Startup() {
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Filter by name or command"
+              placeholder={t("startup.filter")}
             />
           </div>
         )}
@@ -90,12 +92,12 @@ export default function Startup() {
             icon={<Power />}
             title={
               startup.loading && startup.loadedAt === null
-                ? "Reading startup entries…"
+                ? t("startup.loading")
                 : programs.length === 0
                   ? startup.error
-                    ? "The startup entries could not be read"
-                    : "Nothing starts automatically"
-                  : "No entries match the filter"
+                    ? t("startup.unreadable")
+                    : t("startup.none")
+                  : t("filter.none")
             }
           />
         ) : (
@@ -111,7 +113,7 @@ export default function Startup() {
                       <span className={`text-sm font-medium truncate ${p.enabled ? "text-fg" : "text-muted"}`}>
                         {p.label ?? p.name}
                       </span>
-                      {machineWide && <Badge>all users</Badge>}
+                      {machineWide && <Badge>{t("startup.allUsers")}</Badge>}
                     </div>
                     <div
                       className="text-xs text-faint mt-0.5 truncate font-mono selectable"
@@ -121,10 +123,12 @@ export default function Startup() {
                     </div>
                   </div>
                   <span
-                    title={blocked ? "Entries for all users need administrator rights" : undefined}
+                    title={blocked ? t("startup.blocked") : undefined}
                   >
                     <Switch
-                      label={`${p.enabled ? "Disable" : "Enable"} ${p.label ?? p.name} at startup`}
+                      label={t(p.enabled ? "startup.disable" : "startup.enable", {
+                        name: p.label ?? p.name,
+                      })}
                       checked={p.enabled}
                       disabled={toggling !== null || blocked}
                       onChange={(v) => void toggle(p.name, p.location, v)}

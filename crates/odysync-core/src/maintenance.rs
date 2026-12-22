@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
+use crate::said::{Said, in_english};
 
 /// Which maintenance action to perform.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -58,6 +59,21 @@ pub struct MaintenanceResult {
     pub success: bool,
     /// Human-readable summary, e.g. "Removed 42 temp items".
     pub summary: String,
+    /// `summary`, line by line and translatable. Empty when the summary is
+    /// another tool's own output.
+    #[serde(default)]
+    pub said: Vec<Said>,
+}
+
+impl MaintenanceResult {
+    pub fn new(kind: MaintenanceKind, success: bool, said: Vec<Said>) -> Self {
+        Self {
+            kind,
+            success,
+            summary: in_english(&said, "\n"),
+            said,
+        }
+    }
 }
 
 /// A system-level maintenance action, separate from the [`Backend`] trait.

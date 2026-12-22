@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
 import {
-  ArrowRight,
   CheckCircle2,
   Download,
   Lock,
@@ -10,6 +9,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import * as api from "../api";
+import { backendReason } from "../i18n/backend";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -20,12 +20,14 @@ import {
   EmptyState,
   ErrorBar,
   PageHeader,
+  VersionJump,
   WarningBar,
 } from "../components/ui";
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
 import { FirmwareWarning } from "../components/FirmwareWarning";
 import { OutcomeIcon } from "../components/OutcomeIcon";
-import { errorText, formatSize } from "../format";
+import { errorText, formatDate, formatSize, labelled } from "../format";
+import { t, tn, type Key } from "../i18n";
 import { hardwareGroupOf, isHardwareBackend } from "../hardware-backends";
 import { isCancelled, nameList } from "../scan-health";
 import WindowsUpdateCard from "../components/WindowsUpdateCard";
@@ -33,7 +35,6 @@ import type { ApplyResultDto, SkippedDto, UpdateDto } from "../types";
 
 /** Short, friendly names for where an update comes from. */
 const SOURCE_LABELS: Record<string, string> = {
-  direct: "Publisher",
   "nvidia-gpu": "NVIDIA",
   "windows-update": "Windows Update",
   "windows-drivers": "Windows Update",
@@ -92,7 +93,8 @@ export default function Updates() {
   const confirming = confirmFor !== null && confirmFor === selection;
   const sourceName = useCallback(
     (backend: string) =>
-      SOURCE_LABELS[backend] ?? backends.data.find((b) => b.kind === backend)?.name ?? backend,
+      (backend === "direct" ? t("source.publisher") : SOURCE_LABELS[backend]) ??
+      backends.data.find((b) => b.kind === backend)?.name ?? backend,
     [backends.data],
   );
 
@@ -155,7 +157,7 @@ export default function Updates() {
       name,
       installed,
       available,
-      reason: held ? HELD : "released, offered again after the next scan",
+      reason: held ? HELD : RELEASED,
     };
     const isRow = (x: { backend: string; id: string }) => x.backend === backend && x.id === id;
     scan.set({
@@ -178,7 +180,7 @@ export default function Updates() {
       disabled={apply.running}
       icon={<RefreshCw className="w-3.5 h-3.5" />}
     >
-      Try again
+      {t("action.tryAgain")}
     </Button>
   );
   // Windows Update entries have their own card; the generic skipped list is
@@ -190,8 +192,8 @@ export default function Updates() {
   return (
     <>
       <PageHeader
-        title="Updates"
-        subtitle="Newer versions of what is installed, checked against each publisher's own source."
+        title={t("updates.title")}
+        subtitle={t("updates.subtitle")}
         actions={
           <Button
             onClick={() => void doScan()}
@@ -199,7 +201,7 @@ export default function Updates() {
             disabled={apply.running}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            {scan.loading ? "Scanning…" : "Scan again"}
+            {t(scan.loading ? "action.checking" : "action.checkAgain")}
           </Button>
         }
       />
@@ -210,9 +212,9 @@ export default function Updates() {
           action={retry}
           message={
             <>
-              Updates could not be checked: {health.error}
+              {t("updates.failed", { error: health.error })}
               {scan.error !== null && scanResult !== null && scan.loadedAt !== null && (
-                <> What is listed below was found on {new Date(scan.loadedAt).toLocaleString()}.</>
+                <> {t("updates.oldList", { when: formatDate(scan.loadedAt) })}</>
               )}
             </>
           }
@@ -227,13 +229,13 @@ export default function Updates() {
             <details>
               <summary className="cursor-pointer">
                 {unanswered.every(isCancelled)
-                  ? `The check was cancelled before ${nameList(unansweredNames)} answered, so the list may be incomplete`
-                  : `${nameList(unansweredNames)} could not be checked, so the list may be incomplete`}
+                  ? t("updates.cancelledBefore", { names: nameList(unansweredNames) })
+                  : t("updates.incomplete", { names: nameList(unansweredNames) })}
               </summary>
               <ul className="mt-2 space-y-1 text-muted">
                 {unanswered.map((f) => (
                   <li key={f.backend} className="text-xs break-words selectable">
-                    {sourceName(f.backend)}: {errorText(f.error)}
+                    {labelled(sourceName(f.backend), errorText(f.error))}
                   </li>
                 ))}
               </ul>
@@ -247,8 +249,8 @@ export default function Updates() {
           {firstScanRunning && (
             <EmptyState
               icon={<RefreshCw className="animate-spin text-accent" />}
-              title="Checking every update source…"
-              hint="Installed programs, drivers and Windows Update. Windows Update alone can take a minute or two to answer."
+              title={t("updates.checkingAll")}
+              hint={t("updates.checkingHint")}
             />
           )}
           <ScanProgressView />
@@ -264,28 +266,28 @@ export default function Updates() {
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
             <div>
               <h2 className="text-[15px] font-semibold">
-                {actionable.length} update{actionable.length !== 1 ? "s" : ""} ready
+                {tn("care.updates", actionable.length)}
               </h2>
               <p className="text-sm text-muted">
-                Each installer is verified before it runs. Nothing is reinstalled or downgraded.
+                {t("updates.verified")}
               </p>
             </div>
             <div className="flex items-center gap-4">
               <label className="flex items-center gap-2 text-sm text-muted cursor-pointer">
-                <Checkbox label="Dry run" checked={dryRun} onChange={setDryRun} />
-                Dry run
+                <Checkbox label={t("updates.dryRun")} checked={dryRun} onChange={setDryRun} />
+                {t("updates.dryRun")}
               </label>
               {info?.platform === "windows" && (
                 <label
                   className="flex items-center gap-2 text-sm text-muted cursor-pointer"
-                  title="Needs administrator rights; skipped otherwise"
+                  title={t("updates.restoreHint")}
                 >
                   <Checkbox
-                    label="Create a restore point first"
+                    label={t("updates.restoreFirst")}
                     checked={restorePoint}
                     onChange={setRestoreChoice}
                   />
-                  Restore point
+                  {t("updates.restorePoint")}
                 </label>
               )}
               <Button
@@ -298,8 +300,8 @@ export default function Updates() {
                 icon={<Download className="w-4 h-4" />}
               >
                 {apply.running
-                  ? "Installing…"
-                  : `${dryRun ? "Simulate" : "Install"} ${selected.length}`}
+                  ? t("action.installing")
+                  : t(dryRun ? "updates.simulateN" : "action.installN", { n: selected.length })}
               </Button>
             </div>
           </div>
@@ -307,7 +309,7 @@ export default function Updates() {
             <div className="px-5 py-4 border-b border-line">
               <ConfirmBar
                 message={<FirmwareWarning />}
-                confirmLabel={`Install ${selected.length}, including firmware`}
+                confirmLabel={t("firmware.confirm", { n: selected.length })}
                 onConfirm={() => void install()}
                 onCancel={() => setConfirmFor(null)}
               />
@@ -316,20 +318,20 @@ export default function Updates() {
 
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-faint">
-                <th className="w-12 py-2.5 pl-5">
+              <tr className="text-start text-xs text-faint">
+                <th className="w-12 py-2.5 ps-5">
                   <Checkbox
-                    label={allSelected ? "Deselect all" : "Select all"}
+                    label={t(allSelected ? "updates.deselectAll" : "updates.selectAll")}
                     checked={allSelected}
                     onChange={toggleAll}
                   />
                 </th>
-                <th className="py-2.5 font-medium">Name</th>
-                <th className="py-2.5 font-medium">Source</th>
-                <th className="py-2.5 font-medium">Version</th>
-                <th className="py-2.5 pr-4 font-medium text-right">Size</th>
-                <th className="py-2.5 pr-5">
-                  <span className="sr-only">Hold</span>
+                <th className="py-2.5 font-medium">{t("col.name")}</th>
+                <th className="py-2.5 font-medium">{t("col.source")}</th>
+                <th className="py-2.5 font-medium">{t("col.version")}</th>
+                <th className="py-2.5 pe-4 font-medium text-end">{t("col.size")}</th>
+                <th className="py-2.5 pe-5">
+                  <span className="sr-only">{t("updates.hold")}</span>
                 </th>
               </tr>
             </thead>
@@ -342,20 +344,20 @@ export default function Updates() {
                     onClick={() => toggle(u)}
                     className="border-t border-line cursor-pointer transition-colors hover:bg-raised/50"
                   >
-                    <td className="py-3 pl-5" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 ps-5" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
-                        label={`Include ${u.name}`}
+                        label={t("updates.include", { name: u.name })}
                         checked={checked}
                         onChange={() => toggle(u)}
                       />
                     </td>
                     <td
-                      className={`py-3 pr-4 max-w-[360px] truncate ${checked ? "font-medium text-fg" : "text-muted"}`}
+                      className={`py-3 pe-4 max-w-[360px] truncate ${checked ? "font-medium text-fg" : "text-muted"}`}
                       title={u.name}
                     >
-                      {u.name}
+                      <bdi>{u.name}</bdi>
                     </td>
-                    <td className="py-3 pr-4">
+                    <td className="py-3 pe-4">
                       <span className="inline-flex flex-wrap gap-1.5">
                         <Badge>{sourceName(u.backend)}</Badge>
                         <KindBadge
@@ -365,26 +367,23 @@ export default function Updates() {
                         />
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-[13px] whitespace-nowrap selectable">
-                      <span className="text-muted">{u.installed}</span>
-                      <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1.5 text-faint -mt-0.5" />
-                      <span className="sr-only"> to </span>
-                      <span className={checked ? "text-fg" : "text-muted"}>{u.available}</span>
+                    <td className="py-3 pe-4">
+                      <VersionJump from={u.installed} to={u.available} quiet={!checked} />
                     </td>
-                    <td className="py-3 pr-4 text-right text-muted tabular-nums whitespace-nowrap">
+                    <td className="py-3 pe-4 text-end text-muted tabular-nums whitespace-nowrap">
                       {u.size_bytes ? formatSize(u.size_bytes) : "-"}
                     </td>
-                    <td className="py-3 pr-5 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 pe-5 text-end" onClick={(e) => e.stopPropagation()}>
                       <Button
                         size="sm"
                         variant="ghost"
                         disabled={apply.running || scan.loading}
-                        aria-label={`Hold ${u.name}`}
-                        title="Do not offer this package again until it is released"
+                        aria-label={t("updates.holdName", { name: u.name })}
+                        title={t("updates.holdHint")}
                         icon={<Lock className="w-3.5 h-3.5" />}
                         onClick={() => void changeHold(u, true)}
                       >
-                        Hold
+                        {t("updates.hold")}
                       </Button>
                     </td>
                   </tr>
@@ -403,8 +402,8 @@ export default function Updates() {
 
       {scanResult && otherSkipped.length > 0 && (
         <Card
-          title={`${otherSkipped.length} held back`}
-          description="Found, but not installed, each for the reason shown."
+          title={tn("updates.heldBack", otherSkipped.length)}
+          description={t("updates.heldBackHint")}
           padded={false}
         >
           <ul className="divide-y divide-line border-t border-line">
@@ -413,37 +412,33 @@ export default function Updates() {
                 key={`${s.backend}:${s.id}:${i}`}
                 className="flex items-center justify-between gap-4 px-5 py-3"
               >
-                <span className="flex-1 min-w-0 text-sm text-fg truncate">{s.name}</span>
+                <span className="flex-1 min-w-0 text-sm text-fg truncate"><bdi>{s.name}</bdi></span>
                 {s.installed && s.available && s.available !== "1" && (
-                  <span className="font-mono text-[13px] text-muted whitespace-nowrap selectable">
-                    {s.installed}{" "}
-                    <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1 text-faint -mt-0.5" />
-                    <span className="sr-only"> to </span> {s.available}
-                  </span>
+                  <VersionJump from={s.installed} to={s.available} quiet />
                 )}
-                <span className="w-[260px] text-sm text-muted text-right">{s.reason}</span>
+                <span className="w-[260px] text-sm text-muted text-end">{backendReason(s.reason)}</span>
                 {s.reason.startsWith(HELD) ? (
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={apply.running || scan.loading}
-                    aria-label={`Release ${s.name}`}
+                    aria-label={t("updates.releaseName", { name: s.name })}
                     icon={<LockOpen className="w-3.5 h-3.5" />}
                     onClick={() => void changeHold(s, false)}
                   >
-                    Release
+                    {t("updates.release")}
                   </Button>
                 ) : (
                   <Button
                     size="sm"
                     variant="ghost"
                     disabled={apply.running || scan.loading}
-                    aria-label={`Hold ${s.name}`}
-                    title="Do not offer this package again until it is released"
+                    aria-label={t("updates.holdName", { name: s.name })}
+                    title={t("updates.holdHint")}
                     icon={<Lock className="w-3.5 h-3.5" />}
                     onClick={() => void changeHold(s, true)}
                   >
-                    Hold
+                    {t("updates.hold")}
                   </Button>
                 )}
               </li>
@@ -456,11 +451,11 @@ export default function Updates() {
         <Card>
           <EmptyState
             icon={<CheckCircle2 className="text-success" />}
-            title="Everything is up to date"
+            title={t("updates.upToDate")}
             hint={
               config.data && config.data.scan_interval_hours > 0
-                ? `Odysync checks again every ${config.data.scan_interval_hours} hours, as set in Settings.`
-                : "Odysync checks again when you ask, or on a schedule you set."
+                ? tn("updates.checksEvery", config.data.scan_interval_hours)
+                : t("updates.checksOnAsk")
             }
           />
         </Card>
@@ -471,8 +466,8 @@ export default function Updates() {
         <Card>
           <EmptyState
             icon={<TriangleAlert className="text-warning" />}
-            title="No updates from the sources that answered"
-            hint={`${nameList(unansweredNames)} ${unansweredNames.length === 1 ? "was" : "were"} not checked, so there may be updates nobody saw.`}
+            title={t("updates.partialTitle")}
+            hint={tn("updates.partialHint", unansweredNames.length, { names: nameList(unansweredNames) })}
             action={retry}
           />
         </Card>
@@ -482,8 +477,8 @@ export default function Updates() {
         <Card>
           <EmptyState
             icon={<Package />}
-            title="No scan yet"
-            hint="Scan to see which installed programs, drivers and system components have updates."
+            title={t("updates.noScan")}
+            hint={t("updates.noScanHint")}
           />
         </Card>
       )}
@@ -493,6 +488,8 @@ export default function Updates() {
 
 /** How the command layer words a hold; a note may follow. */
 const HELD = "held by policy";
+/** Set here, not by the command layer; `backendReason` knows it too. */
+const RELEASED = "released, offered again after the next scan";
 
 function key(u: UpdateDto): string {
   return `${u.backend}:${u.id}`;
@@ -517,9 +514,9 @@ function KindBadge({
   attended?: boolean;
   developer?: boolean;
 }) {
-  if (hardwareGroupOf(backend) === "firmware") return <Badge tone="warning">Firmware</Badge>;
-  if (attended) return <Badge>{isHardwareBackend(backend) ? "Driver" : "System upgrade"}</Badge>;
-  if (developer) return <Badge>Developer</Badge>;
+  if (hardwareGroupOf(backend) === "firmware") return <Badge tone="warning">{t("kind.firmware")}</Badge>;
+  if (attended) return <Badge>{t(isHardwareBackend(backend) ? "kind.driver" : "kind.system")}</Badge>;
+  if (developer) return <Badge>{t("kind.developer")}</Badge>;
   return null;
 }
 
@@ -532,23 +529,23 @@ function ApplyResults({
   dryRun: boolean;
   cancelled: boolean;
 }) {
-  const title = cancelled
-    ? "Installation cancelled"
+  const title: Key = cancelled
+    ? "result.cancelled"
     : dryRun
-      ? "Dry run finished"
+      ? "result.dryRun"
       : result.failed > 0
-        ? "Finished, but not everything was installed"
-        : "Installation finished";
+        ? "result.partial"
+        : "result.finished";
   return (
     <Card
-      title={title}
+      title={t(title)}
       description={
         <span className="flex flex-wrap gap-x-4 gap-y-1">
-          <span className="text-success">{result.updated} updated</span>
-          {result.failed > 0 && <span className="text-danger">{result.failed} failed</span>}
-          {result.skipped > 0 && <span>{result.skipped} skipped</span>}
+          <span className="text-success">{tn("result.updated", result.updated)}</span>
+          {result.failed > 0 && <span className="text-danger">{tn("result.failed", result.failed)}</span>}
+          {result.skipped > 0 && <span>{tn("result.skipped", result.skipped)}</span>}
           {result.reboot_required && (
-            <span className="text-warning">Restart to finish</span>
+            <span className="text-warning">{t("result.restart")}</span>
           )}
         </span>
       }
@@ -559,10 +556,10 @@ function ApplyResults({
           {result.entries.map((e, i) => (
             <li key={`${e.name}-${i}`} className="flex items-start gap-3 px-5 py-3 text-sm">
               <OutcomeIcon status={e.status} />
-              <span className="flex-1 text-fg">{e.name}</span>
+              <span className="flex-1 text-fg"><bdi>{e.name}</bdi></span>
               {e.detail && (
-                <span className="text-muted max-w-[55%] text-right break-words selectable">
-                  {e.detail}
+                <span className="text-muted max-w-[55%] text-end break-words selectable">
+                  <bdi>{e.detail}</bdi>
                 </span>
               )}
             </li>

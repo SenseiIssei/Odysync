@@ -14,9 +14,14 @@
 //!    through [`is_safe_cleanup_root`]. An unset `%LOCALAPPDATA%` turning a
 //!    root into `\Temp` is dropped here rather than acted on.
 //! 2. The walk never follows a directory symlink, so a junction inside a cache
-//!    cannot lead the delete somewhere else.
+//!    cannot lead the delete somewhere else. A root that is itself reached
+//!    through one is skipped.
 //! 3. Every individual path is re-checked with [`is_within`] immediately before
 //!    removal, against the root it was found under.
+//!
+//! Working files get time on top of that: an entry of the temporary folders or
+//! of Windows Update's downloads stays while anything in it is younger than
+//! [`CleanupCategory::min_age`], and all of it stays while a restart is pending.
 //!
 //! ## What is not here
 //!
@@ -26,12 +31,14 @@
 //! fails partway through is worse than sending the user to the tool that works.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use odysync_core::cleanup::{
     CleanupCategory, CleanupFinding, CleanupOutcome, is_safe_cleanup_root, is_within,
+    looks_like_temp_dir,
 };
 use odysync_core::error::Result;
+use odysync_core::said::Said;
 
 /// DISM's component cleanup genuinely takes several minutes on a machine that
 /// has been servicing itself for years.
@@ -246,8 +253,11 @@ fn windows_targets() -> Vec<Target> {
     // Temporary files. `%TEMP%` and `%TMP%` are usually the same directory;
     // duplicates are collapsed after the table is built.
     for var in ["TEMP", "TMP"] {
-        if let Some(dir) = env_path(var) {
+        let Some(dir) = env_path(var) else { continue };
+        if looks_like_temp_dir(&dir) {
             push(CleanupCategory::TempFiles, dir, Strategy::Contents);
+        } else {
+            tracing::warn!(root = %dir.display(), "%{var}% does not name a temporary folder");
         }
     }
     push(
@@ -370,18 +380,95 @@ fn matches_strategy(strategy: Strategy, path: &Path) -> bool {
     }
 }
 
-/// Bytes and file count under `dir`, never following a directory symlink.
-///
-/// A junction inside a cache — and Windows uses them liberally — would
-/// otherwise make the walk wander into a tree the target never named, both
-/// inflating the reported size and, worse, offering it up for deletion.
-fn measure(dir: &Path, strategy: Strategy) -> (u64, usize) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return (0, 0);
-    };
+/// What a walk found.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct Measured {
+    bytes: u64,
+    files: usize,
+    /// In entries that are too recent to go.
+    kept_bytes: u64,
+    /// Folders that could not be read.
+    unreadable: usize,
+}
 
-    let mut bytes = 0;
-    let mut files = 0;
+impl Measured {
+    fn add(&mut self, other: Measured) {
+        self.bytes += other.bytes;
+        self.files += other.files;
+        self.kept_bytes += other.kept_bytes;
+        self.unreadable += other.unreadable;
+    }
+}
+
+/// The newest moment an entry was created or changed.
+///
+/// Both, because unpacking keeps the date a file had in its archive. `None`
+/// when the file system does not say.
+fn last_touched(meta: &std::fs::Metadata) -> Option<SystemTime> {
+    meta.modified().ok().max(meta.created().ok())
+}
+
+/// Was this touched after `cutoff`? Unknown counts as recent.
+fn is_recent(meta: &std::fs::Metadata, cutoff: Option<SystemTime>) -> bool {
+    cutoff.is_some_and(|cutoff| last_touched(meta).is_none_or(|t| t > cutoff))
+}
+
+/// The moment after which an entry is too recent, or `None` for no limit.
+fn cutoff_for(min_age: Duration) -> Option<SystemTime> {
+    (!min_age.is_zero()).then(|| {
+        SystemTime::now()
+            .checked_sub(min_age)
+            .unwrap_or(SystemTime::UNIX_EPOCH)
+    })
+}
+
+/// Size of a whole tree, and whether anything in it is recent. Links are
+/// neither followed nor counted.
+fn measure_tree(dir: &Path, cutoff: Option<SystemTime>) -> (Measured, bool) {
+    let mut found = Measured::default();
+    let mut recent = false;
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            found.unreadable = usize::from(e.kind() != std::io::ErrorKind::NotFound);
+            return (found, recent);
+        }
+    };
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_symlink() {
+            continue;
+        }
+        recent |= is_recent(&meta, cutoff);
+        if meta.is_dir() {
+            let (inner, inner_recent) = measure_tree(&entry.path(), cutoff);
+            found.add(inner);
+            recent |= inner_recent;
+        } else if meta.is_file() {
+            found.bytes += meta.len();
+            found.files += 1;
+        }
+    }
+    (found, recent)
+}
+
+/// What the strategy matches directly under `dir`, never following a link.
+///
+/// A junction inside a cache, and Windows uses them liberally, would otherwise
+/// make the walk wander into a tree the target never named, both inflating the
+/// reported size and, worse, offering it up for deletion.
+///
+/// An entry is taken or kept as a whole: a program's unpacked folder is no use
+/// with only its older half missing.
+fn measure(dir: &Path, strategy: Strategy, cutoff: Option<SystemTime>) -> Measured {
+    let mut total = Measured::default();
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => {
+            total.unreadable = usize::from(e.kind() != std::io::ErrorKind::NotFound);
+            return total;
+        }
+    };
 
     for entry in entries.flatten() {
         let path = entry.path();
@@ -389,32 +476,104 @@ fn measure(dir: &Path, strategy: Strategy) -> (u64, usize) {
             continue;
         }
         let Ok(meta) = entry.metadata() else { continue };
-
         if meta.is_symlink() {
             continue;
         }
+
+        let mut recent = is_recent(&meta, cutoff);
+        let mut found = Measured::default();
         if meta.is_dir() {
-            // Sub-entries of a matched directory all belong to it.
-            let (b, f) = measure(&path, Strategy::Contents);
-            bytes += b;
-            files += f;
+            let (inner, inner_recent) = measure_tree(&path, cutoff);
+            found = inner;
+            recent |= inner_recent;
         } else if meta.is_file() {
-            bytes += meta.len();
-            files += 1;
+            found.bytes = meta.len();
+            found.files = 1;
         }
+        if recent {
+            found = Measured {
+                kept_bytes: found.bytes,
+                unreadable: found.unreadable,
+                ..Measured::default()
+            };
+        }
+        total.add(found);
     }
 
-    (bytes, files)
+    total
 }
 
-/// Remove everything under `dir` that the strategy matches.
+/// The link on the way to `root`, if there is one.
 ///
-/// Returns what was removed and what refused to go. A file held open by a
+/// [`is_within`] compares names, so a root that is a junction would pass every
+/// check while its contents lie somewhere the table never named. Checked from
+/// the user's own folder downwards: the way there belongs to the system, and
+/// on macOS and some Linux systems it does contain links.
+fn link_on_the_way(root: &Path, home: Option<&Path>) -> Option<PathBuf> {
+    let inside_home = |p: &Path| home.is_some_and(|h| p != h && is_within(h, p));
+    root.ancestors()
+        .enumerate()
+        .take_while(|(i, p)| *i == 0 || inside_home(p))
+        .map(|(_, p)| p)
+        .find(|p| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_symlink()))
+        .map(Path::to_path_buf)
+}
+
+fn home_dir() -> Option<PathBuf> {
+    env_path(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+}
+
+/// Remove a link itself, never what it points at.
+fn remove_link(path: &Path, meta: &std::fs::Metadata) -> std::io::Result<()> {
+    // Metadata of a link says neither "directory" nor "file", and Windows has
+    // a different call for each.
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::FileTypeExt;
+        if meta.file_type().is_symlink_dir() {
+            return std::fs::remove_dir(path);
+        }
+    }
+    let _ = meta;
+    std::fs::remove_file(path)
+}
+
+fn not_removed(path: &Path, why: &std::io::Error) -> Said {
+    Said::new("cleanup.skip.failed", "{path}: {detail}")
+        .with("path", path.display().to_string())
+        .with("detail", why.to_string())
+}
+
+/// Remove everything under `root` that the strategy matches and that is older
+/// than `cutoff`.
+///
+/// Records what was removed and what refused to go. A file held open by a
 /// running program is the normal case on Windows, not a failure worth
 /// aborting for, so it is recorded and the walk continues.
-fn remove_matching(root: &Path, dir: &Path, strategy: Strategy, outcome: &mut CleanupOutcome) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
+fn remove_matching(
+    root: &Path,
+    strategy: Strategy,
+    cutoff: Option<SystemTime>,
+    outcome: &mut CleanupOutcome,
+) {
+    if let Some(link) = link_on_the_way(root, home_dir().as_deref()) {
+        outcome.skip(
+            Said::new(
+                "cleanup.skip.link",
+                "{path}: leads somewhere else, left alone",
+            )
+            .with("path", link.display().to_string()),
+        );
         return;
+    }
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(e) => {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                outcome.skip(not_removed(root, &e));
+            }
+            return;
+        }
     };
 
     for entry in entries.flatten() {
@@ -432,43 +591,46 @@ fn remove_matching(root: &Path, dir: &Path, strategy: Strategy, outcome: &mut Cl
                 path = %path.display(),
                 "refusing to delete a path outside its cleanup root"
             );
-            outcome
-                .skipped
-                .push(format!("{}: outside its cleanup root", path.display()));
+            outcome.skip(
+                Said::new("cleanup.skip.outside", "{path}: outside its cleanup root")
+                    .with("path", path.display().to_string()),
+            );
             continue;
         }
 
         let Ok(meta) = entry.metadata() else {
             continue;
         };
+        if is_recent(&meta, cutoff) {
+            continue;
+        }
 
         // A symlink or junction is removed as a link, never recursed into.
         if meta.is_symlink() {
-            let removed = if meta.is_dir() {
-                std::fs::remove_dir(&path)
-            } else {
-                std::fs::remove_file(&path)
-            };
-            if let Err(e) = removed {
-                outcome.skipped.push(format!("{}: {e}", path.display()));
+            if let Err(e) = remove_link(&path, &meta) {
+                outcome.skip(not_removed(&path, &e));
             }
             continue;
         }
 
         if meta.is_dir() {
-            let (bytes, files) = measure(&path, Strategy::Contents);
+            let (before, recent) = measure_tree(&path, cutoff);
+            if recent {
+                continue;
+            }
             match std::fs::remove_dir_all(&path) {
                 Ok(()) => {
-                    outcome.removed_bytes += bytes;
-                    outcome.removed_files += files;
+                    outcome.removed_bytes += before.bytes;
+                    outcome.removed_files += before.files;
                 }
                 Err(e) => {
                     // Partial success is the norm: one locked file inside a
                     // directory fails the whole `remove_dir_all`, but the rest
                     // may well be gone. Re-measure instead of guessing.
-                    let (left, _) = measure(&path, Strategy::Contents);
-                    outcome.removed_bytes += bytes.saturating_sub(left);
-                    outcome.skipped.push(format!("{}: {e}", path.display()));
+                    let (left, _) = measure_tree(&path, None);
+                    outcome.removed_bytes += before.bytes.saturating_sub(left.bytes);
+                    outcome.removed_files += before.files.saturating_sub(left.files);
+                    outcome.skip(not_removed(&path, &e));
                 }
             }
         } else {
@@ -478,7 +640,7 @@ fn remove_matching(root: &Path, dir: &Path, strategy: Strategy, outcome: &mut Cl
                     outcome.removed_bytes += size;
                     outcome.removed_files += 1;
                 }
-                Err(e) => outcome.skipped.push(format!("{}: {e}", path.display())),
+                Err(e) => outcome.skip(not_removed(&path, &e)),
             }
         }
     }
@@ -495,6 +657,7 @@ pub async fn scan() -> Vec<CleanupFinding> {
 
 fn scan_blocking() -> Vec<CleanupFinding> {
     let mut findings: Vec<CleanupFinding> = Vec::new();
+    let restart_pending = odysync_core::platform::reboot_pending();
 
     for category in &CleanupCategory::for_this_platform() {
         let finding = match category {
@@ -504,35 +667,90 @@ fn scan_blocking() -> Vec<CleanupFinding> {
             // DISM does not report what it would reclaim without doing the
             // analysis, which itself takes minutes. Offering the action with
             // an honest "size unknown" beats blocking a scan on it.
-            CleanupCategory::ComponentStore => CleanupFinding {
-                note: Some(
+            CleanupCategory::ComponentStore => {
+                CleanupFinding::empty(*category).with_notes(vec![Said::new(
+                    "cleanup.note.componentStore",
                     "Size is only known once Windows analyses the component store, \
-                     which takes several minutes."
-                        .into(),
-                ),
-                ..CleanupFinding::empty(*category)
-            },
-            _ => {
-                let mut bytes = 0;
-                let mut files = 0;
-                for target in targets().iter().filter(|t| t.category == *category) {
-                    let (b, f) = measure(&target.root, target.strategy);
-                    bytes += b;
-                    files += f;
-                }
-                CleanupFinding {
-                    category: *category,
-                    bytes,
-                    file_count: files,
-                    note: None,
-                    error: None,
-                }
+                     which takes several minutes.",
+                )])
             }
+            _ => measure_category(
+                *category,
+                targets().iter().filter(|t| t.category == *category),
+                home_dir().as_deref(),
+                restart_pending,
+            ),
         };
         findings.push(finding);
     }
 
     findings
+}
+
+/// Measure one category's targets and put into words what was left out.
+fn measure_category<'a>(
+    category: CleanupCategory,
+    targets: impl Iterator<Item = &'a Target>,
+    home: Option<&Path>,
+    restart_pending: bool,
+) -> CleanupFinding {
+    let cutoff = cutoff_for(category.min_age());
+    let mut total = Measured::default();
+    let mut links = 0;
+    for target in targets {
+        if link_on_the_way(&target.root, home).is_some() {
+            links += 1;
+            continue;
+        }
+        total.add(measure(&target.root, target.strategy, cutoff));
+    }
+
+    let mut notes: Vec<Said> = Vec::new();
+    if restart_pending && category.waits_for_restart() {
+        // Offering it would be a promise `clean` does not keep.
+        total.kept_bytes += std::mem::take(&mut total.bytes);
+        total.files = 0;
+        notes.push(restart_first());
+    } else if total.kept_bytes > 0 {
+        notes.push(
+            Said::new(
+                "cleanup.note.recent",
+                "Files from the last {hours} hours stay; a program may still need them.",
+            )
+            .with("hours", category.min_age().as_secs() / 3600),
+        );
+    }
+    if links > 0 {
+        notes.push(Said::new(
+            "cleanup.note.link",
+            "A folder that is a link to another place is left alone.",
+        ));
+    }
+    if total.unreadable > 0 {
+        notes.push(
+            Said::new(
+                "cleanup.note.unreadable",
+                "{n} folder(s) could not be read without administrator rights.",
+            )
+            .with("n", total.unreadable),
+        );
+    }
+
+    CleanupFinding {
+        bytes: total.bytes,
+        file_count: total.files,
+        kept_bytes: total.kept_bytes,
+        unreadable: total.unreadable,
+        ..CleanupFinding::empty(category)
+    }
+    .with_notes(notes)
+}
+
+fn restart_first() -> Said {
+    Said::new(
+        "cleanup.note.restart",
+        "Windows is waiting for a restart and may still need these files.",
+    )
 }
 
 /// Exact Recycle Bin size across every drive, via the shell's own accounting.
@@ -557,8 +775,7 @@ fn measure_recycle_bin() -> CleanupFinding {
             category: CleanupCategory::RecycleBin,
             bytes: info.i64Size.max(0) as u64,
             file_count: info.i64NumItems.max(0) as usize,
-            note: None,
-            error: None,
+            ..CleanupFinding::empty(CleanupCategory::RecycleBin)
         },
         Err(e) => CleanupFinding::failed(CleanupCategory::RecycleBin, e.to_string()),
     }
@@ -580,19 +797,19 @@ fn measure_previous_windows() -> CleanupFinding {
         return CleanupFinding::empty(CleanupCategory::PreviousWindows);
     }
 
-    let (bytes, files) = measure(&root, Strategy::Contents);
+    let found = measure(&root, Strategy::Contents, None);
     CleanupFinding {
-        category: CleanupCategory::PreviousWindows,
-        bytes,
-        file_count: files,
-        note: Some(
-            "Reported only. These files are owned by TrustedInstaller; remove them \
-             with Settings → System → Storage → Temporary files, which is built to \
-             take ownership correctly."
-                .into(),
-        ),
-        error: None,
+        bytes: found.bytes,
+        file_count: found.files,
+        unreadable: found.unreadable,
+        ..CleanupFinding::empty(CleanupCategory::PreviousWindows)
     }
+    .with_notes(vec![Said::new(
+        "cleanup.note.previousWindows",
+        "Reported only. These files are owned by TrustedInstaller; remove them \
+         with Settings → System → Storage → Temporary files, which is built to \
+         take ownership correctly.",
+    )])
 }
 
 // ── Clean ───────────────────────────────────────────────────────────────────
@@ -613,14 +830,19 @@ pub async fn clean(selected: Vec<CleanupCategory>) -> Vec<(CleanupCategory, Clea
         if category.is_report_only() {
             results.push((
                 category,
-                CleanupOutcome {
-                    skipped: vec![format!(
-                        "{} is reported only; Odysync does not remove it",
-                        category.label()
-                    )],
-                    ..CleanupOutcome::default()
-                },
+                CleanupOutcome::refused(
+                    Said::new(
+                        "cleanup.skip.reportOnly",
+                        "{category} is reported only; Odysync does not remove it",
+                    )
+                    .with("category", category.label()),
+                ),
             ));
+            continue;
+        }
+
+        if category.waits_for_restart() && odysync_core::platform::reboot_pending() {
+            results.push((category, CleanupOutcome::refused(restart_first())));
             continue;
         }
 
@@ -630,8 +852,9 @@ pub async fn clean(selected: Vec<CleanupCategory>) -> Vec<(CleanupCategory, Clea
             CleanupCategory::BrowserCache => clean_browser_caches().await,
             other => tokio::task::spawn_blocking(move || {
                 let mut outcome = CleanupOutcome::default();
+                let cutoff = cutoff_for(other.min_age());
                 for target in targets().iter().filter(|t| t.category == other) {
-                    remove_matching(&target.root, &target.root, target.strategy, &mut outcome);
+                    remove_matching(&target.root, target.strategy, cutoff, &mut outcome);
                 }
                 outcome
             })
@@ -669,17 +892,22 @@ async fn empty_recycle_bin() -> CleanupOutcome {
         Ok(Ok(())) => CleanupOutcome {
             removed_bytes: before.bytes,
             removed_files: before.file_count,
-            skipped: Vec::new(),
-        },
-        Ok(Err(e)) => CleanupOutcome {
-            skipped: vec![format!("could not empty the Recycle Bin: {e}")],
             ..CleanupOutcome::default()
         },
-        Err(e) => CleanupOutcome {
-            skipped: vec![format!("the Recycle Bin task panicked: {e}")],
-            ..CleanupOutcome::default()
-        },
+        Ok(Err(e)) => recycle_bin_failed(e.to_string()),
+        Err(e) => recycle_bin_failed(e.to_string()),
     }
+}
+
+#[cfg(windows)]
+fn recycle_bin_failed(detail: String) -> CleanupOutcome {
+    CleanupOutcome::refused(
+        Said::new(
+            "cleanup.skip.recycleBin",
+            "could not empty the Recycle Bin: {detail}",
+        )
+        .with("detail", detail),
+    )
 }
 
 #[cfg(not(windows))]
@@ -695,10 +923,10 @@ async fn empty_recycle_bin() -> CleanupOutcome {
 #[cfg(windows)]
 async fn run_component_cleanup() -> CleanupOutcome {
     if !odysync_core::platform::is_elevated() {
-        return CleanupOutcome {
-            skipped: vec!["component cleanup needs administrator rights".into()],
-            ..CleanupOutcome::default()
-        };
+        return CleanupOutcome::refused(Said::new(
+            "cleanup.skip.admin",
+            "component cleanup needs administrator rights",
+        ));
     }
 
     let result = odysync_core::proc::run(
@@ -712,14 +940,16 @@ async fn run_component_cleanup() -> CleanupOutcome {
         // DISM does not report the bytes it reclaimed, and inventing a number
         // would be worse than admitting it.
         Ok(out) if out.success() => CleanupOutcome::default(),
-        Ok(out) => CleanupOutcome {
-            skipped: vec![format!("DISM exited with code {}", out.code)],
-            ..CleanupOutcome::default()
-        },
-        Err(e) => CleanupOutcome {
-            skipped: vec![format!("could not run DISM: {e}")],
-            ..CleanupOutcome::default()
-        },
+        Ok(out) => CleanupOutcome::refused(
+            Said::new("cleanup.skip.exit", "{tool} exited with code {code}")
+                .with("tool", "DISM")
+                .with("code", out.code),
+        ),
+        Err(e) => CleanupOutcome::refused(
+            Said::new("cleanup.skip.notStarted", "could not run {tool}: {detail}")
+                .with("tool", "DISM")
+                .with("detail", e.to_string()),
+        ),
     }
 }
 
@@ -961,30 +1191,34 @@ fn measure_browser_caches() -> CleanupFinding {
         return CleanupFinding::empty(CleanupCategory::BrowserCache);
     }
 
-    let mut bytes = 0;
-    let mut files = 0;
+    let home = home_dir();
+    let mut total = Measured::default();
     let mut names: Vec<&str> = Vec::new();
 
     for (name, _, dir) in &dirs {
-        let (b, f) = measure(dir, Strategy::Contents);
-        bytes += b;
-        files += f;
+        if link_on_the_way(dir, home.as_deref()).is_some() {
+            continue;
+        }
+        total.add(measure(dir, Strategy::Contents, None));
         if !names.contains(name) {
             names.push(name);
         }
     }
 
     CleanupFinding {
-        category: CleanupCategory::BrowserCache,
-        bytes,
-        file_count: files,
-        note: Some(format!(
-            "{}. Cached page assets only — cookies, logins and saved passwords are \
-             never touched. A browser that is running is skipped.",
-            names.join(", ")
-        )),
-        error: None,
+        bytes: total.bytes,
+        file_count: total.files,
+        unreadable: total.unreadable,
+        ..CleanupFinding::empty(CleanupCategory::BrowserCache)
     }
+    .with_notes(vec![
+        Said::new(
+            "cleanup.note.browsers",
+            "{names}. Cached page assets only: cookies, logins and saved passwords are \
+             never touched. A browser that is running is skipped.",
+        )
+        .with("names", names.join(", ")),
+    ])
 }
 
 async fn clean_browser_caches() -> CleanupOutcome {
@@ -1007,17 +1241,19 @@ async fn clean_browser_caches() -> CleanupOutcome {
             .unwrap_or(true);
 
         if running {
-            outcome.skipped.push(format!(
-                "{name} is running; close it before clearing its cache"
-            ));
+            outcome.skip(
+                Said::new(
+                    "cleanup.skip.running",
+                    "{name} is running; close it before clearing its cache",
+                )
+                .with("name", name),
+            );
             continue;
         }
 
-        remove_matching(&dir, &dir, Strategy::Contents, &mut outcome);
+        remove_matching(&dir, Strategy::Contents, None, &mut outcome);
     }
 
-    // The same "still running" line once per profile directory is noise.
-    outcome.skipped.dedup();
     outcome
 }
 
@@ -1124,6 +1360,21 @@ pub struct VolumeOptimization {
     pub operation: String,
 }
 
+/// What to do with a drive of this type, or `None` to leave it alone.
+///
+/// Windows says `Unspecified` for drives it cannot tell apart, SSDs behind a
+/// RAID controller among them, so only a certain hard disk is defragmented.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn operation_for(media_type: &str) -> Option<&'static str> {
+    if media_type.eq_ignore_ascii_case("SSD") {
+        Some("Retrim")
+    } else if media_type.eq_ignore_ascii_case("HDD") {
+        Some("Defrag")
+    } else {
+        None
+    }
+}
+
 /// Which volumes could be optimised, and how.
 ///
 /// The media type decides the operation and there is no user override:
@@ -1160,19 +1411,20 @@ $out | ConvertTo-Json -Compress
 
     Ok(rows
         .into_iter()
-        .map(|r| {
-            let operation = if r.media_type.eq_ignore_ascii_case("SSD") {
-                // TRIM tells the drive which blocks are free. Defragmenting it
-                // would be pure wear for no gain.
-                "Retrim"
-            } else {
-                "Defrag"
+        .filter_map(|r| {
+            let Some(operation) = operation_for(&r.media_type) else {
+                tracing::info!(
+                    drive = r.drive,
+                    media_type = r.media_type,
+                    "drive type unknown, not optimised"
+                );
+                return None;
             };
-            VolumeOptimization {
+            Some(VolumeOptimization {
                 drive: r.drive,
                 media_type: r.media_type,
                 operation: operation.to_string(),
-            }
+            })
         })
         .collect())
 }
@@ -1207,10 +1459,13 @@ pub async fn run_disk_optimization(plan: &[VolumeOptimization]) -> Vec<String> {
             continue;
         }
 
-        let flag = if volume.operation.eq_ignore_ascii_case("Retrim") {
-            "-ReTrim"
-        } else {
-            "-Defrag"
+        let flag = match operation_for(&volume.media_type) {
+            Some("Retrim") => "-ReTrim",
+            Some("Defrag") => "-Defrag",
+            _ => {
+                lines.push(format!("{}: drive type unknown, skipped", volume.drive));
+                continue;
+            }
         };
         let script = format!("Optimize-Volume -DriveLetter {letter} {flag} -Verbose");
 
@@ -1388,11 +1643,169 @@ mod tests {
 
     #[test]
     fn measuring_a_missing_directory_reports_zero_rather_than_failing() {
-        let (bytes, files) = measure(
+        let found = measure(
             Path::new(r"C:\odysync-definitely-not-a-directory-xyz"),
             Strategy::Contents,
+            None,
         );
-        assert_eq!((bytes, files), (0, 0));
+        assert_eq!(found, Measured::default());
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_is_not_an_empty_one() {
+        // Listing a file fails like a refused folder does, on every platform.
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("not-a-folder");
+        std::fs::write(&root, b"x").unwrap();
+        assert_eq!(measure(&root, Strategy::Contents, None).unreadable, 1);
+
+        let target = Target {
+            category: CleanupCategory::ShaderCache,
+            root,
+            strategy: Strategy::Contents,
+        };
+        let found = measure_category(target.category, [&target].into_iter(), None, false);
+        assert_eq!(found.unreadable, 1);
+        assert!(found.note.unwrap().contains("could not be read"));
+    }
+
+    /// Everything the test just wrote is older than this.
+    fn everything_is_old() -> Option<SystemTime> {
+        Some(SystemTime::now() + Duration::from_secs(3600))
+    }
+
+    #[test]
+    fn a_recent_file_keeps_the_whole_entry_it_is_in() {
+        let dir = tempfile::tempdir().unwrap();
+        let unpacked = dir.path().join("installer").join("deep");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        std::fs::write(unpacked.join("setup.dat"), [0u8; 100]).unwrap();
+        std::fs::write(dir.path().join("loose.tmp"), [0u8; 10]).unwrap();
+
+        let cutoff = cutoff_for(Duration::from_secs(3600));
+        let found = measure(dir.path(), Strategy::Contents, cutoff);
+        assert_eq!((found.bytes, found.files, found.kept_bytes), (0, 0, 110));
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(dir.path(), Strategy::Contents, cutoff, &mut outcome);
+        assert_eq!(outcome.removed_files, 0);
+        assert!(unpacked.join("setup.dat").exists());
+        assert!(dir.path().join("loose.tmp").exists());
+
+        let found = measure(dir.path(), Strategy::Contents, everything_is_old());
+        assert_eq!((found.bytes, found.files, found.kept_bytes), (110, 2, 0));
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(
+            dir.path(),
+            Strategy::Contents,
+            everything_is_old(),
+            &mut outcome,
+        );
+        assert_eq!((outcome.removed_bytes, outcome.removed_files), (110, 2));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    /// An archive's files keep their old date; the unpacked copy is new.
+    #[cfg(windows)]
+    #[test]
+    fn a_new_file_with_an_old_date_is_recent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("unpacked.dll");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
+            .unwrap();
+        drop(file);
+        let meta = std::fs::symlink_metadata(&path).unwrap();
+        assert!(is_recent(&meta, cutoff_for(Duration::from_secs(3600))));
+    }
+
+    /// A folder link that needs no special rights to create.
+    fn link_dir(target: &Path, link: &Path) {
+        #[cfg(windows)]
+        {
+            let made = std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(link)
+                .arg(target)
+                .output()
+                .unwrap();
+            assert!(made.status.success());
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    #[test]
+    fn a_link_inside_a_cache_goes_and_its_target_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let precious = dir.path().join("precious");
+        let cache = dir.path().join("cache");
+        std::fs::create_dir_all(&precious).unwrap();
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(precious.join("photo.jpg"), b"x").unwrap();
+        link_dir(&precious, &cache.join("link"));
+
+        assert_eq!(measure(&cache, Strategy::Contents, None).files, 0);
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(&cache, Strategy::Contents, None, &mut outcome);
+        assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
+        assert!(std::fs::symlink_metadata(cache.join("link")).is_err());
+        assert!(precious.join("photo.jpg").exists());
+    }
+
+    #[test]
+    fn a_root_reached_through_a_link_is_not_touched() {
+        let dir = tempfile::tempdir().unwrap();
+        let precious = dir.path().join("precious");
+        std::fs::create_dir_all(precious.join("Cache")).unwrap();
+        std::fs::write(precious.join("Cache").join("photo.jpg"), b"x").unwrap();
+        let home = dir.path().join("home");
+        std::fs::create_dir_all(&home).unwrap();
+        let link = home.join("app");
+        link_dir(&precious, &link);
+
+        // The root itself is the link.
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(&link, Strategy::Contents, None, &mut outcome);
+        assert_eq!(outcome.skipped.len(), 1);
+        assert!(precious.join("Cache").join("photo.jpg").exists());
+
+        // A folder above it is.
+        assert_eq!(
+            link_on_the_way(&link.join("Cache"), Some(&home)),
+            Some(link)
+        );
+        assert_eq!(link_on_the_way(&home, Some(&home)), None);
+    }
+
+    #[test]
+    fn nothing_is_offered_that_waits_for_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("a.bin"), [0u8; 50]).unwrap();
+        let target = |category| Target {
+            category,
+            root: dir.path().to_path_buf(),
+            strategy: Strategy::Contents,
+        };
+
+        let update = target(CleanupCategory::WindowsUpdateCache);
+        let found = measure_category(update.category, [&update].into_iter(), None, true);
+        assert!(!found.is_actionable());
+        assert_eq!((found.bytes, found.kept_bytes), (0, 50));
+        assert_eq!(found.said, [restart_first()]);
+        assert_eq!(found.note, Some(restart_first().en));
+
+        let shader = target(CleanupCategory::ShaderCache);
+        let found = measure_category(shader.category, [&shader].into_iter(), None, true);
+        assert_eq!((found.bytes, found.kept_bytes), (50, 0));
+    }
+
+    #[test]
+    fn only_a_certain_hard_disk_is_defragmented() {
+        assert_eq!(operation_for("SSD"), Some("Retrim"));
+        assert_eq!(operation_for("HDD"), Some("Defrag"));
+        for unknown in ["Unspecified", "SCM", "", "0"] {
+            assert_eq!(operation_for(unknown), None, "{unknown}");
+        }
     }
 
     #[test]

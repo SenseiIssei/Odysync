@@ -74,6 +74,10 @@ pub struct Config {
     pub driver_backup_before_apply: bool,
     /// How many driver backups to keep when pruning.
     pub driver_backup_keep: u32,
+    /// The language to speak, as a tag such as `de` or `pt-BR`. `None` follows
+    /// the system. It lives here and not in the window, so that notifications,
+    /// the tray and the command line can speak it too.
+    pub language: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -137,6 +141,7 @@ impl Default for Config {
             backend_timeout_secs: 120,
             driver_backup_before_apply: false,
             driver_backup_keep: 2,
+            language: None,
         }
     }
 }
@@ -179,6 +184,23 @@ impl Config {
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, text)?;
         std::fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
+    /// Choose the language, or follow the system with `None`. Refuses what
+    /// cannot be a language tag; whether there are texts for it is for whoever
+    /// reads it to see.
+    pub fn set_language(&mut self, language: Option<String>) -> Result<()> {
+        if let Some(tag) = &language {
+            let valid = tag.len() <= 35
+                && tag.split('-').all(|part| {
+                    !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric())
+                });
+            if !valid {
+                return Err(Error::Config(format!("not a language tag: {tag:?}")));
+            }
+        }
+        self.language = language;
         Ok(())
     }
 
@@ -301,6 +323,24 @@ mod tests {
         assert!(loaded.backend_enabled(BackendKind::Winget));
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn language_is_a_tag_or_the_systems() {
+        let mut cfg: Config = serde_json::from_str("{}").unwrap();
+        assert_eq!(cfg.language, None, "a file from before follows the system");
+
+        for tag in ["de", "pt-BR", "zh-Hant"] {
+            cfg.set_language(Some(tag.into())).unwrap();
+            assert_eq!(cfg.language.as_deref(), Some(tag));
+        }
+        for tag in ["", "de-", "../de", "de DE"] {
+            assert!(cfg.set_language(Some(tag.into())).is_err(), "{tag:?}");
+        }
+        assert_eq!(cfg.language.as_deref(), Some("zh-Hant"), "kept");
+
+        cfg.set_language(None).unwrap();
+        assert_eq!(cfg.language, None);
     }
 
     #[test]

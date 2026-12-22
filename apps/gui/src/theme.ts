@@ -47,6 +47,13 @@ export function applySavedTheme() {
   applyTheme(resolve(readChoice()));
 }
 
+/** Keep to the system for as long as "System" is what is chosen. */
+export function followSystemTheme() {
+  window
+    .matchMedia?.("(prefers-color-scheme: light)")
+    .addEventListener("change", applySavedTheme);
+}
+
 export function useTheme() {
   const [choice, setChoiceState] = useState<ThemeChoice>(readChoice);
   const [resolved, setResolved] = useState<ResolvedTheme>(() => resolve(readChoice()));

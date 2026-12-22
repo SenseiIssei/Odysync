@@ -3,25 +3,28 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { errorText } from "../format";
-import { nameList } from "../scan-health";
+import { t, tn } from "../i18n";
+import { applyText, scanText } from "../progress-text";
 import { useStore } from "../store-context";
 import { Button, Card, ErrorBar, Meter } from "./ui";
 
 /** A cancel button that says so when the cancel itself fails. */
-function CancelButton({
+export function CancelButton({
   label,
   cancelling,
   onCancel,
+  size = "sm",
 }: {
   label: string;
   cancelling: boolean;
   onCancel: () => Promise<void>;
+  size?: "sm" | "lg";
 }) {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <Button
-        size="sm"
+        size={size}
         aria-label={label}
         busy={cancelling}
         icon={<X className="w-3.5 h-3.5" />}
@@ -30,36 +33,29 @@ function CancelButton({
           onCancel().catch((e: unknown) => setError(errorText(e)));
         }}
       >
-        {cancelling ? "Cancelling…" : "Cancel"}
+        {t(cancelling ? "progress.cancelling" : "action.cancel")}
       </Button>
-      {error && <ErrorBar message={`Could not cancel: ${error}`} />}
+      {error && <ErrorBar message={t("progress.cancelFailed", { error })} />}
     </div>
   );
 }
 
-/** "Checked 12 of 21 sources, still waiting for Windows Update". */
 export function ScanProgressView() {
   const { scan } = useStore();
   if (!scan.loading) return null;
   const p = scan.progress;
-  const text =
-    p === null
-      ? "Starting the check…"
-      : `Checked ${p.done} of ${p.total} sources${
-          p.waiting.length > 0 ? `, still waiting for ${nameList(p.waiting)}` : ""
-        }`;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="text-sm text-muted">{text}</span>
+        <span className="text-sm text-muted">{scanText(p)}</span>
         <CancelButton
-          label="Cancel the check"
+          label={t("progress.cancelCheck")}
           cancelling={scan.cancelling}
           onCancel={scan.cancel}
         />
       </div>
       <Meter
-        label="Update sources checked"
+        label={t("progress.scanLabel")}
         value={p && p.total > 0 ? p.done / p.total : 0}
       />
     </div>
@@ -71,36 +67,25 @@ export function ApplyProgressView() {
   const { apply } = useStore();
   if (!apply.running) return null;
   const p = apply.progress;
-  const text = apply.cancelling
-    ? p?.package
-      ? `Finishing ${p.package}, then stopping`
-      : "Stopping after the current package"
-    : p?.phase === "done"
-      ? "Finishing up…"
-      : p?.package
-        ? `${apply.dryRun ? "Simulating" : "Installing"} ${p.package}`
-        : apply.dryRun
-          ? "Simulating…"
-          : "Preparing the installation…";
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <span className="text-sm text-fg min-w-0 truncate">{text}</span>
+        <span className="text-sm text-fg min-w-0 truncate">{applyText(apply)}</span>
         <span className="flex items-center gap-3">
           {p && p.total > 0 && (
             <span className="text-sm text-muted flex-shrink-0 tabular-nums">
-              {p.current} of {p.total}
+              {t("progress.of", { n: p.current, total: p.total })}
             </span>
           )}
           <CancelButton
-            label="Cancel the installation"
+            label={t("progress.cancelInstall")}
             cancelling={apply.cancelling}
             onCancel={apply.cancel}
           />
         </span>
       </div>
       <Meter
-        label="Installation progress"
+        label={t("progress.installLabel")}
         value={p && p.total > 0 ? (p.percent ?? (p.current / p.total) * 100) / 100 : 0}
       />
     </Card>
@@ -118,22 +103,21 @@ export function ProgressAnnouncer() {
   const { scan, apply } = useStore();
   let text = "";
   if (apply.running) {
+    const p = apply.progress;
     text = apply.cancelling
-      ? "Stopping after the current package"
-      : apply.progress?.package
-        ? `Installing ${apply.progress.package}, ${apply.progress.current} of ${apply.progress.total}`
-        : "Installing updates";
+      ? t("progress.stopping")
+      : p?.package
+        ? t("progress.sayInstalling", { name: p.package, n: p.current, total: p.total })
+        : t("home.installing");
   } else if (scan.loading) {
     const p = scan.progress;
     const quarter = p && p.total > 0 ? Math.floor((p.done / p.total) * 4) * 25 : 0;
-    text = quarter > 0 ? `Checking for updates, ${quarter} percent` : "Checking for updates";
+    text = quarter > 0 ? t("progress.sayPercent", { percent: quarter }) : t("progress.sayChecking");
   } else if (scan.health.state === "failed") {
-    text = "The check for updates failed";
+    text = t("care.scanFailed");
   } else if (scan.data && !scan.fromCache) {
-    const n = scan.data.actionable.length;
-    text =
-      `Check finished, ${n} update${n === 1 ? "" : "s"} ready` +
-      (scan.health.state === "partial" ? ", some sources could not be checked" : "");
+    text = tn("progress.sayFinished", scan.data.actionable.length);
+    if (scan.health.state === "partial") text += ` ${t("progress.sayPartial")}`;
   }
   return (
     <div role="status" aria-live="polite" className="sr-only">

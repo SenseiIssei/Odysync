@@ -1,4 +1,7 @@
+import { labelled } from "../format";
 import { ShieldCheck, ShieldAlert, Cpu, ArrowUpCircle } from "lucide-react";
+import { t, tn } from "../i18n";
+import { backendReason } from "../i18n/backend";
 import { Badge, Card } from "./ui";
 import type { ScanResult } from "../types";
 
@@ -11,27 +14,27 @@ import type { ScanResult } from "../types";
 const WINDOWS_UPDATE_BACKENDS = [
   {
     id: "windows-update",
-    label: "Security & quality",
+    label: "wu.security",
     icon: ShieldCheck,
     tone: "text-muted",
   },
   {
     id: "windows-defender-update",
-    label: "Defender definitions",
+    label: "wu.defender",
     icon: ShieldAlert,
     tone: "text-muted",
   },
-  { id: "windows-drivers", label: "Drivers", icon: Cpu, tone: "text-muted" },
+  { id: "windows-drivers", label: "wu.drivers", icon: Cpu, tone: "text-muted" },
   {
     id: "windows-feature-update",
-    label: "Feature upgrades",
+    label: "wu.feature",
     icon: ArrowUpCircle,
     tone: "text-warning",
   },
 ] as const;
 
 interface Row {
-  label: string;
+  label: (typeof WINDOWS_UPDATE_BACKENDS)[number]["label"];
   icon: (typeof WINDOWS_UPDATE_BACKENDS)[number]["icon"];
   tone: string;
   actionable: number;
@@ -83,28 +86,29 @@ export default function WindowsUpdateCard({
   return (
     <Card
       title="Windows Update"
-      description={`${total} pending from Microsoft, installed by Windows' own update agent.`}
+      description={tn("wu.pending", total)}
       padded={false}
     >
       <ul className="divide-y divide-line border-t border-line">
         {rows.map((row) => {
           const Icon = row.icon;
+          const reasons = row.reasons.map(backendReason).join(" · ");
           return (
             <li key={row.label} className="flex items-center gap-3 px-5 py-3 text-sm">
               <Icon className={`w-4 h-4 flex-shrink-0 ${row.tone}`} />
-              <span className="flex-1 text-fg">{row.label}</span>
+              <span className="flex-1 text-fg">{t(row.label)}</span>
               <div className="flex items-center gap-2">
-                {row.actionable > 0 && <Badge tone="success">{row.actionable} ready</Badge>}
+                {row.actionable > 0 && <Badge tone="success">{tn("wu.ready", row.actionable)}</Badge>}
                 {row.blocked > 0 && (
                   // `title` alone would become the accessible name and replace
                   // the visible "N blocked" entirely, so a screen reader would
                   // hear the reason and never the count. aria-label carries
                   // both.
                   <span
-                    title={row.reasons.join("; ")}
-                    aria-label={`${row.blocked} waiting: ${row.reasons.join("; ")}`}
+                    title={reasons}
+                    aria-label={labelled(tn("wu.waiting", row.blocked), reasons)}
                   >
-                    <Badge tone="neutral">{row.blocked} waiting</Badge>
+                    <Badge tone="neutral">{tn("wu.waiting", row.blocked)}</Badge>
                   </span>
                 )}
               </div>
@@ -118,9 +122,7 @@ export default function WindowsUpdateCard({
           the cause, so it does not become background noise. */}
       {blockedByElevation && !elevated && (
         <p className="px-5 py-3 border-t border-line text-sm text-muted">
-          Installing Windows updates needs administrator rights; checking for them does not.
-          Use <span className="text-fg font-medium">Run as admin</span> in the title bar to
-          install them.
+          {t("wu.needsAdmin")}
         </p>
       )}
 
@@ -128,10 +130,9 @@ export default function WindowsUpdateCard({
           it is off by default, and a disabled backend contributes nothing to a
           scan. So the note explains why they are showing, not how to show
           them. */}
-      {rows.some((r) => r.label === "Feature upgrades") && (
+      {rows.some((r) => r.label === "wu.feature") && (
         <p className="px-5 py-3 border-t border-line text-sm text-warning">
-          Feature upgrades replace the Windows version and take far longer than a normal
-          update. They are listed because you turned them on in Settings.
+          {t("wu.featureHint")}
         </p>
       )}
     </Card>

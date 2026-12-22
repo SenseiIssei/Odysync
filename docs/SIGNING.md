@@ -53,6 +53,47 @@ only the finished installer. The steps below sign the CLI archive and the
 installer; for the parts, Tauri's `bundle.windows.signCommand` runs during the
 build and is still to be set.
 
+### Setting it up (SignPath Foundation)
+
+Checked on 2026-12-22 against its [terms](https://signpath.org/terms), which are
+marked as a draft and may change.
+
+| Condition | State |
+|---|---|
+| OSI licence, no proprietary parts, maintained, released, documented | met |
+| Uninstaller | met |
+| Built from source by CI, on machines GitHub provides | met |
+| Code signing policy and privacy policy | [written](CODE_SIGNING_POLICY.md), linked from the README; the download page must mention the foundation too, once accepted |
+| Product name and version in every signed file | **open**: `odysync.exe` carries neither, `odysync-gui.exe` does |
+| Manual approval, multi-factor sign-in | the owner's account |
+| Reputation | **weak**: a new project with few users. No threshold is published |
+| No features that find vulnerabilities | **conflict, see below** |
+
+**The conflict.** The terms exclude tools that look for exploitable weaknesses
+and give two examples: unprotected network ports and missing passwords. The
+security page reports both (`security/network.rs`, `security/posture.rs`). It
+only reads the local computer, but the terms make no exception for that.
+Detecting malware is allowed, so Defender, persistence and integrity checks are
+not affected. Ask the foundation before applying, or leave these checks out. Do
+not apply without mentioning them: a certificate can be revoked.
+
+**The workflow, after acceptance.** SignPath signs GitHub artifacts, not files on
+the build machine, so signing the parts takes two requests:
+
+1. `tauri build --no-bundle`, then upload `odysync.exe` and `odysync-gui.exe`
+   as one artifact.
+2. First request, `signpath/github-action-submit-signing-request`, approved by
+   hand. The signed files replace the unsigned ones.
+3. `tauri bundle` builds the installer from them.
+4. Second request for the installer, approved by hand. The CLI archive is
+   packed from the signed `odysync.exe`.
+
+Three things to prove in a trial run: that `tauri bundle` does not change the
+signed app (it can patch the bundle type into it, see `--no-binary-patching`),
+that the uninstaller NSIS generates is acceptable unsigned, and that the wait
+for approval fits the job's time limit. The artifact configuration requires
+`product-name="Odysync"` and the release's `product-version` on each file.
+
 ### Setting it up (Azure, for an organisation)
 
 1. Azure subscription → create a **Trusted Signing account** (it is region-bound;

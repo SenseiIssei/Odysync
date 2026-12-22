@@ -255,6 +255,10 @@ flowchart TB
 
 Every safety decision lives in `odysync-core`, which is unit-tested on all three systems and knows no package manager. The CLI and the app are thin shells over the same engine and cannot disagree about what is safe. Adding an update source means implementing one five-method trait. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Code signing policy
+
+Releases are not signed yet. Who may approve a signature, what is signed and how releases are built is written down in the [code signing policy](docs/CODE_SIGNING_POLICY.md). Odysync has no telemetry; what it asks whom, and how to turn that off, is in the [privacy policy](docs/PRIVACY.md).
+
 ## License
 
 [MIT](LICENSE) © SenseiIssei

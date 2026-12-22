@@ -1,26 +1,18 @@
 import {
   Brush,
-  CalendarClock,
-  Cpu,
-  HardDriveDownload,
   History,
   House,
-  Info,
-  Layers,
-  ListChecks,
-  MemoryStick,
+  MonitorCog,
   Package,
-  Power,
-  RotateCcw,
-  ScrollText,
   Settings,
   ShieldCheck,
+  type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import type { Key } from "./i18n";
 
 /**
- * Tab ids are persisted in localStorage, so they stay stable even when a
- * page's label changes: `maintenance` is the page now called "Cleanup".
+ * Tab ids are persisted in localStorage, so they stay stable even when a page
+ * is renamed or moves: `maintenance` is the page now called "Clean up".
  */
 export const TABS = [
   "dashboard",
@@ -47,41 +39,58 @@ export function isTab(value: unknown): value is Tab {
   return typeof value === "string" && (TABS as readonly string[]).includes(value);
 }
 
-export interface NavItem {
-  id: Tab;
-  label: string;
-  icon: ReactNode;
+/** What a page is called, in the row of an area and in messages about it. */
+export const PAGE_LABELS: Record<Tab, Key> = {
+  dashboard: "nav.home",
+  updates: "nav.programs",
+  drivers: "nav.drivers",
+  maintenance: "nav.cleanup",
+  startup: "nav.startup",
+  security: "nav.security",
+  backup: "nav.restorePoints",
+  hardware: "nav.health",
+  packages: "nav.installed",
+  history: "nav.history",
+  schedule: "nav.automatic",
+  profiles: "nav.profiles",
+  offline: "nav.offline",
+  settings: "nav.general",
+  logs: "nav.logs",
+  about: "nav.about",
+};
+
+export interface Area {
+  id: string;
+  label: Key;
+  icon: LucideIcon;
   /**
-   * "" for Home, "Care" for the everyday pages, `MORE_TOOLS` for the ones most
-   * people never need (collapsed by default), "footer" for the bottom.
+   * The pages of the area, the everyday one first: that is what the sidebar
+   * opens. The others are one click further, in the row above the page.
    */
-  group: string;
+  pages: readonly [Tab, ...Tab[]];
 }
 
-/** The collapsible group of less-used pages. */
-export const MORE_TOOLS = "More tools";
-
-const icon = (C: typeof Cpu) => <C className="w-[17px] h-[17px]" strokeWidth={1.75} />;
-
-export const NAV_ITEMS: NavItem[] = [
-  { id: "dashboard", label: "Home", icon: icon(House), group: "" },
-  { id: "updates", label: "Updates", icon: icon(Package), group: "Care" },
-  { id: "drivers", label: "Drivers", icon: icon(MemoryStick), group: "Care" },
-  { id: "maintenance", label: "Cleanup", icon: icon(Brush), group: "Care" },
-  { id: "security", label: "Security", icon: icon(ShieldCheck), group: "Care" },
-  { id: "hardware", label: "System & health", icon: icon(Cpu), group: MORE_TOOLS },
-  { id: "startup", label: "Startup", icon: icon(Power), group: MORE_TOOLS },
-  { id: "backup", label: "Restore points", icon: icon(RotateCcw), group: MORE_TOOLS },
-  { id: "packages", label: "Installed", icon: icon(Layers), group: MORE_TOOLS },
-  { id: "history", label: "History", icon: icon(History), group: MORE_TOOLS },
-  { id: "schedule", label: "Schedule", icon: icon(CalendarClock), group: MORE_TOOLS },
-  { id: "profiles", label: "Profiles", icon: icon(ListChecks), group: MORE_TOOLS },
-  { id: "offline", label: "Offline cache", icon: icon(HardDriveDownload), group: MORE_TOOLS },
-  { id: "logs", label: "Logs", icon: icon(ScrollText), group: MORE_TOOLS },
-  { id: "settings", label: "Settings", icon: icon(Settings), group: "footer" },
-  { id: "about", label: "About", icon: icon(Info), group: "footer" },
+/** A new page needs an id in `TABS`, a label, and its place here. */
+export const AREAS: Area[] = [
+  { id: "home", label: "nav.home", icon: House, pages: ["dashboard"] },
+  {
+    id: "updates",
+    label: "nav.updates",
+    icon: Package,
+    pages: ["updates", "drivers", "packages", "profiles", "offline"],
+  },
+  { id: "cleanup", label: "nav.cleanup", icon: Brush, pages: ["maintenance"] },
+  { id: "protection", label: "nav.protection", icon: ShieldCheck, pages: ["security", "backup"] },
+  { id: "system", label: "nav.system", icon: MonitorCog, pages: ["hardware", "startup"] },
+  { id: "history", label: "nav.history", icon: History, pages: ["history", "logs"] },
+  {
+    id: "settings",
+    label: "nav.settings",
+    icon: Settings,
+    pages: ["settings", "schedule", "about"],
+  },
 ];
 
-export const NAV_GROUPS = [...new Set(NAV_ITEMS.map((n) => n.group))].filter(
-  (g) => g !== "footer",
-);
+export function areaOf(tab: Tab): Area {
+  return AREAS.find((a) => a.pages.includes(tab)) ?? AREAS[0];
+}

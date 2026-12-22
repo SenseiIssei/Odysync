@@ -14,6 +14,7 @@ vi.mock("../api", async (importOriginal) => {
 
 import * as api from "../api";
 import App from "../App";
+import { AREAS, TABS } from "../nav";
 
 beforeEach(() => {
   vi.mocked(api.quitApp).mockReset().mockResolvedValue(undefined);
@@ -65,6 +66,20 @@ describe("navigation", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Settings"));
     expect(document.activeElement?.tagName).toBe("H1");
+  });
+
+  it("opens a page saved before the areas existed, under its area", async () => {
+    localStorage.setItem("odysync.activeTab", "backup");
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Restore points" })).toBeTruthy();
+    const areas = screen.getByRole("navigation", { name: "Sections" });
+    expect(within(areas).getByRole("button", { name: "Protection" }).getAttribute("aria-current")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Security" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Security" })).toBeTruthy();
+  });
+
+  it("has a place for every page, and only one", () => {
+    expect(AREAS.flatMap((a) => a.pages).sort()).toEqual([...TABS].sort());
   });
 
   it("names every entry of the collapsed sidebar", async () => {

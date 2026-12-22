@@ -137,6 +137,7 @@ export interface DiskHealthDto {
   size_bytes: number;
   state: HealthState;
   summary: string;
+  said?: Said;
   temperature_c: number | null;
   wear_percent: number | null;
   power_on_hours: number | null;
@@ -145,6 +146,7 @@ export interface DiskHealthDto {
 export interface BatteryHealthDto {
   state: HealthState;
   summary: string;
+  said?: Said;
   capacity_percent: number | null;
   design_capacity: number | null;
   full_capacity: number | null;
@@ -156,6 +158,7 @@ export interface HealthReportDto {
   disks: DiskHealthDto[];
   battery: BatteryHealthDto | null;
   notes: string[];
+  notes_said?: Said[];
 }
 
 export interface Hold {
@@ -185,6 +188,8 @@ export interface Config {
   notifications: boolean;
   max_retries: number;
   backend_timeout_secs: number;
+  /** The chosen language, null for the system's. Read-only: see saveLanguage. */
+  language?: string | null;
 }
 
 export interface HistoryEntryDto {
@@ -344,6 +349,16 @@ export interface AutostartConfig {
   minimized: boolean;
 }
 
+/**
+ * A sentence from the Rust side: look `rust.<id>` up, put `args` in, and show
+ * `en` when there is no translation.
+ */
+export interface Said {
+  id: string;
+  args: Record<string, string | number>;
+  en: string;
+}
+
 // ── Maintenance tools ───────────────────────────────────────────────────────
 
 export type Reversibility = "regenerated" | "discardable" | "loses-capability";
@@ -354,7 +369,13 @@ export interface CleanupItemDto {
   consequence: string;
   bytes: number;
   file_count: number;
+  /** Found but left alone: too recent, or waiting for a restart. */
+  kept_bytes: number;
+  /** Folders that could not be read, so `bytes` is a lower bound. */
+  unreadable: number;
   note: string | null;
+  /** `note`, sentence by sentence and translatable. */
+  said?: Said[];
   error: string | null;
   reversibility: Reversibility;
   selected_by_default: boolean;
@@ -368,6 +389,7 @@ export interface CleanupResultDto {
   removed_bytes: number;
   removed_files: number;
   skipped: string[];
+  skipped_said?: Said[];
 }
 
 export interface LargeFileDto {
@@ -392,6 +414,7 @@ export interface ComponentStatus {
   state: ComponentState;
   installable: boolean;
   note: string;
+  said?: Said;
 }
 
 /** camelCase on the wire — see `DeviceProblem` in `odysync_backends::devices`. */
@@ -424,4 +447,25 @@ export interface VolumeOptimization {
   drive: string;
   media_type: string;
   operation: string;
+}
+
+/**
+ * One source's answer, from the `scan-source` event. They arrive while `scan`
+ * is still running; its result stays the final word.
+ *
+ * - `preliminary`: from the last scan or the source's own store, to be shown
+ *   as such. The real answer follows.
+ * - `checked`: the current answer. An empty one means nothing was found.
+ * - `failed`: the source could not be asked; `error` says why. This is not
+ *   "nothing found": a preliminary answer stays on screen, marked as old.
+ */
+export interface SourceAnswer {
+  backend: string;
+  name: string;
+  origin: "preliminary" | "checked" | "failed";
+  /** Milliseconds since 1970, or null when the source does not say. */
+  checked_at: number | null;
+  actionable: UpdateDto[];
+  skipped: SkippedDto[];
+  error: string | null;
 }

@@ -1,0 +1,473 @@
+//! Authenticode, asked of Windows directly.
+//!
+//! `WinVerifyTrust` is what Explorer, SmartScreen and PowerShell's
+//! `Get-AuthenticodeSignature` end up in. Calling it here instead of starting
+//! PowerShell saves a process per installer, and it closes a way in: a .NET
+//! program loads whatever profiler the environment names, and the environment
+//! of an elevated process comes from the user's own registry.
+//!
+//! Two kinds of signature count, as they do for Windows: one inside the file,
+//! and one in a catalog that lists the file's hash (most of Windows itself).
+//! A file with a signature of its own is judged by that one alone. If it is
+//! broken, no catalog can make up for it.
+//!
+//! Whatever cannot be decided is [`SignatureStatus::Invalid`], never valid.
+//! That includes not being able to ask whether a certificate was revoked.
+
+use std::fs::File;
+use std::os::windows::ffi::OsStrExt;
+use std::os::windows::io::AsRawHandle;
+use std::path::Path;
+use std::ptr;
+
+use windows::Win32::Foundation::{
+    CERT_E_CHAINING, CERT_E_EXPIRED, CERT_E_REVOCATION_FAILURE, CERT_E_REVOKED,
+    CERT_E_UNTRUSTEDROOT, CRYPT_E_REVOCATION_OFFLINE, CRYPT_E_REVOKED, HANDLE, HWND,
+    TRUST_E_BAD_DIGEST, TRUST_E_EXPLICIT_DISTRUST, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN,
+    TRUST_E_SUBJECT_FORM_UNKNOWN,
+};
+use windows::Win32::Security::Cryptography::Catalog::{
+    CATALOG_INFO, CryptCATAdminAcquireContext2, CryptCATAdminCalcHashFromFileHandle2,
+    CryptCATAdminEnumCatalogFromHash, CryptCATAdminReleaseCatalogContext,
+    CryptCATAdminReleaseContext, CryptCATCatalogInfoFromContext,
+};
+use windows::Win32::Security::Cryptography::{
+    CERT_NAME_STR_REVERSE_FLAG, CERT_STRING_TYPE, CERT_X500_NAME_STR, CertNameToStrW,
+    X509_ASN_ENCODING,
+};
+use windows::Win32::Security::WinTrust::{
+    WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA, WINTRUST_DATA_0,
+    WINTRUST_DATA_UNION_CHOICE, WINTRUST_FILE_INFO, WTD_CHOICE_CATALOG, WTD_CHOICE_FILE,
+    WTD_DISABLE_MD2_MD4, WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT, WTD_REVOKE_WHOLECHAIN,
+    WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE, WTHelperGetProvSignerFromChain,
+    WTHelperProvDataFromStateData, WinVerifyTrust,
+};
+use windows::core::{GUID, HRESULT, PCWSTR, w};
+
+use crate::SignatureStatus;
+
+/// `DRIVER_ACTION_VERIFY`: the catalog database Windows keeps its own in. Only
+/// administrators can add to it.
+const SYSTEM_CATALOGS: GUID = GUID::from_u128(0xf750e6c3_38ee_11d1_85e5_00c04fc295ee);
+
+/// Check the signature of `path`. Blocks, and may ask the certificate's issuer
+/// over the network whether it was revoked.
+pub fn check(path: &Path) -> SignatureStatus {
+    // One handle for everything below, so that all of it is about one file.
+    let file = match File::open(path) {
+        Ok(file) => file,
+        Err(e) => return invalid(format!("the file could not be read: {e}")),
+    };
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+    match embedded(&file, &wide) {
+        SignatureStatus::Unsigned => from_catalog(&file, &wide),
+        decided => decided,
+    }
+}
+
+fn invalid(detail: impl Into<String>) -> SignatureStatus {
+    SignatureStatus::Invalid {
+        detail: detail.into(),
+    }
+}
+
+/// The signature inside the file.
+fn embedded(file: &File, path: &[u16]) -> SignatureStatus {
+    let mut info = WINTRUST_FILE_INFO {
+        cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
+        pcwszFilePath: PCWSTR(path.as_ptr()),
+        hFile: HANDLE(file.as_raw_handle()),
+        ..Default::default()
+    };
+    // SAFETY: `info`, `path` and `file` outlive the call.
+    unsafe { ask(WTD_CHOICE_FILE, WINTRUST_DATA_0 { pFile: &mut info }) }
+}
+
+/// A signature in one of Windows' own catalogs that covers this file's hash.
+fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
+    struct Admin(isize);
+    impl Drop for Admin {
+        fn drop(&mut self) {
+            // SAFETY: acquired below and released once.
+            unsafe { _ = CryptCATAdminReleaseContext(self.0, 0) };
+        }
+    }
+
+    let handle = HANDLE(file.as_raw_handle());
+    let mut admin = Admin(0);
+    let mut hash = [0u8; 64];
+    let mut len = hash.len() as u32;
+    // SAFETY: every pointer is to a live local, and `len` is the size of `hash`.
+    let hashed = unsafe {
+        CryptCATAdminAcquireContext2(
+            &mut admin.0,
+            Some(&SYSTEM_CATALOGS),
+            w!("SHA256"),
+            None,
+            None,
+        )
+        .and_then(|()| {
+            CryptCATAdminCalcHashFromFileHandle2(
+                admin.0,
+                handle,
+                &mut len,
+                Some(hash.as_mut_ptr()),
+                None,
+            )
+        })
+    };
+    if let Err(e) = hashed {
+        return invalid(format!("the signature catalogs could not be searched: {e}"));
+    }
+    let hash = &mut hash[..len as usize];
+    // The name a catalog lists a file under is its hash in upper case.
+    let tag: Vec<u16> = hash
+        .iter()
+        .flat_map(|b| format!("{b:02X}").into_bytes())
+        .map(u16::from)
+        .chain([0])
+        .collect();
+
+    let mut answer = SignatureStatus::Unsigned;
+    // SAFETY: the context is released by the next search, or below when the
+    // loop ends early.
+    let mut found = unsafe { CryptCATAdminEnumCatalogFromHash(admin.0, hash, None, None) };
+    while found != 0 {
+        let mut catalog = CATALOG_INFO {
+            cbStruct: size_of::<CATALOG_INFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `found` is a live context, `catalog` has its size set.
+        answer = match unsafe { CryptCATCatalogInfoFromContext(found, &mut catalog, 0) } {
+            Err(e) => invalid(format!("a signature catalog could not be read: {e}")),
+            Ok(()) => {
+                let mut info = WINTRUST_CATALOG_INFO {
+                    cbStruct: size_of::<WINTRUST_CATALOG_INFO>() as u32,
+                    pcwszCatalogFilePath: PCWSTR(catalog.wszCatalogFile.as_ptr()),
+                    pcwszMemberTag: PCWSTR(tag.as_ptr()),
+                    pcwszMemberFilePath: PCWSTR(path.as_ptr()),
+                    hMemberFile: handle,
+                    pbCalculatedFileHash: hash.as_mut_ptr(),
+                    cbCalculatedFileHash: hash.len() as u32,
+                    hCatAdmin: admin.0,
+                    ..Default::default()
+                };
+                // SAFETY: everything `info` points to outlives the call.
+                unsafe {
+                    ask(
+                        WTD_CHOICE_CATALOG,
+                        WINTRUST_DATA_0 {
+                            pCatalog: &mut info,
+                        },
+                    )
+                }
+            }
+        };
+        // SAFETY: `found` is live; the search releases the one it is given.
+        unsafe {
+            if matches!(answer, SignatureStatus::Valid { .. }) {
+                _ = CryptCATAdminReleaseCatalogContext(admin.0, found, 0);
+                break;
+            }
+            let mut previous = found;
+            found = CryptCATAdminEnumCatalogFromHash(admin.0, hash, None, Some(&mut previous));
+        }
+    }
+    answer
+}
+
+/// One question to `WinVerifyTrust`, with the signer read from its own answer.
+///
+/// The name comes from the certificate that was verified, not from a second
+/// look at the file, which could find another one.
+///
+/// # Safety
+/// `subject` must be the variant `choice` names and point to live data.
+unsafe fn ask(choice: WINTRUST_DATA_UNION_CHOICE, subject: WINTRUST_DATA_0) -> SignatureStatus {
+    let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    let mut data = WINTRUST_DATA {
+        cbStruct: size_of::<WINTRUST_DATA>() as u32,
+        dwUIChoice: WTD_UI_NONE,
+        fdwRevocationChecks: WTD_REVOKE_WHOLECHAIN,
+        dwUnionChoice: choice,
+        Anonymous: subject,
+        dwStateAction: WTD_STATEACTION_VERIFY,
+        dwProvFlags: WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT | WTD_DISABLE_MD2_MD4,
+        ..Default::default()
+    };
+    // No window, and nobody to ask.
+    let nobody = HWND(ptr::without_provenance_mut(usize::MAX));
+
+    // SAFETY: `data` is complete and its subject is live. The state it returns
+    // is read before it is closed, and closed exactly once.
+    unsafe {
+        let code = WinVerifyTrust(nobody, &mut action, ptr::from_mut(&mut data).cast());
+        // Before anything else can overwrite it.
+        let reason = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
+        let status = if code == 0 {
+            match signer(data.hWVTStateData) {
+                Some(subject) => SignatureStatus::Valid { subject },
+                None => invalid("the signature names no signer"),
+            }
+        } else {
+            refusal(HRESULT(code), HRESULT(reason))
+        };
+        data.dwStateAction = WTD_STATEACTION_CLOSE;
+        WinVerifyTrust(nobody, &mut action, ptr::from_mut(&mut data).cast());
+        status
+    }
+}
+
+/// What a refusal means.
+///
+/// "No signature" is also the answer when there is one that could not be read
+/// or that a policy forbids; only the reason tells them apart.
+fn refusal(code: HRESULT, reason: HRESULT) -> SignatureStatus {
+    const NOT_SIGNED: [HRESULT; 3] = [
+        TRUST_E_NOSIGNATURE,
+        TRUST_E_SUBJECT_FORM_UNKNOWN,
+        TRUST_E_PROVIDER_UNKNOWN,
+    ];
+    if NOT_SIGNED.contains(&code) {
+        return if code != TRUST_E_NOSIGNATURE || NOT_SIGNED.contains(&reason) {
+            SignatureStatus::Unsigned
+        } else {
+            invalid(format!(
+                "a signature that Windows does not accept ({:#010X})",
+                reason.0
+            ))
+        };
+    }
+    let what = match code {
+        TRUST_E_BAD_DIGEST => "the file was changed after it was signed",
+        CERT_E_REVOKED | CRYPT_E_REVOKED => "the signer's certificate was revoked",
+        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => {
+            "whether the signer's certificate was revoked could not be checked"
+        }
+        CERT_E_EXPIRED => "the signer's certificate has expired",
+        CERT_E_UNTRUSTEDROOT | CERT_E_CHAINING => "the signer's certificate is not trusted",
+        TRUST_E_EXPLICIT_DISTRUST => "the signer is blocked on this computer",
+        _ => "Windows refused the signature",
+    };
+    invalid(format!("{what} ({:#010X})", code.0))
+}
+
+/// The subject of the certificate the file was signed with, spelled the way
+/// .NET and PowerShell spell it, which is how the catalog's signers were read.
+///
+/// # Safety
+/// `state` must come from a successful verification that is not closed yet.
+unsafe fn signer(state: HANDLE) -> Option<String> {
+    // SAFETY: each pointer is checked before it is followed, and all of them
+    // belong to `state`.
+    unsafe {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return None;
+        }
+        let signer = WTHelperGetProvSignerFromChain(provider, 0, false, 0).as_ref()?;
+        if signer.csCertChain == 0 {
+            return None;
+        }
+        let certificate = signer.pasCertChain.as_ref()?.pCert.as_ref()?;
+        let name = &certificate.pCertInfo.as_ref()?.Subject;
+        let style = CERT_STRING_TYPE(CERT_X500_NAME_STR.0 | CERT_NAME_STR_REVERSE_FLAG);
+        let len = CertNameToStrW(X509_ASN_ENCODING, name, style, None) as usize;
+        let mut text = vec![0u16; len];
+        let written = CertNameToStrW(X509_ASN_ENCODING, name, style, Some(&mut text)) as usize;
+        // Both counts include the terminating zero.
+        let text = String::from_utf16(text.get(..written.checked_sub(1)?)?).ok()?;
+        (!text.is_empty()).then_some(text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn wide(path: &Path) -> Vec<u16> {
+        path.as_os_str().encode_wide().chain([0]).collect()
+    }
+
+    fn own_signature(path: &Path) -> SignatureStatus {
+        embedded(&File::open(path).unwrap(), &wide(path))
+    }
+
+    fn system32(name: &str) -> PathBuf {
+        odysync_core::proc::system_directory()
+            .expect("System32")
+            .join(name)
+    }
+
+    /// Part of Windows, signed through a catalog only.
+    fn in_a_catalog() -> PathBuf {
+        system32("msiexec.exe")
+    }
+
+    /// Part of Windows with a signature of its own, besides the catalog's.
+    fn signed_itself() -> PathBuf {
+        system32("services.exe")
+    }
+
+    fn copy_with_a_changed_byte(source: &Path, dir: &Path) -> PathBuf {
+        let mut bytes = std::fs::read(source).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 0xFF;
+        let copy = dir.join("changed.exe");
+        std::fs::write(&copy, bytes).unwrap();
+        copy
+    }
+
+    fn subject(status: SignatureStatus) -> String {
+        match status {
+            SignatureStatus::Valid { subject } => subject,
+            other => panic!("not valid: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_signature_inside_the_file_is_verified_and_names_its_signer() {
+        let file = signed_itself();
+        let name = subject(own_signature(&file));
+        assert!(name.contains("O=Microsoft Corporation"), "{name}");
+        assert_eq!(subject(check(&file)), name);
+    }
+
+    #[test]
+    fn a_file_listed_in_a_windows_catalog_is_verified_wherever_it_lies() {
+        let dir = tempfile::tempdir().unwrap();
+        let copy = dir.path().join("a copy with späces.exe");
+        std::fs::copy(in_a_catalog(), &copy).unwrap();
+        assert_eq!(own_signature(&copy), SignatureStatus::Unsigned);
+        assert!(subject(check(&copy)).starts_with("CN=Microsoft Windows, "));
+    }
+
+    #[test]
+    fn one_changed_byte_breaks_a_signature_inside_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let changed = copy_with_a_changed_byte(&signed_itself(), dir.path());
+        match check(&changed) {
+            SignatureStatus::Invalid { detail } => {
+                assert!(detail.contains("changed after it was signed"), "{detail}");
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn one_changed_byte_takes_a_file_out_of_the_catalog() {
+        let dir = tempfile::tempdir().unwrap();
+        let changed = copy_with_a_changed_byte(&in_a_catalog(), dir.path());
+        assert_eq!(check(&changed), SignatureStatus::Unsigned);
+    }
+
+    #[test]
+    fn a_truncated_file_does_not_verify() {
+        let dir = tempfile::tempdir().unwrap();
+        let bytes = std::fs::read(signed_itself()).unwrap();
+        let cut = dir.path().join("cut.exe");
+        std::fs::write(&cut, &bytes[..bytes.len() - 100]).unwrap();
+        let status = check(&cut);
+        assert!(!matches!(status, SignatureStatus::Valid { .. }));
+    }
+
+    #[test]
+    fn what_is_no_program_is_not_signed() {
+        let dir = tempfile::tempdir().unwrap();
+        for (name, content) in [("empty.exe", &b""[..]), ("text.exe", b"hello")] {
+            let file = dir.path().join(name);
+            std::fs::write(&file, content).unwrap();
+            let status = check(&file);
+            assert!(!matches!(status, SignatureStatus::Valid { .. }), "{name}");
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_refused() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let refused = |path: &Path| matches!(check(path), SignatureStatus::Invalid { .. });
+        assert!(refused(&dir.path().join("missing.exe")));
+        assert!(refused(dir.path()), "a directory");
+
+        // A genuine file that somebody else has locked.
+        let file = dir.path().join("locked.exe");
+        std::fs::copy(in_a_catalog(), &file).unwrap();
+        let lock = File::options()
+            .read(true)
+            .share_mode(0)
+            .open(&file)
+            .unwrap();
+        assert!(refused(&file));
+        drop(lock);
+        assert!(!refused(&file));
+    }
+
+    /// No answer is not a good answer.
+    #[test]
+    fn only_a_missing_signature_counts_as_unsigned() {
+        let unsigned = |code, reason| refusal(code, reason) == SignatureStatus::Unsigned;
+        assert!(unsigned(TRUST_E_NOSIGNATURE, TRUST_E_NOSIGNATURE));
+        assert!(unsigned(TRUST_E_SUBJECT_FORM_UNKNOWN, HRESULT(0)));
+        assert!(!unsigned(TRUST_E_NOSIGNATURE, HRESULT(0)));
+        for code in [
+            TRUST_E_BAD_DIGEST,
+            CERT_E_REVOKED,
+            CERT_E_REVOCATION_FAILURE,
+            CRYPT_E_REVOCATION_OFFLINE,
+            CERT_E_UNTRUSTEDROOT,
+            TRUST_E_EXPLICIT_DISTRUST,
+            HRESULT(-1),
+        ] {
+            assert!(!unsigned(code, code), "{code:?}");
+            assert!(matches!(
+                refusal(code, code),
+                SignatureStatus::Invalid { .. }
+            ));
+        }
+    }
+
+    /// What PowerShell said until now is the reference: the same verdict and
+    /// the same spelling of the signer, which the catalog's names rely on.
+    #[tokio::test]
+    async fn the_answer_is_the_one_powershell_gives() {
+        let dir = tempfile::tempdir().unwrap();
+        // In no catalog, so both can only go by the file itself. Not every
+        // computer has all of them.
+        let programs = Path::new(r"C:\Program Files");
+        let mut files: Vec<PathBuf> = [
+            system32("vcruntime140.dll"),
+            programs.join(r"GitHub CLI\gh.exe"),
+            programs.join(r"nodejs\node.exe"),
+            programs.join(r"Git\cmd\git.exe"),
+        ]
+        .into_iter()
+        .filter(|f| f.is_file())
+        .collect();
+        assert!(!files.is_empty(), "nothing with only its own signature");
+        files.push(in_a_catalog());
+        files.push(system32("notepad.exe"));
+        files.push(copy_with_a_changed_byte(&signed_itself(), dir.path()));
+        let list: Vec<String> = files.iter().map(|f| format!("'{}'", f.display())).collect();
+        let script = format!(
+            "{} | ForEach-Object {{ $s = Get-AuthenticodeSignature -LiteralPath $_; \
+             \"$($s.Status)|$($s.SignerCertificate.Subject)\" }}",
+            list.join(",")
+        );
+        let out = odysync_core::proc::powershell(&script, std::time::Duration::from_secs(60))
+            .await
+            .unwrap();
+        let lines: Vec<&str> = out.stdout.lines().collect();
+        assert_eq!(lines.len(), files.len(), "{}", out.stdout);
+        for (file, line) in files.iter().zip(lines) {
+            let (status, signer) = line.split_once('|').unwrap();
+            match check(file) {
+                SignatureStatus::Valid { subject } => {
+                    assert_eq!((status, signer), ("Valid", subject.as_str()), "{file:?}");
+                }
+                other => assert_ne!(status, "Valid", "{file:?}: {other:?}"),
+            }
+        }
+    }
+}

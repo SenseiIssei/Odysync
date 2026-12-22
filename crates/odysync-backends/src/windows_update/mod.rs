@@ -78,6 +78,14 @@ impl WindowsUpdateBackend {
             other => update.class == other,
         }
     }
+
+    fn candidates(&self, all: &session::SearchResult) -> Vec<UpdateCandidate> {
+        all.updates
+            .iter()
+            .filter(|u| self.owns(u) && is_offered(u))
+            .map(|u| to_candidate(self.kind, u))
+            .collect()
+    }
 }
 
 impl Default for WindowsUpdateBackend {
@@ -159,12 +167,15 @@ impl Backend for WindowsUpdateBackend {
         // Shared with the other backends over the same search; see
         // `session::SHARED_SEARCH_TTL`.
         let all = session::search_for_scan(CRITERIA_SOFTWARE).await?;
-        Ok(all
-            .updates
-            .iter()
-            .filter(|u| self.owns(u) && is_offered(u))
-            .map(|u| to_candidate(self.kind, u))
-            .collect())
+        Ok(self.candidates(&all))
+    }
+
+    async fn scan_local(&self) -> Option<Vec<UpdateCandidate>> {
+        if !cfg!(windows) {
+            return None;
+        }
+        let all = session::search_local(CRITERIA_SOFTWARE).await?;
+        Some(self.candidates(&all))
     }
 
     async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
@@ -234,6 +245,7 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            is_driver: false,
             class,
         }
     }

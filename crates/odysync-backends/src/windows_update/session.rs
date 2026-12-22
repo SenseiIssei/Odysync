@@ -53,6 +53,8 @@ pub struct WuaUpdate {
     /// Offered only to people who go looking: the optional previews under
     /// "Advanced options" that Windows never installs on its own.
     pub browse_only: bool,
+    /// Offered as a driver (`Type='Driver'`), not as software.
+    pub is_driver: bool,
     pub class: UpdateClass,
 }
 
@@ -165,6 +167,13 @@ pub const CRITERIA_SOFTWARE: &str = "IsInstalled=0 and Type='Software' and IsHid
 /// Search criteria for driver updates.
 pub const CRITERIA_DRIVER: &str = "IsInstalled=0 and Type='Driver' and IsHidden=0";
 
+/// Both halves in one search, for scanning.
+///
+/// The Update Agent answers one search after another and does most of the work
+/// anew each time. Asked separately on a busy machine the two halves took 19
+/// and 76 s, together 26 s, with the same updates.
+const CRITERIA_ALL: &str = "IsInstalled=0 and IsHidden=0";
+
 /// How long a scan may reuse a search another backend has just run.
 ///
 /// Security updates, Defender definitions and feature upgrades are three
@@ -220,15 +229,33 @@ impl<T: Clone> Default for SharedSearch<T> {
     }
 }
 
-static SOFTWARE_SEARCH: LazyLock<SharedSearch<SearchResult>> = LazyLock::new(SharedSearch::new);
-static DRIVER_SEARCH: LazyLock<SharedSearch<SearchResult>> = LazyLock::new(SharedSearch::new);
+/// The search every Windows Update backend scans with.
+static ONLINE_SEARCH: LazyLock<SharedSearch<SearchResult>> = LazyLock::new(SharedSearch::new);
+/// The same from the Update Agent's own store.
+static LOCAL_SEARCH: LazyLock<SharedSearch<SearchResult>> = LazyLock::new(SharedSearch::new);
 
-fn shared_for(criteria: &'static str) -> Option<&'static SharedSearch<SearchResult>> {
-    match criteria {
-        CRITERIA_SOFTWARE => Some(&SOFTWARE_SEARCH),
-        CRITERIA_DRIVER => Some(&DRIVER_SEARCH),
-        _ => None,
+impl SearchResult {
+    /// What a search for `criteria` alone would have found.
+    fn only(mut self, criteria: &str) -> Self {
+        self.updates
+            .retain(|u| u.is_driver == (criteria == CRITERIA_DRIVER));
+        self
     }
+}
+
+/// What the Update Agent has in its own store from its last search.
+///
+/// Takes a fraction of a real search and needs no network. It can be hours
+/// old, so it is only ever shown until the real answer arrives, and `None`
+/// (no store yet, the service refuses) is not worth reporting: the real
+/// search says what is wrong.
+pub async fn search_local(criteria: &'static str) -> Option<SearchResult> {
+    LOCAL_SEARCH
+        .get_or_run(SHARED_SEARCH_TTL, || search_with(CRITERIA_ALL, false))
+        .await
+        .inspect_err(|e| tracing::debug!(error = %e, "no local answer"))
+        .ok()
+        .map(|all| all.only(criteria))
 }
 
 /// [`search`] for scanning: reuses a result another backend got moments ago.
@@ -236,22 +263,17 @@ fn shared_for(criteria: &'static str) -> Option<&'static SharedSearch<SearchResu
 /// Only for listing what is available. Installing, and checking afterwards
 /// that an install took, always ask Windows afresh through [`search`].
 pub async fn search_for_scan(criteria: &'static str) -> Result<SearchResult> {
-    match shared_for(criteria) {
-        Some(shared) => {
-            shared
-                .get_or_run(SHARED_SEARCH_TTL, || search(criteria))
-                .await
-        }
-        None => search(criteria).await,
-    }
+    ONLINE_SEARCH
+        .get_or_run(SHARED_SEARCH_TTL, || search(CRITERIA_ALL))
+        .await
+        .map(|all| all.only(criteria))
 }
 
-/// Install, then forget the shared result: what is pending has changed.
+/// Install, then forget the shared results: what is pending has changed.
 pub async fn install_and_forget(criteria: &'static str, key: String) -> Result<InstallOutcome> {
     let outcome = install(criteria, key).await;
-    if let Some(shared) = shared_for(criteria) {
-        shared.forget().await;
-    }
+    ONLINE_SEARCH.forget().await;
+    LOCAL_SEARCH.forget().await;
     outcome
 }
 
@@ -326,7 +348,7 @@ mod imp {
     };
     use windows::Win32::System::UpdateAgent::{
         IUpdate, IUpdate2, IUpdate3, IUpdateCollection, IUpdateSession, UpdateCollection,
-        UpdateSession,
+        UpdateSession, utDriver,
     };
     use windows::core::{BSTR, Interface};
 
@@ -461,6 +483,9 @@ mod imp {
             .and_then(|u| unsafe { u.BrowseOnly() })
             .map(|b| b.as_bool())
             .unwrap_or(false);
+        // SAFETY: a property read on a live interface.
+        let is_driver =
+            unsafe { update.Type() }.map_err(|e| wua_err("could not read Type", e))? == utDriver;
 
         Ok(WuaUpdate {
             class: classify(&title, &category_ids),
@@ -478,15 +503,27 @@ mod imp {
             size_bytes: None,
             reboot_pending,
             browse_only,
+            is_driver,
         })
     }
 
     /// Search Windows Update, returning everything it offers for `criteria`.
     pub async fn search(criteria: &'static str) -> Result<SearchResult> {
+        search_with(criteria, true).await
+    }
+
+    /// `online: false` asks the Update Agent's own store only.
+    pub async fn search_with(criteria: &'static str, online: bool) -> Result<SearchResult> {
         with_com("search", SEARCH_TIMEOUT, move || {
             let session = create_session()?;
             let searcher = unsafe { session.CreateUpdateSearcher() }
                 .map_err(|e| wua_err("could not create IUpdateSearcher", e))?;
+
+            if !online {
+                // SAFETY: a property set on a live interface.
+                unsafe { searcher.SetOnline(windows::Win32::Foundation::VARIANT_FALSE) }
+                    .map_err(|e| wua_err("could not search offline", e))?;
+            }
 
             let result = unsafe { searcher.Search(&BSTR::from(criteria)) }
                 .map_err(|e| wua_err("the update search failed", e))?;
@@ -674,11 +711,18 @@ mod imp {
 }
 
 #[cfg(windows)]
+use imp::search_with;
+#[cfg(windows)]
 pub use imp::{install, search};
 
 // Non-Windows stubs. The backends that call these are already `cfg(windows)`;
 // these exist so the module itself compiles everywhere and the tests below can
 // run on Linux and macOS CI.
+#[cfg(not(windows))]
+async fn search_with(criteria: &'static str, _online: bool) -> Result<SearchResult> {
+    search(criteria).await
+}
+
 #[cfg(not(windows))]
 pub async fn search(_criteria: &'static str) -> Result<SearchResult> {
     Ok(SearchResult {
@@ -737,6 +781,7 @@ mod tests {
             size_bytes: None,
             reboot_pending,
             browse_only: false,
+            is_driver: false,
             class: UpdateClass::Security,
         }
     }
@@ -823,6 +868,7 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            is_driver: false,
             class: UpdateClass::Quality,
         }
     }
@@ -938,5 +984,31 @@ mod tests {
         // collapsing into a useless "unknown error".
         let unknown = explain_hresult(0x8024_DEADu32 as i32);
         assert!(unknown.contains("0x8024DEAD"));
+    }
+
+    /// Every scan uses one search; no backend may see the other half of it.
+    #[test]
+    fn a_shared_search_is_split_into_software_and_drivers() {
+        let update = |id: &str, is_driver| WuaUpdate {
+            id: id.into(),
+            revision: 1,
+            title: id.into(),
+            category_ids: Vec::new(),
+            kb_ids: Vec::new(),
+            is_downloaded: false,
+            eula_accepted: false,
+            size_bytes: None,
+            reboot_pending: false,
+            browse_only: false,
+            is_driver,
+            class: UpdateClass::Quality,
+        };
+        let all = SearchResult {
+            updates: vec![update("patch", false), update("driver", true)],
+            complete: true,
+        };
+        let ids = |r: SearchResult| r.updates.into_iter().map(|u| u.id).collect::<Vec<_>>();
+        assert_eq!(ids(all.clone().only(CRITERIA_SOFTWARE)), ["patch"]);
+        assert_eq!(ids(all.only(CRITERIA_DRIVER)), ["driver"]);
     }
 }

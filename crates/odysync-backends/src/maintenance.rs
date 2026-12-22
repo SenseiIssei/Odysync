@@ -7,14 +7,16 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
+use odysync_core::cleanup::{CleanupCategory, CleanupOutcome};
 use odysync_core::error::{Error, Result};
 use odysync_core::maintenance::{Maintenance, MaintenanceKind, MaintenanceResult};
 use odysync_core::proc;
+use odysync_core::said::Said;
 
 /// Only the Windows maintenance actions shell out; elsewhere every action is
 /// unsupported, so this would be dead code and `-D warnings` rejects it.
 #[cfg(windows)]
-const MAINTENANCE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 
 // ── Temp cleanup ────────────────────────────────────────────────────────────
 
@@ -39,82 +41,41 @@ impl Maintenance for TempCleanup {
     }
 
     async fn is_available(&self) -> bool {
-        true
+        CleanupCategory::TempFiles.applies_to_this_platform()
     }
 
     async fn run(&self) -> Result<MaintenanceResult> {
-        #[cfg(windows)]
-        {
-            return temp_cleanup_windows().await;
-        }
-        #[cfg(not(windows))]
-        {
-            return temp_cleanup_unix().await;
-        }
+        Ok(clean_one(self.kind(), CleanupCategory::TempFiles).await)
     }
 }
 
-#[cfg(windows)]
-async fn temp_cleanup_windows() -> Result<MaintenanceResult> {
-    let script = r#"
-$ErrorActionPreference = 'SilentlyContinue'
-$count = 0
-$roots = @($env:TEMP, $env:TMP, "C:\Windows\Temp") | Sort-Object -Unique
-foreach ($root in $roots) {
-    if (-not $root -or -not (Test-Path $root)) { continue }
-    Get-ChildItem -Path $root -Force | ForEach-Object {
-        try {
-            if ($_.PSIsContainer) {
-                Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
-            } else {
-                Remove-Item -Path $_.FullName -Force -ErrorAction SilentlyContinue
-            }
-            $count++
-        } catch { }
-    }
-}
-Write-Output "COUNT=$count"
-"#;
-    let out = proc::powershell(script, MAINTENANCE_TIMEOUT).await?;
-    let count = out
-        .stdout
-        .lines()
-        .find_map(|l| l.strip_prefix("COUNT="))
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(0);
-
-    Ok(MaintenanceResult {
-        kind: MaintenanceKind::TempCleanup,
-        success: true,
-        summary: format!("Removed {count} temp items"),
-    })
+/// Clean one category through [`crate::cleanup`], where the safety rules are.
+async fn clean_one(kind: MaintenanceKind, category: CleanupCategory) -> MaintenanceResult {
+    let outcome = crate::cleanup::clean(vec![category])
+        .await
+        .pop()
+        .map(|(_, outcome)| outcome)
+        .unwrap_or_default();
+    describe(kind, &outcome)
 }
 
-#[cfg(not(windows))]
-async fn temp_cleanup_unix() -> Result<MaintenanceResult> {
-    use std::path::PathBuf;
-
-    let mut count = 0usize;
-    let dirs: Vec<PathBuf> = vec![std::env::temp_dir(), PathBuf::from("/tmp")];
-
-    for dir in dirs {
-        if !dir.exists() {
-            continue;
-        }
-        if let Ok(entries) = std::fs::read_dir(&dir) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                let _ = std::fs::remove_file(&path).or_else(|_| std::fs::remove_dir_all(&path));
-                count += 1;
-            }
-        }
+/// Files in use are normal; removing nothing at all because of them is not.
+fn describe(kind: MaintenanceKind, outcome: &CleanupOutcome) -> MaintenanceResult {
+    let mut said = vec![
+        Said::new("maintenance.removed", "Removed {n} file(s).").with("n", outcome.removed_files),
+    ];
+    if let Some(first) = outcome.skipped_said.first() {
+        said.push(
+            Said::new("maintenance.left", "Left in place: {n}. The first reason:")
+                .with("n", outcome.skipped_said.len()),
+        );
+        said.push(first.clone());
     }
-
-    Ok(MaintenanceResult {
-        kind: MaintenanceKind::TempCleanup,
-        success: true,
-        summary: format!("Removed {count} temp items"),
-    })
+    MaintenanceResult::new(
+        kind,
+        outcome.removed_files > 0 || outcome.skipped_said.is_empty(),
+        said,
+    )
 }
 
 // ── Recycle Bin / Trash ─────────────────────────────────────────────────────
@@ -140,78 +101,11 @@ impl Maintenance for CleanRecycleBin {
     }
 
     async fn is_available(&self) -> bool {
-        true
+        CleanupCategory::RecycleBin.applies_to_this_platform()
     }
 
     async fn run(&self) -> Result<MaintenanceResult> {
-        #[cfg(windows)]
-        {
-            let script = r#"
-$ErrorActionPreference = 'SilentlyContinue'
-try {
-    Clear-RecycleBin -Force -ErrorAction SilentlyContinue
-    Write-Output "OK"
-} catch {
-    Write-Output "SKIP"
-}
-"#;
-            let out = proc::powershell(script, Duration::from_secs(60)).await?;
-            let ok = out.stdout.contains("OK");
-            return Ok(MaintenanceResult {
-                kind: MaintenanceKind::CleanRecycleBin,
-                success: ok,
-                summary: if ok {
-                    "Recycle Bin emptied".into()
-                } else {
-                    "Could not empty Recycle Bin".into()
-                },
-            });
-        }
-        #[cfg(not(windows))]
-        {
-            // On Unix, attempt to empty ~/.local/share/Trash if it exists.
-            let trash = std::env::var("XDG_DATA_HOME")
-                .map(std::path::PathBuf::from)
-                .unwrap_or_else(|_| {
-                    std::env::var("HOME")
-                        .map(|h| std::path::PathBuf::from(h).join(".local/share"))
-                        .unwrap_or_default()
-                })
-                .join("Trash");
-
-            if trash.exists() {
-                let files = trash.join("files");
-                let info = trash.join("info");
-                let mut count = 0;
-                if files.exists()
-                    && let Ok(entries) = std::fs::read_dir(&files)
-                {
-                    for entry in entries.flatten() {
-                        let p = entry.path();
-                        let _ = std::fs::remove_file(&p).or_else(|_| std::fs::remove_dir_all(&p));
-                        count += 1;
-                    }
-                }
-                if info.exists()
-                    && let Ok(entries) = std::fs::read_dir(&info)
-                {
-                    for entry in entries.flatten() {
-                        let _ = std::fs::remove_file(entry.path());
-                    }
-                }
-                Ok(MaintenanceResult {
-                    kind: MaintenanceKind::CleanRecycleBin,
-                    success: true,
-                    summary: format!("Emptied trash ({count} items)"),
-                })
-            } else {
-                Ok(MaintenanceResult {
-                    kind: MaintenanceKind::CleanRecycleBin,
-                    success: true,
-                    summary: "No trash directory found".into(),
-                })
-            }
-        }
+        Ok(clean_one(self.kind(), CleanupCategory::RecycleBin).await)
     }
 }
 
@@ -244,106 +138,76 @@ impl Maintenance for SystemHealth {
     async fn run(&self) -> Result<MaintenanceResult> {
         #[cfg(windows)]
         {
-            // SFC first - works without admin for scan, more reliable
-            let sfc = proc::run("sfc", &["/scannow"], MAINTENANCE_TIMEOUT).await;
+            if !odysync_core::platform::is_elevated() {
+                return Err(Error::unavailable(
+                    "system health",
+                    "checking and repairing system files needs administrator rights",
+                ));
+            }
 
-            // DISM ScanHealth
-            let dism_scan = proc::run(
+            // DISM first: SFC repairs from the store DISM repairs. Not only
+            // after a failed `/ScanHealth`, whose exit code says that the scan
+            // ran, not that the store is sound. A sound one is left as it is.
+            let dism = proc::run(
                 "DISM",
-                &["/Online", "/Cleanup-Image", "/ScanHealth"],
-                MAINTENANCE_TIMEOUT,
+                &["/Online", "/Cleanup-Image", "/RestoreHealth"],
+                HEALTH_TIMEOUT,
             )
             .await;
-
-            // DISM RestoreHealth - only if ScanHealth found issues
-            let dism_restore = if matches!(&dism_scan, Ok(o) if o.success()) {
-                // ScanHealth passed, no need for RestoreHealth
-                Ok(odysync_core::proc::Output {
-                    stdout: "Skipped - ScanHealth passed".to_string(),
-                    stderr: String::new(),
-                    code: 0,
-                })
-            } else {
-                proc::run(
-                    "DISM",
-                    &["/Online", "/Cleanup-Image", "/RestoreHealth"],
-                    MAINTENANCE_TIMEOUT,
-                )
-                .await
-            };
+            let sfc = proc::run("sfc", &["/scannow"], HEALTH_TIMEOUT).await;
 
             let sfc_ok = matches!(&sfc, Ok(o) if o.success());
-            let dism_scan_ok = matches!(&dism_scan, Ok(o) if o.success());
-            let dism_restore_ok = matches!(&dism_restore, Ok(o) if o.success());
+            let dism_ok = matches!(&dism, Ok(o) if o.success());
 
-            // Build detailed summary
-            let sfc_detail = match &sfc {
-                Ok(o) => {
-                    let last_lines: Vec<&str> =
-                        o.stdout.lines().filter(|l| !l.trim().is_empty()).collect();
-                    let detail = last_lines.last().map(|l| l.trim()).unwrap_or("completed");
-                    if o.success() {
-                        format!("ok ({})", detail)
-                    } else {
-                        format!("completed with issues ({})", detail)
-                    }
-                }
-                Err(e) => format!("failed ({})", e),
-            };
-
-            let dism_scan_detail = match &dism_scan {
-                Ok(o) => {
-                    if o.success() {
-                        "ok - no corruption detected".to_string()
-                    } else {
-                        let has_corruption =
-                            o.stdout.contains("corrupt") || o.stderr.contains("corrupt");
-                        if has_corruption {
-                            "issues found - corruption detected".to_string()
-                        } else {
-                            format!("exit code {}", o.code)
-                        }
-                    }
-                }
-                Err(e) => format!("failed ({})", e),
-            };
-
-            let dism_restore_detail = match &dism_restore {
-                Ok(o) => {
-                    if o.success() {
-                        "ok".to_string()
-                    } else {
-                        format!("exit code {}", o.code)
-                    }
-                }
-                Err(e) => format!("failed ({})", e),
-            };
-
-            let summary = format!(
-                "SFC: {}\nDISM ScanHealth: {}\nDISM RestoreHealth: {}",
-                sfc_detail, dism_scan_detail, dism_restore_detail,
-            );
+            let said = vec![
+                step("DISM", &dism, |out| format!("exit code {}", out.code)),
+                step("SFC", &sfc, |out| {
+                    out.stdout
+                        .lines()
+                        .map(str::trim)
+                        .rfind(|l| !l.is_empty())
+                        .map_or_else(|| format!("exit code {}", out.code), str::to_string)
+                }),
+            ];
 
             // Every stage has to pass. Reporting success on SFC alone hid a
             // failed DISM run behind a green result, which is exactly the case
             // someone runs this check to find out about.
-            let success = sfc_ok && dism_scan_ok && dism_restore_ok;
+            let success = sfc_ok && dism_ok;
 
-            return Ok(MaintenanceResult {
-                kind: MaintenanceKind::SystemHealth,
-                success,
-                summary,
-            });
+            return Ok(MaintenanceResult::new(self.kind(), success, said));
         }
         #[cfg(not(windows))]
         {
-            return Ok(MaintenanceResult {
-                kind: MaintenanceKind::SystemHealth,
-                success: false,
-                summary: "DISM/SFC is only available on Windows".into(),
-            });
+            return Ok(not_here(self.kind()));
         }
     }
+}
+
+/// How one repair tool ended. What it printed is its own wording.
+#[cfg(windows)]
+fn step(
+    tool: &str,
+    result: &Result<proc::Output>,
+    detail: impl Fn(&proc::Output) -> String,
+) -> Said {
+    match result {
+        Ok(out) if out.success() => Said::new("maintenance.step.ok", "{tool}: finished"),
+        Ok(out) => Said::new("maintenance.step.failed", "{tool}: failed ({detail})")
+            .with("detail", detail(out)),
+        Err(e) => Said::new("maintenance.step.failed", "{tool}: failed ({detail})")
+            .with("detail", e.to_string()),
+    }
+    .with("tool", tool)
+}
+
+fn not_here(kind: MaintenanceKind) -> MaintenanceResult {
+    let why = Said::new(
+        "maintenance.platform",
+        "{action} is not available on this platform",
+    )
+    .with("action", kind.id());
+    MaintenanceResult::new(kind, false, vec![why])
 }
 
 // ── Startup programs viewer ─────────────────────────────────────────────────
@@ -389,6 +253,7 @@ Get-CimInstance Win32_StartupCommand |
                 kind: MaintenanceKind::StartupPrograms,
                 success: !text.is_empty(),
                 summary: text,
+                said: Vec::new(),
             });
         }
         #[cfg(not(windows))]
@@ -408,6 +273,7 @@ Get-CimInstance Win32_StartupCommand |
                 kind: MaintenanceKind::StartupPrograms,
                 success: !text.is_empty(),
                 summary: text,
+                said: Vec::new(),
             });
         }
     }
@@ -432,11 +298,7 @@ pub async fn run_maintenance(kind: MaintenanceKind) -> Result<MaintenanceResult>
         .ok_or_else(|| Error::parse("maintenance", format!("{kind} is not implemented")))?;
 
     if !action.is_available().await {
-        return Ok(MaintenanceResult {
-            kind,
-            success: false,
-            summary: format!("{kind} is not available on this platform"),
-        });
+        return Ok(not_here(kind));
     }
 
     action.run().await
@@ -445,6 +307,31 @@ pub async fn run_maintenance(kind: MaintenanceKind) -> Result<MaintenanceResult>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `/tmp` is shared between users and holds live sockets. Linux has no
+    /// temporary folder this may empty, so running it there is harmless.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn the_shared_tmp_is_never_emptied() {
+        let file = tempfile::NamedTempFile::new_in("/tmp").unwrap();
+        assert!(!TempCleanup::new().is_available().await);
+        TempCleanup::new().run().await.unwrap();
+        assert!(file.path().exists());
+    }
+
+    #[test]
+    fn removing_nothing_because_everything_refused_is_not_a_success() {
+        let kind = MaintenanceKind::TempCleanup;
+        let refused = CleanupOutcome::refused(Said::new("cleanup.skip.failed", "a: in use"));
+        assert!(!describe(kind, &refused).success);
+        assert!(describe(kind, &CleanupOutcome::default()).success);
+        let partly = CleanupOutcome {
+            removed_files: 3,
+            ..refused
+        };
+        assert!(describe(kind, &partly).success);
+        assert!(describe(kind, &partly).summary.contains("a: in use"));
+    }
 
     #[test]
     fn all_maintenance_covers_every_kind() {

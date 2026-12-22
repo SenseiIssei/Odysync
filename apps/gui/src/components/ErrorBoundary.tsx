@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { reportFrontendError } from "../api";
+import { t } from "../i18n";
 
 interface Props {
   /** Shown in the message so the user knows what failed. */
@@ -45,11 +46,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
     return (
       <div className="max-w-2xl mx-auto space-y-4">
-        <h1 tabIndex={-1} className="text-2xl font-bold text-danger">{this.props.label} failed to render</h1>
+        <h1 tabIndex={-1} className="text-2xl font-semibold text-danger">
+          {t("crash.title", { page: this.props.label })}
+        </h1>
         <p className="text-sm text-muted">
-          This is a bug in Odysync. The rest of the app is still usable.
+          {t("crash.text")}
         </p>
-        <pre className="text-xs whitespace-pre-wrap break-words font-mono bg-surface border border-danger/30 rounded-lg p-4 max-h-64 overflow-y-auto select-text text-danger">
+        <pre dir="ltr" className="text-xs whitespace-pre-wrap break-words font-mono bg-surface border border-danger/30 rounded-lg p-4 max-h-64 overflow-y-auto select-text text-danger">
           {error.message}
           {stack}
         </pre>
@@ -58,7 +61,7 @@ export class ErrorBoundary extends Component<Props, State> {
           onClick={this.reset}
           className="px-4 py-2 rounded-lg bg-accent/10 border border-accent/30 text-accent text-sm font-medium hover:bg-accent/12 transition-all"
         >
-          Try again
+          {t("action.tryAgain")}
         </button>
       </div>
     );

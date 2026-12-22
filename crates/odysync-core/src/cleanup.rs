@@ -20,8 +20,11 @@
 //! any memory optimiser, and any TCP tuning. See "What Odysync deliberately does not do" in README.md.
 
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+
+use crate::said::{Said, in_english};
 
 /// How recoverable a category's contents are once removed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -268,6 +271,29 @@ impl CleanupCategory {
         matches!(self, CleanupCategory::PreviousWindows)
     }
 
+    /// How long an entry must have been left alone before it may go.
+    ///
+    /// Both of these directories hold the working files of an installation
+    /// that is still running or waits for a restart, and automatic care cleans
+    /// right after it updated.
+    pub fn min_age(&self) -> Duration {
+        match self {
+            CleanupCategory::TempFiles | CleanupCategory::WindowsUpdateCache => {
+                Duration::from_secs(24 * 60 * 60)
+            }
+            _ => Duration::ZERO,
+        }
+    }
+
+    /// Whether this category must wait while Windows has a restart pending:
+    /// the second half of an installation may still need the files.
+    pub fn waits_for_restart(&self) -> bool {
+        matches!(
+            self,
+            CleanupCategory::TempFiles | CleanupCategory::WindowsUpdateCache
+        )
+    }
+
     /// Whether this category is selected when the user has expressed no
     /// preference.
     ///
@@ -295,6 +321,16 @@ pub struct CleanupFinding {
     /// Extra context, e.g. which browser profiles contributed, or why the
     /// size is an estimate.
     pub note: Option<String>,
+    /// `note`, sentence by sentence and translatable.
+    #[serde(default)]
+    pub said: Vec<Said>,
+    /// Found but left alone, and not part of `bytes`: too recent, or waiting
+    /// for a restart.
+    #[serde(default)]
+    pub kept_bytes: u64,
+    /// Folders that could not be read, so `bytes` is a lower bound.
+    #[serde(default)]
+    pub unreadable: usize,
     /// Set when the category could not be measured, rather than being empty.
     ///
     /// "0 bytes" and "could not look" must never render the same way.
@@ -308,6 +344,9 @@ impl CleanupFinding {
             bytes: 0,
             file_count: 0,
             note: None,
+            said: Vec::new(),
+            kept_bytes: 0,
+            unreadable: 0,
             error: None,
         }
     }
@@ -318,8 +357,18 @@ impl CleanupFinding {
             bytes: 0,
             file_count: 0,
             note: None,
+            said: Vec::new(),
+            kept_bytes: 0,
+            unreadable: 0,
             error: Some(error.into()),
         }
+    }
+
+    /// Set the note, both ways.
+    pub fn with_notes(mut self, said: Vec<Said>) -> Self {
+        self.note = (!said.is_empty()).then(|| in_english(&said, " "));
+        self.said = said;
+        self
     }
 
     /// Whether this is worth offering to the user at all.
@@ -336,6 +385,27 @@ pub struct CleanupOutcome {
     /// Paths that could not be removed, with the reason. A file held open by a
     /// running program is the normal case, not an error worth failing over.
     pub skipped: Vec<String>,
+    /// The same, translatable.
+    #[serde(default)]
+    pub skipped_said: Vec<Said>,
+}
+
+impl CleanupOutcome {
+    /// Nothing was removed, for this reason.
+    pub fn refused(why: Said) -> Self {
+        let mut outcome = Self::default();
+        outcome.skip(why);
+        outcome
+    }
+
+    /// Note something that stayed. The same reason twice in a row, once per
+    /// browser profile for example, is noise.
+    pub fn skip(&mut self, why: Said) {
+        if self.skipped_said.last() != Some(&why) {
+            self.skipped.push(why.en.clone());
+            self.skipped_said.push(why);
+        }
+    }
 }
 
 /// Total reclaimable space across findings that are safe by default.
@@ -410,7 +480,8 @@ pub fn is_within(root: &Path, candidate: &Path) -> bool {
 ///   * a filesystem root or a bare drive
 ///   * anything with fewer than two path components below the drive
 ///   * the Windows, System32 or Program Files trees
-///   * a user's profile root, Documents, Desktop, Pictures or Downloads
+///   * a user's profile root, or the `AppData` folders every program shares
+///   * Documents, Desktop, Pictures, Downloads and the like, at any depth
 pub fn is_safe_cleanup_root(root: &Path) -> bool {
     if cfg!(windows) {
         is_safe_windows_root(root)
@@ -486,8 +557,32 @@ fn is_safe_unix_root(root: &Path) -> bool {
         "public",
         "templates",
     ];
+    // Folders every program keeps its settings in; a cache is inside them.
+    const SHARED_FOLDERS: &[&str] = &["library", ".config", ".local", ".ssh"];
+    if matches!(parts[0].as_str(), "home" | "Users") {
+        let top = parts[2].to_ascii_lowercase();
+        if FORBIDDEN_LEAVES.contains(&top.as_str())
+            || (parts.len() == 3 && SHARED_FOLDERS.contains(&top.as_str()))
+        {
+            return false;
+        }
+    }
     let leaf = parts[parts.len() - 1].to_ascii_lowercase();
     !FORBIDDEN_LEAVES.contains(&leaf.as_str())
+}
+
+/// Is one of this path's folders named like a temporary directory?
+///
+/// `%TEMP%` can be set to anything, and whatever it names is emptied without
+/// asking. `D:\Work\Project` passes every other rule here.
+pub fn looks_like_temp_dir(root: &Path) -> bool {
+    normalize(root).components().any(|c| match c {
+        Component::Normal(s) => {
+            let name = s.to_string_lossy().to_ascii_lowercase();
+            name.contains("temp") || name.contains("tmp")
+        }
+        _ => false,
+    })
 }
 
 fn is_safe_windows_root(root: &Path) -> bool {
@@ -539,6 +634,34 @@ fn is_safe_windows_root(root: &Path) -> bool {
         && FORBIDDEN_LEAVES.contains(&last.as_str())
     {
         return false;
+    }
+
+    let parts: Vec<String> = normalized
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(s) => Some(s.to_string_lossy().to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
+    match parts.as_slice() {
+        // The profile itself, and the folders every program shares.
+        ["users", _]
+        | ["users", _, "appdata"]
+        | ["users", _, "appdata", "local" | "locallow" | "roaming"]
+        | [
+            "users",
+            _,
+            "appdata",
+            _,
+            "microsoft" | "packages" | "programs",
+        ]
+        | ["programdata", _] => return false,
+        // A project inside Documents is as much the user's as Documents.
+        ["users", _, top, ..] if FORBIDDEN_LEAVES.contains(top) || top.starts_with("onedrive") => {
+            return false;
+        }
+        _ => {}
     }
 
     // `C:\Windows` itself is refused, but `C:\Windows\Temp` is a legitimate
@@ -664,6 +787,9 @@ mod tests {
                 bytes: 1_000,
                 file_count: 5,
                 note: None,
+                said: Vec::new(),
+                kept_bytes: 0,
+                unreadable: 0,
                 error: None,
             },
             // Not selected by default: must not be counted.
@@ -672,6 +798,9 @@ mod tests {
                 bytes: 9_000,
                 file_count: 3,
                 note: None,
+                said: Vec::new(),
+                kept_bytes: 0,
+                unreadable: 0,
                 error: None,
             },
             // Failed to measure: must not be counted.
@@ -791,6 +920,76 @@ mod tests {
         }
     }
 
+    /// A `%TEMP%` that points at one of these would be emptied by automatic
+    /// care, without a question.
+    #[cfg(windows)]
+    #[test]
+    fn a_profile_and_its_shared_folders_are_never_cleanup_roots() {
+        for root in [
+            r"C:\Users\jakob",
+            r"c:\users\JAKOB\",
+            r"D:\Users\jakob",
+            r"C:\Users\jakob\AppData",
+            r"C:\Users\jakob\AppData\Local",
+            r"C:\Users\jakob\AppData\LocalLow",
+            r"C:\Users\jakob\AppData\Roaming",
+            r"C:\Users\jakob\AppData\Local\Microsoft",
+            r"C:\Users\jakob\AppData\Local\Packages",
+            r"C:\Users\jakob\AppData\Local\Temp\..",
+            r"C:\Users\jakob\Documents\Project",
+            r"C:\Users\jakob\Downloads\a\b",
+            r"C:\Users\jakob\OneDrive - Company\Temp",
+            r"C:\ProgramData\Microsoft",
+        ] {
+            assert!(!is_safe_cleanup_root(&p(root)), "accepted {root}");
+        }
+    }
+
+    #[test]
+    fn only_a_folder_named_like_one_is_a_temp_dir() {
+        let base = p("x");
+        assert!(looks_like_temp_dir(&base.join("Temp")));
+        // Remote sessions get a numbered folder below it.
+        assert!(looks_like_temp_dir(&base.join("Temp").join("2")));
+        assert!(looks_like_temp_dir(&base.join("tmp")));
+        assert!(!looks_like_temp_dir(&base.join("Work").join("Project")));
+        assert!(!looks_like_temp_dir(
+            &base.join("Temp").join("..").join("Work")
+        ));
+    }
+
+    #[test]
+    fn what_an_installation_may_still_need_is_given_time() {
+        for c in CleanupCategory::ALL {
+            let working_files = matches!(
+                c,
+                CleanupCategory::TempFiles | CleanupCategory::WindowsUpdateCache
+            );
+            assert_eq!(!c.min_age().is_zero(), working_files, "{}", c.id());
+            assert_eq!(c.waits_for_restart(), working_files, "{}", c.id());
+        }
+    }
+
+    /// The complete list of what may run unattended. A new category has to be
+    /// added here on purpose.
+    #[test]
+    fn only_these_categories_are_ever_automatic() {
+        let automatic: Vec<_> = CleanupCategory::ALL
+            .iter()
+            .filter(|c| c.selected_by_default())
+            .map(|c| c.id())
+            .collect();
+        assert_eq!(
+            automatic,
+            [
+                "temp-files",
+                "thumbnail-cache",
+                "windows-update-cache",
+                "delivery-optimization"
+            ]
+        );
+    }
+
     #[cfg(windows)]
     #[test]
     fn traversal_inside_a_root_is_resolved_before_it_is_judged() {
@@ -829,6 +1028,22 @@ mod tests {
         ] {
             assert!(is_safe_cleanup_root(&p(root)), "refused {root}");
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_inside_the_users_documents_is_refused_on_unix() {
+        for root in [
+            "/home/a/Documents/project",
+            "/Users/a/Library",
+            "/Users/a/Pictures/x/y",
+            "/home/a/.config",
+            "/home/a/.local",
+        ] {
+            assert!(!is_safe_cleanup_root(&p(root)), "accepted {root}");
+        }
+        assert!(is_safe_cleanup_root(&p("/home/a/.local/share")));
+        assert!(is_safe_cleanup_root(&p("/Users/a/Library/Caches")));
     }
 
     #[cfg(unix)]

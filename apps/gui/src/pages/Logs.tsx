@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, FolderOpen, RefreshCw, ScrollText } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { useOnDemand, usePageActive, useStore } from "../store-context";
 import {
   Button,
   Card,
@@ -13,11 +13,14 @@ import {
   Switch,
 } from "../components/ui";
 import { errorText } from "../format";
+import { t } from "../i18n";
 
 const AUTO_REFRESH_MS = 5000;
 
 export default function Logs() {
   const { logs } = useStore();
+  const active = usePageActive();
+  useOnDemand(logs);
   const [level, setLevel] = useState("all");
   const [search, setSearch] = useState("");
   const [follow, setFollow] = useState(true);
@@ -38,13 +41,16 @@ export default function Logs() {
     });
   }, [entries, level, search]);
 
-  // Poll while following so the viewer behaves like `tail -f`.
+  // Read again while following, so the viewer behaves like `tail -f`, and only
+  // while somebody can see it.
   const refresh = logs.refresh;
   useEffect(() => {
-    if (!follow) return;
-    const id = setInterval(() => void refresh({ quiet: true }), AUTO_REFRESH_MS);
+    if (!follow || !active) return;
+    const id = setInterval(() => {
+      if (!document.hidden) void refresh({ quiet: true });
+    }, AUTO_REFRESH_MS);
     return () => clearInterval(id);
-  }, [follow, refresh]);
+  }, [active, follow, refresh]);
 
   // Pin to the bottom as new lines arrive. Scrolling the viewport itself rather
   // than calling scrollIntoView keeps the page around it still.
@@ -74,8 +80,8 @@ export default function Logs() {
   return (
     <>
       <PageHeader
-        title="Logs"
-        subtitle="What Odysync did and why, from odysync.log."
+        title={t("nav.logs")}
+        subtitle={t("logs.subtitle")}
         actions={
           <>
             <Button
@@ -89,37 +95,37 @@ export default function Logs() {
                   .catch((e: unknown) => setFolderError(errorText(e)));
               }}
             >
-              Open folder
+              {t("logs.openFolder")}
             </Button>
             <Button
               onClick={() => void logs.refresh()}
               busy={logs.loading}
               icon={<RefreshCw className="w-4 h-4" />}
             >
-              Refresh
+              {t("action.refresh")}
             </Button>
           </>
         }
       />
 
-      {logs.error && <ErrorBar message={`The log could not be read: ${logs.error}`} />}
-      {folderError && <ErrorBar message={`The log folder could not be opened: ${folderError}`} />}
+      {logs.error && <ErrorBar message={t("logs.failed", { error: logs.error })} />}
+      {folderError && <ErrorBar message={t("logs.folderFailed", { error: folderError })} />}
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
-          <SearchInput value={search} onChange={setSearch} placeholder="Filter messages" />
+          <SearchInput value={search} onChange={setSearch} placeholder={t("logs.filter")} />
           <Segmented
-            label="Level"
+            label={t("logs.level")}
             value={level}
             onChange={setLevel}
             options={[
-              { value: "all", label: "All" },
-              { value: "problems", label: "Warnings & errors" },
+              { value: "all", label: t("logs.all") },
+              { value: "problems", label: t("logs.problems") },
             ]}
           />
           <label className="flex items-center gap-2 text-sm text-muted">
-            <Switch label="Follow the log" checked={follow} onChange={setFollow} />
-            Follow
+            <Switch label={t("logs.follow")} checked={follow} onChange={setFollow} />
+            {t("logs.follow")}
           </label>
         </div>
 
@@ -128,12 +134,12 @@ export default function Logs() {
             icon={<ScrollText />}
             title={
               logs.loading && logs.loadedAt === null
-                ? "Reading the log…"
+                ? t("logs.loading")
                 : entries.length === 0
                   ? logs.error
-                    ? "The log could not be read"
-                    : "The log is empty"
-                  : "No entry matches the filter"
+                    ? t("logs.unreadable")
+                    : t("logs.empty")
+                  : t("filter.none")
             }
           />
         ) : (
@@ -144,8 +150,8 @@ export default function Logs() {
               // Focusable, so the keyboard can scroll it.
               tabIndex={0}
               role="region"
-              aria-label="Log messages"
-              className="px-5 py-4 max-h-[62vh] overflow-y-auto font-mono text-[12.5px] leading-relaxed space-y-0.5 selectable"
+              aria-label={t("logs.messages")}
+              dir="ltr" className="px-5 py-4 max-h-[62vh] overflow-y-auto font-mono text-[12.5px] leading-relaxed space-y-0.5 selectable"
             >
               {filtered.map((l, i) => (
                 <div key={i} className="flex gap-3">
@@ -165,10 +171,10 @@ export default function Logs() {
                   if (el) el.scrollTop = el.scrollHeight;
                   setAutoScroll(true);
                 }}
-                className="absolute bottom-3 right-4 flex items-center gap-1.5 h-8 px-3 rounded-full bg-surface border border-line-strong text-sm text-fg shadow-sm hover:bg-raised"
+                className="absolute bottom-3 end-4 flex items-center gap-1.5 h-8 px-3 rounded-full bg-surface border border-line-strong text-sm text-fg shadow-sm hover:bg-raised"
               >
                 <ArrowDown className="w-3.5 h-3.5" />
-                Newest
+                {t("logs.newest")}
               </button>
             )}
           </div>

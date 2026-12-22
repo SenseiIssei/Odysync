@@ -12,6 +12,8 @@ use odysync_core::error::{Error, Result};
 use odysync_core::model::{BackendKind, UpdateCandidate};
 use tokio::sync::watch;
 
+use crate::scan_cache::{self, ScanCache};
+
 /// Windows Update may need minutes for its first search after a start. Cutting
 /// it off at the general limit would hide security updates exactly on the
 /// machines that were off for a while, so it has a floor of its own.
@@ -26,7 +28,52 @@ pub struct SourceScan {
     pub kind: BackendKind,
     pub name: String,
     pub elapsed: Duration,
+    /// When it was asked, in seconds since 1970; earlier than this scan for an
+    /// answer that was [`reused`](Self::reused).
+    pub checked_at: u64,
+    /// What [`scan_cache::local_state`] said right before it was asked.
+    pub(crate) state: Option<u64>,
+    /// Taken from the last scan instead of asking again.
+    pub reused: bool,
     pub result: Result<Vec<UpdateCandidate>>,
+}
+
+/// What a source knows without asking anybody else, before its real answer.
+pub struct EarlyAnswer<'a> {
+    pub kind: BackendKind,
+    pub name: &'a str,
+    pub candidates: Vec<UpdateCandidate>,
+}
+
+/// Which answers of an earlier scan may stand in for asking again.
+#[derive(Default)]
+pub struct Reuse {
+    pub cache: ScanCache,
+    /// When something was last installed, see [`scan_cache::last_install`].
+    pub changed_at: Option<u64>,
+}
+
+/// Told about each source as soon as there is something to say.
+pub trait ScanWatcher: Sync {
+    fn progress(&self, _step: ScanProgress) {}
+    /// Whether a preliminary answer from `kind` is worth asking for. Not where
+    /// nobody looks before the scan has ended, or where one is shown already:
+    /// the real question waits for it.
+    fn wants_early(&self, _kind: BackendKind) -> bool {
+        false
+    }
+    /// A preliminary answer; [`answered`](Self::answered) follows.
+    fn early(&self, _answer: EarlyAnswer<'_>) {}
+    fn answered(&self, _source: &SourceScan) {}
+}
+
+/// Passes on the progress and nothing else.
+struct ProgressOnly<'a>(&'a (dyn Fn(ScanProgress) + Sync));
+
+impl ScanWatcher for ProgressOnly<'_> {
+    fn progress(&self, step: ScanProgress) {
+        (self.0)(step);
+    }
 }
 
 /// Where a source is right now.
@@ -99,21 +146,36 @@ pub fn time_limit(kind: BackendKind, general: Duration) -> Duration {
     }
 }
 
-/// Ask every source, all at the same time.
-///
-/// A source that fails, takes longer than its limit or is still busy when the
-/// scan is cancelled contributes an error instead of holding up the others.
-/// Dropping its future stops the program it was running.
+/// Ask every source, all at the same time, and wait for all of them.
 pub async fn scan_sources(
     backends: &[&dyn Backend],
     limit: Duration,
     cancel: &ScanCancel,
     progress: &(dyn Fn(ScanProgress) + Sync),
 ) -> Vec<SourceScan> {
+    scan_live(backends, limit, cancel, None, &ProgressOnly(progress)).await
+}
+
+/// Ask every source, all at the same time, and pass each answer on as it
+/// arrives.
+///
+/// A source that fails, takes longer than its limit or is still busy when the
+/// scan is cancelled contributes an error instead of holding up the others.
+/// Dropping its future stops the program it was running.
+///
+/// With `reuse`, a source that was asked a moment ago or whose packages have
+/// not changed since is not asked again.
+pub async fn scan_live(
+    backends: &[&dyn Backend],
+    limit: Duration,
+    cancel: &ScanCancel,
+    reuse: Option<&Reuse>,
+    watcher: &dyn ScanWatcher,
+) -> Vec<SourceScan> {
     let total = backends.len();
     let done = std::sync::atomic::AtomicUsize::new(0);
     let report = |b: &dyn Backend, state, found, done| {
-        progress(ScanProgress {
+        watcher.progress(ScanProgress {
             backend: b.kind().id().to_string(),
             name: b.display_name().to_string(),
             state,
@@ -128,45 +190,72 @@ pub async fn scan_sources(
         async move {
             report(*b, SourceState::Started, 0, done.load(Relaxed));
             let started = Instant::now();
-            let limit = time_limit(b.kind(), limit);
-            let result = tokio::select! {
-                result = tokio::time::timeout(limit, b.scan()) => match result {
-                    Ok(result) => result,
-                    Err(_) => Err(Error::CommandTimeout {
-                        command: b.display_name().to_string(),
-                        seconds: limit.as_secs(),
-                    }),
-                },
-                () = cancel.cancelled() => Err(Error::Cancelled),
+            let source = |checked_at, state, reused, result| SourceScan {
+                kind: b.kind(),
+                name: b.display_name().to_string(),
+                elapsed: started.elapsed(),
+                checked_at,
+                state,
+                reused,
+                result,
             };
-            let elapsed = started.elapsed();
+
+            let checked_at = scan_cache::now();
+            let state = scan_cache::local_state(b.kind());
+            let known = reuse.and_then(|r| {
+                r.cache
+                    .still_good(b.kind(), state, r.changed_at, checked_at)
+            });
+            let source = match known {
+                Some(entry) => source(entry.checked_at, state, true, Ok(entry.candidates.clone())),
+                None => {
+                    let limit = time_limit(b.kind(), limit);
+                    let ask = async {
+                        if watcher.wants_early(b.kind())
+                            && let Some(candidates) = b.scan_local().await
+                        {
+                            watcher.early(EarlyAnswer {
+                                kind: b.kind(),
+                                name: b.display_name(),
+                                candidates,
+                            });
+                        }
+                        b.scan().await
+                    };
+                    let result = tokio::select! {
+                        result = tokio::time::timeout(limit, ask) => match result {
+                            Ok(result) => result,
+                            Err(_) => Err(Error::CommandTimeout {
+                                command: b.display_name().to_string(),
+                                seconds: limit.as_secs(),
+                            }),
+                        },
+                        () = cancel.cancelled() => Err(Error::Cancelled),
+                    };
+                    source(checked_at, state, false, result)
+                }
+            };
+
             let finished = done.fetch_add(1, Relaxed) + 1;
-            match &result {
+            let ms = source.elapsed.as_millis() as u64;
+            match &source.result {
                 Ok(found) => {
                     tracing::info!(
                         backend = %b.kind(),
                         count = found.len(),
-                        ms = elapsed.as_millis() as u64,
+                        ms,
+                        reused = source.reused,
                         "scan complete"
                     );
                     report(*b, SourceState::Done, found.len(), finished);
                 }
                 Err(e) => {
-                    tracing::warn!(
-                        backend = %b.kind(),
-                        error = %e,
-                        ms = elapsed.as_millis() as u64,
-                        "scan failed"
-                    );
+                    tracing::warn!(backend = %b.kind(), error = %e, ms, "scan failed");
                     report(*b, SourceState::Failed, 0, finished);
                 }
             }
-            SourceScan {
-                kind: b.kind(),
-                name: b.display_name().to_string(),
-                elapsed,
-                result,
-            }
+            watcher.answered(&source);
+            source
         }
     }))
     .await
@@ -271,6 +360,101 @@ mod tests {
         assert_eq!(count(SourceState::Failed), 1);
         assert_eq!(seen.last().unwrap().done, 3);
         assert!(seen.iter().all(|p| p.total == 3));
+    }
+
+    #[derive(Default)]
+    struct Heard {
+        early: Mutex<Vec<BackendKind>>,
+        answers: Mutex<Vec<(BackendKind, bool, bool)>>,
+    }
+
+    impl ScanWatcher for Heard {
+        fn wants_early(&self, _kind: BackendKind) -> bool {
+            true
+        }
+        fn early(&self, answer: EarlyAnswer<'_>) {
+            self.early.lock().unwrap().push(answer.kind);
+        }
+        fn answered(&self, s: &SourceScan) {
+            let heard = (s.kind, s.result.is_ok(), s.reused);
+            self.answers.lock().unwrap().push(heard);
+        }
+    }
+
+    #[tokio::test]
+    async fn each_answer_is_passed_on_before_the_slowest_source_is_done() {
+        let all = [
+            Slow(BackendKind::Npm, 60_000 * MS),
+            Slow(BackendKind::Scoop, 5 * MS),
+        ];
+        let heard = Heard::default();
+        let cancel = ScanCancel::new();
+        let refs = refs(&all);
+        let scan = scan_live(&refs, Duration::from_secs(60), &cancel, None, &heard);
+        let still_running = tokio::time::timeout(300 * MS, scan).await.is_err();
+        assert!(still_running);
+        assert_eq!(
+            *heard.answers.lock().unwrap(),
+            [(BackendKind::Scoop, true, false)]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_source_that_just_answered_is_not_asked_again() {
+        let all = [Slow(BackendKind::Scoop, 5 * MS)];
+        let first = scan_sources(&refs(&all), 200 * MS, &ScanCancel::new(), &|_| {}).await;
+        let mut reuse = Reuse::default();
+        reuse.cache.adopt(&first);
+
+        // Asking again would run into the time limit.
+        let all = [Slow(BackendKind::Scoop, 60_000 * MS)];
+        let heard = Heard::default();
+        let cancel = ScanCancel::new();
+        let out = scan_live(&refs(&all), 200 * MS, &cancel, Some(&reuse), &heard).await;
+        assert!(out[0].reused);
+        assert_eq!(out[0].checked_at, first[0].checked_at);
+        assert_eq!(
+            *heard.answers.lock().unwrap(),
+            [(BackendKind::Scoop, true, true)]
+        );
+    }
+
+    /// Knows something at once, and then cannot reach its server.
+    struct Offline;
+
+    #[async_trait]
+    impl Backend for Offline {
+        fn kind(&self) -> BackendKind {
+            BackendKind::WindowsUpdate
+        }
+        fn display_name(&self) -> &str {
+            "offline"
+        }
+        async fn is_available(&self) -> bool {
+            true
+        }
+        async fn scan_local(&self) -> Option<Vec<UpdateCandidate>> {
+            Some(Vec::new())
+        }
+        async fn scan(&self) -> Result<Vec<UpdateCandidate>> {
+            Err(Error::unavailable("Windows Update", "no network"))
+        }
+        async fn apply(&self, _: &UpdateCandidate) -> Result<()> {
+            unreachable!("a scan never applies")
+        }
+        async fn installed_version(&self, _: &UpdateCandidate) -> Result<Option<String>> {
+            Ok(None)
+        }
+    }
+
+    /// The early answer is shown, but "could not look" stays the result.
+    #[tokio::test]
+    async fn an_early_answer_does_not_hide_a_failure() {
+        let heard = Heard::default();
+        let cancel = ScanCancel::new();
+        let out = scan_live(&[&Offline], Duration::from_secs(5), &cancel, None, &heard).await;
+        assert_eq!(*heard.early.lock().unwrap(), [BackendKind::WindowsUpdate]);
+        assert!(out[0].result.is_err());
     }
 
     #[test]

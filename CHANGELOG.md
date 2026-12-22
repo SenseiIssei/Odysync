@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, which would have been loaded with administrator rights.
 - Windows' own tools, among them the one that checks every installer's
   signature, are run by their full path instead of through `PATH`.
+- **Signatures are checked by Windows directly, not through PowerShell.** With
+  administrator rights, PowerShell could be made to load another program's
+  library through the user's environment variables, before it checked anything.
+  A file whose own signature is broken, or whose certificate cannot be asked
+  about, is refused.
+- **Elevated installers get a clean environment.** They see the computer's
+  variables only, not those other programs of the user can set, and unpack into
+  the protected directory.
+- Which programs are running is read from Windows directly as well. Both checks
+  no longer start a process.
 - Pre-releases such as `1.0.0-rc1`, `2.0b3` and `5.0 Beta 2` were offered as
   stable versions. `3.5a` to `3.5` counted as an upgrade.
 - Installing asks the publisher afresh and never uses an answer stored on disk.
@@ -24,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a program that updated itself since the scan is not reinstalled or downgraded.
 - `4.2.8-p15` to `4.2.8` and `7.1-full_build` to `7.1` counted as upgrades.
 - Package ids and versions that could be read as options are refused.
+- **Cleanup refuses more places.** A `TEMP` that pointed at a user's profile, at
+  `AppData` or at a folder inside Documents would have been emptied, by
+  automatic care without a question. A folder reached through a link is left
+  alone, and `odysync maintain temp-cleanup` follows the same rules now; on
+  Linux and macOS it used to empty `/tmp`.
 - cookie, url and other transitive fixes (RUSTSEC-2026-0594,
   RUSTSEC-2026-0592); chrono, which is no longer maintained, is replaced by
   jiff.
@@ -49,8 +64,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   system proxy is used when none is set.
 - Automatic care and other runs from the command line appear in the history,
   which is also written after every package and survives a damaged file.
+- A source whose program was slow to start disappeared from the scan without a
+  word. It is asked now, and says so if it cannot answer.
 - The maximize button, the excluded-packages box and number fields in Settings.
 - `--json` prints exactly one document, also for dry runs and with nothing to do.
+- Cleanup keeps temporary files and Windows Update downloads from the last 24
+  hours, and all of them while Windows waits for a restart. It says when folders
+  could not be read instead of counting them as empty.
+- Only a drive Windows knows to be a hard disk is defragmented. SSDs reported as
+  "Unspecified", as behind some RAID controllers, were too.
+- The system file repair always repairs, not only when the scan before it
+  failed, has an hour instead of ten minutes per step, and says when it needs
+  administrator rights.
 
 ### Added
 - Scans show which sources are still busy, have a time limit each, and can be
@@ -66,8 +91,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release files carry provenance attestations.
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
+- A privacy policy and a code signing policy.
+- New apps enter the direct catalog only with evidence read from their real
+  installers. A maintainer tool drafts, proves and checks entries.
 
 ### Changed
+- **Closing the window frees its memory.** The app stays in the tray without a
+  WebView and builds the window again when it is opened. During an install it is
+  only hidden, and a notification says how the install ended.
+- Scan results reach the window source by source, starting with what is known
+  from last time. Sources that answered a moment ago, or whose packages have not
+  changed, are not asked again when a window opens.
+- The tray menu and notifications speak the language of the app: English and
+  German so far.
+- Windows Update shows its last results first, or its local ones when there are
+  none, and software and drivers are searched in one go instead of two.
+- Which package managers are there is seen from their files instead of by
+  starting each one.
+- **German.** The app speaks German and English. It follows the system, and
+  Settings has a switch, kept as `language` in the config file. Messages from
+  programs and tools stay as they are.
+- The app is ready for more languages: every plural form, regions such as
+  Brazilian and European Portuguese, writing from right to left, the system's
+  own typeface for each script, and lists, sizes and percentages the way the
+  language writes them.
+- **A new Home.** One sentence says how the machine is doing, one button takes
+  care of it, and below stands what waits for you and what was done. The care
+  score is gone.
+- Seven areas instead of sixteen entries in the sidebar. Rarely used pages are
+  tabs of the area they belong to; nothing was removed.
+- A calmer look without glass, glow and endless animation, in the system's own
+  typeface. Pages are loaded when they are opened, what only one page needs is
+  read only for that page, and nothing is polled while the window is hidden.
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
   24 s. Naming one source asks only that one.
 - Windows schedules make up for a missed run and are not stopped when a laptop

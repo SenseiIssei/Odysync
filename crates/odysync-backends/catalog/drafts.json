@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "apps": [
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "homepage": "https://ollama.com/",
+      "match": {
+        "display_name": "^Ollama version ",
+        "publisher": "^Ollama$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "ollama/ollama",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^OllamaSetup\\.exe$",
+          "arm64": "^OllamaSetup\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "nextcloud",
+      "name": "Nextcloud Desktop",
+      "homepage": "https://nextcloud.com/",
+      "match": {
+        "display_name": "^Nextcloud$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "nextcloud-releases/desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Nextcloud-[\\d.]+-x64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Nextcloud\\nextcloud.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "windirstat",
+      "name": "WinDirStat",
+      "homepage": "https://windirstat.net/",
+      "match": {
+        "display_name": "^WinDirStat\\b"
+      },
+      "source": {
+        "type": "github",
+        "repo": "windirstat/windirstat",
+        "tag": "^release/v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^WinDirStat-x64\\.msi$",
+          "x86": "^WinDirStat-x86\\.msi$",
+          "arm64": "^WinDirStat-arm64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "WinDirStat.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "cmake",
+      "name": "CMake",
+      "homepage": "https://cmake.org/",
+      "match": {
+        "display_name": "^CMake$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "Kitware/CMake",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^cmake-[\\d.]+-windows-x86_64\\.msi$",
+          "x86": "^cmake-[\\d.]+-windows-i386\\.msi$",
+          "arm64": "^cmake-[\\d.]+-windows-arm64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "CMake\\bin\\cmake.exe",
+        "CMake\\bin\\cmake-gui.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "greenshot",
+      "name": "Greenshot",
+      "homepage": "https://getgreenshot.org/",
+      "match": {
+        "display_name": "^Greenshot\\b"
+      },
+      "source": {
+        "type": "github",
+        "repo": "greenshot/greenshot",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Greenshot-INSTALLER-[\\d.]+-RELEASE\\.exe$",
+          "x86": "^Greenshot-INSTALLER-[\\d.]+-RELEASE\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "scope_args": {
+        "user": [
+          "/CURRENTUSER"
+        ],
+        "machine": [
+          "/ALLUSERS"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "obsidian",
+      "name": "Obsidian",
+      "homepage": "https://obsidian.md/",
+      "match": {
+        "display_name": "^Obsidian(?: \\d|$)"
+      },
+      "source": {
+        "type": "github",
+        "repo": "obsidianmd/obsidian-releases",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Obsidian-[\\d.]+\\.exe$",
+          "arm64": "^Obsidian-[\\d.]+\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "dbeaver",
+      "name": "DBeaver Community",
+      "homepage": "https://dbeaver.io/",
+      "match": {
+        "display_name": "^DBeaver \\d"
+      },
+      "source": {
+        "type": "github",
+        "repo": "dbeaver/dbeaver",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^dbeaver-ce-[\\d.]+-windows-x86_64\\.exe$",
+          "arm64": "^dbeaver-ce-[\\d.]+-windows-aarch64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "homepage": "https://slack.com/",
+      "match": {
+        "display_name": "^Slack \\(Machine - MSI\\)$"
+      },
+      "source": {
+        "type": "json",
+        "endpoints": {
+          "machine-x64": "https://slack.com/api/desktop.latestRelease?arch=x64&variant=msi"
+        },
+        "version_field": "version",
+        "url_field": "download_url",
+        "download_prefix": "https://downloads.slack-edge.com/desktop-releases/windows/"
+      },
+      "installer": "msi",
+      "processes": [
+        "Slack\\slack.exe"
+      ],
+      "signer": "UNPROVEN"
+    }
+  ]
+}

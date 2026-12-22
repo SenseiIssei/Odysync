@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ListChecks, Plus, Trash2, X } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
   Button,
@@ -12,9 +12,11 @@ import {
   PageHeader,
 } from "../components/ui";
 import { errorText } from "../format";
+import { t, tn } from "../i18n";
 
 export default function Profiles() {
   const { profiles, config } = useStore();
+  useOnDemand(profiles);
   const [showCreate, setShowCreate] = useState(false);
   const [newName, setNewName] = useState("");
   const [newPackages, setNewPackages] = useState("");
@@ -63,8 +65,8 @@ export default function Profiles() {
   return (
     <>
       <PageHeader
-        title="Profiles"
-        subtitle="Named groups of packages, for updating only some things at a time, for example your work tools before a deadline. Use one with `odysync apply --profile <name>`."
+        title={t("nav.profiles")}
+        subtitle={t("profiles.subtitle")}
         actions={
           <Button
             variant={showCreate ? "ghost" : "primary"}
@@ -72,7 +74,7 @@ export default function Profiles() {
             onClick={() => setShowCreate((v) => !v)}
             icon={showCreate ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
           >
-            {showCreate ? "Cancel" : "New profile"}
+            {t(showCreate ? "action.cancel" : "profiles.new")}
           </Button>
         }
       />
@@ -81,11 +83,11 @@ export default function Profiles() {
       {profiles.error && <ErrorBar message={profiles.error} />}
 
       {showCreate && (
-        <Card title="New profile">
+        <Card title={t("profiles.new")}>
           <div className="grid gap-4 sm:grid-cols-[260px_1fr]">
             <div>
               <label htmlFor="pname" className="block text-sm font-medium mb-1.5">
-                Name
+                {t("col.name")}
               </label>
               <input
                 id="pname"
@@ -93,26 +95,26 @@ export default function Profiles() {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 className="w-full h-9 px-3 rounded-lg border border-control bg-canvas text-sm placeholder:text-faint outline-none focus:border-accent"
-                placeholder="Work tools"
+                placeholder={t("profiles.example")}
               />
             </div>
             <div>
               <label htmlFor="ppkgs" className="block text-sm font-medium mb-1.5">
-                Packages, one per line
+                {t("profiles.packages")}
               </label>
               <textarea
                 id="ppkgs"
                 value={newPackages}
                 onChange={(e) => setNewPackages(e.target.value)}
                 rows={4}
-                className="w-full px-3 py-2 rounded-lg border border-control bg-canvas text-sm font-mono placeholder:text-faint outline-none focus:border-accent selectable"
+                dir="ltr" className="w-full px-3 py-2 rounded-lg border border-control bg-canvas text-sm font-mono placeholder:text-faint outline-none focus:border-accent selectable"
                 placeholder={"vscode\ngit\nnodejs"}
               />
             </div>
           </div>
           <div className="mt-4">
             <Button variant="primary" onClick={() => void create()} busy={busy} disabled={!newName.trim()}>
-              Create profile
+              {t("profiles.create")}
             </Button>
           </div>
         </Card>
@@ -123,9 +125,9 @@ export default function Profiles() {
           <EmptyState
             icon={<ListChecks />}
             title={
-              profiles.loading && profiles.loadedAt === null ? "Loading profiles…" : "No profiles yet"
+              profiles.loading && profiles.loadedAt === null ? t("profiles.loading") : t("profiles.none")
             }
-            hint="Group packages to update them together, separately from everything else."
+            hint={t("profiles.noneHint")}
           />
         </Card>
       ) : (
@@ -134,31 +136,31 @@ export default function Profiles() {
             <Card
               key={p.name}
               title={p.name}
-              description={`${p.packages.length} package${p.packages.length === 1 ? "" : "s"}`}
+              description={tn("word.packages", p.packages.length)}
               actions={
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => setConfirmDelete(p.name)}
                   disabled={busy || confirmDelete === p.name}
-                  aria-label={`Delete the profile ${p.name}`}
+                  aria-label={t("profiles.deleteName", { name: p.name })}
                   icon={<Trash2 className="w-3.5 h-3.5" />}
                 >
-                  Delete
+                  {t("profiles.delete")}
                 </Button>
               }
             >
               {confirmDelete === p.name && (
                 <ConfirmBar
                   className="mb-4"
-                  message={`The profile "${p.name}" is deleted. The packages in it stay installed.`}
-                  confirmLabel="Delete profile"
+                  message={t("profiles.deleteAsk", { name: p.name })}
+                  confirmLabel={t("profiles.deleteConfirm")}
                   onConfirm={() => void remove(p.name)}
                   onCancel={() => setConfirmDelete(null)}
                 />
               )}
               {p.packages.length === 0 ? (
-                <p className="text-sm text-muted">This profile is empty.</p>
+                <p className="text-sm text-muted">{t("profiles.empty")}</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {p.packages.map((pkg) => (

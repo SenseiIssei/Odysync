@@ -56,6 +56,15 @@ fn to_candidate(update: &WuaUpdate) -> UpdateCandidate {
     }
 }
 
+fn candidates(found: &session::SearchResult) -> Vec<UpdateCandidate> {
+    found
+        .updates
+        .iter()
+        .filter(|u| !u.reboot_pending)
+        .map(to_candidate)
+        .collect()
+}
+
 #[async_trait]
 impl Backend for WindowsDriverBackend {
     fn kind(&self) -> BackendKind {
@@ -85,13 +94,16 @@ impl Backend for WindowsDriverBackend {
             return Ok(Vec::new());
         }
 
-        let updates = session::search_for_scan(CRITERIA_DRIVER).await?;
-        Ok(updates
-            .updates
-            .iter()
-            .filter(|u| !u.reboot_pending)
-            .map(to_candidate)
-            .collect())
+        let found = session::search_for_scan(CRITERIA_DRIVER).await?;
+        Ok(candidates(&found))
+    }
+
+    async fn scan_local(&self) -> Option<Vec<UpdateCandidate>> {
+        if !cfg!(windows) {
+            return None;
+        }
+        let found = session::search_local(CRITERIA_DRIVER).await?;
+        Some(candidates(&found))
     }
 
     async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
@@ -136,6 +148,7 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            is_driver: true,
             class: UpdateClass::Driver,
         }
     }

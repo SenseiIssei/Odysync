@@ -1,8 +1,9 @@
 //! Looking for updates while the app sits in the tray.
 //!
 //! The interval in Settings was saved and shown, and nothing ever looked at
-//! it. This is what does: every so often it asks the window to scan again, and
-//! the scan command shows a notification when it found something.
+//! it. This is what does. With a window open it asks the page to scan again;
+//! without one the app scans by itself. Either way there is a notification
+//! when something was found.
 
 use std::time::{Duration, Instant};
 
@@ -10,30 +11,57 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::state::AppState;
 
-/// How often to check whether a scan is due. Short, so that a changed setting
-/// and a computer waking from sleep are noticed soon.
-const TICK: Duration = Duration::from_secs(60);
+/// The longest sleep. Until a scan is due there is nothing to do, but a
+/// computer that was asleep does not count that time towards a longer one.
+const LONGEST_SLEEP: Duration = Duration::from_secs(15 * 60);
+
+/// How long to wait when a scan is due but the computer runs on battery or is
+/// installing something.
+const NOT_NOW: Duration = Duration::from_secs(5 * 60);
 
 pub fn start(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         // The window scans when it opens; the first round starts from there.
         let mut last = Instant::now();
+        let mut changes = app.state::<AppState>().config_changes();
         loop {
-            tokio::time::sleep(TICK).await;
             let state = app.state::<AppState>();
+            let pause = pause(last.elapsed(), state.config().scan_interval_hours);
+            tokio::select! {
+                () = tokio::time::sleep(pause) => {}
+                Ok(()) = changes.changed() => continue,
+            }
             let due = is_due(
                 last.elapsed(),
                 state.config().scan_interval_hours,
                 state.is_applying(),
                 odysync_core::platform::power_source().allows_background_work(),
             );
-            if due {
-                last = Instant::now();
-                state.mark_background_scan();
+            if !due {
+                continue;
+            }
+            last = Instant::now();
+            state.mark_background_scan();
+            if crate::window::main(&app).is_some() {
                 let _ = app.emit("background-scan", ());
+            } else if let Err(e) = crate::scanning::run(&app, &state, true).await {
+                tracing::warn!(error = %e, "background scan failed");
             }
         }
     });
+}
+
+/// How long to sleep before looking again whether a scan is due.
+fn pause(since: Duration, interval_hours: u32) -> Duration {
+    if interval_hours == 0 {
+        // Only a changed setting makes a difference.
+        return Duration::from_secs(24 * 3600);
+    }
+    let interval = Duration::from_secs(u64::from(interval_hours) * 3600);
+    match interval.saturating_sub(since) {
+        Duration::ZERO => NOT_NOW,
+        left => left.min(LONGEST_SLEEP),
+    }
 }
 
 /// Whether a background scan should start now. An interval of 0 means the user
@@ -55,6 +83,15 @@ mod tests {
     fn a_scan_is_due_after_the_interval_and_not_before() {
         assert!(is_due(6 * HOUR, 6, false, true));
         assert!(!is_due(5 * HOUR, 6, false, true));
+    }
+
+    #[test]
+    fn it_sleeps_until_there_is_something_to_do() {
+        assert_eq!(pause(Duration::ZERO, 6), LONGEST_SLEEP);
+        assert_eq!(pause(6 * HOUR - NOT_NOW, 6), NOT_NOW);
+        // Due, but it could not start: not a busy loop.
+        assert_eq!(pause(7 * HOUR, 6), NOT_NOW);
+        assert!(pause(1000 * HOUR, 0) >= HOUR);
     }
 
     #[test]

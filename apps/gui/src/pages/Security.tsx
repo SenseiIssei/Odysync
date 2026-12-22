@@ -29,15 +29,16 @@ import {
   SuccessBar,
   WarningBar,
 } from "../components/ui";
-import { errorText, formatDate } from "../format";
+import { errorText, formatDate, formatSeconds, labelled } from "../format";
+import { t, tn, type Key } from "../i18n";
 import type { Remediation, SecurityFinding, Severity } from "../types";
 
-const SECTION_LABELS: Record<string, string> = {
-  defender: "Microsoft Defender",
-  persistence: "Persistence and autostart",
-  integrity: "File and client integrity",
-  network: "Network connections",
-  posture: "System hardening",
+const SECTION_LABELS: Record<string, Key> = {
+  defender: "check.defender",
+  persistence: "security.persistence",
+  integrity: "security.integrity",
+  network: "security.network",
+  posture: "security.posture",
 };
 
 const ALL_SECTIONS = ["defender", "persistence", "integrity", "network", "posture"];
@@ -46,14 +47,14 @@ const ALL_SECTIONS = ["defender", "persistence", "integrity", "network", "postur
 const ACTIONABLE: Severity[] = ["critical", "high", "medium", "low"];
 const SEVERITY_ORDER: Severity[] = [...ACTIONABLE, "info"];
 
-const SEVERITY: Record<Severity, { tone: "danger" | "warning" | "info" | "neutral"; label: string }> = {
-  critical: { tone: "danger", label: "Critical" },
-  high: { tone: "danger", label: "High" },
-  medium: { tone: "warning", label: "Medium" },
-  low: { tone: "info", label: "Low" },
+const SEVERITY: Record<Severity, { tone: "danger" | "warning" | "info" | "neutral"; label: Key }> = {
+  critical: { tone: "danger", label: "severity.critical" },
+  high: { tone: "danger", label: "severity.high" },
+  medium: { tone: "warning", label: "severity.medium" },
+  low: { tone: "info", label: "severity.low" },
   // Deliberately not alarming: these are normal things worth being able to
   // see (your own apps, games, Spotify), not suspected malware.
-  info: { tone: "neutral", label: "Watching" },
+  info: { tone: "neutral", label: "severity.info" },
 };
 
 const CATEGORY_ICON: Record<string, React.ReactNode> = {
@@ -106,16 +107,12 @@ export default function Security() {
   if (platform !== "windows") {
     return (
       <>
-        <PageHeader title="Security" />
+        <PageHeader title={t("nav.security")} />
         <Card>
           <EmptyState
             icon={<ShieldCheck />}
-            title="The security audit is built on Windows' own security features"
-            hint={
-              platform === "macos"
-                ? "On macOS, Gatekeeper, XProtect and System Integrity Protection cover this ground; check them under System Settings → Privacy & Security."
-                : "On Linux, keep the distribution's security updates current — the Updates page does that — and use your distribution's firewall and audit tools."
-            }
+            title={t("security.windowsOnly")}
+            hint={t(platform === "macos" ? "security.macHint" : "security.linuxHint")}
           />
         </Card>
       </>
@@ -134,7 +131,7 @@ export default function Security() {
       setError(errorText(e));
     } finally {
       setBusy(null);
-      void logs.refresh();
+      if (logs.isUsed()) void logs.refresh({ quiet: true });
     }
   };
 
@@ -153,8 +150,8 @@ export default function Security() {
   return (
     <>
       <PageHeader
-        title="Security"
-        subtitle="Persistence, tampering, network exposure and weak settings, plus Microsoft Defender, which does the actual malware scanning."
+        title={t("nav.security")}
+        subtitle={t("security.subtitle")}
         actions={
           <Button
             onClick={() => void security.refresh()}
@@ -162,7 +159,7 @@ export default function Security() {
             disabled={busy !== null}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            {security.loading ? "Auditing…" : "Audit again"}
+            {t(security.loading ? "action.checking" : "action.checkAgain")}
           </Button>
         }
       />
@@ -170,24 +167,18 @@ export default function Security() {
       {/* Honesty about what this is. Overstating it would be worse than useless
           for someone who has just been compromised. */}
       <InfoBar
-        message={
-          <>
-            This is an audit, <strong className="font-medium">not an antivirus engine</strong>: a
-            clean result does not prove a clean machine. For a suspected infection, also run a
-            Microsoft Defender Offline scan.
-          </>
-        }
+        message={t("security.honest")}
       />
 
       {!elevated && (
-        <WarningBar message="Some checks (machine-wide persistence, service configuration, Defender control) need administrator rights and are skipped without them." />
+        <WarningBar message={t("security.needsAdmin")} />
       )}
       {error && <ErrorBar message={error} />}
       {security.error && (
-        <ErrorBar message={`The security audit could not be completed: ${security.error}`} />
+        <ErrorBar message={t("security.failed", { error: security.error })} />
       )}
       {defender.error && (
-        <ErrorBar message={`Microsoft Defender's status could not be read: ${defender.error}`} />
+        <ErrorBar message={t("security.defenderFailed", { error: defender.error })} />
       )}
       {notice && <SuccessBar message={notice} />}
 
@@ -195,10 +186,19 @@ export default function Security() {
         title="Microsoft Defender"
         description={
           d
-            ? `Definitions ${d.signature_version || "unknown"}${d.last_quick_scan ? ` · last quick scan ${formatDate(d.last_quick_scan)}` : ""}`
+            ? [
+                t("security.definitionsVersion", {
+                  version: d.signature_version || t("word.unknown"),
+                }),
+                d.last_quick_scan
+                  ? t("security.lastQuick", { when: formatDate(d.last_quick_scan) })
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")
             : defender.loading
-              ? "Asking Defender…"
-              : "Defender's status is not available."
+              ? t("security.asking")
+              : t("security.noStatus")
         }
         actions={
           <>
@@ -208,7 +208,7 @@ export default function Security() {
               disabled={busy !== null}
               onClick={() => run("sigs", api.updateDefenderSignatures, async () => void (await defender.refresh()))}
             >
-              Update definitions
+              {t("security.updateDefinitions")}
             </Button>
             <Button
               size="sm"
@@ -220,39 +220,39 @@ export default function Security() {
                 })
               }
             >
-              Quick scan
+              {t("security.quick")}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               busy={busy === "full"}
               disabled={busy !== null}
-              title="Reads every file on every drive; can take hours and keeps running in the tray"
+              title={t("security.fullHint")}
               onClick={() =>
                 run("full", api.defenderFullScan, async () => {
                   await Promise.allSettled([security.refresh(), defender.refresh()]);
                 })
               }
             >
-              Full scan
+              {t("security.full")}
             </Button>
           </>
         }
       >
         {d && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Status label="Real-time protection" on={d.real_time_protection} />
-            <Status label="Tamper protection" on={d.tamper_protection} />
-            <Status label="Antivirus" on={d.antivirus_enabled} />
+            <Status label={t("security.realTime")} on={d.real_time_protection} />
+            <Status label={t("security.tamper")} on={d.tamper_protection} />
+            <Status label={t("security.antivirus")} on={d.antivirus_enabled} />
             <Status
-              label="Definitions"
+              label={t("security.definitions")}
               on={d.signature_age_days === null ? null : d.signature_age_days <= 7}
               text={
                 d.signature_age_days === null
                   ? undefined
                   : d.signature_age_days === 0
-                    ? "current"
-                    : `${d.signature_age_days} day${d.signature_age_days === 1 ? "" : "s"} old`
+                    ? t("security.current")
+                    : tn("security.daysOld", d.signature_age_days)
               }
             />
           </div>
@@ -260,7 +260,7 @@ export default function Security() {
       </Card>
 
       {security.loading && (
-        <Card title="Audit in progress" padded={false}>
+        <Card title={t("security.running")} padded={false}>
           <ul className="divide-y divide-line border-t border-line">
             {ALL_SECTIONS.map((name) => {
               const s = security.sections[name];
@@ -277,22 +277,24 @@ export default function Security() {
                     <Circle aria-hidden className="w-4 h-4 text-faint" />
                   )}
                   <span className={`flex-1 ${state === "pending" ? "text-faint" : "text-fg"}`}>
-                    {SECTION_LABELS[name] ?? name}
+                    {SECTION_LABELS[name] ? t(SECTION_LABELS[name]) : name}
                     <span className="sr-only">
-                      :{" "}
-                      {state === "done"
-                        ? "done"
-                        : state === "failed"
-                          ? "failed"
-                          : state === "started"
-                            ? "running"
-                            : "waiting"}
+                      {" "}
+                      {t(
+                        state === "done"
+                          ? "step.done"
+                          : state === "failed"
+                            ? "step.failed"
+                            : state === "started"
+                              ? "step.running"
+                              : "step.waiting",
+                      )}
                     </span>
                   </span>
                   {s?.durationMs != null && (
                     <span className="text-faint tabular-nums">
-                      {(s.durationMs / 1000).toFixed(1)} s
-                      {s.findings != null && s.findings > 0 && ` · ${s.findings} found`}
+                      {formatSeconds(s.durationMs)}
+                      {s.findings != null && s.findings > 0 && ` · ${tn("security.found", s.findings)}`}
                     </span>
                   )}
                 </li>
@@ -306,10 +308,9 @@ export default function Security() {
         <WarningBar
           message={
             <>
-              {failedSections.length} check{failedSections.length !== 1 ? "s" : ""} could not run,
-              so this audit is incomplete:{" "}
+              {tn("security.incomplete", failedSections.length)}{" "}
               <span className="font-mono text-xs">
-                {failedSections.map((s) => `${s.name}: ${s.error ?? "unknown error"}`).join("; ")}
+                {failedSections.map((s) => labelled(s.name, s.error ?? t("word.unknown"))).join(" · ")}
               </span>
             </>
           }
@@ -319,8 +320,8 @@ export default function Security() {
       {report && (
         <Card
           padded={false}
-          title="Findings"
-          description={`Audited ${formatDate(report.scannedAt)}. Click a severity to filter.`}
+          title={t("security.findings")}
+          description={t("security.audited", { when: formatDate(report.scannedAt) })}
         >
           <div className="flex flex-wrap gap-2 px-5 pb-4">
             {SEVERITY_ORDER.map((sev) => {
@@ -341,7 +342,7 @@ export default function Security() {
                   <span className={`tabular-nums font-semibold ${counts[sev] > 0 && sev !== "info" ? "text-fg" : "text-faint"}`}>
                     {counts[sev]}
                   </span>
-                  {SEVERITY[sev].label}
+                  {t(SEVERITY[sev].label)}
                 </button>
               );
             })}
@@ -359,13 +360,13 @@ export default function Security() {
                 title={
                   severityFilter === "all"
                     ? failedSections.length > 0
-                      ? "Nothing found by the checks that could run"
-                      : "Nothing needs your attention"
-                    : `No ${SEVERITY[severityFilter as Severity].label.toLowerCase()} findings`
+                      ? t("security.partlyClean")
+                      : t("security.clean")
+                    : t("security.noneOf", { severity: t(SEVERITY[severityFilter].label) })
                 }
                 hint={
                   severityFilter === "all"
-                    ? `${watching.length} item${watching.length !== 1 ? "s are" : " is"} listed under Watching below. No indicators were found, which is not the same as proof of a clean machine.`
+                    ? t("security.cleanHint")
                     : undefined
                 }
               />
@@ -396,12 +397,10 @@ export default function Security() {
           <details>
             <summary className="cursor-pointer px-5 py-4 text-sm text-muted hover:text-fg list-none flex items-center gap-2">
               <Eye className="w-4 h-4" />
-              Watching: {watching.length} item{watching.length !== 1 ? "s" : ""} noted, none flagged
-              as a problem
+              {tn("security.watching", watching.length)}
             </summary>
             <p className="px-5 pb-3 text-sm text-muted">
-              Autostart entries, network listeners and browser extensions on this machine. Your own
-              software appears here too; nothing in this list is being called malware.
+              {t("security.watchingHint")}
             </p>
             <ul className="divide-y divide-line border-t border-line">
               {watching.map((f) => (
@@ -426,7 +425,7 @@ export default function Security() {
 
 /** `on` is null when Defender did not say: neither good nor bad. */
 function Status({ label, on, text }: { label: string; on: boolean | null; text?: string }) {
-  const value = on === null ? "could not be read" : (text ?? (on ? "on" : "off"));
+  const value = on === null ? t("word.unreadable") : (text ?? t(on ? "word.on" : "word.off"));
   return (
     <div className="flex items-start gap-2 rounded-lg border border-line bg-canvas px-3 py-2.5 text-sm">
       {on === null ? (
@@ -448,17 +447,17 @@ function Status({ label, on, text }: { label: string; on: boolean | null; text?:
 function describeFix(r: Remediation): string {
   switch (r.kind) {
     case "remove-defender-threat":
-      return "Microsoft Defender removes this threat.";
+      return t("fix.threat");
     case "disable-run-key":
-      return `The startup entry "${r.name}" is removed. Its value is saved first.`;
+      return t("fix.runKey", { name: r.name });
     case "disable-scheduled-task":
-      return `The scheduled task ${r.task_path} is disabled.`;
+      return t("fix.task", { name: r.task_path });
     case "delete-file":
-      return `The file ${r.path} is moved to quarantine. Nothing is deleted.`;
+      return t("fix.file", { name: r.path });
     case "stop-and-disable-service":
-      return `The service "${r.name}" is stopped and does not start again.`;
+      return t("fix.service", { name: r.name });
     case "reset-hosts-file":
-      return "The hosts file is reset to the Windows default. Your own entries are saved in a backup.";
+      return t("fix.hosts");
     case "manual":
       return r.instructions;
   }
@@ -493,11 +492,10 @@ function Finding({
         </span>
         <div className="flex-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-fg">{finding.title}</span>
-            <Badge tone={sev.tone}>{sev.label}</Badge>
-            <Badge>{finding.category}</Badge>
+            <span className="text-sm font-medium text-fg"><bdi>{finding.title}</bdi></span>
+            <Badge tone={sev.tone}>{t(sev.label)}</Badge>
           </div>
-          <p className="text-sm text-muted mt-1">{finding.detail}</p>
+          <p className="text-sm text-muted mt-1"><bdi>{finding.detail}</bdi></p>
           {finding.evidence.length > 0 && (
             <>
               <button
@@ -505,13 +503,17 @@ function Finding({
                 onClick={() => setOpen((v) => !v)}
                 aria-expanded={open}
                 aria-controls={open ? evidenceId : undefined}
-                aria-label={`${open ? "Hide" : "Show"} evidence for ${finding.title}`}
+                aria-label={t(open ? "security.hideEvidenceOf" : "security.showEvidenceOf", {
+                  title: finding.title,
+                })}
                 className="text-sm text-accent hover:underline mt-1.5"
               >
-                {open ? "Hide" : "Show"} evidence ({finding.evidence.length})
+                {t(open ? "security.hideEvidence" : "security.showEvidence", {
+                  n: finding.evidence.length,
+                })}
               </button>
               {open && (
-                <pre id={evidenceId} className="mt-2 text-xs whitespace-pre-wrap break-all font-mono bg-canvas border border-line rounded-lg p-3 max-h-48 overflow-y-auto selectable text-muted">
+                <pre id={evidenceId} dir="ltr" className="mt-2 text-xs whitespace-pre-wrap break-all font-mono bg-canvas border border-line rounded-lg p-3 max-h-48 overflow-y-auto selectable text-muted">
                   {finding.evidence.join("\n")}
                 </pre>
               )}
@@ -519,7 +521,7 @@ function Finding({
           )}
           {finding.remediation?.kind === "manual" && (
             <p className="text-sm text-fg mt-2">
-              <span className="text-muted">What to do: </span>
+              <span className="text-muted">{t("security.whatToDo")} </span>
               {finding.remediation.instructions}
             </p>
           )}
@@ -531,18 +533,18 @@ function Finding({
             busy={busy}
             disabled={disabled || confirming}
             onClick={onAsk}
-            aria-label={`Fix: ${finding.title}`}
+            aria-label={t("security.fixOf", { title: finding.title })}
             icon={<Wrench className="w-3.5 h-3.5" />}
           >
-            Fix
+            {t("security.fix")}
           </Button>
         )}
       </div>
       {confirming && finding.remediation && (
         <ConfirmBar
-          className="mt-3 ml-7"
+          className="mt-3 ms-7"
           message={describeFix(finding.remediation)}
-          confirmLabel="Apply this fix"
+          confirmLabel={t("security.applyFix")}
           onConfirm={onFix}
           onCancel={onCancel}
         />

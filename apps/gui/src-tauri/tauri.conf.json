@@ -11,6 +11,7 @@
   "app": {
     "windows": [
       {
+        "create": false,
         "title": "Odysync",
         "width": 1180,
         "height": 780,

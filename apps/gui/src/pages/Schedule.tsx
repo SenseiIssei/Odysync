@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
 import {
   Badge,
   Button,
@@ -12,15 +11,10 @@ import {
   SuccessBar,
 } from "../components/ui";
 import { errorText } from "../format";
-
-const SCHEDULER: Record<string, string> = {
-  windows: "Windows Task Scheduler",
-  macos: "launchd",
-  linux: "a systemd user timer",
-};
+import { t } from "../i18n";
+import { AutomaticCareRow } from "../components/AutomaticCareRow";
 
 export default function Schedule() {
-  const { sysInfo } = useStore();
   const [frequency, setFrequency] = useState("daily");
   const [time, setTime] = useState("09:00");
   const [taskName, setTaskName] = useState("Odysync");
@@ -59,7 +53,7 @@ export default function Schedule() {
     setMessage(null);
     try {
       await api.createSchedule({ frequency, time, task_name: taskName.trim() || null });
-      setMessage(`Odysync will check for updates ${frequency === "daily" ? "every day" : "every week"} at ${time}.`);
+      setMessage(t(frequency === "daily" ? "schedule.setDaily" : "schedule.setWeekly", { time }));
       await check(taskName);
     } catch (e) {
       setError(errorText(e));
@@ -74,7 +68,7 @@ export default function Schedule() {
     setMessage(null);
     try {
       const existed = await api.removeSchedule(taskName);
-      setMessage(existed ? "The schedule was removed." : "There was no schedule to remove.");
+      setMessage(t(existed ? "schedule.removed" : "schedule.nothing"));
       await check(taskName);
     } catch (e) {
       setError(errorText(e));
@@ -83,48 +77,53 @@ export default function Schedule() {
     }
   };
 
-  const scheduler = SCHEDULER[sysInfo.data?.platform ?? "windows"] ?? "the system scheduler";
-
   return (
     <>
       <PageHeader
-        title="Schedule"
-        subtitle={`Let ${scheduler} run Odysync for you. A scheduled run installs the updates that pass every safety rule, the same ones the Updates page shows as ready, and nothing else.`}
+        title={t("nav.automatic")}
+        subtitle={t("schedule.subtitle")}
       />
+
+      <Card>
+        <AutomaticCareRow />
+      </Card>
 
       {message && <SuccessBar message={message} />}
       {error && <ErrorBar message={error} />}
 
       <Card
-        title="Automatic scan"
+        title={t("schedule.title")}
+        description={t("schedule.hint")}
         actions={
           <Badge tone={scheduled ? "success" : "neutral"}>
-            {checking
-              ? "Checking…"
-              : scheduled === null
-                ? "Unknown"
-                : scheduled
-                  ? "Active"
-                  : "Not scheduled"}
+            {t(
+              checking
+                ? "action.checking"
+                : scheduled === null
+                  ? "word.unknown"
+                  : scheduled
+                    ? "schedule.active"
+                    : "schedule.inactive",
+            )}
           </Badge>
         }
       >
         <div className="grid gap-5 sm:grid-cols-3">
           <div>
-            <div className="text-sm font-medium mb-1.5">How often</div>
+            <div className="text-sm font-medium mb-1.5">{t("schedule.howOften")}</div>
             <Segmented
-              label="Frequency"
+              label={t("schedule.howOften")}
               value={frequency}
               onChange={setFrequency}
               options={[
-                { value: "daily", label: "Daily" },
-                { value: "weekly", label: "Weekly" },
+                { value: "daily", label: t("schedule.daily") },
+                { value: "weekly", label: t("schedule.weekly") },
               ]}
             />
           </div>
           <div>
             <label htmlFor="time" className="block text-sm font-medium mb-1.5">
-              At
+              {t("schedule.at")}
             </label>
             <input
               id="time"
@@ -136,7 +135,7 @@ export default function Schedule() {
           </div>
           <div>
             <label htmlFor="task" className="block text-sm font-medium mb-1.5">
-              Task name
+              {t("schedule.taskName")}
             </label>
             <input
               id="task"
@@ -149,17 +148,15 @@ export default function Schedule() {
         </div>
         <div className="flex gap-2 mt-5">
           <Button
-            variant="primary"
             onClick={() => void create()}
             busy={busy}
             disabled={!taskName.trim()}
-            icon={<CalendarClock className="w-4 h-4" />}
           >
-            {scheduled ? "Update schedule" : "Create schedule"}
+            {t(scheduled ? "schedule.update" : "schedule.create")}
           </Button>
           {scheduled && (
             <Button variant="ghost" onClick={() => void remove()} disabled={busy} icon={<Trash2 className="w-4 h-4" />}>
-              Remove
+              {t("schedule.remove")}
             </Button>
           )}
         </div>

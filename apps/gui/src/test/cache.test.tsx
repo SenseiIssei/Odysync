@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import * as api from "../api";
 import { StoreProvider } from "../store";
 import Updates from "../pages/Updates";
 
@@ -26,6 +27,8 @@ const remembered = (version: number, at = Date.now() - 60_000) =>
 
 afterEach(() => localStorage.clear());
 
+vi.mock("../api", async (importOriginal) => ({ ...(await importOriginal<typeof import("../api")>()) }));
+
 describe("remembered results", () => {
   it("shows the last scan at once and replaces it with the fresh one", async () => {
     localStorage.setItem("odysync.cache.scan", remembered(1));
@@ -42,6 +45,20 @@ describe("remembered results", () => {
     await waitFor(() => expect(screen.queryByText("Remembered App")).toBeNull());
     // …and is remembered for next time.
     expect(localStorage.getItem("odysync.cache.scan")).toContain("Visual Studio Code");
+  }, 15000);
+
+  it("does not repeat a check that is only minutes old because the window opened", async () => {
+    const devices = (at: number) => JSON.stringify({ v: 1, at, data: [] });
+    const asked = vi.spyOn(api, "deviceProblems");
+    localStorage.setItem("odysync.cache.devices", devices(Date.now() - 60_000));
+    const first = render(<StoreProvider>{null}</StoreProvider>);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 500)));
+    expect(asked).not.toHaveBeenCalled();
+    first.unmount();
+
+    localStorage.setItem("odysync.cache.devices", devices(Date.now() - 60 * 60_000));
+    render(<StoreProvider>{null}</StoreProvider>);
+    await waitFor(() => expect(asked).toHaveBeenCalledTimes(1), { timeout: 6000 });
   }, 15000);
 
   it("ignores a result written by another cache version or too long ago", () => {

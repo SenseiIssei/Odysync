@@ -38,6 +38,11 @@ pub mod private_dir;
 pub mod signer;
 pub mod sparkle;
 
+/// Checks the catalog against what `examples/catalog_tool` read from the real
+/// installers. Tests only; nothing of it ships.
+#[cfg(test)]
+mod catalog_evidence;
+
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -150,7 +155,7 @@ fn find_install(
 }
 
 /// Ask the entry's source for its latest release, for this install.
-async fn resolve(
+pub async fn resolve(
     client: &reqwest::Client,
     entry: &CatalogApp,
     app: &InstalledApp,
@@ -463,6 +468,27 @@ pub mod windows_apply {
     /// not write to it, rename it or delete it.
     const FILE_SHARE_READ: u32 = 0x0000_0001;
 
+    /// Run an installer that lies in a [`http::DownloadDir`] of its own.
+    ///
+    /// With administrator rights it gets an environment no other program of
+    /// the user can influence, and unpacks into that directory, which is
+    /// removed afterwards. Without them there is nothing to gain by either.
+    pub async fn run_installer<S: AsRef<std::ffi::OsStr>>(
+        program: &str,
+        args: &[S],
+        download_dir: &Path,
+        timeout: Duration,
+    ) -> Result<odysync_core::proc::Output> {
+        use odysync_core::proc;
+        if !odysync_core::platform::is_elevated() {
+            return proc::run_installer(program, args, timeout).await;
+        }
+        let temp = download_dir.join("temp");
+        // Not `create_dir_all`: one that is already there is not ours.
+        std::fs::create_dir(&temp)?;
+        proc::run_installer_isolated(program, args, timeout, &temp).await
+    }
+
     /// Lock `file`, then check it is what the publisher shipped.
     ///
     /// The returned handle denies other processes write, rename and delete
@@ -658,23 +684,11 @@ pub mod windows_apply {
         refuse_if_running(entry, app).await?;
 
         let file_arg = file.to_string_lossy().to_string();
-        let (program, args): (String, Vec<String>) = match entry.installer {
-            catalog::InstallerKind::Msi => {
-                let mut args = vec!["/i".to_string(), file_arg];
-                args.extend(entry.installer.silent_args().iter().map(|s| s.to_string()));
-                args.extend(entry.extra_args.iter().cloned());
-                ("msiexec.exe".to_string(), args)
-            }
-            kind => {
-                let mut args: Vec<String> =
-                    kind.silent_args().iter().map(|s| s.to_string()).collect();
-                args.extend(entry.extra_args.iter().cloned());
-                (file_arg, args)
-            }
-        };
+        let (program, args) = entry.install_command(app.scope, file_arg);
 
         tracing::info!(app = %entry.id, version = %release.version, "running installer");
-        let out = odysync_core::proc::run_installer(&program, &args, INSTALL_TIMEOUT).await;
+        let dir = file.parent().unwrap_or(file);
+        let out = run_installer(&program, &args, dir, INSTALL_TIMEOUT).await;
         drop(lock);
         let out = out?;
 

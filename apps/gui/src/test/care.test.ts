@@ -40,44 +40,39 @@ const clean: CareInput = {
   health: null,
 };
 
-describe("care score", () => {
-  it("is 100 with nothing listed when there is nothing to do", () => {
-    const a = assess(clean);
-    expect(a.score).toBe(100);
-    expect(a.grade).toBe("Excellent");
-    expect(a.issues).toEqual([]);
+const ids = (over: Partial<CareInput>) => assess({ ...clean, ...over }).map((i) => i.id);
+
+describe("what there is to do", () => {
+  it("is nothing when there is nothing", () => {
+    expect(assess(clean)).toEqual([]);
   });
 
-  it("lists every point it takes off, and the score is what is left", () => {
-    const a = assess({
+  it("puts what needs a person before what is only worth knowing", () => {
+    expect(
+      ids({ updates: [update("VS Code"), update("Git")], devices: 1, safeCleanup: [cleanupItem({})] }),
+    ).toEqual(["devices", "updates", "cleanup"]);
+  });
+
+  it("gives the one button safe updates and junk files, and nothing else", () => {
+    const issues = assess({
       ...clean,
-      updates: [update("VS Code"), update("Git")],
-      devices: 1,
+      updates: [update("VS Code")],
       safeCleanup: [cleanupItem({})],
+      attendedUpdates: [update("GeForce driver", "nvidia-gpu")],
+      developerUpdates: [update("requests", "pip"), update("typescript", "npm")],
+      devices: 1,
+      needsAdmin: 2,
+      minorFindings: 1,
+      outdatedRuntimes: 1,
     });
-    const total = a.issues.reduce((sum, i) => sum + i.points, 0);
-    expect(a.score).toBe(100 - total);
-    // Warnings before information, the bigger one first within each.
-    expect(a.issues.map((i) => i.id)).toEqual(["devices", "updates", "cleanup"]);
-  });
-
-  it("never offers to install drivers in the one-click fix", () => {
-    const a = assess({ ...clean, attendedUpdates: [update("GeForce driver", "nvidia-gpu")] });
-    const drivers = a.issues.find((i) => i.id === "drivers");
-    expect(drivers?.fix).toBeNull();
-    expect(a.fixable).toBe(0);
-  });
-
-  it("leaves pip, npm and other developer packages to the developer", () => {
-    const a = assess({ ...clean, developerUpdates: [update("requests", "pip"), update("typescript", "npm")] });
-    const dev = a.issues.find((i) => i.id === "developer");
-    expect(dev?.fix).toBeNull();
-    expect(dev?.tab).toBe("updates");
-    expect(a.fixable).toBe(0);
+    const by = (who: string) => issues.filter((i) => i.who === who).map((i) => i.id).sort();
+    expect(by("button")).toEqual(["cleanup", "updates"]);
+    expect(by("person")).toEqual(["admin", "devices", "drivers"]);
+    expect(by("note")).toEqual(["developer", "runtimes", "security-minor"]);
   });
 
   it("puts what is dangerous first", () => {
-    const a = assess({
+    const issues = assess({
       ...clean,
       updates: [update("A")],
       defender: {
@@ -90,19 +85,16 @@ describe("care score", () => {
         last_full_scan: null,
       },
     });
-    expect(a.issues[0].id).toBe("defender-off");
-    expect(a.issues[0].tone).toBe("danger");
+    expect(issues[0]).toMatchObject({ id: "defender-off", tone: "danger", who: "person" });
   });
 
-  it("gives no score when the update check failed as a whole", () => {
-    const a = assess({ ...clean, scan: { state: "failed", error: "no network", failed: [] } });
-    expect(a.scoreKnown).toBe(false);
-    expect(a.issues[0]).toMatchObject({ id: "scan-failed", detail: "no network", retry: true });
-    expect(assess({ ...clean, scan: { state: "unknown" } }).scoreKnown).toBe(false);
+  it("says so when the update check failed as a whole", () => {
+    const [first] = assess({ ...clean, scan: { state: "failed", error: "no network", failed: [] } });
+    expect(first).toMatchObject({ id: "scan-failed", detail: "no network", retry: true });
   });
 
-  it("names the sources that could not be checked and takes points for them", () => {
-    const a = assess({
+  it("names the sources that could not be checked", () => {
+    const issues = assess({
       ...clean,
       sourceName: (b) => (b === "windows-update" ? "Windows Update" : b),
       scan: {
@@ -113,33 +105,30 @@ describe("care score", () => {
         ],
       },
     });
-    expect(a.scoreKnown).toBe(true);
-    expect(a.score).toBeLessThan(100);
-    const issue = a.issues.find((i) => i.id === "sources-unchecked");
-    expect(issue?.detail).toContain("Windows Update, pip");
+    const issue = issues.find((i) => i.id === "sources-unchecked");
+    expect(issue?.detail).toContain("Windows Update and pip");
     expect(issue?.retry).toBe(true);
   });
 
   it("says a cancelled check was cancelled, not that it failed", () => {
-    const a = assess({
+    const issues = assess({
       ...clean,
       scan: { state: "partial", failed: [{ backend: "pip", error: "cancelled" }] },
     });
-    expect(a.issues[0].title).toBe("1 update source not checked");
-    expect(a.issues[0].detail).toContain("cancelled");
+    expect(issues[0].title).toBe("1 update source not checked");
+    expect(issues[0].detail).toContain("cancelled");
   });
 
   it("lists a check that failed instead of reading it as healthy", () => {
-    const a = assess({
+    const issues = assess({
       ...clean,
       failedChecks: [{ id: "cleanup", label: "Junk files", error: "denied", tab: "maintenance" }],
     });
-    expect(a.score).toBeLessThan(100);
-    expect(a.issues[0].title).toBe("Junk files could not be checked");
+    expect(issues[0].title).toBe("Junk files could not be checked");
   });
 
   it("does not take an unreadable Defender for one that is off", () => {
-    const a = assess({
+    const issues = assess({
       ...clean,
       defender: {
         real_time_protection: null,
@@ -151,14 +140,13 @@ describe("care score", () => {
         last_full_scan: null,
       },
     });
-    expect(a.score).toBe(100);
-    expect(a.issues.map((i) => i.id)).toEqual(["defender-unknown"]);
-    expect(a.issues[0].title).toContain("could not be read");
+    expect(issues.map((i) => i.id)).toEqual(["defender-unknown"]);
+    expect(issues[0].title).toContain("could not be read");
   });
 
   it("does not mention a few megabytes of cache", () => {
-    const a = assess({ ...clean, safeCleanup: [cleanupItem({ bytes: 50 * 1024 * 1024 })] });
-    expect(a.issues).toEqual([]);
+    const issues = assess({ ...clean, safeCleanup: [cleanupItem({ bytes: 50 * 1024 * 1024 })] });
+    expect(issues).toEqual([]);
   });
 
   it("only clears categories that are safe without asking", () => {

@@ -5,6 +5,8 @@
  * with `backend_kind_from_str` in the Tauri command layer.
  */
 
+import type { Key } from "./i18n";
+
 const DRIVER_BACKENDS = new Set([
   "windows-drivers",
   "nvidia-gpu",
@@ -48,8 +50,8 @@ export function isHardwareBackend(backend: string): boolean {
   return hardwareGroupOf(backend) !== null;
 }
 
-export const GROUP_LABELS: Record<HardwareGroup, string> = {
-  driver: "Drivers",
-  firmware: "Firmware & BIOS",
-  oem: "Vendor update tools",
+export const GROUP_LABELS: Record<HardwareGroup, Key> = {
+  driver: "group.driver",
+  firmware: "group.firmware",
+  oem: "group.oem",
 };

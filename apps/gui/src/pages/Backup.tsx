@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { DatabaseBackup, Plus, RefreshCw, RotateCcw } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Button,
   Card,
@@ -14,9 +14,11 @@ import {
   WarningBar,
 } from "../components/ui";
 import { errorText, formatDate } from "../format";
+import { getLocale, t } from "../i18n";
 
 export default function Backup() {
   const { backup, sysInfo } = useStore();
+  useOnDemand(backup);
   const [creating, setCreating] = useState(false);
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -31,16 +33,12 @@ export default function Backup() {
   if (platform !== "windows") {
     return (
       <>
-        <PageHeader title="Restore points" />
+        <PageHeader title={t("nav.restorePoints")} />
         <Card>
           <EmptyState
             icon={<DatabaseBackup />}
-            title="Restore points are a Windows feature"
-            hint={
-              platform === "macos"
-                ? "On macOS, Time Machine keeps the same kind of safety net."
-                : "On Linux, Timeshift or your file system's snapshots (Btrfs, ZFS) do this job."
-            }
+            title={t("restore.windowsOnly")}
+            hint={t(platform === "macos" ? "restore.macHint" : "restore.linuxHint")}
           />
         </Card>
       </>
@@ -52,9 +50,9 @@ export default function Backup() {
     setError(null);
     setSuccess(null);
     try {
-      const name = description.trim() || `Odysync, ${new Date().toLocaleString()}`;
+      const name = description.trim() || `Odysync, ${new Date().toLocaleString(getLocale())}`;
       await api.createBackup(name);
-      setSuccess("Restore point created.");
+      setSuccess(t("restore.created"));
       setDescription("");
       await backup.reload();
     } catch (e) {
@@ -71,9 +69,9 @@ export default function Backup() {
     setSuccess(null);
     try {
       await api.restoreBackup(sequenceNumber);
-      setSuccess(`Returning to "${name}". Windows will restart.`);
+      setSuccess(t("restore.started", { name }));
     } catch (e) {
-      setError(`The restore did not start: ${errorText(e)}`);
+      setError(t("restore.failed", { error: errorText(e) }));
     } finally {
       setRestoring(false);
     }
@@ -82,38 +80,38 @@ export default function Backup() {
   return (
     <>
       <PageHeader
-        title="Restore points"
-        subtitle="Snapshots of Windows' system state. Odysync takes one before installing updates; you can take one yourself before any change you are unsure about."
+        title={t("nav.restorePoints")}
+        subtitle={t("restore.subtitle")}
         actions={
           <Button
             onClick={() => void backup.refresh()}
             busy={backup.loading}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t("action.refresh")}
           </Button>
         }
       />
 
       {!elevated && (
-        <InfoBar message="Creating and listing restore points needs administrator rights. Use Run as admin in the title bar." />
+        <InfoBar message={t("restore.needsAdmin")} />
       )}
       {elevated && !protectionEnabled && backup.loadedAt !== null && backup.error === null && (
-        <WarningBar message="System Protection is turned off for the system drive, so Windows will not keep restore points. Turn it on under System Properties → System Protection." />
+        <WarningBar message={t("restore.off")} />
       )}
       {success && <SuccessBar message={success} />}
       {error && <ErrorBar message={error} />}
-      {backup.error && <ErrorBar message={`Restore points could not be read: ${backup.error}`} />}
+      {backup.error && <ErrorBar message={t("restore.unreadableBecause", { error: backup.error })} />}
 
-      <Card title="Create a restore point">
+      <Card title={t("restore.create")}>
         <div className="flex flex-wrap gap-3">
           <input
             type="text"
-            aria-label="Description of the restore point"
+            aria-label={t("restore.description")}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="flex-1 min-w-[240px] h-9 px-3 rounded-lg border border-control bg-canvas text-sm placeholder:text-faint outline-none focus:border-accent"
-            placeholder="Description, e.g. before installing a new GPU driver"
+            placeholder={t("restore.example")}
           />
           <Button
             variant="primary"
@@ -122,28 +120,27 @@ export default function Backup() {
             disabled={!elevated}
             icon={<Plus className="w-4 h-4" />}
           >
-            Create
+            {t("restore.createShort")}
           </Button>
         </div>
         <p className="text-sm text-muted mt-3">
-          Windows keeps at most one automatic restore point per day by default, and may quietly
-          skip a manual one if another was made recently.
+          {t("restore.createHint")}
         </p>
       </Card>
 
-      <Card title="Existing restore points" padded={false}>
+      <Card title={t("restore.existing")} padded={false}>
         {backups.length === 0 ? (
           <div className="border-t border-line">
             <EmptyState
               icon={<DatabaseBackup />}
               title={
                 backup.loading && backup.loadedAt === null
-                  ? "Reading restore points…"
+                  ? t("restore.loading")
                   : backup.error
-                    ? "Restore points could not be read"
+                    ? t("restore.unreadable")
                     : backup.loadedAt === null
-                      ? "Not read yet"
-                      : "No restore points"
+                      ? t("restore.notRead")
+                      : t("restore.none")
               }
             />
           </div>
@@ -153,7 +150,7 @@ export default function Backup() {
               <li key={`${b.sequence_number}-${i}`} className="px-5 py-3">
                 <div className="flex items-center gap-4">
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-fg truncate">{b.name}</div>
+                    <div className="text-sm font-medium text-fg truncate"><bdi>{b.name}</bdi></div>
                     <div className="text-sm text-muted">
                       {formatDate(b.created_at)} · #{b.sequence_number}
                     </div>
@@ -163,17 +160,17 @@ export default function Backup() {
                     variant="ghost"
                     icon={<RotateCcw className="w-3.5 h-3.5" />}
                     disabled={!elevated || restoring || confirmRestore === b.sequence_number}
-                    aria-label={`Restore ${b.name}`}
+                    aria-label={t("restore.restoreName", { name: b.name })}
                     onClick={() => setConfirmRestore(b.sequence_number)}
                   >
-                    Restore
+                    {t("action.restore")}
                   </Button>
                 </div>
                 {confirmRestore === b.sequence_number && (
                   <ConfirmBar
                     className="mt-3"
-                    message={`Windows restarts and goes back to "${b.name}" from ${formatDate(b.created_at)}. Programs, drivers and updates installed since then are removed; your files stay. Save your work first.`}
-                    confirmLabel="Restart and restore"
+                    message={t("restore.ask", { name: b.name, when: formatDate(b.created_at) })}
+                    confirmLabel={t("restore.confirm")}
                     onConfirm={() => void restore(b.sequence_number, b.name)}
                     onCancel={() => setConfirmRestore(null)}
                   />

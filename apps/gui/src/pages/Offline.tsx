@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, HardDriveDownload, RefreshCw, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import * as api from "../api";
-import { useStore } from "../store-context";
+import { useOnDemand, useStore } from "../store-context";
 import {
   Button,
   Card,
@@ -12,10 +12,12 @@ import {
   ResourceView,
   SuccessBar,
 } from "../components/ui";
-import { errorText, formatDate, formatSize } from "../format";
+import { errorText, formatDate, formatSize, joinSentences } from "../format";
+import { t, tn } from "../i18n";
 
 export default function Offline() {
-  const { offline } = useStore();
+  const { offline, backends } = useStore();
+  useOnDemand(offline);
   const [verifying, setVerifying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,7 @@ export default function Offline() {
   const [confirmClear, setConfirmClear] = useState(false);
 
   const { status, entries } = offline.data;
+  const nameOf = (kind: string) => backends.data.find((b) => b.kind === kind)?.name ?? kind;
   const key = (backend: string, id: string) => `${backend}\u0000${id}`;
 
   const run = async (work: () => Promise<void>) => {
@@ -71,8 +74,8 @@ export default function Offline() {
       const dropped = await api.pruneOfflineCache();
       setNotice(
         dropped === 0
-          ? "Every cached entry still has its file on disk."
-          : `Removed ${dropped} entr${dropped === 1 ? "y" : "ies"} whose file was missing.`,
+          ? t("offline.nothingMissing")
+          : tn("offline.pruned", dropped),
       );
       await offline.reload();
     });
@@ -80,15 +83,20 @@ export default function Offline() {
   return (
     <>
       <PageHeader
-        title="Offline cache"
-        subtitle={`Installers kept on disk, for updating a machine without internet. ${entries.length} cached · ${formatSize(status?.cache_size_bytes ?? 0)}.`}
+        title={t("nav.offline")}
+        subtitle={joinSentences([
+          t("offline.subtitle"),
+          t("word.sentence", {
+            text: tn("offline.count", entries.length, { size: formatSize(status?.cache_size_bytes ?? 0) }),
+          }),
+        ])}
         actions={
           <Button
             onClick={() => void offline.refresh()}
             busy={offline.loading}
             icon={<RefreshCw className="w-4 h-4" />}
           >
-            Refresh
+            {t("action.refresh")}
           </Button>
         }
       />
@@ -96,22 +104,22 @@ export default function Offline() {
       {error && <ErrorBar message={error} />}
       {notice && <SuccessBar message={notice} />}
 
-      <ResourceView resource={offline} loadingLabel="Checking the cache…">
+      <ResourceView resource={offline} loadingLabel={t("offline.loading")}>
         <Card
           padded={false}
-          title="Cached installers"
-          description="Each file's code signature is checked when it is cached; a signature that does not validate is refused."
+          title={t("offline.title")}
+          description={t("offline.hint")}
           actions={
             entries.length > 0 ? (
               <>
                 <Button size="sm" onClick={() => void verify()} busy={verifying} disabled={busy} icon={<ShieldCheck className="w-3.5 h-3.5" />}>
-                  Verify
+                  {t("offline.verify")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={prune} disabled={busy || verifying}>
-                  Prune missing
+                  {t("offline.prune")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirmClear(true)} disabled={busy || confirmClear} icon={<Trash2 className="w-3.5 h-3.5" />}>
-                  Clear
+                  {t("offline.clear")}
                 </Button>
               </>
             ) : undefined
@@ -120,8 +128,8 @@ export default function Offline() {
           {confirmClear && entries.length > 0 && (
             <div className="px-5 pb-4">
               <ConfirmBar
-                message={`All ${entries.length} cached installer${entries.length === 1 ? " is" : "s are"} deleted. They can be downloaded again.`}
-                confirmLabel="Delete all"
+                message={tn("offline.clearAsk", entries.length)}
+                confirmLabel={t("offline.clearConfirm")}
                 onConfirm={clearAll}
                 onCancel={() => setConfirmClear(false)}
               />
@@ -131,8 +139,8 @@ export default function Offline() {
             <div className="border-t border-line">
               <EmptyState
                 icon={<HardDriveDownload />}
-                title="Nothing cached"
-                hint="Most update sources download and verify inside their own process, so there is usually no installer file to keep. Entries appear here only for downloads cached on purpose."
+                title={t("offline.none")}
+                hint={t("offline.noneHint")}
               />
             </div>
           ) : (
@@ -145,21 +153,21 @@ export default function Offline() {
                     {v === false && <XCircle aria-hidden className="w-4 h-4 text-danger" />}
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium text-fg truncate">
-                        {e.package_id}
-                        {v === true && <span className="sr-only">: checksum verified</span>}
+                        <bdi>{e.package_id}</bdi>
+                        {v === true && <span className="sr-only">: {t("offline.ok")}</span>}
                         {v === false && (
-                          <span className="text-danger font-normal">: checksum wrong or file missing</span>
+                          <span className="text-danger font-normal">: {t("offline.bad")}</span>
                         )}
                       </div>
                       <div className="text-sm text-muted">
-                        {e.backend} · v{e.version} · {formatSize(e.size_bytes)} · {formatDate(e.cached_at)}
+                        {nameOf(e.backend)} · {e.version} · {formatSize(e.size_bytes)} · {formatDate(e.cached_at)}
                       </div>
                     </div>
                     <Button
                       size="sm"
                       variant="ghost"
                       disabled={busy}
-                      aria-label={`Remove ${e.package_id} from the cache`}
+                      aria-label={t("offline.removeName", { name: e.package_id })}
                       onClick={() =>
                         void run(async () => {
                           await api.removeOfflineEntry(e.package_id, e.backend);
@@ -167,7 +175,7 @@ export default function Offline() {
                         })
                       }
                     >
-                      Remove
+                      {t("offline.remove")}
                     </Button>
                   </li>
                 );
