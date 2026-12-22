@@ -100,7 +100,12 @@ impl ChangeLog {
         self.entries()?
             .into_iter()
             .find(|c| c.id == id)
-            .ok_or_else(|| Error::parse("changes", format!("there is no change {id}")))
+            .ok_or_else(|| {
+                Error::Said(Said::new(
+                    "change.gone",
+                    "This change is no longer in the list.",
+                ))
+            })
     }
 
     /// Write down what is about to be changed. Call it first: when this fails,
@@ -170,7 +175,13 @@ impl ChangeLog {
 /// replace every way back that is in it.
 fn read(path: &Path) -> Result<Vec<Change>> {
     match std::fs::read(path) {
-        Ok(bytes) => Ok(serde_json::from_slice(&bytes)?),
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| {
+            let said = Said::new(
+                "change.unreadable",
+                "The list of changes is damaged, so nothing is changed: {detail}",
+            );
+            Error::Said(said.with("detail", e.to_string()))
+        }),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(e.into()),
     }

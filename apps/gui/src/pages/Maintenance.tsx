@@ -421,7 +421,7 @@ function DiskTools({ elevated }: { elevated: boolean }) {
             disabled={!elevated || busy !== null}
             busy={busy === t("repair.system")}
             title={elevated ? undefined : t("word.needsAdmin")}
-            onClick={() => void run(t("repair.system"), () => api.runMaintenance("system_health"))}
+            onClick={() => void run(t("repair.system"), async () => (await api.runMaintenance("system_health")).summary)}
           >
             {t("repair.run")}
           </Button>

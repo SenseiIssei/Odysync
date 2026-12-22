@@ -434,6 +434,16 @@ export interface Said {
   en: string;
 }
 
+export interface MaintenanceResultDto {
+  kind: string;
+  /** False when the task ran and did not do its job; `said` has the reason. */
+  success: boolean;
+  /** `said` in English, line by line. */
+  summary: string;
+  /** Empty when the summary is what another tool printed. */
+  said: Said[];
+}
+
 // ── Maintenance tools ───────────────────────────────────────────────────────
 
 export type Reversibility = "regenerated" | "discardable" | "loses-capability";

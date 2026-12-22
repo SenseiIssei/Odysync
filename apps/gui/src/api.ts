@@ -17,6 +17,7 @@ import type {
   HardwareInfoDto,
   InstalledPackageDto,
   LogEntryDto,
+  MaintenanceResultDto,
   ProfileDto,
   OfflineCacheStatusDto,
   OfflineManifestEntryDto,
@@ -96,8 +97,8 @@ export async function unhold(request: HoldRequest): Promise<void> {
   return invoke<void>("unhold", { request });
 }
 
-export async function runMaintenance(action: string): Promise<string> {
-  return invoke<string>("run_maintenance", { action });
+export async function runMaintenance(action: string): Promise<MaintenanceResultDto> {
+  return invoke<MaintenanceResultDto>("run_maintenance", { action });
 }
 
 export async function createSchedule(request: ScheduleRequest): Promise<string> {

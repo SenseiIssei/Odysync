@@ -5,8 +5,12 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use odysync_core::changes::Step;
+use odysync_core::error::{Error, Result};
 
-use super::{Place, StartupItem, StartupSource, parse_launch_agent, parse_print_disabled};
+use super::{
+    Place, StartupItem, StartupSource, bad_name, gone, other_system, parse_launch_agent,
+    parse_print_disabled,
+};
 
 pub(super) struct Machine {
     domain: String,
@@ -14,27 +18,27 @@ pub(super) struct Machine {
 }
 
 /// Called on a blocking thread, so waiting here holds up nobody.
-fn run(program: &str, args: &[&str]) -> anyhow::Result<String> {
+fn run(program: &str, args: &[&str]) -> Result<String> {
     let out = tokio::runtime::Handle::current().block_on(odysync_core::proc::run(
         program,
         args,
         Duration::from_secs(20),
     ))?;
-    anyhow::ensure!(
-        out.success(),
-        "{program} {} failed: {}",
-        args.join(" "),
-        out.stderr.trim()
-    );
+    if !out.success() {
+        return Err(Error::CommandFailed {
+            command: program.into(),
+            code: out.code,
+            stderr: out.stderr.trim().into(),
+        });
+    }
     Ok(out.stdout)
 }
 
-pub(super) fn here() -> anyhow::Result<Machine> {
+pub(super) fn here() -> Result<Machine> {
     let uid = run("id", &["-u"])?.trim().to_string();
-    anyhow::ensure!(
-        !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()),
-        "could not read the user id"
-    );
+    if uid.is_empty() || !uid.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(Error::parse("id -u", uid));
+    }
     let mut dirs = Vec::new();
     if let Some(home) = std::env::var_os("HOME") {
         dirs.push(PathBuf::from(home).join("Library").join("LaunchAgents"));
@@ -55,21 +59,23 @@ fn is_label(name: &str) -> bool {
 }
 
 impl Machine {
-    fn switched_off(&self) -> anyhow::Result<Vec<String>> {
+    fn switched_off(&self) -> Result<Vec<String>> {
         Ok(parse_print_disabled(&run(
             "launchctl",
             &["print-disabled", &self.domain],
         )?))
     }
 
-    fn switch(&self, label: &str, enable: bool) -> anyhow::Result<()> {
-        anyhow::ensure!(is_label(label), "not a launchd label: {label}");
+    fn switch(&self, label: &str, enable: bool) -> Result<()> {
+        if !is_label(label) {
+            return Err(bad_name(label));
+        }
         let verb = if enable { "enable" } else { "disable" };
         run("launchctl", &[verb, &format!("{}/{label}", self.domain)])?;
         Ok(())
     }
 
-    pub(super) fn list(&self) -> anyhow::Result<Vec<StartupItem>> {
+    pub(super) fn list(&self) -> Result<Vec<StartupItem>> {
         let switched_off = self.switched_off().unwrap_or_default();
         let mut items = Vec::new();
         for dir in &self.dirs {
@@ -105,13 +111,15 @@ impl Machine {
         name: &str,
         _location: &str,
         enable: bool,
-    ) -> anyhow::Result<(String, Vec<Step>)> {
-        anyhow::ensure!(is_label(name), "not a launchd label: {name}");
+    ) -> Result<(String, Vec<Step>)> {
+        if !is_label(name) {
+            return Err(bad_name(name));
+        }
         let item = self
             .list()?
             .into_iter()
             .find(|item| item.name == name)
-            .ok_or_else(|| anyhow::anyhow!("There is no startup entry named {name}."))?;
+            .ok_or_else(|| gone(name))?;
         let steps = if item.enabled == enable {
             Vec::new()
         } else {
@@ -124,31 +132,27 @@ impl Machine {
     }
 }
 
-fn not_here() -> anyhow::Error {
-    anyhow::anyhow!("This change was not made on macOS.")
-}
-
 impl Place for Machine {
-    fn is_as_left(&self, step: &Step) -> anyhow::Result<bool> {
+    fn is_as_left(&self, step: &Step) -> Result<bool> {
         match step {
             Step::LaunchAgent { label, enabled } => {
                 Ok(self.switched_off()?.contains(label) != *enabled)
             }
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn make(&self, step: &Step) -> anyhow::Result<()> {
+    fn make(&self, step: &Step) -> Result<()> {
         match step {
             Step::LaunchAgent { label, enabled } => self.switch(label, *enabled),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn unmake(&self, step: &Step) -> anyhow::Result<()> {
+    fn unmake(&self, step: &Step) -> Result<()> {
         match step {
             Step::LaunchAgent { label, enabled } => self.switch(label, !enabled),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
