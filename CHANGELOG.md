@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   jiff.
 
 ### Fixed
+- **Cleanup no longer takes half a folder.** When a program still had a file
+  open, everything around that file was deleted. Such a folder stays whole now.
 - **Windows Update and driver installs.** The result codes were off by two:
   every successful install was reported as failed, and a real failure passed as
   success. A search that fails is no longer "up to date", an update that waits
@@ -78,6 +80,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights.
 
 ### Added
+- **Program caches on Windows,** one by one: Discord, Steam and VS Code, and on
+  request Microsoft Teams, npm, Yarn, pip, uv, Cargo, Gradle and NuGet.
+- **Automatic care clears large browser and program caches,** from 500 MB per
+  program and only while it is closed. If that cannot be told, nothing is
+  deleted. History, cookies and passwords are never touched.
+- The cleanup scan reads several folders at once and takes about a quarter of
+  the time.
 - Scans show which sources are still busy, have a time limit each, and can be
   cancelled; installs can be cancelled between packages, with Ctrl-C too.
 - Only one Odysync installs at a time, across app, terminal and schedule.

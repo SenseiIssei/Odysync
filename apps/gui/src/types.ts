@@ -363,6 +363,22 @@ export interface Said {
 
 export type Reversibility = "regenerated" | "discardable" | "loses-capability";
 
+/** One program's share of a cleanup category. */
+export interface CleanupPartDto {
+  id: string;
+  name: string;
+  bytes: number;
+  file_count: number;
+  /** Stays until its program is closed. */
+  running: boolean;
+  /** Automatic care may clear it right now. */
+  automatic: boolean;
+  /** Shown, never removed. */
+  report_only: boolean;
+  consequence: string;
+  said: Said;
+}
+
 export interface CleanupItemDto {
   id: string;
   label: string;
@@ -376,6 +392,8 @@ export interface CleanupItemDto {
   note: string | null;
   /** `note`, sentence by sentence and translatable. */
   said?: Said[];
+  /** Its programs. `bytes` leaves out the ones that have to be picked. */
+  parts?: CleanupPartDto[];
   error: string | null;
   reversibility: Reversibility;
   selected_by_default: boolean;

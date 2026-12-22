@@ -1053,8 +1053,6 @@ async fn run_care(
     json: bool,
     style: &Style,
 ) -> Result<u8> {
-    use odysync_core::cleanup::CleanupCategory;
-
     // ── Look ──
     let backends = select_backends(config, &[]).await?;
     let scan = scan_all(config, &backends).await;
@@ -1070,17 +1068,11 @@ async fn run_care(
     let actionable = plan.iter().filter(|p| p.is_actionable()).count();
 
     let findings = odysync_backends::cleanup::scan().await;
-    let to_clean: Vec<CleanupCategory> = findings
-        .iter()
-        .filter(|f| f.is_actionable() && f.category.selected_by_default())
-        .filter(|f| !f.category.reversibility().needs_explicit_confirmation())
-        .map(|f| f.category)
-        .collect();
-    let reclaimable: u64 = findings
-        .iter()
-        .filter(|f| to_clean.contains(&f.category))
-        .map(|f| f.bytes)
-        .sum();
+    let odysync_core::cleanup::Unattended {
+        categories: to_clean,
+        parts: programs,
+        bytes: reclaimable,
+    } = odysync_core::cleanup::unattended(&findings);
 
     if !json {
         print!("{}", render::plan_table(&plan, style, false));
@@ -1129,6 +1121,7 @@ async fn run_care(
                     "dry_run": true,
                     "updates": plan,
                     "cleanup": to_clean.iter().map(|c| c.id()).collect::<Vec<_>>(),
+                    "cleanup_programs": programs,
                     "reclaimable_bytes": reclaimable,
                     "left_for_you": attended,
                 }))?
@@ -1169,7 +1162,7 @@ async fn run_care(
     let results = if to_clean.is_empty() {
         Vec::new()
     } else {
-        odysync_backends::cleanup::clean(to_clean).await
+        odysync_backends::cleanup::clean_parts(to_clean, Some(programs)).await
     };
     let reclaimed: u64 = results.iter().map(|(_, o)| o.removed_bytes).sum();
 

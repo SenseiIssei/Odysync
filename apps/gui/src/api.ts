@@ -277,8 +277,12 @@ export async function cleanupScan(): Promise<CleanupItemDto[]> {
 }
 
 /** Remove exactly these categories, and nothing else. */
-export async function cleanupRun(categories: string[]): Promise<CleanupResultDto[]> {
-  return invoke<CleanupResultDto[]>("cleanup_run", { categories });
+export async function cleanupRun(
+  categories: string[],
+  /** Ids of the programs whose caches may go; without it only the harmless ones. */
+  parts?: string[],
+): Promise<CleanupResultDto[]> {
+  return invoke<CleanupResultDto[]>("cleanup_run", { categories, parts });
 }
 
 /** The largest files in the user's home folder. Report only. */

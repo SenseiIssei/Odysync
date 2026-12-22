@@ -77,7 +77,7 @@ pub enum CleanupCategory {
     /// Browser caches, per profile. Never cookies, never saved passwords.
     BrowserCache,
     /// Per-user application caches: `~/.cache` on Linux, `~/Library/Caches`
-    /// on macOS. By definition regenerable, but opt-in, because "every app
+    /// on macOS, known programs one by one on Windows. By definition regenerable, but opt-in, because "every app
     /// on the machine is slow once" is not what anybody means by "clean".
     AppCaches,
     /// The list of recently opened documents — a privacy trace, not a space
@@ -118,7 +118,7 @@ impl CleanupCategory {
             CleanupCategory::ThumbnailCache => cfg!(any(windows, target_os = "linux")),
             CleanupCategory::ErrorReports => cfg!(any(windows, target_os = "macos")),
             CleanupCategory::RecentItems => cfg!(any(windows, target_os = "linux")),
-            CleanupCategory::AppCaches => cfg!(unix),
+            CleanupCategory::AppCaches => true,
             CleanupCategory::WindowsUpdateCache
             | CleanupCategory::DeliveryOptimization
             | CleanupCategory::ComponentStore
@@ -312,6 +312,28 @@ impl CleanupCategory {
     }
 }
 
+/// From this size on, a program's cache may be cleared unattended.
+pub const AUTOMATIC_FROM: u64 = 500 * 1024 * 1024;
+
+/// One program's share of a category.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CleanupPart {
+    /// Stable, for example `chrome`.
+    pub id: String,
+    pub name: String,
+    pub bytes: u64,
+    pub file_count: usize,
+    /// Its program runs, or that could not be told. It stays until it is closed.
+    pub running: bool,
+    /// Automatic care may clear it right now.
+    pub automatic: bool,
+    /// Shown, never removed.
+    pub report_only: bool,
+    pub consequence: String,
+    /// `consequence`, translatable.
+    pub said: Said,
+}
+
 /// What a scan found for one category.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CleanupFinding {
@@ -331,6 +353,10 @@ pub struct CleanupFinding {
     /// Folders that could not be read, so `bytes` is a lower bound.
     #[serde(default)]
     pub unreadable: usize,
+    /// The programs it consists of, for categories that can be cleared program
+    /// by program. `bytes` leaves out the ones that have to be picked.
+    #[serde(default)]
+    pub parts: Vec<CleanupPart>,
     /// Set when the category could not be measured, rather than being empty.
     ///
     /// "0 bytes" and "could not look" must never render the same way.
@@ -347,6 +373,7 @@ impl CleanupFinding {
             said: Vec::new(),
             kept_bytes: 0,
             unreadable: 0,
+            parts: Vec::new(),
             error: None,
         }
     }
@@ -360,6 +387,7 @@ impl CleanupFinding {
             said: Vec::new(),
             kept_bytes: 0,
             unreadable: 0,
+            parts: Vec::new(),
             error: Some(error.into()),
         }
     }
@@ -406,6 +434,44 @@ impl CleanupOutcome {
             self.skipped_said.push(why);
         }
     }
+}
+
+/// What may be cleared while nobody is watching.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Unattended {
+    pub categories: Vec<CleanupCategory>,
+    /// Ids of the [`CleanupPart`]s, for the categories that have them.
+    pub parts: Vec<String>,
+    pub bytes: u64,
+}
+
+/// Pick what automatic care may clear: categories that are safe by default,
+/// and of the others only the parts that say so themselves.
+pub fn unattended(findings: &[CleanupFinding]) -> Unattended {
+    let mut out = Unattended::default();
+    for finding in findings {
+        let category = finding.category;
+        if finding.error.is_some() || category.reversibility() != Reversibility::Regenerated {
+            continue;
+        }
+        if category.selected_by_default() {
+            if finding.is_actionable() {
+                out.categories.push(category);
+                out.bytes += finding.bytes;
+            }
+            continue;
+        }
+        let parts = finding.parts.iter().filter(|p| p.automatic);
+        let before = out.parts.len();
+        for part in parts {
+            out.parts.push(part.id.clone());
+            out.bytes += part.bytes;
+        }
+        if out.parts.len() > before {
+            out.categories.push(category);
+        }
+    }
+    out
 }
 
 /// Total reclaimable space across findings that are safe by default.
@@ -790,6 +856,7 @@ mod tests {
                 said: Vec::new(),
                 kept_bytes: 0,
                 unreadable: 0,
+                parts: Vec::new(),
                 error: None,
             },
             // Not selected by default: must not be counted.
@@ -801,6 +868,7 @@ mod tests {
                 said: Vec::new(),
                 kept_bytes: 0,
                 unreadable: 0,
+                parts: Vec::new(),
                 error: None,
             },
             // Failed to measure: must not be counted.
@@ -970,6 +1038,46 @@ mod tests {
         }
     }
 
+    #[test]
+    fn unattended_care_takes_only_the_parts_that_allow_it() {
+        let part = |id: &str, automatic| CleanupPart {
+            id: id.into(),
+            name: id.into(),
+            bytes: 700,
+            file_count: 1,
+            running: false,
+            automatic,
+            report_only: false,
+            consequence: String::new(),
+            said: Said::default(),
+        };
+        let found = |category, bytes, parts| CleanupFinding {
+            bytes,
+            parts,
+            ..CleanupFinding::empty(category)
+        };
+        let picked = unattended(&[
+            found(CleanupCategory::TempFiles, 10, vec![]),
+            found(CleanupCategory::ThumbnailCache, 0, vec![]),
+            found(CleanupCategory::RecycleBin, 99, vec![]),
+            found(CleanupCategory::ShaderCache, 99, vec![]),
+            found(
+                CleanupCategory::BrowserCache,
+                1400,
+                vec![part("chrome", true), part("edge", false)],
+            ),
+            found(CleanupCategory::AppCaches, 700, vec![part("npm", false)]),
+        ]);
+        assert_eq!(
+            picked,
+            Unattended {
+                categories: vec![CleanupCategory::TempFiles, CleanupCategory::BrowserCache],
+                parts: vec!["chrome".into()],
+                bytes: 710,
+            }
+        );
+    }
+
     /// The complete list of what may run unattended. A new category has to be
     /// added here on purpose.
     #[test]
@@ -1074,13 +1182,11 @@ mod tests {
         let here = CleanupCategory::for_this_platform();
         assert!(here.contains(&CleanupCategory::RecycleBin));
         assert!(here.contains(&CleanupCategory::BrowserCache));
-        if cfg!(windows) {
-            assert!(here.contains(&CleanupCategory::ComponentStore));
-            assert!(!here.contains(&CleanupCategory::AppCaches));
-        } else {
-            assert!(!here.contains(&CleanupCategory::ComponentStore));
-            assert!(here.contains(&CleanupCategory::AppCaches));
-        }
+        assert!(here.contains(&CleanupCategory::AppCaches));
+        assert_eq!(
+            here.contains(&CleanupCategory::ComponentStore),
+            cfg!(windows)
+        );
     }
 
     #[test]

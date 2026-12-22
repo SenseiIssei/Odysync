@@ -6,7 +6,7 @@
 //! install.
 
 use odysync_core::Said;
-use odysync_core::cleanup::{CleanupCategory, Reversibility};
+use odysync_core::cleanup::{CleanupCategory, CleanupPart, Reversibility};
 use serde::Serialize;
 
 /// One cleanup category as the GUI needs it: the measurement plus the rules
@@ -25,6 +25,8 @@ pub struct CleanupItemDto {
     pub note: Option<String>,
     /// `note`, translatable.
     pub said: Vec<Said>,
+    /// The programs it consists of; `bytes` leaves out those to be picked.
+    pub parts: Vec<CleanupPart>,
     pub error: Option<String>,
     /// `regenerated`, `discardable` or `loses-capability`.
     pub reversibility: Reversibility,
@@ -60,6 +62,7 @@ pub async fn cleanup_scan() -> Result<Vec<CleanupItemDto>, String> {
             unreadable: f.unreadable,
             note: f.note,
             said: f.said,
+            parts: f.parts,
             error: f.error,
             reversibility: f.category.reversibility(),
             selected_by_default: f.category.selected_by_default(),
@@ -70,7 +73,10 @@ pub async fn cleanup_scan() -> Result<Vec<CleanupItemDto>, String> {
 }
 
 #[tauri::command]
-pub async fn cleanup_run(categories: Vec<String>) -> Result<Vec<CleanupResultDto>, String> {
+pub async fn cleanup_run(
+    categories: Vec<String>,
+    parts: Option<Vec<String>>,
+) -> Result<Vec<CleanupResultDto>, String> {
     // An unknown id is an error, not a silent no-op: a typo must not read as
     // "cleaned successfully".
     let mut selected = Vec::new();
@@ -79,7 +85,12 @@ pub async fn cleanup_run(categories: Vec<String>) -> Result<Vec<CleanupResultDto
             .ok_or_else(|| format!("unknown cleanup category: {id}"))?;
         selected.push(category);
     }
-    Ok(odysync_backends::cleanup::clean(selected)
+    for id in parts.iter().flatten() {
+        if !odysync_backends::cleanup::is_known_part(id) {
+            return Err(format!("unknown program: {id}"));
+        }
+    }
+    Ok(odysync_backends::cleanup::clean_parts(selected, parts)
         .await
         .into_iter()
         .map(|(c, o)| CleanupResultDto {
