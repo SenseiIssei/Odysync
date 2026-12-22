@@ -1,0 +1,210 @@
+# Exercises one catalogue app on a machine that is thrown away afterwards.
+#
+#   1. installs the release before the newest one, straight from the publisher;
+#   2. checks that updates which must be refused are refused, and change nothing;
+#   3. runs `odysync apply --only <app> --yes`;
+#   4. reads the version back from the registry, without asking Odysync.
+#
+# Windows PowerShell 5.1 on purpose: it is what every Windows has, and
+# PowerShell 7 is itself one of the programs in the catalogue.
+#
+# `-PlanOnly` looks up which two releases would be used and changes nothing.
+param(
+    [Parameter(Mandatory)] [string] $App,
+    [string] $Odysync,
+    # A build whose catalogue expects another signer. With it, step 2 runs.
+    [string] $WrongSignerOdysync,
+    [switch] $PlanOnly
+)
+
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+if (-not $PlanOnly -and -not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted')) {
+    throw 'This installs and replaces programs. It only runs on a GitHub-hosted runner.'
+}
+
+$catalogFile = Join-Path $PSScriptRoot '..\..\crates\odysync-backends\src\direct\catalog.json'
+$catalog = Get-Content -Raw -Encoding UTF8 $catalogFile | ConvertFrom-Json
+$entry = $catalog.apps | Where-Object { $_.id -eq $App }
+if (-not $entry) { throw "$App is not in the catalogue" }
+if ($entry.source.type -ne 'github') { throw "$App does not come from GitHub releases; this script cannot find its previous version" }
+
+function Get-Field($object, [string] $name) {
+    $property = $object.PSObject.Properties[$name]
+    if ($property) { $property.Value }
+}
+
+# --- Versions ---------------------------------------------------------------
+
+# "4.0.2" and "4.0.2.0" are the same version to Windows Installer.
+function ConvertTo-Version([string] $text) {
+    $numbers = @([regex]::Matches($text, '\d+') | ForEach-Object { [int] $_.Value })
+    while ($numbers.Count -lt 4) { $numbers += 0 }
+    New-Object Version $numbers[0], $numbers[1], $numbers[2], $numbers[3]
+}
+
+function Find-Releases {
+    $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'odysync-ci' }
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+    $uri = "https://api.github.com/repos/$($entry.source.repo)/releases?per_page=30"
+    # .NET writes named groups without the P. `Invoke-RestMethod` hands a JSON
+    # array on as one object, so it is unrolled by the assignment.
+    $tag = $entry.source.tag -replace '\(\?P<', '(?<'
+    $releases = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 60
+    foreach ($release in $releases) {
+        if ($release.draft -or $release.prerelease) { continue }
+        $match = [regex]::Match($release.tag_name, $tag)
+        if (-not $match.Success) { continue }
+        $version = $match.Groups['v'].Value
+        $rev = $match.Groups['rev'].Value
+        if ($rev -and $rev -ne '1') { $version = "$version.$rev" }
+        $asset = $release.assets | Where-Object { $_.name -match $entry.source.assets.x64 } | Select-Object -First 1
+        [pscustomobject]@{
+            Text = $version; Version = ConvertTo-Version $version; Asset = $asset
+        }
+    }
+}
+
+# --- What Windows says is installed -----------------------------------------
+
+function Get-Installed {
+    $publisher = Get-Field $entry.match 'publisher'
+    $roots = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+             'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
+             'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    foreach ($key in Get-ItemProperty $roots -ErrorAction SilentlyContinue) {
+        $name = Get-Field $key 'DisplayName'
+        if (-not $name -or $name -notmatch $entry.match.display_name) { continue }
+        if ((Get-Field $key 'SystemComponent') -eq 1) { continue }
+        if ($publisher -and "$(Get-Field $key 'Publisher')" -notmatch $publisher) { continue }
+        [pscustomobject]@{
+            Name = $name; Key = $key.PSChildName
+            Msi = (Get-Field $key 'WindowsInstaller') -eq 1
+            Text = "$(Get-Field $key 'DisplayVersion')"
+            Version = ConvertTo-Version "$(Get-Field $key 'DisplayVersion')"
+        }
+    }
+}
+
+function Assert-Installed($wanted, [string] $when) {
+    $installed = @(Get-Installed)
+    $found = ($installed | ForEach-Object { "$($_.Name) $($_.Text)" }) -join ', '
+    Write-Host "registry ${when}: $found"
+    if ($installed.Count -ne 1) { throw "${when}: expected exactly one entry for $App, found $($installed.Count): $found" }
+    if ($installed[0].Version -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
+}
+
+# --- Running things ---------------------------------------------------------
+
+# Not `Start-Process -Wait`: that also waits for everything the installer
+# started, and some installers start the program they installed.
+function Invoke-Program([string] $file, [string[]] $arguments, [int] $minutes = 15) {
+    $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+    # Without this the exit code is gone once the process has ended.
+    $null = $process.Handle
+    if (-not $process.WaitForExit($minutes * 60000)) { throw "$file did not finish in $minutes minutes" }
+    $process.ExitCode
+}
+
+function Install-Release($release, [string] $folder) {
+    $file = Join-Path $folder $release.Asset.name
+    Invoke-WebRequest -Uri $release.Asset.browser_download_url -OutFile $file -UseBasicParsing -TimeoutSec 600
+    $digest = Get-Field $release.Asset 'digest'
+    if ($digest) {
+        $actual = 'sha256:' + (Get-FileHash -Algorithm SHA256 $file).Hash
+        if ($actual -ne $digest) { throw "$($release.Asset.name): $actual instead of $digest" }
+    }
+    $code = switch ($entry.installer) {
+        'msi'  { Invoke-Program 'msiexec.exe' @('/i', "`"$file`"", '/qn', '/norestart') }
+        'inno' { Invoke-Program $file @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') }
+        'nsis' { Invoke-Program $file @('/S') }
+        default { throw "unknown installer kind $_" }
+    }
+    if ($code -notin 0, 3010, 1641) { throw "$($release.Asset.name) ended with $code" }
+}
+
+# Runs `apply` and returns the outcome of the one package it was asked for.
+function Invoke-Apply([string] $exe) {
+    $text = & $exe --json apply --backend direct --only $App --yes | Out-String
+    $code = $LASTEXITCODE
+    Write-Host $text
+    $entries = @(($text | ConvertFrom-Json).entries)
+    if ($entries.Count -ne 1) { throw "expected one result for $App, got $($entries.Count)" }
+    [pscustomobject]@{ Code = $code; Outcome = $entries[0].outcome }
+}
+
+function Assert-Refused($result, [string] $status, [string] $pattern, [string] $why) {
+    if ($result.Code -eq 0) { throw "${why}: exit code 0 for an update that must be refused" }
+    if ($result.Outcome.status -ne $status) { throw "${why}: expected $status, got $($result.Outcome.status)" }
+    if ($result.Outcome.detail -notmatch $pattern) { throw "${why}: refused for another reason: $($result.Outcome.detail)" }
+    Write-Host "refused as it must be ($why): $($result.Outcome.detail)"
+}
+
+# ----------------------------------------------------------------------------
+
+$releases = @(Find-Releases)
+if ($releases.Count -eq 0) { throw "no stable release of $App found" }
+$sameLine = Get-Field $entry.source 'same_line'
+
+# Publishers create the release first and upload the files later; Telegram once
+# took four days. Odysync says so and holds the app back. There is nothing to
+# install then, and nothing wrong with the install path.
+if (-not $sameLine -and -not $releases[0].Asset) {
+    Write-Host "::warning::$App $($releases[0].Text) has no installer (yet); not exercised"
+    exit 0
+}
+
+$usable = @($releases | Where-Object { $_.Asset } | Sort-Object Version -Descending)
+$newest = $usable[0]
+$previous = $usable | Where-Object { $_.Version -lt $newest.Version } | Select-Object -First 1
+if (-not $previous) { throw "no earlier release of $App with an installer" }
+Write-Host "$App ($($entry.installer)): $($previous.Text) -> $($newest.Text)"
+if ($PlanOnly) { exit 0 }
+
+# The runner image brings some of these along. Only Windows Installer packages
+# can be removed the same way for every product.
+foreach ($present in @(Get-Installed)) {
+    if (-not $present.Msi) { throw "$($present.Name) is already on this image and cannot be removed here" }
+    $code = Invoke-Program 'msiexec.exe' @('/x', $present.Key, '/qn', '/norestart')
+    if ($code -notin 0, 3010, 1641) { throw "removing $($present.Name) ended with $code" }
+}
+
+$folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
+$null = New-Item -ItemType Directory -Force $folder
+Install-Release $previous $folder
+Assert-Installed $previous 'after installing the previous release'
+
+if ($WrongSignerOdysync) {
+    # A valid signature from somebody else than the catalogue names.
+    Assert-Refused (Invoke-Apply $WrongSignerOdysync) 'failed' 'was expected' 'another signer'
+    Assert-Installed $previous 'after the refused signer'
+
+    # An open program. Only Notepad++ is known to start and stay open here.
+    if ($App -eq 'notepad-plus-plus') {
+        $program = Start-Process "$env:ProgramFiles\Notepad++\notepad++.exe" -PassThru
+        Start-Sleep -Seconds 5
+        if ($program.HasExited) { throw 'Notepad++ did not stay open, so the check for open programs proves nothing' }
+        Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running' 'an open program'
+        Assert-Installed $previous 'after the refused open program'
+        if ($program.HasExited) { throw 'Notepad++ was closed by Odysync' }
+        Stop-Process -Id $program.Id -Force
+        $null = $program.WaitForExit(10000)
+    }
+}
+
+$result = Invoke-Apply $Odysync
+if ($result.Code -ne 0 -or $result.Outcome.status -ne 'updated') {
+    throw "apply ended with $($result.Code), $($result.Outcome.status)"
+}
+Assert-Installed $newest 'after odysync apply'
+
+# And it knows that it is done.
+$plan = & $Odysync --json scan --backend direct | Out-String
+if ($LASTEXITCODE -ne 0) { throw "the scan afterwards ended with $LASTEXITCODE" }
+$left = @($plan | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object {
+    (Get-Field $_.candidate.id 'alias') -eq $App -and -not $_.blocked_by })
+if ($left.Count) { throw "$App is still offered after the update" }
+Write-Host "$App went from $($previous.Text) to $($newest.Text)"

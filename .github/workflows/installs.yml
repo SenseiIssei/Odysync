@@ -1,0 +1,130 @@
+name: Install paths
+
+# Real installs on machines that are thrown away afterwards. Unit tests cannot
+# notice that an install path never worked: Windows Update reported every
+# success as a failure for four releases while all of them were green.
+#
+# Each job installs the previous release of one catalogue app, updates it with
+# `odysync apply`, and reads the version from the registry. On a pull request
+# that touches the path, one app per installer kind; once a week the others too.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/odysync-backends/src/direct/**"
+      - "crates/odysync-backends/src/guard.rs"
+      - "crates/odysync-core/src/proc.rs"
+      - "crates/odysync-core/src/runner.rs"
+      - "crates/odysync-verify/**"
+      - ".github/workflows/installs.yml"
+      - ".github/scripts/install-path-test.ps1"
+  schedule:
+    # After the weekly CI run.
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build the CLI
+        shell: bash
+        run: |
+          mkdir out
+          cargo build --locked -p odysync-cli
+          cp target/debug/odysync.exe out/odysync.exe
+
+      # The same program with a catalogue that expects somebody else's
+      # signature, so the refusal is tested on the real path and the shipped
+      # program needs no switch to weaken it.
+      - name: Build one that expects another signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          catalog=crates/odysync-backends/src/direct/catalog.json
+          sed -i 's/"signer": "[^"]*"/"signer": "Somebody Else"/' "$catalog"
+          if git diff --quiet -- "$catalog"; then echo "the catalogue was not changed"; exit 1; fi
+          cargo build --locked -p odysync-cli
+          cp target/debug/odysync.exe out/odysync-wrong-signer.exe
+          git checkout -- "$catalog"
+          if cmp -s out/odysync.exe out/odysync-wrong-signer.exe; then echo "both builds are the same"; exit 1; fi
+
+      # Not here: Git, PowerShell 7 and Node.js are part of the runner image
+      # and in use by it; VS Code and Node.js do not come from GitHub releases.
+      - name: Choose the apps
+        id: apps
+        shell: bash
+        run: |
+          apps='"notepad-plus-plus","winmerge","keepassxc"'
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            apps="$apps,"'"github-cli","telegram-desktop","obs-studio","audacity","handbrake","localsend","rustdesk","shotcut"'
+          fi
+          echo "apps=[$apps]" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: odysync-install-test
+          path: out/*.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  install:
+    name: ${{ matrix.app }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.build.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: odysync-install-test
+          path: out
+      - name: Previous release, refusals, update, registry
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          ./.github/scripts/install-path-test.ps1 -App ${{ matrix.app }}
+          -Odysync "$PWD\out\odysync.exe"
+          -WrongSignerOdysync "$PWD\out\odysync-wrong-signer.exe"
+
+  alert:
+    name: report a failing weekly run
+    needs: [build, install]
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="An install path is failing"
+          existing=$(gh issue list -R "$REPO" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          body="The weekly run of real installs failed: $RUN"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" -R "$REPO" --body "$body"
+          else
+            gh issue create -R "$REPO" --title "$title" --body "$body"
+          fi

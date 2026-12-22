@@ -35,7 +35,7 @@ reconstructable from the repository alone. The plan is in
 | `direct`, per-user install | End to end on a real machine (3.0): VS Code 1.140.0 to 1.142.0. Not repeated since; the code around it changed. |
 | `direct`, verification chain | Unit tests against real Windows files: right signer passes; another publisher, a changed byte and a wrong hash are refused; the locked file cannot be written or deleted. |
 | `direct`, catalogue | All 15 entries resolved against their publishers on 2026-11-25; weekly in CI from now on. |
-| `direct`, machine-wide installs | Scan verified. **Install not run**: needs an elevated session. |
+| `direct`, machine-wide installs | Scan verified. **Install not run yet.** `installs.yml` runs it on GitHub's Windows, one app per installer kind on a pull request and eleven a week, with a wrong signer and an open program refused first. Written 2026-12-22, its first run is outstanding. |
 | Protected download directory | Unit test: an ordinary process cannot write into it; elevated (CI) the access list is read back. |
 | Windows Update search | Run on a real machine: result codes, reboot and preview flags read. |
 | Windows Update and driver **install** | **Never run.** The result codes that made it impossible to succeed are fixed and checked against the bindings; the first real install is A1. |
@@ -91,6 +91,15 @@ first in a list any program of the same user can write.
 and npm halves must match; each half alone failed the packaging job every week.
 And a workflow's `gh pr create` needs a repository setting that is off by
 default, so the refresh that was to fix this failed silently as well.
+
+**`rust-version` holds crates back, and npm does not know.** The refresh then
+paired the Tauri crate 2.12, the last for Rust 1.90, with the npm package 2.13,
+and failed for four more weeks. The npm half now follows the Rust half.
+
+**A release can exist for days before its files do.** Telegram 7.5.3 was
+published on 11 December and got its Windows installers on the 15th. The weekly
+check in between looked like a renamed file; the pattern was right all along.
+Compare the upload times before touching a pattern.
 
 **"Not found" and "could not look" must never look the same.** Offline, a
 publisher that renamed a file, a Windows Update that failed: all three read as
