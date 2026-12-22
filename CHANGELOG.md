@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **OBS Studio and HandBrake were never updated.** Their installers are 32-bit
   programs, so the 64-bit apps they install were taken for 32-bit ones, for which
   there is no download.
+- HandBrake renewed its certificate under a slightly different name; the new one
+  is recognised.
 - **Cleanup no longer takes half a folder.** When a program still had a file
   open, everything around that file was deleted. Such a folder stays whole now.
 - **Windows Update and driver installs.** The result codes were off by two:
