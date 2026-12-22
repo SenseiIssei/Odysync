@@ -1,8 +1,10 @@
 //! On-disk configuration, stored as JSON in the platform's config directory.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::error::{Error, Result};
 use crate::model::BackendKind;
@@ -160,18 +162,58 @@ impl Config {
     /// A *corrupt* file is an error rather than a silent reset — losing a
     /// user's holds and exclusions without telling them could let a held
     /// package update.
+    ///
+    /// An entry this version does not know is no error: a newer version may
+    /// have written it. It is named in a warning, because a misspelt one looks
+    /// like a setting and does nothing.
     pub fn load(path: &Path) -> Result<Self> {
         match std::fs::read_to_string(path) {
-            Ok(text) => serde_json::from_str(&text).map_err(|e| {
-                Error::Config(format!(
-                    "{} is not valid config: {e}. Fix or delete it; refusing to \
-                     continue with default settings so holds are not lost.",
-                    path.display()
-                ))
-            }),
+            Ok(text) => {
+                let config: Config = serde_json::from_str(&text).map_err(|e| {
+                    Error::Config(format!(
+                        "{} is not valid config: {e}. Fix or delete it; refusing to \
+                         continue with default settings so holds are not lost.",
+                        path.display()
+                    ))
+                })?;
+                warn_once(path, config.unknown_entries(&text));
+                Ok(config)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Config::default()),
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// What `text`, the file this was read from, says that has no effect:
+    /// settings that do not exist, and sources that do not.
+    fn unknown_entries(&self, text: &str) -> Vec<String> {
+        let mut unknown = Vec::new();
+        // Everything known is written out again, also when it is not set. So
+        // there is no list of names to keep up to date.
+        if let (Ok(file), Ok(known)) = (serde_json::from_str(text), serde_json::to_value(self)) {
+            unknown_keys(&file, &known, "", &mut unknown);
+        }
+        let paused = self.paused_backends.iter().map(|p| &p.backend);
+        for (list, name) in (self
+            .disabled_backends
+            .iter()
+            .map(|b| ("disabled-backends", b)))
+        .chain(
+            self.enabled_backends
+                .iter()
+                .map(|b| ("enabled-backends", b)),
+        )
+        .chain(paused.map(|b| ("paused-backends", b)))
+        {
+            // As `backend_enabled` compares, which does not forgive a space.
+            if !BackendKind::ALL
+                .iter()
+                .any(|kind| kind.id().eq_ignore_ascii_case(name))
+            {
+                unknown.push(format!("{list}: {name:?}"));
+            }
+        }
+        unknown
     }
 
     /// Write config to `path`, creating parent directories as needed.
@@ -281,9 +323,105 @@ impl Config {
     }
 }
 
+/// Collect the keys of `file` that `known` does not have, by their full name.
+fn unknown_keys(file: &Value, known: &Value, inside: &str, unknown: &mut Vec<String>) {
+    match (file, known) {
+        (Value::Object(file), Value::Object(known)) => {
+            for (key, value) in file {
+                match known.get(key) {
+                    Some(known) => {
+                        unknown_keys(value, known, &format!("{inside}{key}."), unknown);
+                    }
+                    None => unknown.push(format!("{:?}", format!("{inside}{key}"))),
+                }
+            }
+        }
+        (Value::Array(file), Value::Array(known)) => {
+            for (file, known) in file.iter().zip(known) {
+                unknown_keys(file, known, inside, unknown);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Name `unknown` in the terminal and the log. Once: the daemon reads the file
+/// before every round, and says it again only when something else is wrong.
+fn warn_once(path: &Path, unknown: Vec<String>) {
+    static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if *said == unknown {
+        return;
+    }
+    if !unknown.is_empty() {
+        tracing::warn!(
+            "{} has entries this version does not know. They have no effect: {}",
+            path.display(),
+            unknown.join(", ")
+        );
+    }
+    *said = unknown;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn unknown(text: &str) -> Vec<String> {
+        let config: Config = serde_json::from_str(text).unwrap();
+        config.unknown_entries(text)
+    }
+
+    /// `disabled_backends` instead of `disabled-backends` left every source on
+    /// without a word.
+    #[test]
+    fn an_unknown_setting_is_named_and_the_rest_still_counts() {
+        let text = r#"{
+            "disabled_backends": ["pip"],
+            "disabled-backends": ["npm", "pipp", "PIP", " cargo"],
+            "paused-backends": [{"backend": "wingett", "until": "2020-01-01T00:00:00Z", "why": 1}],
+            "policy": {"exclude": ["x"], "stable": true,
+                       "holds": [{"package": "a"}, {"package": "b", "pinn": "1"}]},
+            "from-a-newer-version": {"a": [1, 2]}
+        }"#;
+        let mut found = unknown(text);
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                r#""disabled_backends""#,
+                r#""from-a-newer-version""#,
+                r#""paused-backends.why""#,
+                r#""policy.holds.pinn""#,
+                r#""policy.stable""#,
+                r#"disabled-backends: " cargo""#,
+                r#"disabled-backends: "pipp""#,
+                r#"paused-backends: "wingett""#,
+            ]
+        );
+        let config: Config = serde_json::from_str(text).unwrap();
+        assert!(!config.backend_enabled(BackendKind::Npm));
+        assert_eq!(config.policy.exclude, ["x"]);
+    }
+
+    #[test]
+    fn a_file_from_3_1_1_has_nothing_unknown() {
+        // As that version writes it, with one of everything.
+        let text = r#"{
+            "policy": {"stable-only": true, "require-known-versions": true, "exclude": ["a"],
+                       "holds": [{"package": "winget:b", "pin": null, "note": "c"}]},
+            "disabled-backends": ["pip", "dell-command-update", "appimage"],
+            "enabled-backends": ["winget"],
+            "paused-backends": [{"backend": "windows-update", "until": "2026-08-03T00:00:00Z", "note": null}],
+            "profiles": [{"name": "d", "packages": ["e"]}],
+            "restore-point": true, "scan-interval-hours": 24, "concurrency": 4,
+            "proxy-url": null, "auto-apply": false, "notifications": true,
+            "skip-prerelease": true, "max-retries": 2, "backend-timeout-secs": 120,
+            "driver-backup-before-apply": false, "driver-backup-keep": 2
+        }"#;
+        assert_eq!(unknown(text), [""; 0]);
+        assert_eq!(unknown("{}"), [""; 0]);
+    }
 
     #[test]
     fn missing_file_yields_defaults() {

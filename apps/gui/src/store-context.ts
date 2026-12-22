@@ -15,6 +15,7 @@ import type {
   AutostartConfig,
   BackendDto,
   BackupDto,
+  ChangeDto,
   CleanupItemDto,
   ComponentStatus,
   Config,
@@ -138,6 +139,8 @@ export interface AppStore {
   profiles: Resource<ProfileDto[]>;
   offline: Resource<OfflineData>;
   startup: Resource<StartupProgramDto[]>;
+  /** What Odysync changed on this machine and can take back. */
+  changes: Resource<ChangeDto[]>;
   backup: Resource<BackupData>;
   cleanup: Resource<CleanupItemDto[]>;
   components: Resource<ComponentStatus[]>;

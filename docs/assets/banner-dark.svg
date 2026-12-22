@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Odysync — safe software and driver updates for Windows, macOS and Linux">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Odysync: safe software and driver updates for Windows, macOS and Linux">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#0f1216"/>
@@ -47,7 +47,7 @@
   </g>
   <g class="fade" style="animation-delay:.35s">
     <text x="295" y="210" font-size="22" fill="#a0a7b1">Safe software &amp; driver updates.</text>
-    <text x="295" y="242" font-size="17" fill="#6f7782">Windows · macOS · Linux  —  desktop app and CLI</text>
+    <text x="295" y="242" font-size="17" fill="#6f7782">Windows · macOS · Linux · desktop app and CLI</text>
   </g>
 
   <g transform="translate(730 0)">

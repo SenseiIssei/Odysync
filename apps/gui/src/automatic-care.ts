@@ -1,74 +1,78 @@
-/** Automatic care: the scheduled `odysync care` run, read and switched. */
+/** Automatic care: whether it is on, when it runs, and switching it. */
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api";
+import { safeListen } from "./events";
 import { errorText } from "./format";
-import { t } from "./i18n";
-
-/** The schedule automatic care runs under, separate from a plain update schedule. */
-const CARE_TASK = "OdysyncCare";
-const CARE_TIME = "12:00";
-const FREQUENCY_KEY = "odysync.careFrequency";
-
-export type CareFrequency = "daily" | "weekly";
+import { t, type Key } from "./i18n";
+import type { AutoReport, AutomationFrequency, AutomationStatus } from "./types";
 
 export interface AutomaticCare {
   /** Null until the system scheduler has answered. */
-  enabled: boolean | null;
-  frequency: CareFrequency;
+  status: AutomationStatus | null;
+  /** Something is being changed. */
   working: boolean;
+  /** A run started here has not ended yet. */
+  running: boolean;
   error: string | null;
-  change: (on: boolean, frequency: CareFrequency) => Promise<void>;
+  change: (to: { enabled?: boolean; frequency?: AutomationFrequency; time?: string }) => Promise<void>;
+  /** Null goes on at once. */
+  pause: (until: Date | null) => Promise<void>;
+  runNow: () => Promise<void>;
 }
 
+/** How a run ended, or why it did not begin. */
+export const ENDS: Record<AutoReport["end"], Key> = {
+  complete: "auto.end.complete",
+  paused: "auto.end.paused",
+  battery: "auto.end.battery",
+  fullscreen: "auto.end.fullscreen",
+  metered: "auto.end.metered",
+  "user-returned": "auto.end.userReturned",
+  busy: "auto.end.busy",
+  offline: "auto.end.offline",
+  "settings-unreadable": "auto.end.settings",
+};
+
+/** Shown when the scheduler cannot be asked: switching on writes it anew. */
+const UNKNOWN: AutomationStatus = {
+  enabled: false,
+  frequency: "daily",
+  time: "12:00",
+  quiet: false,
+  paused_until: null,
+  last_run: null,
+  problems: [],
+};
+
 export function useAutomaticCare(): AutomaticCare {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [frequency, setFrequency] = useState<CareFrequency>(() => {
-    try {
-      return localStorage.getItem(FREQUENCY_KEY) === "weekly" ? "weekly" : "daily";
-    } catch {
-      return "daily";
-    }
-  });
+  const [status, setStatus] = useState<AutomationStatus | null>(null);
   const [working, setWorking] = useState(false);
+  const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     api
-      .checkSchedule(CARE_TASK)
-      .then((v) => live && setEnabled(v))
+      .automationStatus()
+      .then((s) => live && setStatus(s))
       .catch((e: unknown) => {
         if (!live) return;
-        // The switch stays usable: turning it on writes the schedule anew.
-        setEnabled(false);
+        setStatus((s) => s ?? UNKNOWN);
         setError(t("auto.unreadable", { error: errorText(e) }));
       });
+    // Also when it was paused from the tray, or a run has ended.
+    const stop = safeListen<AutomationStatus>("automation-changed", (e) => setStatus(e.payload));
     return () => {
       live = false;
+      stop();
     };
   }, []);
 
-  const change = useCallback(async (on: boolean, next: CareFrequency) => {
-    setFrequency(next);
-    try {
-      localStorage.setItem(FREQUENCY_KEY, next);
-    } catch {
-      /* a remembered choice is a convenience */
-    }
+  const act = useCallback(async (work: () => Promise<AutomationStatus>) => {
     setWorking(true);
     setError(null);
     try {
-      if (on) {
-        await api.createSchedule({
-          frequency: next,
-          time: CARE_TIME,
-          task_name: CARE_TASK,
-          care: true,
-        });
-      } else {
-        await api.removeSchedule(CARE_TASK);
-      }
-      setEnabled(on);
+      setStatus(await work());
     } catch (e) {
       setError(errorText(e));
     } finally {
@@ -76,5 +80,31 @@ export function useAutomaticCare(): AutomaticCare {
     }
   }, []);
 
-  return { enabled, frequency, working, error, change };
+  const change = useCallback<AutomaticCare["change"]>(
+    async (to) => {
+      const { enabled, frequency, time } = { ...(status ?? UNKNOWN), ...to };
+      await act(() => api.automationSet(enabled, frequency, time));
+    },
+    [act, status],
+  );
+
+  const pause = useCallback(
+    (until: Date | null) => act(() => api.automationPause(until && until.toISOString())),
+    [act],
+  );
+
+  const runNow = useCallback(async () => {
+    setRunning(true);
+    setError(null);
+    try {
+      await api.automationRunNow();
+      setStatus(await api.automationStatus());
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setRunning(false);
+    }
+  }, []);
+
+  return { status, working, running, error, change, pause, runNow };
 }

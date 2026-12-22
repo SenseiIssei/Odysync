@@ -130,7 +130,7 @@
         "assets": { "x64": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$" }
       },
       "installer": "nsis",
-      "signer": "Open Source Developer, Scott Rae"
+      "signer": "Open Source Developer Scott Rae"
     },
     {
       "id": "winmerge",

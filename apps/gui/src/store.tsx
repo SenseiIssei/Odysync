@@ -39,6 +39,7 @@ import type {
   ApplyRequest,
   AutostartConfig,
   BackendDto,
+  ChangeDto,
   CleanupItemDto,
   ComponentStatus,
   Config,
@@ -484,6 +485,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     { heavy: true },
   );
 
+  const changes = useResource<ChangeDto[]>("changes", () => api.listChanges(), []);
+
   const defender = useResource<DefenderStatusDto | null>(
     "defender status",
     () => api.getDefenderStatus(),
@@ -635,10 +638,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // What only one page needs, and only once it has been opened.
   const onDemand = useMemo(
     () =>
-      [hardware, packages, logs, profiles, offline, startup, backup, driverBackups, autostart].map(
+      [hardware, packages, logs, profiles, offline, startup, changes, backup, driverBackups, autostart].map(
         ({ refresh, isUsed }) => ({ refresh, isUsed }),
       ),
-    [hardware, packages, logs, profiles, offline, startup, backup, driverBackups, autostart],
+    [hardware, packages, logs, profiles, offline, startup, changes, backup, driverBackups, autostart],
   );
 
   // A finished apply invalidates almost everything.
@@ -715,6 +718,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profiles,
       offline,
       startup,
+      changes,
       backup,
       cleanup,
       components,
@@ -742,6 +746,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profiles,
       offline,
       startup,
+      changes,
       backup,
       cleanup,
       components,

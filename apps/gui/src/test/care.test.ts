@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assess, safeCleanupItems, type CareInput } from "../care";
-import type { CleanupItemDto, UpdateDto } from "../types";
+import { assess, safeCleanup, type CareInput } from "../care";
+import type { CleanupItemDto, CleanupPartDto, UpdateDto } from "../types";
 
 const GB = 1024 ** 3;
 
@@ -36,7 +36,7 @@ const clean: CareInput = {
   seriousFindings: 0,
   minorFindings: 0,
   defender: null,
-  safeCleanup: [],
+  safeCleanup: safeCleanup([]),
   health: null,
 };
 
@@ -49,7 +49,7 @@ describe("what there is to do", () => {
 
   it("puts what needs a person before what is only worth knowing", () => {
     expect(
-      ids({ updates: [update("VS Code"), update("Git")], devices: 1, safeCleanup: [cleanupItem({})] }),
+      ids({ updates: [update("VS Code"), update("Git")], devices: 1, safeCleanup: safeCleanup([cleanupItem({})]) }),
     ).toEqual(["devices", "updates", "cleanup"]);
   });
 
@@ -57,7 +57,7 @@ describe("what there is to do", () => {
     const issues = assess({
       ...clean,
       updates: [update("VS Code")],
-      safeCleanup: [cleanupItem({})],
+      safeCleanup: safeCleanup([cleanupItem({})]),
       attendedUpdates: [update("GeForce driver", "nvidia-gpu")],
       developerUpdates: [update("requests", "pip"), update("typescript", "npm")],
       devices: 1,
@@ -145,18 +145,34 @@ describe("what there is to do", () => {
   });
 
   it("does not mention a few megabytes of cache", () => {
-    const issues = assess({ ...clean, safeCleanup: [cleanupItem({ bytes: 50 * 1024 * 1024 })] });
+    const issues = assess({ ...clean, safeCleanup: safeCleanup([cleanupItem({ bytes: 50 * 1024 * 1024 })]) });
     expect(issues).toEqual([]);
   });
 
   it("only clears categories that are safe without asking", () => {
-    const items = safeCleanupItems([
+    const picked = safeCleanup([
       cleanupItem({ id: "temp-files" }),
       cleanupItem({ id: "recycle-bin", reversibility: "loses-capability", selected_by_default: false }),
       cleanupItem({ id: "browser-cache", reversibility: "discardable", selected_by_default: false }),
       cleanupItem({ id: "thumbnails", bytes: 0 }),
       cleanupItem({ id: "broken", error: "access denied" }),
     ]);
-    expect(items.map((i) => i.id)).toEqual(["temp-files"]);
+    expect(picked).toEqual({ categories: ["temp-files"], parts: [], bytes: 3 * GB });
+  });
+
+  it("takes only the program caches that say they may go on their own", () => {
+    const part = (id: string, automatic: boolean) =>
+      ({ id, name: id, bytes: GB, automatic }) as CleanupPartDto;
+    const browsers = cleanupItem({
+      id: "browser-cache",
+      selected_by_default: false,
+      parts: [part("edge", true), part("chrome", false)],
+    });
+    const none = cleanupItem({ id: "app-caches", selected_by_default: false, parts: [part("npm", false)] });
+    expect(safeCleanup([browsers, none])).toEqual({
+      categories: ["browser-cache"],
+      parts: ["edge"],
+      bytes: GB,
+    });
   });
 });

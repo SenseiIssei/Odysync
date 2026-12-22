@@ -139,10 +139,10 @@ impl Maintenance for SystemHealth {
         #[cfg(windows)]
         {
             if !odysync_core::platform::is_elevated() {
-                return Err(Error::unavailable(
-                    "system health",
-                    "checking and repairing system files needs administrator rights",
-                ));
+                return Err(Error::Said(Said::new(
+                    "maintenance.needsAdmin",
+                    "Checking and repairing system files needs administrator rights.",
+                )));
             }
 
             // DISM first: SFC repairs from the store DISM repairs. Not only
@@ -159,16 +159,11 @@ impl Maintenance for SystemHealth {
             let sfc_ok = matches!(&sfc, Ok(o) if o.success());
             let dism_ok = matches!(&dism, Ok(o) if o.success());
 
-            let said = vec![
-                step("DISM", &dism, |out| format!("exit code {}", out.code)),
-                step("SFC", &sfc, |out| {
-                    out.stdout
-                        .lines()
-                        .map(str::trim)
-                        .rfind(|l| !l.is_empty())
-                        .map_or_else(|| format!("exit code {}", out.code), str::to_string)
-                }),
-            ];
+            let mut said = step("DISM", &dism, |_| None);
+            said.extend(step("SFC", &sfc, |out| {
+                let mut lines = out.stdout.lines().map(str::trim);
+                lines.rfind(|l| !l.is_empty()).map(str::to_string)
+            }));
 
             // Every stage has to pass. Reporting success on SFC alone hid a
             // failed DISM run behind a green result, which is exactly the case
@@ -184,21 +179,35 @@ impl Maintenance for SystemHealth {
     }
 }
 
-/// How one repair tool ended. What it printed is its own wording.
-#[cfg(windows)]
+/// How one repair tool ended. `detail` is what it printed about a failure, in
+/// its own wording; without that, its code has to do.
+#[cfg_attr(not(windows), allow(dead_code))]
 fn step(
     tool: &str,
     result: &Result<proc::Output>,
-    detail: impl Fn(&proc::Output) -> String,
-) -> Said {
+    detail: impl Fn(&proc::Output) -> Option<String>,
+) -> Vec<Said> {
     match result {
-        Ok(out) if out.success() => Said::new("maintenance.step.ok", "{tool}: finished"),
-        Ok(out) => Said::new("maintenance.step.failed", "{tool}: failed ({detail})")
-            .with("detail", detail(out)),
-        Err(e) => Said::new("maintenance.step.failed", "{tool}: failed ({detail})")
-            .with("detail", e.to_string()),
+        Ok(out) if out.success() => {
+            vec![Said::new("maintenance.step.ok", "{tool}: finished").with("tool", tool)]
+        }
+        Ok(out) => vec![match detail(out) {
+            Some(detail) => Said::new("maintenance.step.failed", "{tool}: failed ({detail})")
+                .with("tool", tool)
+                .with("detail", detail),
+            None => Said::new("maintenance.step.code", "{tool}: failed with code {code}")
+                .with("tool", tool)
+                .with("code", out.code),
+        }],
+        Err(e) => vec![
+            Said::new(
+                "maintenance.step.broken",
+                "{tool}: did not finish. The reason:",
+            )
+            .with("tool", tool),
+            e.said(),
+        ],
     }
-    .with("tool", tool)
 }
 
 fn not_here(kind: MaintenanceKind) -> MaintenanceResult {
@@ -265,10 +274,7 @@ Get-CimInstance Win32_StartupCommand |
                 Duration::from_secs(15),
             )
             .await;
-            let text = match out {
-                Ok(o) => o.stdout.trim().to_string(),
-                Err(_) => "Could not list startup programs".into(),
-            };
+            let text = out?.stdout.trim().to_string();
             return Ok(MaintenanceResult {
                 kind: MaintenanceKind::StartupPrograms,
                 success: !text.is_empty(),
@@ -331,6 +337,37 @@ mod tests {
         };
         assert!(describe(kind, &partly).success);
         assert!(describe(kind, &partly).summary.contains("a: in use"));
+    }
+
+    #[test]
+    fn a_failed_step_can_be_translated() {
+        let ids = |said: Vec<Said>| said.into_iter().map(|s| s.id).collect::<Vec<_>>();
+        let failed = |code| {
+            Ok(proc::Output {
+                code,
+                stdout: String::new(),
+                stderr: String::new(),
+            })
+        };
+        let coded = step("DISM", &failed(87), |_| None);
+        assert_eq!(coded[0].args["code"], 87);
+        assert_eq!(ids(coded), ["maintenance.step.code"]);
+        assert_eq!(
+            ids(step("SFC", &failed(1), |_| Some("own words".into()))),
+            ["maintenance.step.failed"]
+        );
+        assert_eq!(
+            ids(step("SFC", &failed(0), |_| None)),
+            ["maintenance.step.ok"]
+        );
+        let late = Err(Error::CommandTimeout {
+            command: "sfc".into(),
+            seconds: 5,
+        });
+        assert_eq!(
+            ids(step("SFC", &late, |_| None)),
+            ["maintenance.step.broken", "error.timeout"]
+        );
     }
 
     #[test]

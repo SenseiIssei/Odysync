@@ -7,11 +7,13 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use odysync_core::changes::{StartupList, Step};
+use odysync_core::error::{Error, Result};
+use odysync_core::said::Said;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY, REG_BINARY};
 use winreg::types::FromRegValue;
 use winreg::{RegKey, RegValue};
 
-use super::{Place, StartupItem, StartupSource};
+use super::{Place, StartupItem, StartupSource, bad_name, gone, other_system, refused};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN32: &str = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
@@ -29,7 +31,7 @@ pub(super) struct Machine {
     elevated: bool,
 }
 
-pub(super) fn here() -> anyhow::Result<Machine> {
+pub(super) fn here() -> Result<Machine> {
     use windows::Win32::UI::Shell::{FOLDERID_CommonStartup, FOLDERID_Startup};
     Ok(Machine {
         user: RegKey::predef(HKEY_CURRENT_USER),
@@ -124,7 +126,7 @@ impl Machine {
         if machine { &self.machine } else { &self.user }
     }
 
-    fn folder(&self, machine: bool) -> anyhow::Result<&Path> {
+    fn folder(&self, machine: bool) -> Result<&Path> {
         let folder = if machine {
             &self.common_folder
         } else {
@@ -132,7 +134,7 @@ impl Machine {
         };
         folder
             .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("Windows names no Startup folder."))
+            .ok_or_else(|| refused("startup.noFolder", "Windows names no Startup folder."))
     }
 
     fn open(&self, machine: bool, key: &str) -> std::io::Result<Option<RegKey>> {
@@ -142,22 +144,20 @@ impl Machine {
         )
     }
 
-    fn flag(
-        &self,
-        machine: bool,
-        list: StartupList,
-        name: &str,
-    ) -> anyhow::Result<Option<Vec<u8>>> {
+    fn flag(&self, machine: bool, list: StartupList, name: &str) -> Result<Option<Vec<u8>>> {
         let Some(key) = self.open(machine, &approved(list))? else {
             return Ok(None);
         };
         let Some(value) = missing_is_none(key.get_raw_value(name))? else {
             return Ok(None);
         };
-        anyhow::ensure!(
-            value.vtype == REG_BINARY,
-            "The mark for {name} is not one that Windows writes."
-        );
+        if value.vtype != REG_BINARY {
+            let said = Said::new(
+                "startup.foreignMark",
+                "Whether {name} is on is not written down the way Windows does it.",
+            );
+            return Err(Error::Said(said.with("name", name)));
+        }
         Ok(Some(value.bytes.to_vec()))
     }
 
@@ -167,7 +167,7 @@ impl Machine {
         list: StartupList,
         name: &str,
         flag: Option<&[u8]>,
-    ) -> anyhow::Result<()> {
+    ) -> Result<()> {
         let (key, _) = self.hive(machine).create_subkey_with_flags(
             approved(list),
             KEY_READ | winreg::enums::KEY_SET_VALUE | KEY_WOW64_64KEY,
@@ -187,7 +187,7 @@ impl Machine {
         Ok(())
     }
 
-    pub(super) fn list(&self) -> anyhow::Result<Vec<StartupItem>> {
+    pub(super) fn list(&self) -> Result<Vec<StartupItem>> {
         let mut items = Vec::new();
         for run in RUN_KEYS {
             let Some(key) = self.open(run.machine, run.key)? else {
@@ -232,7 +232,7 @@ impl Machine {
         machine: bool,
         folder: &Path,
         items: &mut Vec<StartupItem>,
-    ) -> anyhow::Result<()> {
+    ) -> Result<()> {
         use std::os::windows::fs::MetadataExt;
         const HIDDEN: u32 = 2;
         let Some(entries) = missing_is_none(std::fs::read_dir(folder))? else {
@@ -284,9 +284,9 @@ impl Machine {
         name: &str,
         location: &str,
         enable: bool,
-    ) -> anyhow::Result<(String, Vec<Step>)> {
-        let gone = || anyhow::anyhow!("There is no startup entry named {name}.");
-        let flag_step = |machine, list| -> anyhow::Result<Option<Step>> {
+    ) -> Result<(String, Vec<Step>)> {
+        let gone = || gone(name);
+        let flag_step = |machine, list| -> Result<Option<Step>> {
             let before = self.flag(machine, list, name)?;
             Ok(
                 (is_on(before.as_deref()) != enable).then(|| Step::StartupFlag {
@@ -316,7 +316,9 @@ impl Machine {
             if folder != Path::new(location) {
                 continue;
             }
-            anyhow::ensure!(is_plain_file_name(name), "Not a file name: {name}");
+            if !is_plain_file_name(name) {
+                return Err(bad_name(name));
+            }
             let old = format!("{name}{OLD_SUFFIX}");
             let mut steps = Vec::new();
             if !folder.join(name).exists() {
@@ -336,17 +338,26 @@ impl Machine {
             let label = Path::new(name).file_stem().unwrap_or_default();
             return Ok((label.to_string_lossy().into_owned(), steps));
         }
-        anyhow::bail!("Not a place that startup entries are in: {location}")
+        let said = Said::new(
+            "startup.unknownPlace",
+            "No startup entries are kept in {path}.",
+        );
+        Err(Error::Said(said.with("path", location)))
     }
 
-    fn rename(&self, machine: bool, from: &str, to: &str) -> anyhow::Result<()> {
-        anyhow::ensure!(
-            is_plain_file_name(from) && is_plain_file_name(to),
-            "Not a file name: {from}, {to}"
-        );
+    fn rename(&self, machine: bool, from: &str, to: &str) -> Result<()> {
+        if let Some(bad) = [from, to]
+            .into_iter()
+            .find(|name| !is_plain_file_name(name))
+        {
+            return Err(bad_name(bad));
+        }
         let folder = self.folder(machine)?;
         // `rename` would replace it.
-        anyhow::ensure!(!folder.join(to).exists(), "{to} already exists.");
+        if folder.join(to).exists() {
+            let said = Said::new("startup.exists", "{name} already exists.");
+            return Err(Error::Said(said.with("name", to)));
+        }
         Ok(std::fs::rename(folder.join(from), folder.join(to))?)
     }
 }
@@ -360,12 +371,8 @@ fn approved(list: StartupList) -> String {
     format!(r"{APPROVED}\{list}")
 }
 
-fn not_here() -> anyhow::Error {
-    anyhow::anyhow!("This change was not made on Windows.")
-}
-
 impl Place for Machine {
-    fn is_as_left(&self, step: &Step) -> anyhow::Result<bool> {
+    fn is_as_left(&self, step: &Step) -> Result<bool> {
         match step {
             Step::StartupFlag {
                 machine,
@@ -381,11 +388,11 @@ impl Place for Machine {
                     && folder.join(to).exists()
                     && !folder.join(from).exists())
             }
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn make(&self, step: &Step) -> anyhow::Result<()> {
+    fn make(&self, step: &Step) -> Result<()> {
         match step {
             Step::StartupFlag {
                 machine,
@@ -395,11 +402,11 @@ impl Place for Machine {
                 ..
             } => self.set_flag(*machine, *list, name, after.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, from, to),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn unmake(&self, step: &Step) -> anyhow::Result<()> {
+    fn unmake(&self, step: &Step) -> Result<()> {
         match step {
             Step::StartupFlag {
                 machine,
@@ -409,7 +416,7 @@ impl Place for Machine {
                 ..
             } => self.set_flag(*machine, *list, name, before.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, to, from),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
@@ -608,7 +615,7 @@ mod tests {
                 .unwrap();
         }
 
-        fn switch(&self, name: &str, location: &str, enable: bool) -> anyhow::Result<()> {
+        fn switch(&self, name: &str, location: &str, enable: bool) -> Result<()> {
             let (label, steps) = self.machine.steps_for(name, location, enable)?;
             carry_out(&self.log, &self.machine, switched(&label, enable), steps)
         }
@@ -786,6 +793,51 @@ mod tests {
         put_back(&fake.log, &fake.machine, &fake.last(), false).unwrap();
         assert!(folder.join("a.lnk.disabled").exists());
         assert!(!folder.join("a.lnk").exists());
+    }
+
+    /// The front-ends translate by the id; the values travel raw.
+    #[test]
+    fn every_refusal_has_an_id() {
+        let fake = Fake::new(false);
+        let id = |result: Result<()>| result.unwrap_err().said().id;
+        fake.add(false, RUN, "app");
+        fake.add(true, RUN, "everyone");
+        let folder = fake.dir.path().join("user").display().to_string();
+
+        let gone = fake.switch("other", USER, false).unwrap_err().said();
+        assert_eq!(
+            (gone.id.as_str(), &gone.args["name"]),
+            ("startup.gone", &"other".into())
+        );
+        let everyone = RUN_KEYS[1].location;
+        assert_eq!(
+            id(fake.switch("everyone", everyone, false)),
+            "startup.needsAdmin"
+        );
+        assert_eq!(
+            id(fake.switch("app", "elsewhere", false)),
+            "startup.unknownPlace"
+        );
+        assert_eq!(id(fake.switch(r"..\x", &folder, false)), "startup.badName");
+
+        fake.switch("app", USER, false).unwrap();
+        let change = fake.last();
+        let undo = |id: &str| put_back(&fake.log, &fake.machine, id, false);
+        fake.machine
+            .set_flag(false, StartupList::Run, "app", Some(&[2]))
+            .unwrap();
+        assert_eq!(id(undo(&change)), "change.changedSince");
+        put_back(&fake.log, &fake.machine, &change, true).unwrap();
+        assert_eq!(id(undo(&change)), "change.alreadyUndone");
+        assert_eq!(id(undo("0")), "change.gone");
+        let foreign = Step::LaunchAgent {
+            label: "x".into(),
+            enabled: false,
+        };
+        assert_eq!(id(fake.machine.make(&foreign)), "change.otherSystem");
+
+        std::fs::write(fake.dir.path().join("changes.json"), "{").unwrap();
+        assert_eq!(id(fake.switch("app", USER, false)), "change.unreadable");
     }
 
     /// The log is a file any program of the user can write to.

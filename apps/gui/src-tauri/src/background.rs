@@ -4,11 +4,15 @@
 //! it. This is what does. With a window open it asks the page to scan again;
 //! without one the app scans by itself. Either way there is a notification
 //! when something was found.
+//!
+//! While automatic care is on there is nothing to do here: its own program
+//! looks for updates, and this sleeps until somebody changes a setting.
 
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::care_state;
 use crate::state::AppState;
 
 /// The longest sleep. Until a scan is due there is nothing to do, but a
@@ -29,16 +33,19 @@ pub fn start(app: AppHandle) {
         // The window scans when it opens; the first round starts from there.
         let mut last = Instant::now();
         let mut changes = app.state::<AppState>().config_changes();
+        let mut care = care_state::changes(&app);
         loop {
             let state = app.state::<AppState>();
-            let pause = pause(last.elapsed(), state.config().scan_interval_hours);
+            let automatic = care.borrow_and_update().enabled;
+            let interval = interval(state.config().scan_interval_hours, automatic);
             tokio::select! {
-                () = tokio::time::sleep(pause) => {}
+                () = sleep(pause(last.elapsed(), interval)) => {}
                 Ok(()) = changes.changed() => continue,
+                Ok(()) = care.changed() => continue,
             }
             let due = is_due(
                 last.elapsed(),
-                state.config().scan_interval_hours,
+                interval,
                 state.is_applying(),
                 odysync_core::platform::power_source().allows_background_work(),
             );
@@ -56,17 +63,29 @@ pub fn start(app: AppHandle) {
     });
 }
 
-/// How long to sleep before looking again whether a scan is due.
-fn pause(since: Duration, interval_hours: u32) -> Duration {
+/// The interval that counts: with automatic care there is none.
+fn interval(chosen_hours: u32, automatic: bool) -> u32 {
+    if automatic { 0 } else { chosen_hours }
+}
+
+async fn sleep(pause: Option<Duration>) {
+    match pause {
+        Some(pause) => tokio::time::sleep(pause).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// How long to sleep before looking again whether a scan is due. `None` when
+/// only a changed setting makes a difference.
+fn pause(since: Duration, interval_hours: u32) -> Option<Duration> {
     if interval_hours == 0 {
-        // Only a changed setting makes a difference.
-        return Duration::from_secs(24 * 3600);
+        return None;
     }
     let interval = Duration::from_secs(u64::from(interval_hours) * 3600);
-    match interval.saturating_sub(since) {
+    Some(match interval.saturating_sub(since) {
         Duration::ZERO => NOT_NOW,
         left => left.min(LONGEST_SLEEP),
-    }
+    })
 }
 
 /// Whether a background scan should start now. An interval of 0 means the user
@@ -92,11 +111,18 @@ mod tests {
 
     #[test]
     fn it_sleeps_until_there_is_something_to_do() {
-        assert_eq!(pause(Duration::ZERO, 6), LONGEST_SLEEP);
-        assert_eq!(pause(6 * HOUR - NOT_NOW, 6), NOT_NOW);
+        assert_eq!(pause(Duration::ZERO, 6), Some(LONGEST_SLEEP));
+        assert_eq!(pause(6 * HOUR - NOT_NOW, 6), Some(NOT_NOW));
         // Due, but it could not start: not a busy loop.
-        assert_eq!(pause(7 * HOUR, 6), NOT_NOW);
-        assert!(pause(1000 * HOUR, 0) >= HOUR);
+        assert_eq!(pause(7 * HOUR, 6), Some(NOT_NOW));
+    }
+
+    #[test]
+    fn with_automatic_care_it_does_not_wake_up_at_all() {
+        let hours = interval(6, true);
+        assert_eq!(pause(1000 * HOUR, hours), None);
+        assert!(!is_due(1000 * HOUR, hours, false, true));
+        assert_eq!(interval(6, false), 6);
     }
 
     #[test]

@@ -94,7 +94,12 @@ function Assert-Installed($wanted, [string] $when) {
     $found = ($installed | ForEach-Object { "$($_.Name) $($_.Text)" }) -join ', '
     Write-Host "registry ${when}: $found"
     if ($installed.Count -ne 1) { throw "${when}: expected exactly one entry for $App, found $($installed.Count): $found" }
-    if ($installed[0].Version -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
+    # Audacity and RustDesk add a build number that their releases do not name.
+    $found = $installed[0].Version
+    if ([regex]::Matches($wanted.Text, '\d+').Count -lt 4) {
+        $found = New-Object Version $found.Major, $found.Minor, $found.Build, 0
+    }
+    if ($found -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
 }
 
 # --- Running things ---------------------------------------------------------
@@ -176,6 +181,18 @@ $folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
 $null = New-Item -ItemType Directory -Force $folder
 Install-Release $previous $folder
 Assert-Installed $previous 'after installing the previous release'
+
+# RustDesk leaves its service running, and Odysync does not replace a program
+# that runs. Its user has to stop it first, and so does this script.
+if ($App -eq 'rustdesk') {
+    Start-Sleep -Seconds 5
+    if (-not (Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue)) { throw 'RustDesk does not run, so its refusal proves nothing' }
+    Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running \(.*RustDesk\.exe\)' 'a running service'
+    Assert-Installed $previous 'after the refused running service'
+    Get-Service -Name 'RustDesk*' | Stop-Service -Force
+    Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Seconds 3
+}
 
 if ($WrongSignerOdysync) {
     # A valid signature from somebody else than the catalogue names.

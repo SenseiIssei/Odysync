@@ -1,5 +1,6 @@
 use crate::state::AppState;
 use odysync_backends::security;
+use odysync_core::Said;
 use odysync_core::config::Config;
 use odysync_core::history::HistoryOutcome;
 use odysync_core::maintenance::MaintenanceKind;
@@ -94,6 +95,8 @@ pub struct ScanResult {
 pub struct BackendErrorDto {
     pub backend: String,
     pub error: String,
+    /// `error`, translatable.
+    pub said: Said,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,6 +118,8 @@ pub struct SkippedDto {
     /// The versions involved, so a held-back update still says what it is.
     pub installed: String,
     pub available: String,
+    /// `reason`, translatable.
+    pub said: Said,
 }
 
 #[derive(Serialize)]
@@ -168,6 +173,8 @@ pub struct ApplyEntryDto {
     /// `failed`, `skipped`.
     pub status: String,
     pub detail: String,
+    /// `detail`, translatable; `None` for an update that was installed.
+    pub said: Option<Said>,
 }
 
 #[derive(Deserialize)]
@@ -398,7 +405,7 @@ pub async fn apply(
     let _lock = if request.dry_run {
         None
     } else {
-        Some(odysync_core::ApplyLock::acquire().map_err(|e| e.to_string())?)
+        Some(crate::state::apply_lock()?)
     };
     tracing::info!(
         count = request.updates.len(),
@@ -479,6 +486,7 @@ pub async fn apply(
                 name: e.name.clone(),
                 status: status.to_string(),
                 detail,
+                said: e.said(),
             }
         })
         .collect();
@@ -626,19 +634,21 @@ pub async fn unhold(request: HoldRequest, state: State<'_, AppState>) -> Result<
 }
 
 #[tauri::command]
-pub async fn run_maintenance(action: String) -> Result<String, String> {
+pub async fn run_maintenance(action: String) -> Result<odysync_core::MaintenanceResult, Said> {
     let kind = match action.as_str() {
         "temp_cleanup" => MaintenanceKind::TempCleanup,
         "clean_recycle_bin" => MaintenanceKind::CleanRecycleBin,
         "system_health" => MaintenanceKind::SystemHealth,
         "startup_programs" => MaintenanceKind::StartupPrograms,
-        _ => return Err(format!("unknown maintenance action: {action}")),
+        _ => {
+            let said = Said::new("maintenance.unknown", "Odysync has no task named {action}.");
+            return Err(said.with("action", action));
+        }
     };
 
-    let result = odysync_backends::maintenance::run_maintenance(kind)
+    odysync_backends::maintenance::run_maintenance(kind)
         .await
-        .map_err(|e| e.to_string())?;
-    Ok(result.summary)
+        .map_err(|e| e.said())
 }
 
 #[tauri::command]
@@ -655,7 +665,7 @@ pub async fn list_maintenance() -> Result<Vec<String>, String> {
 ///
 /// Release builds bundle it as a resource (see `release-*.conf.json`); a
 /// development build finds it next to the GUI in `target/`.
-fn bundled_cli(app: &AppHandle) -> Option<std::path::PathBuf> {
+pub(crate) fn bundled_cli(app: &AppHandle) -> Option<std::path::PathBuf> {
     use tauri::Manager;
     let name = if cfg!(windows) {
         "odysync.exe"
@@ -702,9 +712,17 @@ pub async fn create_schedule(app: AppHandle, request: ScheduleRequest) -> Result
     // Automatic care has a program of its own that opens no window. Where it is
     // missing, in a development build, the command line does the work.
     #[cfg(windows)]
-    if request.care && crate::automation::takes(&task_name, &cli) {
-        let weekly = freq == ScheduleFrequency::Weekly;
-        crate::automation::turn_on(cli, weekly, request.time).await?;
+    if request.care
+        && task_name.eq_ignore_ascii_case(odysync_auto::task::CARE_TASK)
+        && crate::automation::quiet_program(&cli).is_some()
+    {
+        let frequency = match freq {
+            ScheduleFrequency::Daily => odysync_auto::store::Frequency::Daily,
+            ScheduleFrequency::Weekly => odysync_auto::store::Frequency::Weekly,
+        };
+        crate::automation::set(&app, true, frequency, request.time)
+            .await
+            .map_err(|e| e.en)?;
         return Ok(task_name);
     }
 
@@ -1423,13 +1441,13 @@ pub struct StartupProgramDto {
     #[serde(flatten)]
     item: odysync_backends::startup_items::StartupItem,
     /// Why someone may want to keep it on.
-    caution: Option<odysync_core::said::Said>,
+    caution: Option<Said>,
 }
 
 #[tauri::command]
-pub async fn list_startup_programs() -> Result<Vec<StartupProgramDto>, String> {
+pub async fn list_startup_programs() -> Result<Vec<StartupProgramDto>, Said> {
     use odysync_backends::startup_items;
-    let items = startup_items::list().await.map_err(|e| e.to_string())?;
+    let items = startup_items::list().await.map_err(|e| e.said())?;
     Ok(items
         .into_iter()
         .map(|item| StartupProgramDto {
@@ -1444,27 +1462,27 @@ pub async fn toggle_startup_program(
     name: String,
     location: String,
     enable: bool,
-) -> Result<(), String> {
+) -> Result<(), Said> {
     odysync_backends::startup_items::set_enabled(&name, &location, enable)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.said())
 }
 
 // ── Changes that can be put back ─────────────────────────────────────────────
 
 #[tauri::command]
-pub async fn list_changes() -> Result<Vec<odysync_backends::startup_items::ChangeView>, String> {
+pub async fn list_changes() -> Result<Vec<odysync_backends::startup_items::ChangeView>, Said> {
     odysync_backends::startup_items::changes()
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.said())
 }
 
 /// `anyway` also when somebody else changed the same thing since.
 #[tauri::command]
-pub async fn undo_change(id: String, anyway: bool) -> Result<(), String> {
+pub async fn undo_change(id: String, anyway: bool) -> Result<(), Said> {
     odysync_backends::startup_items::undo_change(&id, anyway)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.said())
 }
 
 // ── Backup / Restore Points ──────────────────────────────────────────────────

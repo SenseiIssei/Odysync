@@ -20,7 +20,9 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 odysync-core = { workspace = true }
+odysync-auto = { workspace = true }
 odysync-backends = { workspace = true }
+jiff = { workspace = true }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-notification = "2"
 serde = { workspace = true }
@@ -31,9 +33,6 @@ tracing-subscriber = { workspace = true }
 tracing-appender = "0.2"
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
 directories = { workspace = true }
-
-[target.'cfg(windows)'.dependencies]
-odysync-auto = { workspace = true }
 
 [lints]
 workspace = true

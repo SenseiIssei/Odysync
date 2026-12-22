@@ -61,6 +61,7 @@ fn sorted(
                 reason: reason.to_string(),
                 installed: c.installed.raw().to_string(),
                 available: c.available.raw().to_string(),
+                said: reason.said(),
             }),
             None => actionable.push(UpdateDto {
                 backend: kind.id().to_string(),
@@ -240,6 +241,7 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
             Err(e) => failed_backends.push(BackendErrorDto {
                 backend: kind.id().to_string(),
                 error: e.sanitize(),
+                said: e.said(),
             }),
         }
     }

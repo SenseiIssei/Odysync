@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-22
+
 ### Security
 - **Elevated installers run from a protected directory.** The installer file was
   locked, but another program of the same user could have put a library next to
@@ -44,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   jiff.
 
 ### Fixed
+- **OBS Studio and HandBrake were never updated.** Their installers are 32-bit
+  programs, so the 64-bit apps they install were taken for 32-bit ones, for which
+  there is no download.
+- HandBrake renewed its certificate under a slightly different name; the new one
+  is recognised.
 - **Cleanup no longer takes half a folder.** When a program still had a file
   open, everything around that file was deleted. Such a folder stays whole now.
 - **Windows Update and driver installs.** The result codes were off by two:
@@ -61,6 +68,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishers renamed or dropped files.
 - Being offline, or a source that fails, is shown as such instead of as
   "everything is up to date" with a full score.
+- An update refused because its program is open, or because another Odysync is
+  installing, said "not available on this system" first. Only the reason is left.
 - A leftover uninstall entry no longer offers the same update for ever.
 - The scan interval, notification, proxy and timeout settings had no effect. The
   system proxy is used when none is set.
@@ -96,6 +105,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Automatic care clears large browser and program caches,** from 500 MB per
   program and only while it is closed. If that cannot be told, nothing is
   deleted. History, cookies and passwords are never touched.
+- **Clean up shows each program's cache on its own,** with what is running right
+  now and what automatic care clears too, and says afterwards what stayed and
+  why.
+- **The Startup page** shows what each program costs, sorts by memory, warns
+  before a virus scanner or device program is turned off, and takes back what
+  you changed there.
+- **A page for automatic care:** on or off, the time, how often, a pause for a
+  day or a week, and what the last run did and what is still waiting.
+- Reasons, notes and errors from the engine appear in the language of the app. A
+  test reports every one that has no text.
 - The cleanup scan reads several folders at once and takes about a quarter of
   the time.
 - `odysync-background`, automatic care without a console window. It works when
@@ -103,6 +122,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   presentation, or on a connection that costs money. Somebody who comes back
   gets the computer after the program being installed. It keeps a report of
   the last ten runs.
+- Automatic care says afterwards what it did, in a notification that waits in
+  the notification centre, in the language of the app. It keeps quiet when there
+  is nothing new, and never restarts the computer. If a restart is needed it says
+  so, and once more at the first sign-in after it.
+- Automatic care can be paused, started right away, and shows its last ten runs
+  with the reason for everything that was left out.
 - Automatic care starts when the computer rests, and at the chosen time as a
   fallback. The schedule 3.1.1 created is brought up to date by itself and keeps
   its time, how often it runs, and whether it is switched off. An old update
@@ -119,11 +144,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only one Odysync installs at a time, across app, terminal and schedule.
   Quitting during an install asks first.
 - An update is not started when the disk has no room for it.
+- The tray menu starts automatic care at once and pauses it for a day. While
+  automatic care is on, the app itself no longer wakes up to look for updates.
 - Background scans at the interval set in Settings, not on battery, with a
   notification.
 - `odysync apply --unattended`. Schedules and the daemon leave drivers,
   firmware, system upgrades and developer packages to a person.
 - Holds can be set and released in the app.
+- A setting or a source in the config file that Odysync does not know is named
+  in a warning, in the terminal and in the app's log. `disabled_backends`
+  instead of `disabled-backends` used to leave every source on without a word.
+- The Windows setup speaks 30 languages instead of two and suggests the one
+  Windows is set to.
 - Release files carry provenance attestations.
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
@@ -135,22 +167,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Closing the window frees its memory.** The app stays in the tray without a
   WebView and builds the window again when it is opened. During an install it is
   only hidden, and a notification says how the install ended.
+- The window is built before anything else, so it shows up sooner after the start.
 - Scan results reach the window source by source, starting with what is known
   from last time. Sources that answered a moment ago, or whose packages have not
   changed, are not asked again when a window opens.
-- The tray menu and notifications speak the language of the app: English and
-  German so far.
+- The tray menu and notifications speak the language of the app.
 - Windows Update shows its last results first, or its local ones when there are
   none, and software and drivers are searched in one go instead of two.
 - Which package managers are there is seen from their files instead of by
   starting each one.
-- **German.** The app speaks German and English. It follows the system, and
-  Settings has a switch, kept as `language` in the config file. Messages from
-  programs and tools stay as they are.
-- The app is ready for more languages: every plural form, regions such as
-  Brazilian and European Portuguese, writing from right to left, the system's
-  own typeface for each script, and lists, sizes and percentages the way the
-  language writes them.
+- **30 languages.** The app speaks Arabic, Chinese (Simplified and Traditional),
+  Czech, Danish, Dutch, English, Finnish, French, German, Greek, Hebrew, Hindi,
+  Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian, Polish, Portuguese
+  (Brazil and Portugal), Romanian, Russian, Spanish, Swedish, Thai, Turkish,
+  Ukrainian and Vietnamese. It follows the system, and Settings has a switch,
+  kept as `language` in the config file. Messages from programs and tools stay
+  as they are, and the command line is English only. Native speakers have not
+  read the translations yet; corrections are welcome.
+- Every plural form, writing from right to left, the system's own typeface for
+  each script, and lists, sizes and percentages the way the language writes them.
 - **A new Home.** One sentence says how the machine is doing, one button takes
   care of it, and below stands what waits for you and what was done. The care
   score is gone.
@@ -162,7 +197,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
   24 s. Naming one source asks only that one.
 - Windows schedules make up for a missed run and are not stopped when a laptop
-  is unplugged. Create yours again to get this.
+  is unplugged. A schedule for updates only has to be created again for this;
+  automatic care changes by itself.
 - pip lists only packages nothing else depends on, and refuses an update that
   would break the rest.
 - PowerShell and Node.js stay on the installed line.

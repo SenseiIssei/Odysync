@@ -119,7 +119,7 @@ function Notice({
       className={`flex items-start gap-2.5 text-sm rounded-lg px-3.5 py-2.5 border ${TONE_BADGE[tone]}`}
     >
       <span className="flex-shrink-0 mt-0.5">{icon}</span>
-      <div className="min-w-0 flex-1 break-words text-fg">{message}</div>
+      <div className="min-w-0 flex-1 break-words whitespace-pre-line text-fg">{message}</div>
       {action && <div className="flex-shrink-0">{action}</div>}
     </div>
   );
@@ -181,11 +181,14 @@ export function EmptyState({
 /** From one version to the next. The numbers never turn around, the arrow does. */
 export function VersionJump({ from, to, quiet }: { from: string; to: string; quiet?: boolean }) {
   return (
-    <span className="whitespace-nowrap text-[13px] selectable">
-      <span className="font-mono text-muted">{from || "-"}</span>
-      <span className="sr-only"> {t("word.to")} </span>
-      <ArrowRight aria-hidden className="inline w-3.5 h-3.5 mx-1.5 text-faint -mt-0.5 rtl:-scale-x-100" />
-      <span className={`font-mono ${quiet ? "text-muted" : "text-fg"}`}>{to}</span>
+    // Only as a whole version, never inside one, may it go to a second line.
+    <span className="text-[13px] selectable">
+      <span className="font-mono text-muted whitespace-nowrap">{from || "-"}</span>
+      <span className="sr-only"> {t("word.to")} </span>{" "}
+      <span className="whitespace-nowrap">
+        <ArrowRight aria-hidden className="inline w-3.5 h-3.5 me-1.5 text-faint -mt-0.5 rtl:-scale-x-100" />
+        <span className={`font-mono ${quiet ? "text-muted" : "text-fg"}`}>{to}</span>
+      </span>
     </span>
   );
 }

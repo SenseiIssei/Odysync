@@ -12,7 +12,35 @@ use odysync_core::language;
 /// A new language needs its file in `lang/` and its line here.
 const FILES: &[(&str, &str)] = &[
     ("en", include_str!("../lang/en.json")),
+    ("ar", include_str!("../lang/ar.json")),
+    ("cs", include_str!("../lang/cs.json")),
+    ("da", include_str!("../lang/da.json")),
     ("de", include_str!("../lang/de.json")),
+    ("el", include_str!("../lang/el.json")),
+    ("es", include_str!("../lang/es.json")),
+    ("fi", include_str!("../lang/fi.json")),
+    ("fr", include_str!("../lang/fr.json")),
+    ("he", include_str!("../lang/he.json")),
+    ("hi", include_str!("../lang/hi.json")),
+    ("hu", include_str!("../lang/hu.json")),
+    ("id", include_str!("../lang/id.json")),
+    ("it", include_str!("../lang/it.json")),
+    ("ja", include_str!("../lang/ja.json")),
+    ("ko", include_str!("../lang/ko.json")),
+    ("nb", include_str!("../lang/nb.json")),
+    ("nl", include_str!("../lang/nl.json")),
+    ("pl", include_str!("../lang/pl.json")),
+    ("pt-BR", include_str!("../lang/pt-BR.json")),
+    ("pt-PT", include_str!("../lang/pt-PT.json")),
+    ("ro", include_str!("../lang/ro.json")),
+    ("ru", include_str!("../lang/ru.json")),
+    ("sv", include_str!("../lang/sv.json")),
+    ("th", include_str!("../lang/th.json")),
+    ("tr", include_str!("../lang/tr.json")),
+    ("uk", include_str!("../lang/uk.json")),
+    ("vi", include_str!("../lang/vi.json")),
+    ("zh-Hans", include_str!("../lang/zh-Hans.json")),
+    ("zh-Hant", include_str!("../lang/zh-Hant.json")),
 ];
 
 type Messages = BTreeMap<String, String>;
@@ -42,6 +70,7 @@ impl Texts {
         }
     }
 
+    #[cfg(test)]
     pub fn language(&self) -> &'static str {
         self.language
     }
@@ -117,13 +146,21 @@ mod tests {
             assert_eq!(base(&messages), base(&english), "{tag}");
             let used: std::collections::BTreeSet<_> =
                 (0..200).map(|n| language::plural(tag, n)).collect();
-            for key in ["ready", "installed", "failed"] {
+            for key in ["ready", "installed", "failed", "care.open"] {
                 let there: std::collections::BTreeSet<_> = messages
                     .keys()
                     .filter_map(|k| k.strip_prefix(key)?.strip_prefix('.'))
                     .collect();
                 assert_eq!(there, used, "{tag}: {key}");
-                assert!(messages[&format!("{key}.other")].contains("{n}"), "{tag}");
+                // Only a form for a single number may leave the number out.
+                for &form in &used {
+                    let numbers = (0..200).filter(|n| language::plural(tag, *n) == form);
+                    let text = &messages[&format!("{key}.{form}")];
+                    assert!(
+                        numbers.count() == 1 || text.contains("{n}"),
+                        "{tag}: {key}.{form}"
+                    );
+                }
             }
         }
     }

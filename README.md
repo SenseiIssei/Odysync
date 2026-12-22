@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg">
-  <img src="docs/assets/banner-dark.svg" alt="Odysync — safe software and driver updates for Windows, macOS and Linux" width="100%">
+  <img src="docs/assets/banner-dark.svg" alt="Odysync: safe software and driver updates for Windows, macOS and Linux" width="100%">
 </picture>
 
 <br>
@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/SenseiIssei/Odysync?logo=github&color=5a6ad8)](https://github.com/SenseiIssei/Odysync/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5a6ad8)](LICENSE)
 ![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-app%20%2B%20CLI-5a6ad8)
-![Rust](https://img.shields.io/badge/Rust-1.90%2B-ce422b?logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-1.92%2B-ce422b?logo=rust&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
 
 **Odysync keeps programs, drivers, runtimes and the system itself up to date, cleans up what is safe to clean, and explains what it finds.**<br>
@@ -23,12 +23,12 @@ Free and open source, built around one rule: *never break a working machine.*
 <br>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/care-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/care-light.gif">
-  <img src="docs/assets/care-dark.gif" alt="Smart Care: Odysync checks the machine, then installs the safe updates and clears junk files in one click" width="900">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/home-light.png">
+  <img src="docs/screenshots/home-light.png" alt="Home in Odysync: three updates are ready and 7 GB can be cleared, with one button to take care of it" width="900">
 </picture>
 
-<sub>Smart Care in the browser demo: check everything, then <b>Fix everything</b> — safe updates and junk files in one click.</sub>
+<sub>Home in the browser demo, with invented data: one sentence, one button, and below it what waits for you.</sub>
 
 </div>
 
@@ -36,14 +36,14 @@ Free and open source, built around one rule: *never break a working machine.*
 
 ## Why Odysync
 
-Most "PC optimizer" suites mix a few genuinely useful tools with features that only look busy — registry cleaners, RAM boosters, "internet speed-ups" — and update drivers from their own repackaged databases. Odysync does the useful part, does it carefully, and leaves the rest out on purpose.
+Most "PC optimizer" suites mix a few genuinely useful tools with features that only look busy (registry cleaners, RAM boosters, "internet speed-ups") and update drivers from their own repackaged databases. Odysync does the useful part, does it carefully, and leaves the rest out on purpose.
 
 <table>
 <tr>
 <td colspan="2" valign="top">
 
-### ✨ One click — or none at all
-**Smart Care** sums the machine up in one score and lists every point it takes off, with the reason. *Fix everything* installs the safe updates and clears the junk files in one go; **automatic care** does the same on a schedule. Drivers, firmware, system upgrades and developer packages (pip, npm, cargo …) are never part of it — they wait for you.
+### ✨ One click, or none at all
+**Home** says in one sentence how the computer is doing. *Take care of it* installs the safe updates and clears the junk files in one go; **automatic care** does the same daily or weekly. On Windows it runs without a console window while nobody is at the computer, and not on battery or during a game, film or presentation. Drivers, firmware, system upgrades and developer packages (pip, npm, cargo …) are never part of it, they wait for you.
 
 </td>
 </tr>
@@ -51,7 +51,7 @@ Most "PC optimizer" suites mix a few genuinely useful tools with features that o
 <td width="50%" valign="top">
 
 ### 📦 Straight from the publisher
-Installed programs are updated from their publishers' own GitHub releases and update feeds. **No dependency on winget** — winget, Chocolatey and Scoop are optional extra sources.
+Installed programs are updated from their publishers' own GitHub releases and update feeds. **No dependency on winget**: winget, Chocolatey and Scoop are optional extra sources.
 
 </td>
 <td width="50%" valign="top">
@@ -71,7 +71,7 @@ A failed update stays failed; an unreadable version is a reason to skip, not to 
 <td width="50%" valign="top">
 
 ### 🧾 Says who checked
-Each source names who verified what it installs — *verified by Odysync*, *by the Windows Update Agent*, *by apt* — instead of a generic tick.
+Each source names who verified what it installs (*verified by Odysync*, *by the Windows Update Agent*, *by apt*) instead of a generic tick.
 
 </td>
 </tr>
@@ -81,58 +81,84 @@ Each source names who verified what it installs — *verified by Odysync*, *by t
 
 | | Windows | macOS | Linux |
 |---|:---:|:---:|:---:|
-| **Smart Care** — one care score, *Fix everything* for safe updates and junk files | ✅ | ✅ | ✅ |
-| **Automatic care** — the same, daily or weekly, on its own (`odysync care`) | ✅ | ✅ | ✅ |
-| **Disk and battery health** — SMART/NVMe status, wear, temperature, battery capacity | ✅ | ✅ | ✅ (smartctl) |
-| **Programs, direct from the publisher** — signature-pinned installers from GitHub releases and vendor feeds | ✅ | ✅ Sparkle apps | — |
-| **System package managers** — Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | ✅ | ✅ | ✅ |
+| **One-click care**: *Take care of it* for safe updates and junk files | ✅ | ✅ | ✅ |
+| **Automatic care**: the same, daily or weekly, on its own (`odysync care`) | ✅ | ✅ | ✅ |
+| **Automatic care without a console window**, with a pause and a report of the last runs | ✅ | no | no |
+| **Disk and battery health**: SMART/NVMe status, wear, temperature, battery capacity | ✅ | ✅ | ✅ (smartctl) |
+| **Programs, direct from the publisher**: signature-pinned installers from GitHub releases and vendor feeds | ✅ | ✅ Sparkle apps | no |
+| **System package managers**: Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | ✅ | ✅ | ✅ |
 | **Language ecosystems**: pip, npm, cargo and Go tools; PowerShell modules on Windows | ✅ | ✅ | ✅ |
-| **OS updates** — Windows Update (security, quality, Defender), `softwareupdate` | ✅ | ✅ | via package manager |
+| **OS updates**: Windows Update (security, quality, Defender), `softwareupdate` | ✅ | ✅ | via package manager |
 | **Drivers**: Windows Update drivers, NVIDIA straight from NVIDIA, `fwupd` firmware | ✅ | firmware | ✅ `fwupd` |
-| **Driver backup and restore** — export the driver store, roll back after a bad update | ✅ | — | — |
-| **Runtimes** — Visual C++, DirectX, .NET patches, from Microsoft's own installers | ✅ | — | — |
-| **Device problems** — Device Manager error codes explained in plain words | ✅ | — | — |
-| **Cleanup** — temp files, caches, trash, GPU shader caches, recent-files list; measure first, ask before anything permanent | ✅ | ✅ | ✅ |
-| **Large files** — the biggest files in your home folder, report only | ✅ | ✅ | ✅ |
-| **Startup manager** — turn sign-in programs off and back on, reversibly | ✅ | ✅ LaunchAgents | ✅ XDG autostart |
-| **Security audit** — persistence, tampering, network exposure, hardening, Microsoft Defender | ✅ | — | — |
-| **Restore points, disk optimisation, system file repair** | ✅ | — | — |
+| **Driver backup and restore**: export the driver store, roll back after a bad update | ✅ | no | no |
+| **Runtimes**: Visual C++, DirectX, .NET patches, from Microsoft's own installers | ✅ | no | no |
+| **Device problems**: Device Manager error codes explained in plain words | ✅ | no | no |
+| **Cleanup**: temp files, caches, trash, GPU shader caches, recent-files list; measure first, ask before anything permanent | ✅ | ✅ | ✅ |
+| **Caches program by program**, never while the program is open: browsers, and on Windows Discord, Steam, VS Code, npm and more | ✅ | browsers | browsers |
+| **Large files**: the biggest files in your home folder, report only | ✅ | ✅ | ✅ |
+| **Startup programs**: turn them off and take the change back | ✅ | ✅ LaunchAgents | ✅ XDG autostart |
+| **Security audit**: persistence, tampering, network exposure, hardening, Microsoft Defender | ✅ | no | no |
+| **Restore points, disk optimisation, system file repair** | ✅ | no | no |
+| **What startup programs cost**: memory, data read and processor time, measured on your computer | ✅ | no | no |
 | **System info, schedules, profiles, update history** | ✅ | ✅ | ✅ |
+| **30 languages** in the app, following your system; the command line is in English | ✅ | ✅ | ✅ |
 
 Updating, cleanup, care, drivers, runtimes, health, startup and schedules are in the app and in the CLI; the security audit, update history and restore-point list are in the app.
 
-<details>
-<summary><b>Take the tour</b> — every page in a few seconds</summary>
-<br>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tour-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/tour-light.gif">
-  <img src="docs/assets/tour-dark.gif" alt="A tour through Odysync: home, updates, drivers, cleanup, security and system health" width="900">
-</picture>
-
-</details>
-
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/updates-light.png" alt="Updates, light theme"><p align="center"><sub><b>Updates</b> — what is ready, what is held back and why</sub></p></td>
-<td width="50%"><img src="docs/screenshots/drivers-dark.png" alt="Drivers, runtimes and device problems"><p align="center"><sub><b>Drivers</b> — WHQL drivers, runtimes, device problems, backups</sub></p></td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/updates-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/updates-light.png">
+  <img src="docs/screenshots/updates-light.png" alt="The Updates page with five program updates, their source and versions" width="100%">
+</picture>
+<p align="center"><sub><b>Updates</b>: what is ready, what is held back and why</sub></p>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/cleanup-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/cleanup-light.png">
+  <img src="docs/screenshots/cleanup-light.png" alt="The Clean up page with browser and program caches listed one by one" width="100%">
+</picture>
+<p align="center"><sub><b>Clean up</b>: measured first, caches program by program</sub></p>
+
+</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/maintenance-dark.png" alt="Cleanup grouped by risk"><p align="center"><sub><b>Cleanup</b> — grouped by risk, measured before anything is deleted</sub></p></td>
-<td width="50%"><img src="docs/screenshots/hardware-light.png" alt="System and hardware health"><p align="center"><sub><b>System &amp; health</b> — disk wear, temperature, battery capacity</sub></p></td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/startup-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/startup-light.png">
+  <img src="docs/screenshots/startup-light.png" alt="The Startup page with the memory and processor time of each program" width="100%">
+</picture>
+<p align="center"><sub><b>Startup</b>: what each program costs, and a way back</sub></p>
+
+</td>
+<td width="50%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/automatic-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/screenshots/automatic-light.png">
+  <img src="docs/screenshots/automatic-light.png" alt="The Automatic care page with its time, a pause and the last run" width="100%">
+</picture>
+<p align="center"><sub><b>Automatic care</b>: when it runs, a pause, and what it did last</sub></p>
+
+</td>
 </tr>
 </table>
 
-### Light and dark
+### Made to be left alone
 
-<img src="docs/assets/theme-switch.gif" alt="The overview switching between the light and the dark theme" width="560" align="right">
+Seven areas cover everything: Home, Updates, Clean up, Protection, System, History and Settings. Rarely used pages are tabs of the area they belong to, and every page says in a sentence what it is for.
 
-A calm, animated interface: a care ring that spins while Odysync works, glass cards over a slowly moving light, readable type. It follows your system theme, or you pick one in the title bar, and it honours *reduce motion*.
+The app follows your system's language and its light or dark theme; both can be set by hand. It honours *reduce motion*, works with the keyboard and screen readers, and frees the memory of its window when you close it.
 
-Home and four everyday pages — Updates, Drivers, Cleanup, Security — are all most people need. Everything else waits under *More tools*, and every page says in a sentence what it is for.
-
-<br clear="right">
+The 30 languages have not been read by native speakers yet. If something sounds wrong, please [open an issue](https://github.com/SenseiIssei/Odysync/issues).
 
 ## How it stays safe
 
@@ -142,13 +168,13 @@ Home and four everyday pages — Updates, Drivers, Cleanup, Security — are all
   <img src="docs/assets/verification-dark.svg" alt="Before an installer runs: exact version, publisher URL, locked file, SHA-256, pinned signer" width="100%">
 </picture>
 
-**Before an installer Odysync downloaded runs**, all of these must hold — each one is fatal on its own:
+**Before an installer Odysync downloaded runs**, all of these must hold, and each one is fatal on its own:
 
 1. **Exact version.** The release is exactly the version you approved; if the publisher shipped another one in between, Odysync stops and asks for a new scan.
 2. **Publisher URL.** The download belongs to the publisher the catalog names (a GitHub asset must be a release of *that* repository), over HTTPS on every redirect.
 3. **Locked file, protected directory.** The file is locked against writes and deletion, then re-hashed from disk, so nothing can swap it between the check and the run. An elevated installer runs from a directory only administrators can write to, so nothing can be planted next to it either.
 4. **SHA-256.** The hash matches whatever the source publishes (GitHub, VS Code and Node.js all publish one; .NET publishes SHA-512).
-5. **Pinned signer.** The Authenticode signature is valid **and** issued to the expected publisher — parsed from the certificate subject, so `GitHub, Inc. Evil` does not pass for `GitHub, Inc.`.
+5. **Pinned signer.** The Authenticode signature is valid **and** issued to the expected publisher, parsed from the certificate subject, so `GitHub, Inc. Evil` does not pass for `GitHub, Inc.`.
 
 Installers only run over an install of the same kind (MSI over MSI, Inno over Inno), never while the program is running, never when the disk has no room for them, and never a second time: one that runs into its time limit is checked, not restarted. Only one Odysync installs at a time. On macOS, an app update must carry the same Apple Team ID as the app you already have, a valid Ed25519 signature from the key in it where it has one, and Gatekeeper's approval; the old app is kept until the new one is in place.
 
@@ -177,7 +203,7 @@ Download the package for your system from the [**latest release**](https://githu
 | 🐧 Linux (x64) | `.deb`, `.rpm` or `.AppImage` | `odysync-linux-x86_64.tar.gz` |
 
 > [!NOTE]
-> **The releases are not code-signed yet.** Windows SmartScreen will show "Windows protected your PC" — choose *More info → Run anyway* after checking the SHA-256. On macOS, open the app with right-click → *Open* the first time (or run `xattr -dr com.apple.quarantine /Applications/Odysync.app`). Signing is wired into the release workflow and switches on as soon as a certificate exists; see [docs/SIGNING.md](docs/SIGNING.md).
+> **The releases are not code-signed yet.** Windows SmartScreen will show "Windows protected your PC": choose *More info → Run anyway* after checking the SHA-256. On macOS, open the app with right-click → *Open* the first time (or run `xattr -dr com.apple.quarantine /Applications/Odysync.app`). Signing is wired into the release workflow and switches on as soon as a certificate exists; see [docs/SIGNING.md](docs/SIGNING.md).
 
 The app installs the CLI next to itself; scheduled runs use it.
 
@@ -202,6 +228,7 @@ odysync drivers backup               # export the driver store (Windows)
 odysync components                   # Visual C++, DirectX and .NET status (Windows)
 odysync devices                      # devices Windows reports as not working
 odysync startup                      # programs that start at sign-in
+odysync changes                      # what Odysync switched there; `changes undo` puts it back
 odysync sysinfo                      # processor, memory, graphics, disks
 
 odysync hold vscode                  # never update this one
@@ -213,7 +240,7 @@ odysync backends                     # every source, and who verifies what it in
 
 ## Build from source
 
-Requirements: Rust 1.90+, Node.js 22+, and on Linux the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+Requirements: Rust 1.92+, Node.js 22+, and on Linux the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 cargo build --release -p odysync-cli          # the CLI, in target/release/

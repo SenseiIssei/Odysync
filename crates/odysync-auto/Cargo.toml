@@ -33,6 +33,10 @@ windows = { version = "0.101", features = [
     # Is anybody at the computer?
     "Win32_System_SystemInformation",
     "Win32_UI_Input_KeyboardAndMouse",
+    # What came of it, as a notification, and once more after a restart.
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_System_Registry",
     # A full-screen program, or a presentation.
     "Win32_UI_Shell",
     # Battery and energy saver.

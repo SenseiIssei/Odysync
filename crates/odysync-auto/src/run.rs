@@ -21,6 +21,8 @@ pub struct Options {
     pub dry_run: bool,
     /// Somebody asked for it: neither the calendar nor their presence counts.
     pub now: bool,
+    /// Whoever asked shows the result, so no notification is needed.
+    pub silent: bool,
     /// Keep configuration, reports and history here instead of in the user's
     /// configuration directory.
     pub dir: Option<PathBuf>,
@@ -43,17 +45,22 @@ pub fn run(options: &Options) -> Result<(End, Option<AutoReport>)> {
     run_on(&computer, options)
 }
 
-fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoReport>)> {
-    let started = Timestamp::now();
-    let config_file = match &options.dir {
+pub(crate) fn config_and_store(options: &Options) -> Result<(odysync_core::Result<Config>, Store)> {
+    let file = match &options.dir {
         Some(dir) => dir.join("config.json"),
         None => Config::default_path()?,
     };
-    let store = Store::at(config_file.parent().unwrap_or(&config_file));
+    let store = Store::at(file.parent().unwrap_or(&file));
+    Ok((Config::load(&file), store))
+}
+
+fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoReport>)> {
+    let started = Timestamp::now();
+    let (config, store) = config_and_store(options)?;
     // A dry run leaves no trace, except in a directory made for it.
     let keep = !options.dry_run || options.dir.is_some();
 
-    let (mut config, settings) = match (Config::load(&config_file), store.settings()) {
+    let (mut config, settings) = match (config, store.settings()) {
         (Ok(config), Ok(settings)) => (config, settings),
         _ => {
             let report = nothing_done(started, End::SettingsUnreadable, options.dry_run);
@@ -67,6 +74,21 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
         }
     };
 
+    // Somebody who asked for it now is told why nothing happens. A task that
+    // came at the wrong moment is no news.
+    let not_begun = |end| {
+        if !options.now {
+            return Ok((end, None));
+        }
+        let report = nothing_done(started, end, options.dry_run);
+        if keep {
+            let mut log = store.log();
+            log.add(report.clone());
+            store.save_log(&log)?;
+        }
+        Ok((end, Some(report)))
+    };
+
     let here = if options.now {
         let here = (computer.surroundings)();
         may_go_on(false, here, false).map_or(Ok(here), Err)
@@ -76,12 +98,12 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
     };
     let here = match here {
         Ok(here) => here,
-        Err(end) => return Ok((end, None)),
+        Err(end) => return not_begun(end),
     };
     // Only a look: the scan takes minutes, and somebody who wants to install
     // something meanwhile shall not have to wait for it.
     if (computer.lock)().is_err() {
-        return Ok((End::Busy, None));
+        return not_begun(End::Busy);
     }
 
     config.policy.elevated = odysync_core::platform::is_elevated();
@@ -242,7 +264,7 @@ fn nothing_done(started: Timestamp, end: End, dry_run: bool) -> AutoReport {
 }
 
 /// Reasons that solve themselves: the next run finds the program closed.
-const LATER: [&str; 2] = ["apply.running", "apply.installerBusy"];
+const LATER: [&str; 3] = ["apply.running", "apply.installerBusy", "apply.windowsBusy"];
 
 fn summarise(started: Timestamp, end: End, dry_run: bool, work: Work) -> AutoReport {
     let mut auto = nothing_done(started, end, dry_run);
@@ -325,6 +347,7 @@ mod tests {
             skipped(SkipReason::RequiresElevation),
             failed("apply.running"),
             failed("apply.installerBusy"),
+            failed("apply.windowsBusy"),
             failed("signature.changed"),
             skipped(SkipReason::Excluded),
             skipped(SkipReason::NotAnUpgrade),
@@ -334,7 +357,12 @@ mod tests {
         assert_eq!(auto.updated.len(), 1);
         assert_eq!(
             ids(&auto.waiting),
-            ["reason.admin", "apply.running", "apply.installerBusy"]
+            [
+                "reason.admin",
+                "apply.running",
+                "apply.installerBusy",
+                "apply.windowsBusy"
+            ]
         );
         assert_eq!(ids(&auto.failed), ["signature.changed"]);
         assert_eq!(auto.reclaimed_bytes, 7);
@@ -418,6 +446,17 @@ mod tests {
         let seen = run_on(&computer, &options).unwrap();
         assert_eq!(seen, (End::Busy, None));
         assert!(!dir.path().join("data").exists(), "nothing is written");
+
+        // Somebody who asked for it gets an answer.
+        let asked = Options {
+            now: true,
+            ..options
+        };
+        let (end, report) = run_on(&computer, &asked).unwrap();
+        assert_eq!((end, report.unwrap().end), (End::Busy, End::Busy));
+        let log = Store::at(dir.path().join("data")).log();
+        assert_eq!(log.runs.len(), 1);
+        assert_eq!(log.last_complete, None);
 
         // It starts installing only after our scan: the last moment counts.
         let runtime = tokio::runtime::Builder::new_current_thread()

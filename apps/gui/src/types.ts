@@ -20,7 +20,9 @@ export interface SkippedDto {
   backend: string;
   id: string;
   name: string;
+  /** In English, for the log; `said` is what is shown. */
   reason: string;
+  said?: Said;
   installed: string;
   available: string;
 }
@@ -28,6 +30,7 @@ export interface SkippedDto {
 export interface BackendErrorDto {
   backend: string;
   error: string;
+  said?: Said;
 }
 
 /** One source's step in a running scan, from the `scan-progress` event. */
@@ -97,6 +100,8 @@ export interface ApplyEntryDto {
   name: string;
   status: ApplyStatus;
   detail: string;
+  /** `detail`, translatable; null for an update that was installed. */
+  said?: Said | null;
 }
 
 export interface ApplyResultDto {
@@ -125,6 +130,59 @@ export interface ScheduleRequest {
   task_name: string | null;
   /** Run automatic care (updates plus the safe cleanup) instead of updates alone. */
   care?: boolean;
+}
+
+// ── Automatic care ──────────────────────────────────────────────────────────
+
+export type AutomationFrequency = "daily" | "weekly";
+
+/** Also the payload of the `automation-changed` event. */
+export interface AutomationStatus {
+  enabled: boolean;
+  frequency: AutomationFrequency;
+  /** "12:00", local time. */
+  time: string;
+  /**
+   * Reports, pause and "care now" exist. False on macOS and Linux and in a
+   * development build: then show only the switch, the time and how often.
+   */
+  quiet: boolean;
+  /** RFC 3339, or null when it is not paused. */
+  paused_until: string | null;
+  last_run: string | null;
+  /** What needs a look, such as an old schedule that could not be updated. */
+  problems: Said[];
+}
+
+/** An id with its values, without a sentence: the report outlives a change of language. */
+export interface Reason {
+  id: string;
+  args?: Record<string, unknown>;
+}
+
+export interface AutoReport {
+  started: string;
+  finished: string;
+  /** "complete", or why the run ended early or did not begin. */
+  end:
+    | "complete"
+    | "paused"
+    | "battery"
+    | "fullscreen"
+    | "metered"
+    | "user-returned"
+    | "busy"
+    | "offline"
+    | "settings-unreadable";
+  dry_run: boolean;
+  updated: { name: string; from: string; to: string }[];
+  /** Nothing went wrong, it is just not their turn. */
+  waiting: { name: string; reason: Reason }[];
+  failed: { name: string; reason: Reason }[];
+  /** Sources that could not be asked. */
+  unreachable: { name: string; reason: Reason }[];
+  reclaimed_bytes: number;
+  reboot_required: boolean;
 }
 
 // ── Hardware health ─────────────────────────────────────────────────────────
@@ -379,6 +437,16 @@ export interface Said {
   id: string;
   args: Record<string, string | number>;
   en: string;
+}
+
+export interface MaintenanceResultDto {
+  kind: string;
+  /** False when the task ran and did not do its job; `said` has the reason. */
+  success: boolean;
+  /** `said` in English, line by line. */
+  summary: string;
+  /** Empty when the summary is what another tool printed. */
+  said: Said[];
 }
 
 // ── Maintenance tools ───────────────────────────────────────────────────────

@@ -10,8 +10,12 @@ import { emitLocal } from "../events";
 import type {
   ApplyRequest,
   ApplyResultDto,
+  AutomationStatus,
+  AutoReport,
   BackendDto,
+  ChangeDto,
   CleanupItemDto,
+  CleanupPartDto,
   CleanupResultDto,
   ComponentStatus,
   Config,
@@ -23,6 +27,7 @@ import type {
   HoldRequest,
   InstalledPackageDto,
   LargeFileReport,
+  Said,
   ScanProgressEvent,
   ScanReport,
   ScanResult,
@@ -45,6 +50,49 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const applied = new Set<string>();
 const cleaned = new Set<string>();
 const schedules = new Set<string>();
+/** Startup programs that were switched since, by name. */
+const switched = new Map<string, boolean>();
+let automation: AutomationStatus = {
+  enabled: true,
+  frequency: "daily",
+  time: "12:00",
+  quiet: true,
+  paused_until: null,
+  last_run: at("2026-10-15T10:04:12Z"),
+  problems: [],
+};
+const autoReports: AutoReport[] = [
+  {
+    started: at("2026-10-15T10:00:00Z"),
+    finished: at("2026-10-15T10:04:12Z"),
+    end: "complete",
+    dry_run: false,
+    updated: [
+      { name: "Telegram Desktop", from: "7.5.3", to: "7.5.4" },
+      { name: "7-Zip", from: "26.02", to: "26.06" },
+    ],
+    waiting: [
+      { name: "Git for Windows", reason: { id: "reason.admin" } },
+      { name: "Firefox", reason: { id: "apply.running", args: { name: "Firefox" } } },
+    ],
+    failed: [],
+    unreachable: [],
+    reclaimed_bytes: 1_288_490_188,
+    reboot_required: false,
+  },
+  {
+    started: at("2026-10-14T10:00:00Z"),
+    finished: at("2026-10-14T10:01:30Z"),
+    end: "user-returned",
+    dry_run: false,
+    updated: [],
+    waiting: [],
+    failed: [],
+    unreachable: [],
+    reclaimed_bytes: 0,
+    reboot_required: false,
+  },
+];
 /** Held packages, as `backend:id`. */
 const holds = new Set<string>();
 
@@ -52,6 +100,12 @@ const holds = new Set<string>();
 let applyRunning = false;
 let applyCancelled = false;
 let scanCancelled = false;
+
+/** A sentence the way the Rust side sends it, its English complete. */
+function says(id: string, en: string, args: Said["args"] = {}): Said {
+  return { id, args, en: en.replace(/\{(\w+)\}/g, (_, name: string) => String(args[name])) };
+}
+const NEEDS_ADMIN = says("reason.admin", "requires administrator privileges");
 
 const health: HealthReportDto = {
   disks: [
@@ -61,6 +115,7 @@ const health: HealthReportDto = {
       size_bytes: 2000 * GB,
       state: "good",
       summary: "Healthy.",
+      said: says("disk.healthy", "Healthy."),
       temperature_c: 41,
       wear_percent: 3,
       power_on_hours: 4211,
@@ -71,6 +126,7 @@ const health: HealthReportDto = {
       size_bytes: 4000 * GB,
       state: "good",
       summary: "Healthy.",
+      said: says("disk.healthy", "Healthy."),
       temperature_c: 46,
       wear_percent: 9,
       power_on_hours: 9873,
@@ -127,11 +183,11 @@ const scan: ScanResult = {
     { backend: "npm", id: "typescript", name: "typescript", installed: "6.0.3", available: "7.0.2", size_bytes: null },
   ],
   skipped: [
-    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", reason: "requires administrator privileges", installed: "616.92", available: "617.42" },
-    { backend: "direct", id: "machine:git", name: "Git for Windows", reason: "requires administrator privileges", installed: "2.56.0", available: "2.56.0.2" },
-    { backend: "direct", id: "machine:notepad-plus-plus", name: "Notepad++", reason: "requires administrator privileges", installed: "8.9.7", available: "8.9.8.1" },
-    { backend: "windows-update", id: "kb5101650", name: "2026-10 Cumulative Update for Windows 11 Version 25H2 (KB5101650)", reason: "requires administrator privileges", installed: "0", available: "1" },
-    { backend: "windows-defender-update", id: "kb2267602", name: "Security Intelligence Update for Microsoft Defender Antivirus (KB2267602)", reason: "requires administrator privileges", installed: "0", available: "1" },
+    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "616.92", available: "617.42" },
+    { backend: "direct", id: "machine:git", name: "Git for Windows", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "2.56.0", available: "2.56.0.2" },
+    { backend: "direct", id: "machine:notepad-plus-plus", name: "Notepad++", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "8.9.7", available: "8.9.8.1" },
+    { backend: "windows-update", id: "kb5101650", name: "2026-10 Cumulative Update for Windows 11 Version 25H2 (KB5101650)", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "0", available: "1" },
+    { backend: "windows-defender-update", id: "kb2267602", name: "Security Intelligence Update for Microsoft Defender Antivirus (KB2267602)", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "0", available: "1" },
   ],
   total: 12,
   failed_backends: [],
@@ -150,6 +206,25 @@ const config: Config = {
   backend_timeout_secs: 120,
 };
 
+const DOWNLOADS = says("cleanup.part.downloads", "Downloaded packages. They are fetched again when needed.");
+const IN_USE = says("cleanup.part.inUse", "Shown only: projects use these files directly.");
+
+function part(id: string, name: string, bytes: number, over: Partial<CleanupPartDto>): CleanupPartDto {
+  const said = over.said ?? says("cleanup.part.cache", "Cached content only; sign-ins and settings stay. It loads slower once.");
+  return {
+    id,
+    name,
+    bytes: Math.round(bytes),
+    file_count: Math.round(bytes / 100_000),
+    running: false,
+    automatic: false,
+    report_only: false,
+    consequence: said.en,
+    ...over,
+    said,
+  };
+}
+
 const cleanup: CleanupItemDto[] = [
   c("temp-files", "Temporary files", "Files applications left behind. A program still using one keeps it.", 3.4 * GB, 18_420, "regenerated", true),
   c("thumbnail-cache", "Thumbnail and icon caches", "Explorer rebuilds these on demand; folders browse slower once.", 92 * MB, 31, "regenerated", true),
@@ -159,10 +234,28 @@ const cleanup: CleanupItemDto[] = [
   c("crash-dumps", "Crash dumps", "Memory dumps from past crashes. Delete only if nobody is still diagnosing one.", 0, 0, "discardable", false),
   c("windows-update-cache", "Windows Update downloads", "Already-installed update payloads. Windows re-downloads if it needs them again.", 1.2 * GB, 640, "regenerated", true),
   c("delivery-optimization", "Delivery Optimization cache", "Peer-to-peer update cache. Rebuilds itself; other machines on the network may re-download from Microsoft instead.", 310 * MB, 44, "regenerated", true),
-  { ...c("browser-cache", "Browser caches", "Cached page assets only — never cookies, logins or saved passwords. Sites load slower once.", 876 * MB, 9_211, "regenerated", false), note: "Google Chrome, Microsoft Edge, Mozilla Firefox. A browser that is running is skipped." },
+  {
+    ...c("browser-cache", "Browser caches", "Cached page assets only, never cookies, logins or saved passwords. Sites load slower once.", 1520 * MB, 14_830, "regenerated", false),
+    kept_bytes: 876 * MB,
+    note: "Google Chrome, Microsoft Edge, Mozilla Firefox. A browser that is running is skipped.",
+    said: [says("cleanup.note.browsers", "{names}. A browser that is running is skipped.", { names: "Google Chrome, Microsoft Edge, Mozilla Firefox" })],
+    parts: [
+      part("chrome", "Google Chrome", 876 * MB, { running: true }),
+      part("edge", "Microsoft Edge", 1430 * MB, { automatic: true }),
+      part("firefox", "Mozilla Firefox", 90 * MB, {}),
+    ],
+  },
+  {
+    ...c("app-caches", "Application caches", "Caches every application keeps for itself. Apps rebuild them, so each is slower the next time it starts.", 640 * MB, 5_120, "regenerated", false),
+    parts: [
+      part("discord", "Discord", 640 * MB, { automatic: true }),
+      part("npm", "npm", 2.1 * GB, { said: DOWNLOADS }),
+      part("nuget-packages", "NuGet packages", 3.8 * GB, { report_only: true, said: IN_USE }),
+    ],
+  },
   c("shader-cache", "GPU shader caches", "Compiled shaders for games and apps. They are rebuilt on demand, so games may stutter briefly the first time they run afterwards.", 12.6 * GB, 832, "regenerated", false),
-  { ...c("component-store", "Superseded Windows components", "Superseded component versions. Windows updates installed before this point can no longer be uninstalled.", 0, 0, "loses-capability", false), note: "Size is only known once Windows analyses the component store, which takes several minutes." },
-  { ...c("previous-windows", "Previous Windows installation", "Removes the ability to roll back to the previous Windows version, permanently.", 0, 0, "loses-capability", false), report_only: true },
+  { ...c("component-store", "Superseded Windows components", "Superseded component versions. Windows updates installed before this point can no longer be uninstalled.", 0, 0, "loses-capability", false), note: "Size is only known once Windows analyses the component store, which takes several minutes.", said: [says("cleanup.note.componentStore", "Size is only known once Windows analyses the component store.")] },
+  { ...c("previous-windows", "Previous Windows installation", "Removes the ability to roll back to the previous Windows version, permanently.", 0, 0, "loses-capability", false), report_only: true, said: [says("cleanup.note.previousWindows", "Reported only. Remove them with Settings, System, Storage, Temporary files.")] },
 ];
 
 function c(
@@ -192,11 +285,11 @@ function c(
 }
 
 const components: ComponentStatus[] = [
-  { id: "vc-redist-x64", name: "Visual C++ Redistributable (x64)", installed: "14.51.36247.0", latest: null, state: "installed", installable: true, note: "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one." },
-  { id: "vc-redist-x86", name: "Visual C++ Redistributable (x86)", installed: null, latest: null, state: "missing", installable: true, note: "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one." },
-  { id: "directx-legacy", name: "DirectX End-User Runtime (legacy D3DX, XInput 1.3)", installed: "June 2010", latest: "June 2010", state: "installed", installable: true, note: "Only older games need these libraries. Windows' own DirectX is not changed." },
-  { id: "dotnet-windowsdesktop-8.0", name: ".NET Desktop Runtime 8.0", installed: "8.0.29", latest: "8.0.32", state: "outdated", installable: true, note: "Patches stay within .NET 8.0; Odysync never changes the major version." },
-  { id: "dotnet-runtime-6.0", name: ".NET Runtime 6.0", installed: "6.0.36", latest: "6.0.36", state: "out-of-support", installable: false, note: "Microsoft no longer fixes security issues in .NET 6.0. Apps that need it keep working; consider asking their developers about a newer version." },
+  { id: "vc-redist-x64", name: "Visual C++ Redistributable (x64)", installed: "14.51.36247.0", latest: null, state: "installed", installable: true, note: "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one.", said: says("component.vcredist", "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one.") },
+  { id: "vc-redist-x86", name: "Visual C++ Redistributable (x86)", installed: null, latest: null, state: "missing", installable: true, note: "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one.", said: says("component.vcredist", "Installing fetches Microsoft's latest v14 runtime; it never replaces a newer one.") },
+  { id: "directx-legacy", name: "DirectX End-User Runtime (legacy D3DX, XInput 1.3)", installed: "June 2010", latest: "June 2010", state: "installed", installable: true, note: "Only older games need these libraries. Windows' own DirectX is not changed.", said: says("component.directx", "Only older games need these libraries. Windows' own DirectX is not changed.") },
+  { id: "dotnet-windowsdesktop-8.0", name: ".NET Desktop Runtime 8.0", installed: "8.0.29", latest: "8.0.32", state: "outdated", installable: true, note: "Patches stay within .NET 8.0; Odysync never changes the major version.", said: says("component.dotnet", "Patches stay within .NET 8.0; Odysync never changes the major version.", { line: "8.0" }) },
+  { id: "dotnet-runtime-6.0", name: ".NET Runtime 6.0", installed: "6.0.36", latest: "6.0.36", state: "out-of-support", installable: false, note: "Microsoft no longer fixes security issues in .NET 6.0. Apps that need it keep working; consider asking their developers about a newer version.", said: says("component.dotnetEol", "Microsoft no longer fixes security issues in .NET 6.0. Apps that need it keep working; consider asking their developers about a newer version.", { line: "6.0" }) },
 ];
 
 const devices: DeviceProblem[] = [
@@ -242,12 +335,74 @@ const installed: InstalledPackageDto[] = [
   { backend: "npm", id: "typescript", name: "typescript", version: "6.0.3" },
 ];
 
+const PROTECTS = says("startup.caution.protection", "Belongs to a virus scanner. Turned off, it may no longer warn you.");
+const DEVICE = says("startup.caution.device", "Belongs to a device. Turned off, its extra keys or settings may stop working.");
+
 const startup: StartupProgramDto[] = [
-  { name: "Discord", command: "\"C:\\Users\\demo\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
-  { name: "Steam", command: "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent", location: "HKCU\\Run", enabled: false, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
-  { name: "OneDrive", command: "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
-  { name: "Odysync", command: "\"C:\\Program Files\\Odysync\\odysync-gui.exe\" --minimized", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
+  st("Discord", "\"C:\\Users\\demo\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe", "Discord Inc.", [4300, 210, 412]),
+  st("Logi Options+", "\"C:\\Program Files\\LogiOptionsPlus\\logioptionsplus_agent.exe\"", "Logitech", [1900, 96, 148], { needs_admin: true, location: "HKLM\\Run", caution: DEVICE }),
+  st("Odysync", "\"C:\\Program Files\\Odysync\\odysync-gui.exe\" --minimized", "SenseiIssei", [310, 24, 38]),
+  st("OneDrive", "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background", "Microsoft Corporation", [2600, 131, 186]),
+  st("SecurityHealth", "C:\\Windows\\System32\\SecurityHealthSystray.exe", "Microsoft Corporation", [90, 6, 9], { label: "Windows Security", needs_admin: true, location: "HKLM\\Run", caution: PROTECTS }),
+  st("Spotify.lnk", "C:\\Users\\demo\\AppData\\Roaming\\Spotify\\Spotify.exe", "Spotify AB", null, { label: "Spotify", source: "folder", location: "Startup folder" }),
+  st("Steam", "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent", "Valve Corp.", null, { enabled: false }),
 ];
+
+/** `cost` is processor time in milliseconds, then read and used memory in MB. */
+function st(
+  name: string,
+  command: string,
+  publisher: string,
+  cost: [number, number, number] | null,
+  over: Partial<StartupProgramDto> = {},
+): StartupProgramDto {
+  return {
+    name,
+    command,
+    location: "HKCU\\Run",
+    enabled: true,
+    source: "run",
+    needs_admin: false,
+    publisher,
+    measured: cost && {
+      cpu_ms: cost[0],
+      read_bytes: cost[1] * MB,
+      private_bytes: cost[2] * MB,
+      samples: 5,
+    },
+    caution: null,
+    ...over,
+  };
+}
+
+const wasSwitched = (id: string, name: string, enable: boolean, time: string): ChangeDto => {
+  const said = enable
+    ? says("change.startupOn", "{name} starts when you sign in", { name })
+    : says("change.startupOff", "{name} no longer starts when you sign in", { name });
+  return { id, at: time, title: said.en, said, undoable: true, undone: false, changed_since: false };
+};
+const changes: ChangeDto[] = [
+  wasSwitched("2", "Steam", false, at("2026-10-14T18:02:00Z")),
+  { ...wasSwitched("1", "OneDrive", false, at("2026-10-09T09:12:00Z")), undoable: false, changed_since: true },
+];
+
+/** Switch a program and write it down; what was written before is outdated. */
+function toggleStartup(name: string, enable: boolean) {
+  switched.set(name, enable);
+  const label = startup.find((p) => p.name === name)?.label ?? name;
+  for (const c of changes) {
+    if (c.undoable && c.said.args.name === label) Object.assign(c, { undoable: false, changed_since: true });
+  }
+  changes.unshift(wasSwitched(String(changes.length + 1), label, enable, new Date().toISOString()));
+}
+
+function undo(id: string) {
+  const change = changes.find((c) => c.id === id);
+  if (!change) throw `there is no change ${id}`;
+  Object.assign(change, { undoable: false, changed_since: false, undone: true });
+  const program = startup.find((p) => (p.label ?? p.name) === change.said.args.name);
+  if (program) switched.set(program.name, change.said.id === "change.startupOff");
+}
 
 const security: ScanReport = {
   scannedAt: at("2026-10-15T20:14:02Z"),
@@ -310,7 +465,7 @@ async function runScan(): Promise<ScanResult> {
   const actionable = left.filter((u) => answered.has(u.backend));
   const held = scan.actionable
     .filter((u) => answered.has(u.backend) && holds.has(`${u.backend}:${u.id}`))
-    .map((u) => ({ ...u, reason: "held by policy" }));
+    .map((u) => ({ ...u, reason: "held by policy", said: says("reason.held", "held by policy") }));
   const skipped = [...held, ...scan.skipped.filter((s) => answered.has(s.backend))];
   return { actionable, skipped, total: actionable.length + skipped.length, failed_backends: failed };
 }
@@ -332,7 +487,7 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
   try {
     for (const u of updates) {
       if (applyCancelled) {
-        entries.push({ name: u.name, status: "skipped", detail: "cancelled" });
+        entries.push({ name: u.name, status: "skipped", detail: "cancelled", said: says("reason.cancelled", "cancelled") });
         continue;
       }
       progress(u.name, "installing");
@@ -363,7 +518,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
 
   switch (command) {
     case "get_system_info":
-      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.1.1", config_error: null });
+      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.0", config_error: null });
     case "scan":
       return answer(await runScan());
     case "cancel_scan":
@@ -401,7 +556,6 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "report_frontend_error":
     case "create_profile":
     case "delete_profile":
-    case "toggle_startup_program":
     case "enable_autostart":
     case "disable_autostart":
     case "clear_update_history":
@@ -436,10 +590,14 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "list_offline_cache":
       return answer([]);
     case "list_startup_programs":
-      return answer(startup);
+      return answer(startup.map((p) => ({ ...p, enabled: switched.get(p.name) ?? p.enabled })));
+    case "toggle_startup_program":
+      toggleStartup(String(args?.name), args?.enable === true);
+      return answer(undefined);
     case "list_changes":
-      return answer([]);
+      return answer(changes.map((c) => ({ ...c })));
     case "undo_change":
+      undo(String(args?.id));
       return answer(undefined);
     case "list_backups":
       return answer([
@@ -462,6 +620,19 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         last_quick_scan: at("2026-10-15T07:02:11Z"),
         last_full_scan: at("2026-10-01T03:12:40Z"),
       });
+    case "automation_status":
+      return answer(automation);
+    case "automation_set":
+      automation = { ...automation, ...(args as Partial<AutomationStatus>) };
+      return answer(automation);
+    case "automation_pause":
+      automation = { ...automation, paused_until: (args?.until as string | null) ?? null };
+      return answer(automation);
+    case "automation_reports":
+      return answer(autoReports);
+    case "automation_run_now":
+      await wait(1500);
+      return answer(autoReports[0]);
     case "check_schedule":
       return answer(schedules.has(String(args?.taskName ?? args?.task_name ?? "")));
     case "create_schedule": {
@@ -481,27 +652,50 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       await wait(400);
       return answer(
         cleanup.map((item) =>
-          cleaned.has(item.id) ? { ...item, bytes: 0, file_count: 0 } : item,
+          item.parts
+            ? { ...item, parts: item.parts.filter((p) => !cleaned.has(p.id)) }
+            : cleaned.has(item.id)
+              ? { ...item, bytes: 0, file_count: 0 }
+              : item,
         ),
       );
     case "cleanup_run": {
       const ids = (args?.categories as string[]) ?? [];
+      const picked = (args?.parts as string[] | undefined) ?? [];
       await wait(900);
-      for (const id of ids) cleaned.add(id);
+      const inUse = says("cleanup.skip.inUse", "{path}: in use or protected, left as it is ({detail})", {
+        path: "C:\\Users\\demo\\AppData\\Local\\Temp\\setup.log",
+        detail: "Access is denied.",
+      });
       const results: CleanupResultDto[] = cleanup
         .filter((item) => ids.includes(item.id))
-        .map((item) => ({
-          id: item.id,
-          label: item.label,
-          removed_bytes: Math.round(item.bytes * 0.97),
-          removed_files: Math.round(item.file_count * 0.97),
-          skipped: item.id === "temp-files" ? ["3 files are in use by running programs"] : [],
-        }));
+        .map((item) => {
+          const parts = item.parts?.filter((p) => picked.includes(p.id));
+          const gone = parts ?? [item];
+          const stays = item.id === "temp-files" ? [inUse] : [];
+          return {
+            id: item.id,
+            label: item.label,
+            removed_bytes: gone.reduce((n, x) => n + x.bytes, 0),
+            removed_files: gone.reduce((n, x) => n + x.file_count, 0),
+            skipped: stays.map((x) => x.en),
+            skipped_said: stays,
+          };
+        });
+      for (const id of [...ids, ...picked]) cleaned.add(id);
       return answer(results);
     }
     case "large_files":
       await wait(600);
       return answer(largeFiles);
+    case "run_maintenance":
+      await wait(900);
+      return answer({
+        kind: "system_health",
+        success: true,
+        summary: "DISM: finished\nSFC: finished",
+        said: ["DISM", "SFC"].map((tool) => says("maintenance.step.ok", "{tool}: finished", { tool })),
+      });
     case "disk_optimization_plan":
       return answer([
         { drive: "C:", media_type: "SSD", operation: "Retrim" },

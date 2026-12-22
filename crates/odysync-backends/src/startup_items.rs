@@ -20,6 +20,7 @@ mod measure;
 pub use measure::{Cost, MeasuredCost, measure_this_sign_in};
 
 use odysync_core::changes::{Change, ChangeLog, Step};
+use odysync_core::error::{Error, Result};
 use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
 
@@ -264,30 +265,53 @@ pub fn parse_launch_agent(bytes: &[u8]) -> Option<(String, String, bool)> {
 
 // ── Switching and putting back ──────────────────────────────────────────────
 
+fn refused(id: &str, en: &str) -> Error {
+    Error::Said(Said::new(id, en))
+}
+
+fn needs_admin() -> Error {
+    refused(
+        "startup.needsAdmin",
+        "Entries for all users need administrator rights.",
+    )
+}
+
+fn gone(name: &str) -> Error {
+    let said = Said::new("startup.gone", "There is no startup entry named {name}.");
+    Error::Said(said.with("name", name))
+}
+
+fn bad_name(name: &str) -> Error {
+    let said = Said::new("startup.badName", "{name} cannot be a startup entry.");
+    Error::Said(said.with("name", name))
+}
+
+/// The change log came from a computer with another system.
+fn other_system() -> Error {
+    refused(
+        "change.otherSystem",
+        "This change was made on another operating system.",
+    )
+}
+
 /// A machine, or in a test a stand-in for one, on which steps can be made.
 trait Place {
     /// Does it look the way `step` left it?
-    fn is_as_left(&self, step: &Step) -> anyhow::Result<bool>;
-    fn make(&self, step: &Step) -> anyhow::Result<()>;
-    fn unmake(&self, step: &Step) -> anyhow::Result<()>;
+    fn is_as_left(&self, step: &Step) -> Result<bool>;
+    fn make(&self, step: &Step) -> Result<()>;
+    fn unmake(&self, step: &Step) -> Result<()>;
     /// May this process make and unmake it?
     fn allows(&self, step: &Step) -> bool;
 }
 
 /// Write down what is about to happen, then do it. All of it or nothing.
-fn carry_out(
-    log: &ChangeLog,
-    place: &dyn Place,
-    said: Said,
-    steps: Vec<Step>,
-) -> anyhow::Result<()> {
+fn carry_out(log: &ChangeLog, place: &dyn Place, said: Said, steps: Vec<Step>) -> Result<()> {
     if steps.is_empty() {
         return Ok(());
     }
-    anyhow::ensure!(
-        steps.iter().all(|step| place.allows(step)),
-        "Entries for all users need administrator rights."
-    );
+    if !steps.iter().all(|step| place.allows(step)) {
+        return Err(needs_admin());
+    }
     let id = log.record(said, steps.clone())?;
     for (made, step) in steps.iter().enumerate() {
         if let Err(e) = place.make(step) {
@@ -307,25 +331,28 @@ fn carry_out(
 
 /// Put one change back. `anyway` also when somebody else has changed the same
 /// thing since.
-fn put_back(log: &ChangeLog, place: &dyn Place, id: &str, anyway: bool) -> anyhow::Result<()> {
+fn put_back(log: &ChangeLog, place: &dyn Place, id: &str, anyway: bool) -> Result<()> {
     let change = log.find(id)?;
-    anyhow::ensure!(!change.undone, "This has already been undone.");
-    anyhow::ensure!(
-        change.steps.iter().all(|step| place.allows(step)),
-        "Entries for all users need administrator rights."
-    );
+    if change.undone {
+        return Err(refused("change.alreadyUndone", "This is already undone."));
+    }
+    if !change.steps.iter().all(|step| place.allows(step)) {
+        return Err(needs_admin());
+    }
     if !anyway {
         for step in &change.steps {
-            anyhow::ensure!(
-                place.is_as_left(step)?,
-                "This was changed again since, by another program or by hand."
-            );
+            if !place.is_as_left(step)? {
+                return Err(refused(
+                    "change.changedSince",
+                    "This was changed again since, by another program or by hand.",
+                ));
+            }
         }
     }
     for step in change.steps.iter().rev() {
         place.unmake(step)?;
     }
-    Ok(log.mark_undone(id)?)
+    log.mark_undone(id)
 }
 
 /// One change, as the front-ends show it.
@@ -377,12 +404,14 @@ fn switched(label: &str, enable: bool) -> Said {
 
 /// Registry and files block, so neither runs on the async threads.
 async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
-) -> anyhow::Result<T> {
-    tokio::task::spawn_blocking(work).await?
+    work: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(std::io::Error::other)?
 }
 
-pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
+pub async fn list() -> Result<Vec<StartupItem>> {
     let mut items = blocking(|| {
         let mut items = imp::here()?.list()?;
         measure::fill_in(&mut items);
@@ -398,7 +427,7 @@ pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
     Ok(items)
 }
 
-pub async fn set_enabled(name: &str, location: &str, enable: bool) -> anyhow::Result<()> {
+pub async fn set_enabled(name: &str, location: &str, enable: bool) -> Result<()> {
     let (name, location) = (name.to_string(), location.to_string());
     blocking(move || {
         let place = imp::here()?;
@@ -409,7 +438,7 @@ pub async fn set_enabled(name: &str, location: &str, enable: bool) -> anyhow::Re
 }
 
 /// Everything Odysync changed and wrote down, newest first.
-pub async fn changes() -> anyhow::Result<Vec<ChangeView>> {
+pub async fn changes() -> Result<Vec<ChangeView>> {
     blocking(|| {
         let place = imp::here()?;
         let entries = ChangeLog::open().entries()?;
@@ -418,7 +447,7 @@ pub async fn changes() -> anyhow::Result<Vec<ChangeView>> {
     .await
 }
 
-pub async fn undo_change(id: &str, anyway: bool) -> anyhow::Result<()> {
+pub async fn undo_change(id: &str, anyway: bool) -> Result<()> {
     let id = id.to_string();
     blocking(move || put_back(&ChangeLog::open(), &imp::here()?, &id, anyway)).await
 }

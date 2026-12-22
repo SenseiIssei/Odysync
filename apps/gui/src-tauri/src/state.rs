@@ -59,6 +59,17 @@ struct LastScan {
 /// front-end recognises it by this exact text.
 pub const APPLY_RUNNING: &str = "apply-running";
 
+/// What it answers while another Odysync installs, a terminal or the scheduler.
+const OTHER_RUN: &str = "other-run";
+
+/// Take the lock every Odysync on the machine shares.
+pub fn apply_lock() -> Result<odysync_core::ApplyLock, String> {
+    odysync_core::ApplyLock::acquire().map_err(|e| match e.said().id.as_str() {
+        "apply.otherRun" => OTHER_RUN.to_string(),
+        _ => e.to_string(),
+    })
+}
+
 /// Held while updates are being installed; releases the claim when dropped.
 pub struct ApplyClaim<'a>(&'a AppState);
 

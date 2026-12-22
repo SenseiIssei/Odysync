@@ -77,6 +77,11 @@ pub struct Moved {
     pub failed: Vec<(String, String)>,
 }
 
+pub fn is_care(path: &str) -> bool {
+    path.trim_start_matches('\\')
+        .eq_ignore_ascii_case(CARE_TASK)
+}
+
 /// `\\?\C:\x` and `"C:\x"` name the same file as `C:\x`, and all three stand in
 /// real tasks.
 fn plain(path: &str) -> String {
@@ -268,10 +273,13 @@ fn write_care(
     })
 }
 
-/// Remember how often, and since when, before the task exists that asks.
-fn remember(store: &Store, frequency: Frequency, now: Timestamp, afresh: bool) -> Result<()> {
+/// Remember how often and when, before the task exists that asks. `afresh`:
+/// care was off until now.
+pub fn remember(store: &Store, frequency: Frequency, time: &str, afresh: bool) -> Result<()> {
+    let now = Timestamp::now();
     let mut settings = store.settings()?;
     settings.frequency = frequency;
+    settings.time = Some(time.to_string());
     if afresh || settings.since.is_none() {
         settings.since = Some(now);
     }
@@ -307,14 +315,11 @@ fn move_tasks(
         if !mine || !same_file(&old.program, &dir.join(CLI)) {
             continue;
         }
-        let is_care = task
-            .path
-            .trim_start_matches('\\')
-            .eq_ignore_ascii_case(CARE_TASK);
+        let is_care = is_care(&task.path);
         let done = match (old.arguments.as_str(), old.when) {
             ("care --yes", Some((h, m, often))) if is_care && !old.raised => next_start(now, h, m)
                 .and_then(|start| {
-                    remember(store, often, Timestamp::now(), false)?;
+                    remember(store, often, &format!("{h:02}:{m:02}"), false)?;
                     write_care(scheduler, &task.path, &program, start, old.enabled, true)
                 }),
             // Before `--unattended` it took developer packages along.
@@ -359,13 +364,45 @@ pub fn turn_on(store: &Store, dir: &Path, frequency: Frequency, time: &str) -> R
     let start = next_start(odysync_backends::scheduler::local_now()?, h, m)?;
     windows_tasks::with(|tasks| {
         let path = format!("\\{CARE_TASK}");
-        let exists = tasks.own_level()?.iter().any(|t| {
-            t.path
-                .trim_start_matches('\\')
-                .eq_ignore_ascii_case(CARE_TASK)
-        });
-        remember(store, frequency, Timestamp::now(), !exists)?;
+        let exists = tasks.own_level()?.iter().any(|t| is_care(&t.path));
+        remember(store, frequency, time, !exists)?;
         write_care(tasks, &path, &dir.join(PROGRAM), start, true, exists)
+    })
+}
+
+/// The care task as it is now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CareTask {
+    pub enabled: bool,
+    /// It starts the program without a window.
+    pub quiet: bool,
+    /// "12:00", unless somebody gave it another kind of trigger.
+    pub time: Option<String>,
+}
+
+fn care_in(scheduler: &impl Scheduler) -> Result<Option<CareTask>> {
+    let tasks = scheduler.own_level()?;
+    let Some(task) = tasks.iter().find(|t| is_care(&t.path)) else {
+        return Ok(None);
+    };
+    Ok(read(&task.xml)?.map(|t| CareTask {
+        enabled: t.enabled,
+        quiet: plain(&t.program).ends_with(&format!("\\{PROGRAM}")),
+        time: t.when.map(|(h, m, _)| format!("{h:02}:{m:02}")),
+    }))
+}
+
+pub fn care_task() -> Result<Option<CareTask>> {
+    windows_tasks::with(care_in)
+}
+
+/// Switch unattended care off. The settings stay for the next time.
+pub fn turn_off() -> Result<()> {
+    windows_tasks::with(|tasks| {
+        if tasks.own_level()?.iter().any(|t| is_care(&t.path)) {
+            tasks.delete(&format!("\\{CARE_TASK}"))?;
+        }
+        Ok(())
     })
 }
 
@@ -761,10 +798,26 @@ mod tests {
             assert!(new.enabled);
             let settings = here.store().settings().unwrap();
             assert_eq!(settings.frequency, often);
+            assert_eq!(settings.time.as_deref(), Some("12:00"));
             assert!(settings.since.is_some());
             // The second time there is nothing left to do.
             assert_eq!(here.move_all(&tasks), Moved::default());
         }
+    }
+
+    #[test]
+    fn the_app_sees_what_the_task_is() {
+        let here = Installed::new();
+        assert_eq!(care_in(&Fake::new(&[])).unwrap(), None);
+        let tasks = Fake::new(&[(r"\OdysyncCare", &here.old_task())]);
+        let seen = |quiet| CareTask {
+            enabled: true,
+            quiet,
+            time: Some("12:00".into()),
+        };
+        assert_eq!(care_in(&tasks).unwrap(), Some(seen(false)));
+        here.move_all(&tasks);
+        assert_eq!(care_in(&tasks).unwrap(), Some(seen(true)));
     }
 
     #[test]

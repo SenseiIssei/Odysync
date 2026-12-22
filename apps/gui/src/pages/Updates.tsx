@@ -9,7 +9,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import * as api from "../api";
-import { backendReason } from "../i18n/backend";
+import { saidOr } from "../i18n/backend";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -29,9 +29,9 @@ import { OutcomeIcon } from "../components/OutcomeIcon";
 import { errorText, formatDate, formatSize, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
 import { hardwareGroupOf, isHardwareBackend } from "../hardware-backends";
-import { isCancelled, nameList } from "../scan-health";
+import { isCancelled, nameList, sourceError } from "../scan-health";
 import WindowsUpdateCard from "../components/WindowsUpdateCard";
-import type { ApplyResultDto, SkippedDto, UpdateDto } from "../types";
+import type { ApplyResultDto, Said, SkippedDto, UpdateDto } from "../types";
 
 /** Short, friendly names for where an update comes from. */
 const SOURCE_LABELS: Record<string, string> = {
@@ -157,7 +157,8 @@ export default function Updates() {
       name,
       installed,
       available,
-      reason: held ? HELD : RELEASED,
+      reason: (held ? HELD : RELEASED).en,
+      said: held ? HELD : RELEASED,
     };
     const isRow = (x: { backend: string; id: string }) => x.backend === backend && x.id === id;
     scan.set({
@@ -235,7 +236,7 @@ export default function Updates() {
               <ul className="mt-2 space-y-1 text-muted">
                 {unanswered.map((f) => (
                   <li key={f.backend} className="text-xs break-words selectable">
-                    {labelled(sourceName(f.backend), errorText(f.error))}
+                    {labelled(sourceName(f.backend), sourceError(f))}
                   </li>
                 ))}
               </ul>
@@ -316,10 +317,13 @@ export default function Updates() {
             </div>
           )}
 
+          {/* The name takes what the other columns leave, but never less than
+              can be read: in a small window they give way instead. */}
+          <div className="@container">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-start text-xs text-faint">
-                <th className="w-12 py-2.5 ps-5">
+                <th className="py-2.5 ps-5 pe-3">
                   <Checkbox
                     label={t(allSelected ? "updates.deselectAll" : "updates.selectAll")}
                     checked={allSelected}
@@ -329,7 +333,7 @@ export default function Updates() {
                 <th className="py-2.5 font-medium">{t("col.name")}</th>
                 <th className="py-2.5 font-medium">{t("col.source")}</th>
                 <th className="py-2.5 font-medium">{t("col.version")}</th>
-                <th className="py-2.5 pe-4 font-medium text-end">{t("col.size")}</th>
+                <th className="hidden @2xl:table-cell py-2.5 pe-4 font-medium text-end">{t("col.size")}</th>
                 <th className="py-2.5 pe-5">
                   <span className="sr-only">{t("updates.hold")}</span>
                 </th>
@@ -344,7 +348,7 @@ export default function Updates() {
                     onClick={() => toggle(u)}
                     className="border-t border-line cursor-pointer transition-colors hover:bg-raised/50"
                   >
-                    <td className="py-3 ps-5" onClick={(e) => e.stopPropagation()}>
+                    <td className="py-3 ps-5 pe-3" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         label={t("updates.include", { name: u.name })}
                         checked={checked}
@@ -352,7 +356,7 @@ export default function Updates() {
                       />
                     </td>
                     <td
-                      className={`py-3 pe-4 max-w-[360px] truncate ${checked ? "font-medium text-fg" : "text-muted"}`}
+                      className={`py-3 pe-4 w-2/5 max-w-0 min-w-44 truncate ${checked ? "font-medium text-fg" : "text-muted"}`}
                       title={u.name}
                     >
                       <bdi>{u.name}</bdi>
@@ -367,10 +371,10 @@ export default function Updates() {
                         />
                       </span>
                     </td>
-                    <td className="py-3 pe-4">
+                    <td className="py-3 pe-4 @3xl:whitespace-nowrap">
                       <VersionJump from={u.installed} to={u.available} quiet={!checked} />
                     </td>
-                    <td className="py-3 pe-4 text-end text-muted tabular-nums whitespace-nowrap">
+                    <td className="hidden @2xl:table-cell py-3 pe-4 text-end text-muted tabular-nums whitespace-nowrap">
                       {u.size_bytes ? formatSize(u.size_bytes) : "-"}
                     </td>
                     <td className="py-3 pe-5 text-end" onClick={(e) => e.stopPropagation()}>
@@ -383,7 +387,7 @@ export default function Updates() {
                         icon={<Lock className="w-3.5 h-3.5" />}
                         onClick={() => void changeHold(u, true)}
                       >
-                        {t("updates.hold")}
+                        <span className="hidden @3xl:inline">{t("updates.hold")}</span>
                       </Button>
                     </td>
                   </tr>
@@ -391,6 +395,7 @@ export default function Updates() {
               })}
             </tbody>
           </table>
+          </div>
         </Card>
       )}
 
@@ -412,12 +417,14 @@ export default function Updates() {
                 key={`${s.backend}:${s.id}:${i}`}
                 className="flex items-center justify-between gap-4 px-5 py-3"
               >
-                <span className="flex-1 min-w-0 text-sm text-fg truncate"><bdi>{s.name}</bdi></span>
+                <span className="flex-1 min-w-0 text-sm">
+                  <span className="block truncate text-fg" title={s.name}><bdi>{s.name}</bdi></span>
+                  <span className="block text-muted">{saidOr(s.said, s.reason)}</span>
+                </span>
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} quiet />
                 )}
-                <span className="w-[260px] text-sm text-muted text-end">{backendReason(s.reason)}</span>
-                {s.reason.startsWith(HELD) ? (
+                {s.said?.id === HELD.id ? (
                   <Button
                     size="sm"
                     variant="ghost"
@@ -486,10 +493,14 @@ export default function Updates() {
   );
 }
 
-/** How the command layer words a hold; a note may follow. */
-const HELD = "held by policy";
-/** Set here, not by the command layer; `backendReason` knows it too. */
-const RELEASED = "released, offered again after the next scan";
+/** What the command layer says of a hold. */
+const HELD: Said = { id: "reason.held", args: {}, en: "held by policy" };
+/** Said here, not by the command layer. */
+const RELEASED: Said = {
+  id: "reason.released",
+  args: {},
+  en: "released, offered again after the next scan",
+};
 
 function key(u: UpdateDto): string {
   return `${u.backend}:${u.id}`;
@@ -559,7 +570,7 @@ function ApplyResults({
               <span className="flex-1 text-fg"><bdi>{e.name}</bdi></span>
               {e.detail && (
                 <span className="text-muted max-w-[55%] text-end break-words selectable">
-                  <bdi>{e.detail}</bdi>
+                  <bdi>{saidOr(e.said, e.detail)}</bdi>
                 </span>
               )}
             </li>

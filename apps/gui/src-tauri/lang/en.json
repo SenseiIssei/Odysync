@@ -1,6 +1,9 @@
 {
   "tray.show": "Show Odysync",
   "tray.scan": "Scan for updates",
+  "tray.care": "Run care now",
+  "tray.pause": "Pause automatic care",
+  "tray.resume": "Resume automatic care",
   "tray.quit": "Quit",
   "ready.one": "{n} update is ready to install.",
   "ready.other": "{n} updates are ready to install.",
@@ -9,5 +12,19 @@
   "failed.one": "{n} update could not be installed.",
   "failed.other": "{n} updates could not be installed.",
   "nothing": "Nothing was installed.",
-  "restart": "A restart is needed to finish."
+  "restart": "A restart is needed to finish.",
+  "care.freed": "{size} freed.",
+  "care.openOne": "{name} is waiting because it is open.",
+  "care.open.one": "{n} update is waiting for an open program.",
+  "care.open.other": "{n} updates are waiting for open programs.",
+  "care.restarted": "The restart has finished the last updates.",
+  "care.end.not-due": "The last run was not long ago.",
+  "care.end.paused": "Automatic care is paused.",
+  "care.end.battery": "Automatic care stopped: the computer runs on battery or saves energy.",
+  "care.end.fullscreen": "Automatic care stopped: a program uses the full screen.",
+  "care.end.metered": "Automatic care stopped: the internet connection is metered.",
+  "care.end.user-returned": "Automatic care stopped because somebody is using the computer.",
+  "care.end.busy": "Another Odysync is installing right now.",
+  "care.end.offline": "No source could be reached.",
+  "care.end.settings-unreadable": "The settings cannot be read, so automatic care does not run."
 }

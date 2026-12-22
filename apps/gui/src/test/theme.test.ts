@@ -37,5 +37,7 @@ describe("format", () => {
     expect(errorText(new Error("boom"))).toBe("boom");
     expect(errorText("plain")).toBe("plain");
     expect(errorText({ code: 5 })).toBe('{"code":5}');
+    const said = { id: "test.unknown", args: { name: "x" }, en: "There is no x." };
+    expect(errorText(said)).toBe("There is no x.");
   });
 });

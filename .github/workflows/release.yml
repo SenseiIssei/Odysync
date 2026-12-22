@@ -90,6 +90,8 @@ jobs:
         shell: pwsh
         # From inside the output directory, so the archive holds odysync.exe
         # itself rather than target/<triple>/release/odysync.exe.
+        # Without odysync-background.exe: Windows would go on starting it after
+        # the folder is deleted, and only the setup has an uninstaller.
         working-directory: target/${{ matrix.target }}/release
         run: 7z a "$env:GITHUB_WORKSPACE/${{ matrix.archive }}" ${{ matrix.artifact }}
 
@@ -178,6 +180,18 @@ jobs:
       - name: Build the app
         working-directory: apps/gui
         run: npx tauri build --config ${{ matrix.config }}
+
+      # Without odysync-background.exe automatic care stays what it was in
+      # 3.1.1, and nothing would say so.
+      - name: Check what the installer contains (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          7z l -ba -slt target/release/bundle/nsis/*-setup.exe | tr -d '\r' > contents.txt
+          for program in odysync-gui.exe odysync.exe odysync-background.exe; do
+            grep -qxF "Path = $program" contents.txt || { echo "::error::$program is not in the installer"; exit 1; }
+          done
 
       # The installer is the artifact SmartScreen actually judges — a user
       # double-clicks this, not the CLI — so it matters more than the binaries.

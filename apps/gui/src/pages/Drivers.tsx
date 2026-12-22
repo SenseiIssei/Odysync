@@ -9,7 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import * as api from "../api";
-import { backendReason } from "../i18n/backend";
+import { saidOr } from "../i18n/backend";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -32,6 +32,7 @@ import type { ApplyResultDto, ComponentStatus, UpdateDto } from "../types";
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
 import { FirmwareWarning } from "../components/FirmwareWarning";
 import { OutcomeIcon } from "../components/OutcomeIcon";
+import { sourceError } from "../scan-health";
 
 export default function Drivers() {
   const { scan, apply, sysInfo, backends } = useStore();
@@ -145,7 +146,7 @@ export default function Drivers() {
                 {failures
                   .map(
                     (f) =>
-                      labelled(backends.data.find((b) => b.kind === f.backend)?.name ?? f.backend, errorText(f.error)),
+                      labelled(backends.data.find((b) => b.kind === f.backend)?.name ?? f.backend, sourceError(f)),
                   )
                   .join(" · ")}
               </span>
@@ -178,7 +179,7 @@ export default function Drivers() {
               <li key={`${e.name}-${i}`} className="flex items-start gap-3 px-5 py-3 text-sm">
                 <OutcomeIcon status={e.status} />
                 <span className="flex-1"><bdi>{e.name}</bdi></span>
-                <span className="text-muted text-end max-w-[55%] break-words"><bdi>{e.detail}</bdi></span>
+                <span className="text-muted text-end max-w-[55%] break-words"><bdi>{saidOr(e.said, e.detail)}</bdi></span>
               </li>
             ))}
           </ul>
@@ -273,10 +274,10 @@ export default function Drivers() {
             {waiting.map((s, i) => (
               <li key={`${s.backend}:${s.id}:${i}`} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="w-4" />
-                <span className="flex-1 min-w-0 truncate text-muted" title={s.name}>
-                  <bdi>{s.name}</bdi>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate text-muted" title={s.name}><bdi>{s.name}</bdi></span>
+                  <span className="block text-faint">{saidOr(s.said, s.reason)}</span>
                 </span>
-                <span className="text-sm text-faint">{backendReason(s.reason)}</span>
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} />
                 )}
@@ -425,7 +426,7 @@ function Runtimes({ elevated }: { elevated: boolean }) {
                   <span className="text-sm font-medium text-fg"><bdi>{c.name}</bdi></span>
                   <Badge tone={badge.tone}>{t(badge.label)}</Badge>
                 </div>
-                <p className="text-sm text-muted mt-0.5"><bdi>{c.note}</bdi></p>
+                <p className="text-sm text-muted mt-0.5"><bdi>{saidOr(c.said, c.note)}</bdi></p>
               </div>
               {c.state === "outdated" && c.installed && c.latest ? (
                 <VersionJump from={c.installed} to={c.latest} />

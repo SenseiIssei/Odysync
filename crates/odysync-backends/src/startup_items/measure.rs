@@ -171,7 +171,7 @@ pub(super) fn fill_in(items: &mut [StartupItem]) {
 
 /// Measure this sign-in, once, when its time has come. Returns right away when
 /// it is too late or already done. For the app that runs from the sign-in on.
-pub async fn measure_this_sign_in() -> anyhow::Result<()> {
+pub async fn measure_this_sign_in() -> Result<()> {
     let Some((sign_in, since)) = imp::sign_in() else {
         return Ok(());
     };
@@ -201,7 +201,7 @@ pub async fn measure_this_sign_in() -> anyhow::Result<()> {
             .collect();
         let mut record = Record::load(&path);
         record.add(sign_in, costs);
-        Ok(record.save(&path)?)
+        record.save(&path)
     })
     .await
 }
@@ -227,6 +227,8 @@ mod imp {
         PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
     };
     use windows::core::{Owned, PWSTR};
+
+    use odysync_core::error::Result;
 
     use super::super::{StartupItem, StartupSource, imp as windows_entries};
     use super::{Cost, Process};
@@ -260,7 +262,7 @@ mod imp {
     }
 
     /// Every process this user may ask about.
-    pub(super) fn processes() -> anyhow::Result<Vec<Process>> {
+    pub(super) fn processes() -> Result<Vec<Process>> {
         let mut found = Vec::new();
         let mut path = vec![0u16; 32_768];
         let mut entry = PROCESSENTRY32W {
@@ -269,7 +271,9 @@ mod imp {
         };
         // SAFETY: `Owned` closes the snapshot, and `entry` has its size set.
         unsafe {
-            let list = Owned::new(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)?);
+            let list = Owned::new(
+                CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(std::io::Error::from)?,
+            );
             let mut step = Process32FirstW(*list, &mut entry);
             while step.is_ok() {
                 found.extend(look_at(entry.th32ProcessID, &mut path));
@@ -278,7 +282,7 @@ mod imp {
             if let Err(e) = step
                 && e.code() != ERROR_NO_MORE_FILES.to_hresult()
             {
-                return Err(e.into());
+                return Err(std::io::Error::from(e).into());
             }
         }
         Ok(found)
@@ -398,6 +402,8 @@ mod imp {
     use std::path::PathBuf;
     use std::time::Duration;
 
+    use odysync_core::error::Result;
+
     use super::super::StartupItem;
     use super::Process;
 
@@ -405,7 +411,7 @@ mod imp {
         None
     }
 
-    pub(super) fn processes() -> anyhow::Result<Vec<Process>> {
+    pub(super) fn processes() -> Result<Vec<Process>> {
         Ok(Vec::new())
     }
 

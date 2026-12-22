@@ -147,8 +147,9 @@ mod tests {
                 "Johannes Schindelin",
             ),
             (
-                r#"CN="Open Source Developer, Scott Rae", O=Open Source Developer, C=GB"#,
-                "Open Source Developer, Scott Rae",
+                // HandBrake. The certificate before this one had a comma in it.
+                "CN=Open Source Developer Scott Rae, O=Open Source Developer, L=Livingston, C=GB",
+                "Open Source Developer Scott Rae",
             ),
             (
                 "CN=OpenJS Foundation, O=OpenJS Foundation, L=San Francisco, S=California, C=US",
