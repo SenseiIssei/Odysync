@@ -184,7 +184,7 @@ Assert ((Invoke-Program $background) -eq 0) 'the program itself runs and ends'
 $uninstaller = Join-Path $dir 'uninstall.exe'
 Assert ((Invoke-Program $uninstaller "/S _?=$dir") -eq 0) 'the old version is removed by a setup'
 Assert (-not (Test-Path $cli)) 'its files are gone'
-Assert ((Get-OurTasks).Count -eq 2) 'both tasks survive an update'
+Assert (@(Get-OurTasks).Count -eq 2) 'both tasks survive an update'
 Assert ((Invoke-Program $Setup '/S') -eq 0) 'the new version is installed again'
 
 # --- 5. Uninstalling --------------------------------------------------------
@@ -194,8 +194,9 @@ function Uninstall {
     # It works in a copy of itself and returns at once.
     for ($i = 0; $i -lt 60 -and (Test-Path $uninstaller); $i++) { Start-Sleep 1 }
     Assert (-not (Test-Path $cli)) 'Odysync is uninstalled'
-    $left = Get-OurTasks
-    Assert ($left.Count -eq 0) "no task is left behind $($left.TaskName -join ', ')"
+    # A function that returns an empty list returns nothing.
+    $left = @(Get-OurTasks | ForEach-Object { $_.TaskName })
+    Assert ($left.Count -eq 0) "no task is left behind $($left -join ', ')"
     Assert ($null -ne (Get-ScheduledTask -TaskName 'NotOurs')) "somebody else's task is still there"
 }
 Uninstall
