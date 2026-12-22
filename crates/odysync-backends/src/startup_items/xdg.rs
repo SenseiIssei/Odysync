@@ -7,20 +7,24 @@
 use std::path::{Path, PathBuf};
 
 use odysync_core::changes::Step;
+use odysync_core::error::Result;
 
-use super::{Place, StartupItem, StartupSource, parse_desktop_entry, with_autostart};
+use super::{
+    Place, StartupItem, StartupSource, bad_name, gone, other_system, parse_desktop_entry, refused,
+    with_autostart,
+};
 
 pub(super) struct Machine {
     user: PathBuf,
     system: Vec<PathBuf>,
 }
 
-pub(super) fn here() -> anyhow::Result<Machine> {
+pub(super) fn here() -> Result<Machine> {
     let user = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .ok_or_else(|| anyhow::anyhow!("no home directory"))?
+        .ok_or_else(|| refused("startup.noFolder", "There is no home folder."))?
         .join("autostart");
     let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_else(|_| "/etc/xdg".into());
     let system = dirs
@@ -44,12 +48,14 @@ fn read(path: &Path) -> std::io::Result<Option<String>> {
 }
 
 impl Machine {
-    fn user_file(&self, file: &str) -> anyhow::Result<PathBuf> {
-        anyhow::ensure!(is_desktop_file(file), "not a startup entry: {file}");
+    fn user_file(&self, file: &str) -> Result<PathBuf> {
+        if !is_desktop_file(file) {
+            return Err(bad_name(file));
+        }
         Ok(self.user.join(file))
     }
 
-    fn write(&self, file: &str, content: Option<&str>) -> anyhow::Result<()> {
+    fn write(&self, file: &str, content: Option<&str>) -> Result<()> {
         let path = self.user_file(file)?;
         match content {
             Some(content) => {
@@ -64,7 +70,7 @@ impl Machine {
         Ok(())
     }
 
-    pub(super) fn list(&self) -> anyhow::Result<Vec<StartupItem>> {
+    pub(super) fn list(&self) -> Result<Vec<StartupItem>> {
         let mut items: Vec<StartupItem> = Vec::new();
         for dir in std::iter::once(&self.user).chain(&self.system) {
             let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
@@ -98,7 +104,7 @@ impl Machine {
         name: &str,
         _location: &str,
         enable: bool,
-    ) -> anyhow::Result<(String, Vec<Step>)> {
+    ) -> Result<(String, Vec<Step>)> {
         let file = format!("{name}.desktop");
         let before = read(&self.user_file(&file)?)?;
         let source = match &before {
@@ -111,7 +117,7 @@ impl Machine {
                         break;
                     }
                 }
-                found.ok_or_else(|| anyhow::anyhow!("There is no startup entry named {name}."))?
+                found.ok_or_else(|| gone(name))?
             }
         };
         let entry = parse_desktop_entry(&source);
@@ -128,31 +134,27 @@ impl Machine {
     }
 }
 
-fn not_here() -> anyhow::Error {
-    anyhow::anyhow!("This change was not made on Linux.")
-}
-
 impl Place for Machine {
-    fn is_as_left(&self, step: &Step) -> anyhow::Result<bool> {
+    fn is_as_left(&self, step: &Step) -> Result<bool> {
         match step {
             Step::AutostartFile { file, after, .. } => {
                 Ok(read(&self.user_file(file)?)?.as_ref() == Some(after))
             }
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn make(&self, step: &Step) -> anyhow::Result<()> {
+    fn make(&self, step: &Step) -> Result<()> {
         match step {
             Step::AutostartFile { file, after, .. } => self.write(file, Some(after)),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
-    fn unmake(&self, step: &Step) -> anyhow::Result<()> {
+    fn unmake(&self, step: &Step) -> Result<()> {
         match step {
             Step::AutostartFile { file, before, .. } => self.write(file, before.as_deref()),
-            _ => Err(not_here()),
+            _ => Err(other_system()),
         }
     }
 
