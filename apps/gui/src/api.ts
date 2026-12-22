@@ -32,8 +32,13 @@ import type {
   VolumeOptimization,
 } from "./types";
 
-export async function scan(): Promise<ScanResult> {
-  return invoke<ScanResult>("scan");
+/**
+ * Look for updates. `fresh: false` lets sources that answered a moment ago, or
+ * whose packages have not changed, answer from memory. Left out, a new
+ * window's first scan does that and every later one asks every source.
+ */
+export async function scan(fresh?: boolean): Promise<ScanResult> {
+  return invoke<ScanResult>("scan", { fresh });
 }
 
 /**

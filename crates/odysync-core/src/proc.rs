@@ -481,8 +481,27 @@ async fn run_and_settle<S: AsRef<OsStr>>(
     })
 }
 
-/// True when `program` can be executed at all.
+/// The full path a bare program name stands for, without starting it.
+#[cfg(windows)]
+pub fn find(program: &str) -> Option<std::path::PathBuf> {
+    Some(resolve_program(program)).filter(|p| p.is_absolute() && p.is_file())
+}
+
+/// True when `program` is there to be used.
+///
+/// On Windows a file found on `PATH` is answer enough. Starting every manager
+/// once with `--version` took longer than some of the scans that followed:
+/// npm, pip and pwsh each load a whole runtime for it. One that is there but
+/// broken then fails its scan and says why, instead of vanishing silently.
+///
+/// What is not found that way is still tried: Store apps such as winget are
+/// links that only starting them resolves. Elsewhere the program is always
+/// started, because macOS has placeholders that only offer to install a tool.
 pub async fn exists(program: &str, probe_args: &[&str]) -> bool {
+    #[cfg(windows)]
+    if find(program).is_some() {
+        return true;
+    }
     matches!(
         run(program, probe_args, Duration::from_secs(15)).await,
         Ok(o) if o.success()
@@ -538,6 +557,16 @@ mod tests {
         let resolved = resolve_program("cmd");
         assert!(resolved.is_file(), "did not resolve cmd: {resolved:?}");
         assert!(resolved.extension().is_some());
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_program_on_path_exists_without_being_started() {
+        assert!(find("cmd").is_some_and(|p| p.is_absolute()));
+        // Started like this it would fail.
+        assert!(exists("where", &["/no-such-option"]).await);
+        assert!(find("odysync-no-such-program").is_none());
+        assert!(!exists("odysync-no-such-program", &[]).await);
     }
 
     /// The signature check must not go through whatever `powershell.exe` is

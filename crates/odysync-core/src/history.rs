@@ -152,7 +152,8 @@ impl UpdateHistory {
     }
 }
 
-fn history_path() -> PathBuf {
+/// Where the history is kept. Written by every run that installs something.
+pub fn history_path() -> PathBuf {
     // Must match Config::default_path's qualifier, or history lands in a
     // different directory tree from the config it is documented to sit beside.
     let dir = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")

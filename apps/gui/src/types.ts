@@ -425,3 +425,24 @@ export interface VolumeOptimization {
   media_type: string;
   operation: string;
 }
+
+/**
+ * One source's answer, from the `scan-source` event. They arrive while `scan`
+ * is still running; its result stays the final word.
+ *
+ * - `preliminary`: from the last scan or the source's own store, to be shown
+ *   as such. The real answer follows.
+ * - `checked`: the current answer. An empty one means nothing was found.
+ * - `failed`: the source could not be asked; `error` says why. This is not
+ *   "nothing found": a preliminary answer stays on screen, marked as old.
+ */
+export interface SourceAnswer {
+  backend: string;
+  name: string;
+  origin: "preliminary" | "checked" | "failed";
+  /** Milliseconds since 1970, or null when the source does not say. */
+  checked_at: number | null;
+  actionable: UpdateDto[];
+  skipped: SkippedDto[];
+  error: string | null;
+}

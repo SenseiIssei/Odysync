@@ -346,11 +346,16 @@ output was never seen here. Windows Update carries their drivers already.
 A full scan on the development machine took 31 to 45 s at the start of this
 work and 11 to 24 s now; the rest is pip and Windows Update.
 
-- [ ] Show results per source as they arrive, not only their progress.
-- [ ] Ask sources whose state cannot have changed less often (a file time of
+- [ ] Show results per source as they arrive, not only their progress. The app
+      sends them (`scan-source`); the page does not show them yet.
+- [x] Ask sources whose state cannot have changed less often (a file time of
       the package database says so).
-- [ ] Windows Update asks its local cache first and refreshes behind it.
-- [ ] Target: first useful answer in under 2 s, complete in under 10 s.
+- [x] Windows Update shows its last or local results first and refreshes behind
+      them.
+- [ ] Target: first useful answer in under 2 s, complete in under 10 s. The
+      first is met once there has been a scan. The second is not: the online
+      search of Windows Update alone took 11 to 78 s on a busy machine, every
+      other source mostly under 10 s.
 
 ## A15. Housekeeping of the project **[owner]**
 
@@ -404,8 +409,9 @@ and a much larger attack surface. Now A6.
 - [x] `odysync daemon`, tray icon, notifications when a background scan finds
       something, no scans on battery.
 - [x] No console windows from the app (`CREATE_NO_WINDOW`).
-- [ ] Under 15 MB resident when idle: the daemon logs its size, nobody has
-      tracked it.
+- [x] Under 15 MB of private memory when idle, measured: 4 to 6 MB for the
+      daemon, 3 MB for the app started into the tray, 12 MB after its window
+      was closed (330 MB before, with the WebView). No CPU use in either.
 
 ## Phase 5. Supply chain and hardening
 

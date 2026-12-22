@@ -1,0 +1,13 @@
+{
+  "tray.show": "Odysync anzeigen",
+  "tray.scan": "Nach Updates suchen",
+  "tray.quit": "Beenden",
+  "ready.one": "{n} Update kann installiert werden.",
+  "ready.other": "{n} Updates können installiert werden.",
+  "installed.one": "{n} Update installiert.",
+  "installed.other": "{n} Updates installiert.",
+  "failed.one": "{n} Update konnte nicht installiert werden.",
+  "failed.other": "{n} Updates konnten nicht installiert werden.",
+  "nothing": "Es wurde nichts installiert.",
+  "restart": "Zum Abschließen ist ein Neustart nötig."
+}

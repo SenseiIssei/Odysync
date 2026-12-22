@@ -6,6 +6,9 @@ use odysync_backends::scan::ScanCancel;
 use odysync_core::config::Config;
 use odysync_core::model::UpdateCandidate;
 
+use crate::commands::ScanResult;
+use crate::texts::Texts;
+
 /// Cached scan results keyed by backend kind ID string.
 pub type ScanCache = std::collections::HashMap<String, Vec<UpdateCandidate>>;
 
@@ -32,6 +35,24 @@ pub struct AppState {
     generation: std::sync::atomic::AtomicU64,
     /// The next scan was started by the timer, not by a person.
     background_scan: AtomicBool,
+    /// Held by the scan that is running; the next one waits for it.
+    scan_turn: tokio::sync::Mutex<()>,
+    /// What the last scan told the window, so that a second one can join.
+    last_scan: Mutex<Option<LastScan>>,
+    /// Told when an install has ended.
+    apply_ended: tokio::sync::Notify,
+    /// A window was just built; its first scan may use what is known.
+    window_is_new: AtomicBool,
+    /// Told when the settings changed.
+    config_changed: tokio::sync::watch::Sender<()>,
+    /// What is said without a window, in the language in use.
+    texts: Mutex<Arc<Texts>>,
+}
+
+struct LastScan {
+    finished: std::time::Instant,
+    generation: u64,
+    result: ScanResult,
 }
 
 /// What the app answers when something must wait for an install to end. The
@@ -44,6 +65,7 @@ pub struct ApplyClaim<'a>(&'a AppState);
 impl Drop for ApplyClaim<'_> {
     fn drop(&mut self) {
         self.0.applying.store(false, Ordering::Release);
+        self.0.apply_ended.notify_waiters();
     }
 }
 
@@ -90,6 +112,7 @@ impl AppState {
 
         odysync_backends::direct::http::set_proxy(config.proxy_url.as_deref());
 
+        let texts = Arc::new(Texts::load(config.language.as_deref()));
         Self {
             config: Mutex::new(config),
             config_path: path,
@@ -101,12 +124,31 @@ impl AppState {
             scan: Mutex::new(None),
             generation: std::sync::atomic::AtomicU64::new(0),
             background_scan: AtomicBool::new(false),
+            scan_turn: tokio::sync::Mutex::new(()),
+            last_scan: Mutex::new(None),
+            apply_ended: tokio::sync::Notify::new(),
+            window_is_new: AtomicBool::new(false),
+            config_changed: tokio::sync::watch::Sender::new(()),
+            texts: Mutex::new(texts),
         }
     }
 
     /// Whether updates are being installed right now.
     pub fn is_applying(&self) -> bool {
         self.applying.load(Ordering::Acquire)
+    }
+
+    /// Resolves once nothing is being installed.
+    pub async fn apply_ended(&self) {
+        loop {
+            let mut ended = std::pin::pin!(self.apply_ended.notified());
+            // Listen first, look second: the end cannot slip in between.
+            ended.as_mut().enable();
+            if !self.is_applying() {
+                return;
+            }
+            ended.await;
+        }
     }
 
     /// Claim the right to install, which only one run has at a time.
@@ -140,6 +182,49 @@ impl AppState {
         }
     }
 
+    /// Wait for the scan that is running, if there is one.
+    pub async fn scan_turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.scan_turn.lock().await
+    }
+
+    pub fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Acquire)
+    }
+
+    /// Keep what a scan found for callers that were waiting for it.
+    pub fn finish_scan(&self, result: &ScanResult, generation: u64) {
+        *lock(&self.last_scan) = Some(LastScan {
+            finished: std::time::Instant::now(),
+            generation,
+            result: result.clone(),
+        });
+    }
+
+    /// The scan that ended after `asked`, if it still describes this machine.
+    pub fn scan_finished_since(&self, asked: std::time::Instant) -> Option<ScanResult> {
+        lock(&self.last_scan)
+            .as_ref()
+            .filter(|s| s.finished >= asked && s.generation == self.generation())
+            .map(|s| s.result.clone())
+    }
+
+    pub fn mark_window_new(&self) {
+        self.window_is_new.store(true, Ordering::Relaxed);
+    }
+
+    /// Whether the window has not scanned yet; asking resets it.
+    pub fn take_window_new(&self) -> bool {
+        self.window_is_new.swap(false, Ordering::Relaxed)
+    }
+
+    /// Use the answers from last time until this scan has its own.
+    pub fn adopt_if_empty(&self, cache: ScanCache, generation: u64) {
+        let mut slot = lock(&self.scan_cache);
+        if slot.is_empty() && self.generation() == generation {
+            *slot = cache;
+        }
+    }
+
     /// Adopt what a scan found, unless something was installed meanwhile.
     pub fn adopt_scan(&self, cache: ScanCache, generation: u64) {
         let mut slot = lock(&self.scan_cache);
@@ -148,8 +233,10 @@ impl AppState {
         }
     }
 
-    /// Something was installed: what scans found so far no longer holds.
+    /// Something was installed: what scans found so far no longer holds, and
+    /// one that is still running would only be in the way of the next.
     pub fn forget_scans(&self) {
+        self.cancel_scan();
         let mut slot = lock(&self.scan_cache);
         self.generation.fetch_add(1, Ordering::AcqRel);
         slot.clear();
@@ -181,8 +268,22 @@ impl AppState {
     pub fn save_config(&self, config: Config) -> odysync_core::error::Result<()> {
         config.save(&self.config_path)?;
         odysync_backends::direct::http::set_proxy(config.proxy_url.as_deref());
+        let chosen = config.language.clone();
+        if self.config().language != chosen {
+            *lock(&self.texts) = Arc::new(Texts::load(chosen.as_deref()));
+        }
         self.set_config(config);
+        self.config_changed.send_replace(());
         Ok(())
+    }
+
+    /// Hears of every change of the settings from here on.
+    pub fn config_changes(&self) -> tokio::sync::watch::Receiver<()> {
+        self.config_changed.subscribe()
+    }
+
+    pub fn texts(&self) -> Arc<Texts> {
+        Arc::clone(&lock(&self.texts))
     }
 
     pub fn scan_cache(&self) -> ScanCache {
@@ -258,5 +359,76 @@ mod tests {
         let (_, generation) = state.begin_scan();
         state.adopt_scan(found(), generation);
         assert_eq!(state.scan_cache().len(), 1);
+    }
+
+    #[test]
+    fn a_new_language_is_spoken_at_once_and_announced() {
+        let dir = std::env::temp_dir().join(format!("odysync-language-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = AppState::with_config(dir.join("config.json"));
+        let changes = state.config_changes();
+        for tag in ["de", "en"] {
+            let mut config = state.config();
+            config.set_language(Some(tag.into())).unwrap();
+            state.save_config(config).unwrap();
+            assert_eq!(state.texts().language(), tag);
+        }
+        assert!(changes.has_changed().unwrap());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn result(total: usize) -> ScanResult {
+        ScanResult {
+            actionable: Vec::new(),
+            skipped: Vec::new(),
+            total,
+            failed_backends: Vec::new(),
+        }
+    }
+
+    /// A window opened during a scan gets that scan's result; one opened after
+    /// it, or after an install, does not.
+    #[test]
+    fn a_scan_is_joined_only_by_those_who_waited_for_it() {
+        let state = state();
+        let asked = std::time::Instant::now();
+        assert!(state.scan_finished_since(asked).is_none());
+        state.finish_scan(&result(3), state.generation());
+        assert_eq!(state.scan_finished_since(asked).map(|r| r.total), Some(3));
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        assert!(
+            state
+                .scan_finished_since(std::time::Instant::now())
+                .is_none()
+        );
+        state.forget_scans();
+        assert!(state.scan_finished_since(asked).is_none());
+    }
+
+    #[test]
+    fn answers_from_last_time_never_replace_new_ones() {
+        let state = state();
+        let found = |n: usize| ScanCache::from([(format!("s{n}"), Vec::new())]);
+        state.adopt_if_empty(found(1), state.generation());
+        assert!(state.scan_cache().contains_key("s1"));
+        state.adopt_if_empty(found(2), state.generation());
+        assert!(!state.scan_cache().contains_key("s2"));
+    }
+
+    #[tokio::test]
+    async fn the_end_of_an_install_is_noticed() {
+        let state = Arc::new(state());
+        state.apply_ended().await; // nothing running: at once
+
+        let claim = state.claim_apply().expect("free");
+        let waiting = Arc::clone(&state);
+        let waiter = tokio::spawn(async move { waiting.apply_ended().await });
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        assert!(!waiter.is_finished());
+        drop(claim);
+        tokio::time::timeout(std::time::Duration::from_secs(5), waiter)
+            .await
+            .expect("told")
+            .unwrap();
     }
 }

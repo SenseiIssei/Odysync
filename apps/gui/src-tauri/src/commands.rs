@@ -11,7 +11,7 @@ use odysync_core::proc;
 use odysync_core::report::RunReport;
 use odysync_core::runner::{ProgressEmitter, ProgressEvent, Runner};
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Bridge between the Runner's progress events and Tauri's event system.
 struct TauriProgressEmitter {
@@ -80,7 +80,7 @@ fn outcome_parts(outcome: &ApplyOutcome) -> (&'static str, String) {
 
 // ── DTOs for the frontend ────────────────────────────────────────────────────
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct ScanResult {
     pub actionable: Vec<UpdateDto>,
     pub skipped: Vec<SkippedDto>,
@@ -90,13 +90,13 @@ pub struct ScanResult {
     pub failed_backends: Vec<BackendErrorDto>,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct BackendErrorDto {
     pub backend: String,
     pub error: String,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateDto {
     pub backend: String,
     pub id: String,
@@ -106,7 +106,7 @@ pub struct UpdateDto {
     pub size_bytes: Option<u64>,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct SkippedDto {
     pub backend: String,
     pub id: String,
@@ -331,86 +331,16 @@ fn backend_kind_from_str(s: &str) -> Option<BackendKind> {
 
 // ── Tauri commands ───────────────────────────────────────────────────────────
 
+/// Look for updates. `fresh` asks every source, also one that just answered;
+/// without it that is what happens too, except for a new window's first scan.
 #[tauri::command]
-pub async fn scan(app: AppHandle, state: State<'_, AppState>) -> Result<ScanResult, String> {
-    let config = state.config();
-    let (cancel, generation) = state.begin_scan();
-    let probed = state.probed_backends().await;
-    let usable: Vec<&dyn odysync_core::backend::Backend> = probed
-        .iter()
-        .filter(|p| p.usable())
-        .map(|p| p.backend.as_ref())
-        .collect();
-    tracing::info!(backends = usable.len(), "starting scan");
-
-    let limit = std::time::Duration::from_secs(u64::from(config.backend_timeout_secs.max(10)));
-    let emit = |p: odysync_backends::scan::ScanProgress| {
-        let _ = app.emit("scan-progress", &p);
-    };
-    let results = odysync_backends::scan::scan_sources(&usable, limit, &cancel, &emit).await;
-
-    let mut actionable = Vec::new();
-    let mut skipped = Vec::new();
-    let mut failed_backends = Vec::new();
-    let mut cache = crate::state::ScanCache::new();
-
-    for source in results {
-        let kind_id = source.kind.id().to_string();
-        let candidates = match source.result {
-            Ok(c) => c,
-            Err(e) => {
-                failed_backends.push(BackendErrorDto {
-                    backend: kind_id,
-                    error: e.sanitize(),
-                });
-                continue;
-            }
-        };
-
-        // Cache candidates so `apply` can act without re-scanning.
-        cache.insert(kind_id.clone(), candidates.clone());
-
-        for entry in config.policy.plan(candidates) {
-            match &entry.blocked_by {
-                Some(reason) => skipped.push(SkippedDto {
-                    backend: kind_id.clone(),
-                    id: entry.candidate.id.to_string(),
-                    name: entry.candidate.name.clone(),
-                    reason: reason.to_string(),
-                    installed: entry.candidate.installed.raw().to_string(),
-                    available: entry.candidate.available.raw().to_string(),
-                }),
-                None => actionable.push(UpdateDto {
-                    backend: kind_id.clone(),
-                    id: entry.candidate.id.to_string(),
-                    name: entry.candidate.name.clone(),
-                    installed: entry.candidate.installed.raw().to_string(),
-                    available: entry.candidate.available.raw().to_string(),
-                    size_bytes: entry.candidate.size_bytes,
-                }),
-            }
-        }
-    }
-
-    state.adopt_scan(cache, generation);
-
-    let total = actionable.len() + skipped.len();
-    tracing::info!(
-        total,
-        actionable = actionable.len(),
-        skipped = skipped.len(),
-        failed = failed_backends.len(),
-        "scan complete"
-    );
-    if state.take_background_scan() && config.notifications && !actionable.is_empty() {
-        announce_updates(&app, actionable.len());
-    }
-    Ok(ScanResult {
-        actionable,
-        skipped,
-        total,
-        failed_backends,
-    })
+pub async fn scan(
+    app: AppHandle,
+    fresh: Option<bool>,
+    state: State<'_, AppState>,
+) -> Result<ScanResult, String> {
+    let first = state.take_window_new();
+    crate::scanning::run(&app, &state, fresh.unwrap_or(!first)).await
 }
 
 /// Stop the running scan. What has answered so far is kept.
@@ -429,21 +359,19 @@ pub async fn cancel_apply(state: State<'_, AppState>) -> Result<(), String> {
 
 /// Tell the user about updates a background scan found, unless they are
 /// looking at the window that already shows them.
-fn announce_updates(app: &AppHandle, count: usize) {
-    use tauri::Manager;
-    use tauri_plugin_notification::NotificationExt;
-
-    let looking = app
-        .get_webview_window("main")
+pub(crate) fn announce_updates(app: &AppHandle, count: usize) {
+    let looking = crate::window::main(app)
         .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
     if looking {
         return;
     }
-    let body = if count == 1 {
-        "1 update is ready to install.".to_string()
-    } else {
-        format!("{count} updates are ready to install.")
-    };
+    let body = app.state::<AppState>().texts().updates_ready(count);
+    notify(app, body);
+}
+
+fn notify(app: &AppHandle, body: String) {
+    use tauri_plugin_notification::NotificationExt;
+
     if let Err(e) = app
         .notification()
         .builder()
@@ -564,6 +492,14 @@ pub async fn apply(
     if !request.dry_run {
         state.forget_scans();
         let _ = app.emit("apply-finished", ());
+        if config.notifications && !crate::window::is_visible(&app) {
+            let text = state.texts().install_summary(
+                result.updated,
+                result.failed,
+                result.reboot_required,
+            );
+            notify(&app, text);
+        }
     }
 
     Ok(result)

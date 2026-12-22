@@ -1,0 +1,13 @@
+{
+  "tray.show": "Show Odysync",
+  "tray.scan": "Scan for updates",
+  "tray.quit": "Quit",
+  "ready.one": "{n} update is ready to install.",
+  "ready.other": "{n} updates are ready to install.",
+  "installed.one": "{n} update installed.",
+  "installed.other": "{n} updates installed.",
+  "failed.one": "{n} update could not be installed.",
+  "failed.other": "{n} updates could not be installed.",
+  "nothing": "Nothing was installed.",
+  "restart": "A restart is needed to finish."
+}

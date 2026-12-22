@@ -49,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   system proxy is used when none is set.
 - Automatic care and other runs from the command line appear in the history,
   which is also written after every package and survives a damaged file.
+- A source whose program was slow to start disappeared from the scan without a
+  word. It is asked now, and says so if it cannot answer.
 - The maximize button, the excluded-packages box and number fields in Settings.
 - `--json` prints exactly one document, also for dry runs and with nothing to do.
 
@@ -69,6 +71,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A privacy policy and a code signing policy.
 
 ### Changed
+- **Closing the window frees its memory.** The app stays in the tray without a
+  WebView and builds the window again when it is opened. During an install it is
+  only hidden, and a notification says how the install ended.
+- Scan results reach the window source by source, starting with what is known
+  from last time. Sources that answered a moment ago, or whose packages have not
+  changed, are not asked again when a window opens.
+- The tray menu and notifications speak the language of the app: English and
+  German so far.
+- Windows Update shows its last results first, or its local ones when there are
+  none, and software and drivers are searched in one go instead of two.
+- Which package managers are there is seen from their files instead of by
+  starting each one.
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
   24 s. Naming one source asks only that one.
 - Windows schedules make up for a missed run and are not stopped when a laptop

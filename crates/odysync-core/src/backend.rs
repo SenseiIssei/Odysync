@@ -53,6 +53,16 @@ pub trait Backend: Send + Sync {
     /// their own idea of what is safe — that is the policy engine's job.
     async fn scan(&self) -> Result<Vec<UpdateCandidate>>;
 
+    /// What this source can say at once from its own local store, without
+    /// asking a server.
+    ///
+    /// Shown while [`scan`](Backend::scan) is still running and replaced by
+    /// its answer. `None` when there is no such store, or it cannot be read:
+    /// `scan` is what reports a failure.
+    async fn scan_local(&self) -> Option<Vec<UpdateCandidate>> {
+        None
+    }
+
     /// Enumerate every package this backend currently has installed.
     ///
     /// Distinct from [`scan`](Backend::scan), which reports only packages with

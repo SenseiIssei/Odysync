@@ -1,8 +1,11 @@
 mod background;
 mod commands;
+mod scanning;
 mod state;
+mod texts;
 mod tools;
 mod tray;
+mod window;
 
 use tauri::Manager;
 use tracing_subscriber::EnvFilter;
@@ -40,20 +43,18 @@ pub fn run() {
             background::start(app.handle().clone());
 
             // Launched by the Windows "Run" key with --minimized: stay in the
-            // tray instead of stealing focus during login.
+            // tray instead of stealing focus during login, without a window.
             if std::env::args().any(|a| a == "--minimized") {
-                if let Some(window) = app.get_webview_window("main") {
-                    let _ = window.hide();
-                }
-                tracing::info!("started minimised to tray");
+                tracing::info!("started in the tray");
+            } else {
+                window::build(app.handle(), None)?;
             }
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                // Hide the window instead of closing so the tray icon
-                // keeps the app alive for background notifications.
-                let _ = window.hide();
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window::keep_on_close(window.app_handle())
+            {
                 api.prevent_close();
             }
         })
@@ -125,6 +126,20 @@ pub fn run() {
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Odysync GUI");
+        .build(tauri::generate_context!())
+        .expect("error while starting Odysync GUI")
+        .run(|app, event| match event {
+            // The last window was closed. The tray icon keeps the app alive;
+            // only `exit`, which gives a code, ends it.
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { .. } => {
+                window::show(app, None);
+            }
+            _ => {
+                let _ = app;
+            }
+        });
 }
