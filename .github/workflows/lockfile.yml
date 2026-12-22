@@ -6,7 +6,7 @@ name: Lockfile maintenance
 # failed the audit. Once a week this refreshes both lockfiles within the ranges
 # the manifests allow, runs the full CI on the result and merges it only when
 # everything is green. It is also what raises Tauri, whose Rust and npm halves
-# must move together.
+# must move together; .github/scripts/refresh-lockfiles.sh sees to that.
 #
 # Opening a pull request from a workflow needs one repository setting:
 # Settings > Actions > General > "Allow GitHub Actions to create and approve
@@ -39,9 +39,7 @@ jobs:
           node-version: "24"
 
       - name: Refresh the lockfiles
-        run: |
-          cargo update
-          cd apps/gui && npm update --package-lock-only
+        run: bash .github/scripts/refresh-lockfiles.sh
 
       - name: Check the refreshed lockfiles and merge them
         env:

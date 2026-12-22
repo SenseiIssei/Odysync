@@ -64,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   firmware, system upgrades and developer packages to a person.
 - Holds can be set and released in the app.
 - Release files carry provenance attestations.
+- `odysync.exe` names its product, version and publisher in its file properties,
+  as the app does.
 
 ### Changed
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
@@ -73,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pip lists only packages nothing else depends on, and refuses an update that
   would break the rest.
 - PowerShell and Node.js stay on the installed line.
+- Building Odysync needs Rust 1.92 (was 1.90), as Tauri 2.13 does.
 - Text and controls meet WCAG AA contrast in both themes; keyboard, focus and
   screen reader support throughout the app.
 - macOS: no forced restarts, and a new major version is never an ordinary

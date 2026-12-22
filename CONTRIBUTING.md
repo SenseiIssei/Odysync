@@ -4,7 +4,7 @@ Thank you for helping improve Odysync.
 
 ## Setup
 
-- Rust 1.90 or newer (`rustup update stable`)
+- Rust 1.92 or newer (`rustup update stable`)
 - Node.js 22 or newer, for the app
 - On Linux, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
   (WebKitGTK 4.1 and friends)

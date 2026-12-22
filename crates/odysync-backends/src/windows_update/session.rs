@@ -410,13 +410,13 @@ mod imp {
     /// Read every field we care about off one `IUpdate`.
     fn read_update(update: &IUpdate) -> Result<WuaUpdate> {
         let title = unsafe { update.Title() }
-            .map(|t| t.to_string())
+            .map(|t| t.display().to_string())
             .unwrap_or_default();
 
         let identity =
             unsafe { update.Identity() }.map_err(|e| wua_err("could not read Identity", e))?;
         let id = unsafe { identity.UpdateID() }
-            .map(|t| t.to_string())
+            .map(|t| t.display().to_string())
             .unwrap_or_default();
         let revision = unsafe { identity.RevisionNumber() }.unwrap_or(0);
 
@@ -427,7 +427,7 @@ mod imp {
                 if let Ok(category) = unsafe { categories.get_Item(i) }
                     && let Ok(cid) = unsafe { category.CategoryID() }
                 {
-                    category_ids.push(cid.to_string());
+                    category_ids.push(cid.display().to_string());
                 }
             }
         }
@@ -437,7 +437,7 @@ mod imp {
             let count = unsafe { kbs.Count() }.unwrap_or(0);
             for i in 0..count {
                 if let Ok(kb) = unsafe { kbs.get_Item(i) } {
-                    kb_ids.push(kb.to_string());
+                    kb_ids.push(kb.display().to_string());
                 }
             }
         }
