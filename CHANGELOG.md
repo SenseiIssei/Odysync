@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [3.2.0] - 2026-12-XX
+## [3.2.0] - 2026-12-22
 
 ### Security
 - **Elevated installers run from a protected directory.** The installer file was
@@ -166,19 +166,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scan results reach the window source by source, starting with what is known
   from last time. Sources that answered a moment ago, or whose packages have not
   changed, are not asked again when a window opens.
-- The tray menu and notifications speak the language of the app: English and
-  German so far.
+- The tray menu and notifications speak the language of the app.
 - Windows Update shows its last results first, or its local ones when there are
   none, and software and drivers are searched in one go instead of two.
 - Which package managers are there is seen from their files instead of by
   starting each one.
-- **German.** The app speaks German and English. It follows the system, and
-  Settings has a switch, kept as `language` in the config file. Messages from
-  programs and tools stay as they are, and the command line is English only.
-- The app is ready for more languages: every plural form, regions such as
-  Brazilian and European Portuguese, writing from right to left, the system's
-  own typeface for each script, and lists, sizes and percentages the way the
-  language writes them.
+- **30 languages.** The app speaks Arabic, Chinese (Simplified and Traditional),
+  Czech, Danish, Dutch, English, Finnish, French, German, Greek, Hebrew, Hindi,
+  Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian, Polish, Portuguese
+  (Brazil and Portugal), Romanian, Russian, Spanish, Swedish, Thai, Turkish,
+  Ukrainian and Vietnamese. It follows the system, and Settings has a switch,
+  kept as `language` in the config file. Messages from programs and tools stay
+  as they are, and the command line is English only. Native speakers have not
+  read the translations yet; corrections are welcome.
+- Every plural form, writing from right to left, the system's own typeface for
+  each script, and lists, sizes and percentages the way the language writes them.
 - **A new Home.** One sentence says how the machine is doing, one button takes
   care of it, and below stands what waits for you and what was done. The care
   score is gone.
