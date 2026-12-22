@@ -14,7 +14,7 @@
     </style>
   </defs>
   <rect width="1100" height="230" rx="20" fill="#0f1216" stroke="#2a313b"/>
-  <text x="30" y="30" font-size="14" fill="#a0a7b1">Before an installer Odysync downloaded is allowed to run — every step is fatal on its own</text>
+  <text x="30" y="30" font-size="14" fill="#a0a7b1">Before an installer Odysync downloaded is allowed to run: every step is fatal on its own</text>
   
     <g>
       <rect x="30" y="48" width="190" height="112" rx="16" fill="#1b2028" stroke="#2a313b"/>
