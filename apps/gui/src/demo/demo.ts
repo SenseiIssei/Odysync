@@ -176,6 +176,8 @@ function c(
     consequence,
     bytes: Math.round(bytes),
     file_count,
+    kept_bytes: 0,
+    unreadable: 0,
     note: null,
     error: null,
     reversibility,

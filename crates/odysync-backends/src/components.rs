@@ -21,6 +21,7 @@
 //! DLL-download sites work, and it is how machines end up with mismatched,
 //! unsigned system libraries.
 
+use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
 
 /// What Odysync knows about one component on this machine.
@@ -40,6 +41,8 @@ pub struct ComponentStatus {
     pub installable: bool,
     /// One sentence of context for the user.
     pub note: String,
+    /// `note`, translatable.
+    pub said: Said,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -246,6 +249,11 @@ mod windows_impl {
         }
         for arch in vc_arches {
             let installed = vc_installed(arch);
+            let said = Said::new(
+                "component.vcredist",
+                "Installing fetches Microsoft's latest v14 runtime; it never \
+                 replaces a newer one.",
+            );
             out.push(ComponentStatus {
                 id: format!("vc-redist-{arch}"),
                 name: format!("Visual C++ Redistributable ({arch})"),
@@ -257,13 +265,17 @@ mod windows_impl {
                 installed,
                 latest: None,
                 installable: true,
-                note: "Installing fetches Microsoft's latest v14 runtime; it never \
-                       replaces a newer one."
-                    .into(),
+                note: said.en.clone(),
+                said,
             });
         }
 
         let d3dx = system_dir("System32").join("d3dx9_43.dll").exists();
+        let said = Said::new(
+            "component.directx",
+            "Only older games need these libraries. Windows' own DirectX is not \
+             changed.",
+        );
         out.push(ComponentStatus {
             id: "directx-legacy".into(),
             name: "DirectX End-User Runtime (legacy D3DX, XInput 1.3)".into(),
@@ -275,9 +287,8 @@ mod windows_impl {
                 ComponentState::Missing
             },
             installable: true,
-            note: "Only older games need these libraries. Windows' own DirectX is not \
-                   changed."
-                .into(),
+            note: said.en.clone(),
+            said,
         });
 
         // .NET: the installed lines, compared with Microsoft's metadata.
@@ -324,6 +335,20 @@ mod windows_impl {
                 } else {
                     ComponentState::Installed
                 };
+                let said = if eol {
+                    Said::new(
+                        "component.dotnetEol",
+                        "Microsoft no longer fixes security issues in .NET {line}. \
+                         Apps that need it keep working; consider asking their \
+                         developers about a newer version.",
+                    )
+                } else {
+                    Said::new(
+                        "component.dotnet",
+                        "Patches stay within .NET {line}; Odysync never changes the major version.",
+                    )
+                }
+                .with("line", line.as_str());
                 out.push(ComponentStatus {
                     id: format!("dotnet-{product}-{line}"),
                     name: format!("{label} {line}"),
@@ -331,15 +356,8 @@ mod windows_impl {
                     latest,
                     state,
                     installable: !eol && outdated && channel.is_some(),
-                    note: if eol {
-                        format!(
-                            "Microsoft no longer fixes security issues in .NET {line}. \
-                             Apps that need it keep working; consider asking their \
-                             developers about a newer version."
-                        )
-                    } else {
-                        format!("Patches stay within .NET {line}; Odysync never changes the major version.")
-                    },
+                    note: said.en.clone(),
+                    said,
                 });
             }
         }

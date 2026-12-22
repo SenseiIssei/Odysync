@@ -34,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a program that updated itself since the scan is not reinstalled or downgraded.
 - `4.2.8-p15` to `4.2.8` and `7.1-full_build` to `7.1` counted as upgrades.
 - Package ids and versions that could be read as options are refused.
+- **Cleanup refuses more places.** A `TEMP` that pointed at a user's profile, at
+  `AppData` or at a folder inside Documents would have been emptied, by
+  automatic care without a question. A folder reached through a link is left
+  alone, and `odysync maintain temp-cleanup` follows the same rules now; on
+  Linux and macOS it used to empty `/tmp`.
 - cookie, url and other transitive fixes (RUSTSEC-2026-0594,
   RUSTSEC-2026-0592); chrono, which is no longer maintained, is replaced by
   jiff.
@@ -63,6 +68,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   word. It is asked now, and says so if it cannot answer.
 - The maximize button, the excluded-packages box and number fields in Settings.
 - `--json` prints exactly one document, also for dry runs and with nothing to do.
+- Cleanup keeps temporary files and Windows Update downloads from the last 24
+  hours, and all of them while Windows waits for a restart. It says when folders
+  could not be read instead of counting them as empty.
+- Only a drive Windows knows to be a hard disk is defragmented. SSDs reported as
+  "Unspecified", as behind some RAID controllers, were too.
+- The system file repair always repairs, not only when the scan before it
+  failed, has an hour instead of ten minutes per step, and says when it needs
+  administrator rights.
 
 ### Added
 - Scans show which sources are still busy, have a time limit each, and can be

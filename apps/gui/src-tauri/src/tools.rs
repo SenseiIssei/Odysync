@@ -5,6 +5,7 @@
 //! rules live and are tested; nothing here decides what is safe to delete or
 //! install.
 
+use odysync_core::Said;
 use odysync_core::cleanup::{CleanupCategory, Reversibility};
 use serde::Serialize;
 
@@ -17,7 +18,13 @@ pub struct CleanupItemDto {
     pub consequence: String,
     pub bytes: u64,
     pub file_count: usize,
+    /// Found but left alone: too recent, or waiting for a restart.
+    pub kept_bytes: u64,
+    /// Folders that could not be read, so `bytes` is a lower bound.
+    pub unreadable: usize,
     pub note: Option<String>,
+    /// `note`, translatable.
+    pub said: Vec<Said>,
     pub error: Option<String>,
     /// `regenerated`, `discardable` or `loses-capability`.
     pub reversibility: Reversibility,
@@ -34,6 +41,8 @@ pub struct CleanupResultDto {
     pub removed_bytes: u64,
     pub removed_files: usize,
     pub skipped: Vec<String>,
+    /// `skipped`, translatable.
+    pub skipped_said: Vec<Said>,
 }
 
 #[tauri::command]
@@ -47,7 +56,10 @@ pub async fn cleanup_scan() -> Result<Vec<CleanupItemDto>, String> {
             consequence: f.category.consequence().to_string(),
             bytes: f.bytes,
             file_count: f.file_count,
+            kept_bytes: f.kept_bytes,
+            unreadable: f.unreadable,
             note: f.note,
+            said: f.said,
             error: f.error,
             reversibility: f.category.reversibility(),
             selected_by_default: f.category.selected_by_default(),
@@ -76,6 +88,7 @@ pub async fn cleanup_run(categories: Vec<String>) -> Result<Vec<CleanupResultDto
             removed_bytes: o.removed_bytes,
             removed_files: o.removed_files,
             skipped: o.skipped,
+            skipped_said: o.skipped_said,
         })
         .collect())
 }

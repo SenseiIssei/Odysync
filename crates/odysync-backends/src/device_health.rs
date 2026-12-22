@@ -16,6 +16,7 @@
 //! does not report is `None` and the state is [`HealthState::Unknown`] rather
 //! than an optimistic "good".
 
+use odysync_core::said::Said;
 use serde::Serialize;
 
 /// How worried to be.
@@ -58,6 +59,8 @@ pub struct DiskHealth {
     pub state: HealthState,
     /// One sentence a non-technical reader can act on.
     pub summary: String,
+    /// `summary`, translatable.
+    pub said: Said,
     pub temperature_c: Option<u32>,
     /// Share of the rated write endurance used up, 0–100+.
     pub wear_percent: Option<u32>,
@@ -68,6 +71,8 @@ pub struct DiskHealth {
 pub struct BatteryHealth {
     pub state: HealthState,
     pub summary: String,
+    /// `summary`, translatable.
+    pub said: Said,
     /// Full-charge capacity as a share of the design capacity.
     pub capacity_percent: Option<u32>,
     pub design_capacity: Option<u64>,
@@ -84,9 +89,20 @@ pub struct HealthReport {
     pub battery: Option<BatteryHealth>,
     /// What could not be read, and how to get it.
     pub notes: Vec<String>,
+    /// `notes`, translatable.
+    pub notes_said: Vec<Said>,
 }
 
 impl HealthReport {
+    fn new(disks: Vec<DiskHealth>, battery: Option<BatteryHealth>, notes: Vec<Said>) -> Self {
+        Self {
+            disks,
+            battery,
+            notes: notes.iter().map(|n| n.en.clone()).collect(),
+            notes_said: notes,
+        }
+    }
+
     /// The single state the overview shows.
     pub fn overall(&self) -> HealthState {
         if self.disks.is_empty() && self.battery.is_none() {
@@ -118,11 +134,14 @@ fn judge_disk(
     reported_ok: bool,
     wear_percent: Option<u32>,
     temperature_c: Option<u32>,
-) -> (HealthState, String) {
+) -> (HealthState, Said) {
     if reported_failure {
         return (
             HealthState::Bad,
-            "The disk reports that it is failing. Back up your files now and replace it.".into(),
+            Said::new(
+                "disk.failing",
+                "The disk reports that it is failing. Back up your files now and replace it.",
+            ),
         );
     }
     if let Some(w) = wear_percent
@@ -130,14 +149,19 @@ fn judge_disk(
     {
         return (
             HealthState::Bad,
-            "The disk has used up its rated write endurance. Back up and plan to replace it."
-                .into(),
+            Said::new(
+                "disk.wornOut",
+                "The disk has used up its rated write endurance. Back up and plan to replace it.",
+            ),
         );
     }
     if reported_warning {
         return (
             HealthState::Warning,
-            "The disk reports early signs of trouble. Keep a current backup.".into(),
+            Said::new(
+                "disk.warning",
+                "The disk reports early signs of trouble. Keep a current backup.",
+            ),
         );
     }
     if let Some(w) = wear_percent
@@ -145,7 +169,11 @@ fn judge_disk(
     {
         return (
             HealthState::Warning,
-            format!("{w}% of the rated write endurance is used. Fine for now; keep backups."),
+            Said::new(
+                "disk.worn",
+                "{percent}% of the rated write endurance is used. Fine for now; keep backups.",
+            )
+            .with("percent", w),
         );
     }
     if let Some(t) = temperature_c
@@ -153,37 +181,59 @@ fn judge_disk(
     {
         return (
             HealthState::Warning,
-            format!("Healthy, but running hot at {t} °C. Check the airflow around it."),
+            Said::new(
+                "disk.hot",
+                "Healthy, but running hot at {celsius} °C. Check the airflow around it.",
+            )
+            .with("celsius", t),
         );
     }
     if reported_ok || wear_percent.is_some() {
-        return (HealthState::Good, "Healthy.".into());
+        return (HealthState::Good, Said::new("disk.healthy", "Healthy."));
     }
     (
         HealthState::Unknown,
-        "This disk does not report its health.".into(),
+        Said::new("disk.unknown", "This disk does not report its health."),
     )
 }
 
-fn judge_battery(capacity_percent: Option<u32>) -> (HealthState, String) {
+fn judge_battery(capacity_percent: Option<u32>) -> (HealthState, Said) {
     match capacity_percent {
         Some(p) if p >= 80 => (
             HealthState::Good,
-            format!("Holds {p}% of its original charge."),
+            Said::new("battery.good", "Holds {percent}% of its original charge.")
+                .with("percent", p),
         ),
         Some(p) if p >= 60 => (
             HealthState::Warning,
-            format!("Holds {p}% of its original charge — expect noticeably shorter runtimes."),
+            Said::new(
+                "battery.worn",
+                "Holds {percent}% of its original charge. Expect noticeably shorter runtimes.",
+            )
+            .with("percent", p),
         ),
         Some(p) => (
             HealthState::Bad,
-            format!("Holds only {p}% of its original charge. A replacement would help."),
+            Said::new(
+                "battery.replace",
+                "Holds only {percent}% of its original charge. A replacement would help.",
+            )
+            .with("percent", p),
         ),
         None => (
             HealthState::Unknown,
-            "The battery does not report its capacity.".into(),
+            Said::new(
+                "battery.unknown",
+                "The battery does not report its capacity.",
+            ),
         ),
     }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+fn disks_unreadable(why: &odysync_core::Error) -> Said {
+    Said::new("health.note.disks", "Could not read the disks: {detail}")
+        .with("detail", why.to_string())
 }
 
 fn percent(full: u64, design: u64) -> Option<u32> {
@@ -213,10 +263,11 @@ fn battery_from(
         (Some(f), Some(d)) => percent(f, d),
         _ => None,
     };
-    let (state, summary) = judge_battery(capacity_percent);
+    let (state, said) = judge_battery(capacity_percent);
     BatteryHealth {
         state,
-        summary,
+        summary: said.en.clone(),
+        said,
         capacity_percent,
         design_capacity: design,
         full_capacity: full,
@@ -290,7 +341,7 @@ fn parse_windows_disks(json: &str) -> Vec<DiskHealth> {
             };
             // Windows reports 0 for "not measured" on many controllers.
             let temperature = r.temperature.filter(|t| *t > 0);
-            let (state, summary) = judge_disk(
+            let (state, said) = judge_disk(
                 status == "Unhealthy",
                 status == "Warning",
                 status == "Healthy",
@@ -302,7 +353,8 @@ fn parse_windows_disks(json: &str) -> Vec<DiskHealth> {
                 kind: disk_kind(ssd, nvme),
                 size_bytes: r.size.unwrap_or(0),
                 state,
-                summary,
+                summary: said.en.clone(),
+                said,
                 temperature_c: temperature,
                 wear_percent: r.wear,
                 power_on_hours: r.power_on_hours,
@@ -351,24 +403,20 @@ pub async fn report() -> HealthReport {
     let disks = match disks {
         Ok(o) => parse_windows_disks(&o.stdout),
         Err(e) => {
-            notes.push(format!("Could not read the disks: {e}"));
+            notes.push(disks_unreadable(&e));
             Vec::new()
         }
     };
     if !odysync_core::platform::is_elevated() && disks.iter().any(|d| d.wear_percent.is_none()) {
-        notes.push(
+        notes.push(Said::new(
+            "health.note.admin",
             "Wear and temperature need administrator rights on Windows; \
-             run Odysync as administrator to see them."
-                .into(),
-        );
+             run Odysync as administrator to see them.",
+        ));
     }
     let battery = battery.ok().and_then(|o| parse_windows_battery(&o.stdout));
 
-    HealthReport {
-        disks,
-        battery,
-        notes,
-    }
+    HealthReport::new(disks, battery, notes)
 }
 
 // ── macOS ────────────────────────────────────────────────────────────────────
@@ -406,7 +454,7 @@ fn parse_diskutil_info(plist_xml: &[u8]) -> Option<DiskHealth> {
     let smart = text("SMARTStatus").unwrap_or_default();
     let nvme = text("BusProtocol").as_deref() == Some("PCI-Express")
         || text("BusProtocol").as_deref() == Some("Apple Fabric");
-    let (state, summary) = judge_disk(smart == "Failing", false, smart == "Verified", None, None);
+    let (state, said) = judge_disk(smart == "Failing", false, smart == "Verified", None, None);
     Some(DiskHealth {
         name: text("MediaName")
             .or_else(|| text("DeviceIdentifier"))
@@ -414,7 +462,8 @@ fn parse_diskutil_info(plist_xml: &[u8]) -> Option<DiskHealth> {
         kind: disk_kind(flag("SolidState"), nvme),
         size_bytes: number("TotalSize").or_else(|| number("Size")).unwrap_or(0),
         state,
-        summary,
+        summary: said.en.clone(),
+        said,
         temperature_c: None,
         wear_percent: None,
         power_on_hours: None,
@@ -455,7 +504,7 @@ pub async fn report() -> HealthReport {
                 }
             }
         }
-        Err(e) => notes.push(format!("Could not read the disks: {e}")),
+        Err(e) => notes.push(disks_unreadable(&e)),
     }
 
     let battery = match proc::run("ioreg", &["-rn", "AppleSmartBattery", "-a"], timeout).await {
@@ -463,11 +512,7 @@ pub async fn report() -> HealthReport {
         _ => None,
     };
 
-    HealthReport {
-        disks,
-        battery,
-        notes,
-    }
+    HealthReport::new(disks, battery, notes)
 }
 
 // ── Linux ────────────────────────────────────────────────────────────────────
@@ -485,7 +530,7 @@ fn is_physical_block_device(name: &str) -> bool {
 #[derive(Debug, PartialEq)]
 struct SmartReading {
     state: HealthState,
-    summary: String,
+    said: Said,
     temperature_c: Option<u32>,
     wear_percent: Option<u32>,
     power_on_hours: Option<u64>,
@@ -521,7 +566,7 @@ fn parse_smartctl(json: &str) -> Option<SmartReading> {
         })
         .unwrap_or(0);
 
-    let (state, summary) = judge_disk(
+    let (state, said) = judge_disk(
         passed == Some(false),
         reallocated > 0,
         passed == Some(true),
@@ -530,7 +575,7 @@ fn parse_smartctl(json: &str) -> Option<SmartReading> {
     );
     Some(SmartReading {
         state,
-        summary,
+        said,
         temperature_c: temperature,
         wear_percent: wear,
         power_on_hours: hours,
@@ -604,7 +649,7 @@ pub async fn report() -> HealthReport {
 
         let SmartReading {
             state,
-            summary,
+            said,
             temperature_c,
             wear_percent,
             power_on_hours,
@@ -612,7 +657,10 @@ pub async fn report() -> HealthReport {
             unreadable = true;
             SmartReading {
                 state: HealthState::Unknown,
-                summary: "SMART data could not be read for this disk.".to_string(),
+                said: Said::new(
+                    "disk.unreadable",
+                    "SMART data could not be read for this disk.",
+                ),
                 temperature_c: None,
                 wear_percent: None,
                 power_on_hours: None,
@@ -624,18 +672,19 @@ pub async fn report() -> HealthReport {
             kind: disk_kind(ssd, nvme),
             size_bytes: sectors * 512,
             state,
-            summary,
+            summary: said.en.clone(),
+            said,
             temperature_c,
             wear_percent,
             power_on_hours,
         });
     }
     if unreadable {
-        notes.push(
+        notes.push(Said::new(
+            "health.note.smartctl",
             "Disk health comes from smartctl. Install smartmontools and run Odysync \
-             with root rights to read it."
-                .into(),
-        );
+             with root rights to read it.",
+        ));
     }
 
     let battery = std::fs::read_dir("/sys/class/power_supply")
@@ -650,20 +699,16 @@ pub async fn report() -> HealthReport {
         })
         .find_map(|p| read_linux_battery(Path::new(&p)));
 
-    HealthReport {
-        disks,
-        battery,
-        notes,
-    }
+    HealthReport::new(disks, battery, notes)
 }
 
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 pub async fn report() -> HealthReport {
-    HealthReport {
-        disks: Vec::new(),
-        battery: None,
-        notes: vec!["Hardware health is not available on this platform.".into()],
-    }
+    let why = Said::new(
+        "health.note.platform",
+        "Hardware health is not available on this platform.",
+    );
+    HealthReport::new(Vec::new(), None, vec![why])
 }
 
 #[cfg(test)]
@@ -725,9 +770,10 @@ mod tests {
 
     #[test]
     fn a_hot_but_otherwise_healthy_disk_is_a_warning() {
-        let (state, summary) = judge_disk(false, false, true, Some(10), Some(74));
+        let (state, said) = judge_disk(false, false, true, Some(10), Some(74));
         assert_eq!(state, HealthState::Warning);
-        assert!(summary.contains("74"));
+        assert!(said.en.contains("74"));
+        assert_eq!(said.id, "disk.hot");
     }
 
     #[test]
@@ -893,21 +939,18 @@ mod tests {
             size_bytes: 1,
             state,
             summary: String::new(),
+            said: Said::default(),
             temperature_c: None,
             wear_percent: None,
             power_on_hours: None,
         };
-        let report = HealthReport {
-            disks: vec![disk(HealthState::Good), disk(HealthState::Warning)],
-            battery: Some(battery_from(Some(100), Some(50), None, "mWh")),
-            notes: vec![],
-        };
+        let report = HealthReport::new(
+            vec![disk(HealthState::Good), disk(HealthState::Warning)],
+            Some(battery_from(Some(100), Some(50), None, "mWh")),
+            vec![],
+        );
         assert_eq!(report.overall(), HealthState::Bad);
-        let empty = HealthReport {
-            disks: vec![],
-            battery: None,
-            notes: vec![],
-        };
+        let empty = HealthReport::new(vec![], None, vec![]);
         assert_eq!(empty.overall(), HealthState::Unknown);
     }
 }

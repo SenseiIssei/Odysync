@@ -137,6 +137,7 @@ export interface DiskHealthDto {
   size_bytes: number;
   state: HealthState;
   summary: string;
+  said?: Said;
   temperature_c: number | null;
   wear_percent: number | null;
   power_on_hours: number | null;
@@ -145,6 +146,7 @@ export interface DiskHealthDto {
 export interface BatteryHealthDto {
   state: HealthState;
   summary: string;
+  said?: Said;
   capacity_percent: number | null;
   design_capacity: number | null;
   full_capacity: number | null;
@@ -156,6 +158,7 @@ export interface HealthReportDto {
   disks: DiskHealthDto[];
   battery: BatteryHealthDto | null;
   notes: string[];
+  notes_said?: Said[];
 }
 
 export interface Hold {
@@ -344,6 +347,16 @@ export interface AutostartConfig {
   minimized: boolean;
 }
 
+/**
+ * A sentence from the Rust side: look `rust.<id>` up, put `args` in, and show
+ * `en` when there is no translation.
+ */
+export interface Said {
+  id: string;
+  args: Record<string, string | number>;
+  en: string;
+}
+
 // ── Maintenance tools ───────────────────────────────────────────────────────
 
 export type Reversibility = "regenerated" | "discardable" | "loses-capability";
@@ -354,7 +367,13 @@ export interface CleanupItemDto {
   consequence: string;
   bytes: number;
   file_count: number;
+  /** Found but left alone: too recent, or waiting for a restart. */
+  kept_bytes: number;
+  /** Folders that could not be read, so `bytes` is a lower bound. */
+  unreadable: number;
   note: string | null;
+  /** `note`, sentence by sentence and translatable. */
+  said?: Said[];
   error: string | null;
   reversibility: Reversibility;
   selected_by_default: boolean;
@@ -368,6 +387,7 @@ export interface CleanupResultDto {
   removed_bytes: number;
   removed_files: number;
   skipped: string[];
+  skipped_said?: Said[];
 }
 
 export interface LargeFileDto {
@@ -392,6 +412,7 @@ export interface ComponentStatus {
   state: ComponentState;
   installable: boolean;
   note: string;
+  said?: Said;
 }
 
 /** camelCase on the wire — see `DeviceProblem` in `odysync_backends::devices`. */
