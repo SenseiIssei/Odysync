@@ -20,6 +20,11 @@ const LONGEST_SLEEP: Duration = Duration::from_secs(15 * 60);
 const NOT_NOW: Duration = Duration::from_secs(5 * 60);
 
 pub fn start(app: AppHandle) {
+    tauri::async_runtime::spawn(async {
+        if let Err(e) = odysync_backends::startup_items::measure_this_sign_in().await {
+            tracing::warn!(error = %e, "startup programs could not be measured");
+        }
+    });
     tauri::async_runtime::spawn(async move {
         // The window scans when it opens; the first round starts from there.
         let mut last = Instant::now();

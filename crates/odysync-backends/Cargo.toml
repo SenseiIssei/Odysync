@@ -59,6 +59,9 @@ windows = { version = "0.101", features = [
     # open right now.
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Threading",
+    # `startup_items::measure`: memory per program, and the time of sign-in.
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
 ] }
 
 [dev-dependencies]

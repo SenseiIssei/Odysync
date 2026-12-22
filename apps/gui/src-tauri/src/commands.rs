@@ -1411,28 +1411,21 @@ pub async fn disable_autostart() -> Result<(), String> {
 
 #[derive(Serialize)]
 pub struct StartupProgramDto {
-    pub name: String,
-    /// Display name, when it differs from the identifying `name` (Linux
-    /// `.desktop` files are identified by file name but titled by `Name=`).
-    pub label: Option<String>,
-    pub command: String,
-    pub location: String,
-    pub enabled: bool,
+    #[serde(flatten)]
+    item: odysync_backends::startup_items::StartupItem,
+    /// Why someone may want to keep it on.
+    caution: Option<odysync_core::said::Said>,
 }
 
 #[tauri::command]
 pub async fn list_startup_programs() -> Result<Vec<StartupProgramDto>, String> {
-    let items = odysync_backends::startup_items::list()
-        .await
-        .map_err(|e| e.to_string())?;
+    use odysync_backends::startup_items;
+    let items = startup_items::list().await.map_err(|e| e.to_string())?;
     Ok(items
         .into_iter()
-        .map(|i| StartupProgramDto {
-            name: i.name,
-            label: i.label,
-            command: i.command,
-            location: i.location,
-            enabled: i.enabled,
+        .map(|item| StartupProgramDto {
+            caution: startup_items::caution(&item),
+            item,
         })
         .collect())
 }
@@ -1444,6 +1437,23 @@ pub async fn toggle_startup_program(
     enable: bool,
 ) -> Result<(), String> {
     odysync_backends::startup_items::set_enabled(&name, &location, enable)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+// ── Changes that can be put back ─────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn list_changes() -> Result<Vec<odysync_backends::startup_items::ChangeView>, String> {
+    odysync_backends::startup_items::changes()
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// `anyway` also when somebody else changed the same thing since.
+#[tauri::command]
+pub async fn undo_change(id: String, anyway: bool) -> Result<(), String> {
+    odysync_backends::startup_items::undo_change(&id, anyway)
         .await
         .map_err(|e| e.to_string())
 }

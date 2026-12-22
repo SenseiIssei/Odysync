@@ -80,6 +80,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights.
 
 ### Added
+- **Every startup program, and a way back.** The list now has 32-bit programs
+  and all of the Startup folder, with the maker of each program. Entries for all
+  users are shown and need administrator rights to change. Turning one off sets
+  the same mark as Task Manager; nothing is renamed any more, and shortcuts an
+  earlier version renamed are put back when turned on.
+- **Odysync writes down what it changes** before it changes it. `odysync changes`
+  lists it and `odysync changes undo` puts it back, to the exact state from
+  before. What another program changed since is only overwritten when asked to.
+- What startup programs cost, measured on this computer: processor time, data
+  read and memory three minutes after signing in, as the median of the last
+  five. Windows only, and only when Odysync itself starts with you.
 - **Program caches on Windows,** one by one: Discord, Steam and VS Code, and on
   request Microsoft Teams, npm, Yarn, pip, uv, Cargo, Gradle and NuGet.
 - **Automatic care clears large browser and program caches,** from 500 MB per

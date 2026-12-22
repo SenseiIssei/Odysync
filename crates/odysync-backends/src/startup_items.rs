@@ -5,14 +5,37 @@
 //! start this" that leaves the program's own registration intact, so turning
 //! an entry back on is always possible from the same screen:
 //!
-//! * **Windows** — the `StartupApproved` flags Task Manager itself writes, and
-//!   a `.disabled` suffix for shortcuts in the Startup folder.
+//! * **Windows** — the `StartupApproved` flags Task Manager itself writes.
 //! * **Linux** — the XDG autostart spec: a per-user copy of the `.desktop`
 //!   file with `Hidden=true`, which overrides the system-wide one.
 //! * **macOS** — `launchctl disable` for a LaunchAgent in the user's own
 //!   `gui/<uid>` domain, which persists across reboots and needs no root.
+//!
+//! Every switch is written down in the [`ChangeLog`] before it is made, and
+//! can be put back from there.
 
+#[path = "startup_items/measure.rs"]
+mod measure;
+
+pub use measure::{Cost, MeasuredCost, measure_this_sign_in};
+
+use odysync_core::changes::{Change, ChangeLog, Step};
+use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
+
+/// Where an entry comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StartupSource {
+    /// A `Run` key in the Windows registry.
+    Run,
+    /// The one for 32-bit programs.
+    Run32,
+    /// A Startup folder in the Start menu.
+    Folder,
+    Xdg,
+    Launchd,
+}
 
 /// One startup entry, as the front-ends show it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +49,75 @@ pub struct StartupItem {
     /// Where the entry lives: a registry key, a folder, or a LaunchAgents dir.
     pub location: String,
     pub enabled: bool,
+    pub source: StartupSource,
+    /// It starts for every user, so only an administrator can switch it.
+    pub needs_admin: bool,
+    /// The company the program names as its maker. Its own claim.
+    pub publisher: Option<String>,
+    /// What it takes after signing in; `None` while that is not measured.
+    pub measured: Option<MeasuredCost>,
+}
+
+/// Why someone may want to keep this one on. A hint, never a lock.
+///
+/// `None` says nothing about a program: the list only knows the usual ones.
+pub fn caution(item: &StartupItem) -> Option<Said> {
+    const PROTECTS: &[&str] = &[
+        "securityhealth",
+        "avast",
+        "avg ",
+        "avira",
+        "bitdefender",
+        "eset",
+        "f-secure",
+        "g data",
+        "kaspersky",
+        "malwarebytes",
+        "mcafee",
+        "norton",
+        "sophos",
+        "trend micro",
+    ];
+    const DEVICES: &[&str] = &[
+        "advanced micro devices",
+        "corsair",
+        "elan micro",
+        "intel corp",
+        "logitech",
+        "logi ",
+        "nvidia",
+        "razer",
+        "realtek",
+        "steelseries",
+        "synaptics",
+        "wacom",
+    ];
+    let text = format!(
+        "{} {} ",
+        item.name,
+        item.publisher.as_deref().unwrap_or_default()
+    )
+    .to_lowercase();
+    // Only where a word starts: "Resetter" is not ESET.
+    let is_one_of = |names: &[&str]| {
+        names.iter().any(|name| {
+            text.match_indices(name)
+                .any(|(at, _)| !text[..at].ends_with(char::is_alphanumeric))
+        })
+    };
+    if is_one_of(PROTECTS) {
+        Some(Said::new(
+            "startup.caution.protection",
+            "Belongs to a virus scanner. Turned off, it may no longer warn you.",
+        ))
+    } else if is_one_of(DEVICES) {
+        Some(Said::new(
+            "startup.caution.device",
+            "Belongs to a device. Turned off, its extra keys or settings may stop working.",
+        ))
+    } else {
+        None
+    }
 }
 
 // ── Linux: XDG autostart (pure) ─────────────────────────────────────────────
@@ -170,10 +262,133 @@ pub fn parse_launch_agent(bytes: &[u8]) -> Option<(String, String, bool)> {
     Some((label, command, agent.disabled.unwrap_or(false)))
 }
 
-// ── Platform implementations ────────────────────────────────────────────────
+// ── Switching and putting back ──────────────────────────────────────────────
+
+/// A machine, or in a test a stand-in for one, on which steps can be made.
+trait Place {
+    /// Does it look the way `step` left it?
+    fn is_as_left(&self, step: &Step) -> anyhow::Result<bool>;
+    fn make(&self, step: &Step) -> anyhow::Result<()>;
+    fn unmake(&self, step: &Step) -> anyhow::Result<()>;
+    /// May this process make and unmake it?
+    fn allows(&self, step: &Step) -> bool;
+}
+
+/// Write down what is about to happen, then do it. All of it or nothing.
+fn carry_out(
+    log: &ChangeLog,
+    place: &dyn Place,
+    said: Said,
+    steps: Vec<Step>,
+) -> anyhow::Result<()> {
+    if steps.is_empty() {
+        return Ok(());
+    }
+    anyhow::ensure!(
+        steps.iter().all(|step| place.allows(step)),
+        "Entries for all users need administrator rights."
+    );
+    let id = log.record(said, steps.clone())?;
+    for (made, step) in steps.iter().enumerate() {
+        if let Err(e) = place.make(step) {
+            let mut back = true;
+            for step in steps[..made].iter().rev() {
+                back &= place.unmake(step).is_ok();
+            }
+            // While something is left of it, the way back is still needed.
+            if back {
+                log.forget(&id)?;
+            }
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Put one change back. `anyway` also when somebody else has changed the same
+/// thing since.
+fn put_back(log: &ChangeLog, place: &dyn Place, id: &str, anyway: bool) -> anyhow::Result<()> {
+    let change = log.find(id)?;
+    anyhow::ensure!(!change.undone, "This has already been undone.");
+    anyhow::ensure!(
+        change.steps.iter().all(|step| place.allows(step)),
+        "Entries for all users need administrator rights."
+    );
+    if !anyway {
+        for step in &change.steps {
+            anyhow::ensure!(
+                place.is_as_left(step)?,
+                "This was changed again since, by another program or by hand."
+            );
+        }
+    }
+    for step in change.steps.iter().rev() {
+        place.unmake(step)?;
+    }
+    Ok(log.mark_undone(id)?)
+}
+
+/// One change, as the front-ends show it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangeView {
+    pub id: String,
+    pub at: jiff::Timestamp,
+    /// What was changed.
+    pub title: String,
+    /// `title`, translatable.
+    pub said: Said,
+    /// Can be put back right now without overriding anybody.
+    pub undoable: bool,
+    pub undone: bool,
+    /// Somebody else changed the same thing since; putting it back has to be
+    /// asked for separately.
+    pub changed_since: bool,
+}
+
+fn view(change: Change, place: &dyn Place) -> ChangeView {
+    let allowed = change.steps.iter().all(|step| place.allows(step));
+    // Could not look counts as changed.
+    let as_left = change
+        .steps
+        .iter()
+        .all(|step| place.is_as_left(step).unwrap_or(false));
+    ChangeView {
+        id: change.id,
+        at: change.at,
+        title: change.said.en.clone(),
+        said: change.said,
+        undoable: !change.undone && allowed && as_left,
+        undone: change.undone,
+        changed_since: !change.undone && allowed && !as_left,
+    }
+}
+
+fn switched(label: &str, enable: bool) -> Said {
+    if enable {
+        Said::new("change.startupOn", "{name} starts when you sign in")
+    } else {
+        Said::new(
+            "change.startupOff",
+            "{name} no longer starts when you sign in",
+        )
+    }
+    .with("name", label)
+}
+
+/// Registry and files block, so neither runs on the async threads.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> anyhow::Result<T> + Send + 'static,
+) -> anyhow::Result<T> {
+    tokio::task::spawn_blocking(work).await?
+}
 
 pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
-    let mut items = imp::list().await?;
+    let mut items = blocking(|| {
+        let mut items = imp::here()?.list()?;
+        measure::fill_in(&mut items);
+        Ok(items)
+    })
+    .await?;
     items.sort_by_key(|i| {
         i.label
             .clone()
@@ -184,262 +399,76 @@ pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
 }
 
 pub async fn set_enabled(name: &str, location: &str, enable: bool) -> anyhow::Result<()> {
-    imp::set_enabled(name, location, enable).await
+    let (name, location) = (name.to_string(), location.to_string());
+    blocking(move || {
+        let place = imp::here()?;
+        let (label, steps) = place.steps_for(&name, &location, enable)?;
+        carry_out(&ChangeLog::open(), &place, switched(&label, enable), steps)
+    })
+    .await
+}
+
+/// Everything Odysync changed and wrote down, newest first.
+pub async fn changes() -> anyhow::Result<Vec<ChangeView>> {
+    blocking(|| {
+        let place = imp::here()?;
+        let entries = ChangeLog::open().entries()?;
+        Ok(entries.into_iter().rev().map(|c| view(c, &place)).collect())
+    })
+    .await
+}
+
+pub async fn undo_change(id: &str, anyway: bool) -> anyhow::Result<()> {
+    let id = id.to_string();
+    blocking(move || put_back(&ChangeLog::open(), &imp::here()?, &id, anyway)).await
 }
 
 #[cfg(windows)]
-mod imp {
-    use super::StartupItem;
-
-    /// Escape a string as a PowerShell single-quoted literal.
-    fn ps_quote(s: &str) -> String {
-        format!("'{}'", s.replace('\'', "''"))
-    }
-
-    #[derive(serde::Deserialize)]
-    #[serde(rename_all = "PascalCase")]
-    struct StartupProgramJson {
-        name: String,
-        command: Option<String>,
-        location: String,
-        enabled: bool,
-    }
-
-    pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
-        // The StartupApproved keys hold a 12-byte blob per entry whose first
-        // byte encodes the state: even values are enabled, odd are disabled.
-        let script = include_str!("startup_items_list.ps1");
-        let out =
-            odysync_core::proc::powershell(script, std::time::Duration::from_secs(30)).await?;
-        let programs: Vec<StartupProgramJson> = crate::security::parse_ps_json(&out.stdout);
-        Ok(programs
-            .into_iter()
-            .map(|p| StartupItem {
-                name: p.name,
-                label: None,
-                command: p.command.unwrap_or_default(),
-                location: p.location,
-                enabled: p.enabled,
-            })
-            .collect())
-    }
-
-    pub async fn set_enabled(name: &str, location: &str, enable: bool) -> anyhow::Result<()> {
-        let script = format!(
-            "$name = {}\n$location = {}\n$enable = ${}\n{}",
-            ps_quote(name),
-            ps_quote(location),
-            if enable { "true" } else { "false" },
-            include_str!("startup_items_toggle.ps1"),
-        );
-        let out =
-            odysync_core::proc::powershell(&script, std::time::Duration::from_secs(20)).await?;
-        if out.stdout.contains("ODYSYNC_OK") {
-            Ok(())
-        } else {
-            let detail = out.stderr.trim();
-            anyhow::bail!(if detail.is_empty() {
-                "Failed to change the startup entry.".to_string()
-            } else {
-                format!("Failed to change the startup entry: {detail}")
-            })
-        }
-    }
-}
+#[path = "startup_items/windows.rs"]
+mod imp;
 
 #[cfg(all(unix, not(target_os = "macos")))]
-mod imp {
-    use std::path::PathBuf;
-
-    use super::{StartupItem, parse_desktop_entry, with_autostart};
-
-    fn user_dir() -> Option<PathBuf> {
-        std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-            .map(|c| c.join("autostart"))
-    }
-
-    fn system_dirs() -> Vec<PathBuf> {
-        let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_else(|_| "/etc/xdg".into());
-        dirs.split(':')
-            .filter(|d| d.starts_with('/'))
-            .map(|d| PathBuf::from(d).join("autostart"))
-            .collect()
-    }
-
-    fn desktop_files(dir: &PathBuf) -> Vec<(String, PathBuf)> {
-        std::fs::read_dir(dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter_map(|e| {
-                let name = e.file_name().to_string_lossy().into_owned();
-                name.ends_with(".desktop").then(|| (name, e.path()))
-            })
-            .collect()
-    }
-
-    pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
-        let user = user_dir();
-        let user_files = user.as_ref().map(desktop_files).unwrap_or_default();
-        let mut items: Vec<StartupItem> = Vec::new();
-
-        // A per-user file overrides a system file of the same name.
-        let mut seen: Vec<String> = Vec::new();
-        for (file, path) in &user_files {
-            let entry = parse_desktop_entry(&std::fs::read_to_string(path).unwrap_or_default());
-            seen.push(file.clone());
-            items.push(StartupItem {
-                name: file.trim_end_matches(".desktop").to_string(),
-                label: entry.name.clone(),
-                command: entry.exec.clone().unwrap_or_default(),
-                location: user
-                    .as_ref()
-                    .map(|u| u.display().to_string())
-                    .unwrap_or_default(),
-                enabled: entry.enabled(),
-            });
-        }
-        for dir in system_dirs() {
-            for (file, path) in desktop_files(&dir) {
-                if seen.contains(&file) {
-                    continue;
-                }
-                seen.push(file.clone());
-                let entry =
-                    parse_desktop_entry(&std::fs::read_to_string(&path).unwrap_or_default());
-                items.push(StartupItem {
-                    name: file.trim_end_matches(".desktop").to_string(),
-                    label: entry.name.clone(),
-                    command: entry.exec.clone().unwrap_or_default(),
-                    location: dir.display().to_string(),
-                    enabled: entry.enabled(),
-                });
-            }
-        }
-        Ok(items)
-    }
-
-    pub async fn set_enabled(name: &str, _location: &str, enable: bool) -> anyhow::Result<()> {
-        if name.contains('/') || name.contains("..") || name.is_empty() {
-            anyhow::bail!("not a startup entry name: {name}");
-        }
-        let file = format!("{name}.desktop");
-        let user = user_dir().ok_or_else(|| anyhow::anyhow!("no home directory"))?;
-        let user_path = user.join(&file);
-
-        // The user's own copy is edited in place; a system entry gets a
-        // per-user override, which is exactly how the spec says to disable one
-        // without touching files that belong to the system.
-        let source = if user_path.exists() {
-            std::fs::read_to_string(&user_path)?
-        } else {
-            let system = system_dirs()
-                .into_iter()
-                .map(|d| d.join(&file))
-                .find(|p| p.exists())
-                .ok_or_else(|| anyhow::anyhow!("no startup entry named {name}"))?;
-            std::fs::read_to_string(system)?
-        };
-        std::fs::create_dir_all(&user)?;
-        std::fs::write(&user_path, with_autostart(&source, enable))?;
-        Ok(())
-    }
-}
+#[path = "startup_items/xdg.rs"]
+mod imp;
 
 #[cfg(target_os = "macos")]
-mod imp {
-    use std::path::PathBuf;
-    use std::time::Duration;
-
-    use super::{StartupItem, parse_launch_agent, parse_print_disabled};
-
-    async fn uid() -> anyhow::Result<String> {
-        let out = odysync_core::proc::run("id", &["-u"], Duration::from_secs(10)).await?;
-        let uid = out.stdout.trim().to_string();
-        anyhow::ensure!(
-            !uid.is_empty() && uid.bytes().all(|b| b.is_ascii_digit()),
-            "could not read the user id"
-        );
-        Ok(uid)
-    }
-
-    fn agent_dirs() -> Vec<PathBuf> {
-        let mut dirs = Vec::new();
-        if let Some(home) = std::env::var_os("HOME") {
-            dirs.push(PathBuf::from(home).join("Library").join("LaunchAgents"));
-        }
-        dirs.push(PathBuf::from("/Library/LaunchAgents"));
-        dirs
-    }
-
-    pub async fn list() -> anyhow::Result<Vec<StartupItem>> {
-        let uid = uid().await?;
-        let disabled = odysync_core::proc::run(
-            "launchctl",
-            &["print-disabled", &format!("gui/{uid}")],
-            Duration::from_secs(20),
-        )
-        .await
-        .map(|o| parse_print_disabled(&o.stdout))
-        .unwrap_or_default();
-
-        let mut items = Vec::new();
-        for dir in agent_dirs() {
-            for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("plist") {
-                    continue;
-                }
-                let Ok(bytes) = std::fs::read(&path) else {
-                    continue;
-                };
-                if let Some((label, command, plist_disabled)) = parse_launch_agent(&bytes) {
-                    let off = plist_disabled || disabled.contains(&label);
-                    items.push(StartupItem {
-                        name: label,
-                        label: None,
-                        command,
-                        location: dir.display().to_string(),
-                        enabled: !off,
-                    });
-                }
-            }
-        }
-        Ok(items)
-    }
-
-    pub async fn set_enabled(name: &str, _location: &str, enable: bool) -> anyhow::Result<()> {
-        // A launchd label is reverse-DNS; anything else is not one of ours.
-        anyhow::ensure!(
-            !name.is_empty()
-                && name
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')),
-            "not a launchd label: {name}"
-        );
-        let uid = uid().await?;
-        let verb = if enable { "enable" } else { "disable" };
-        let out = odysync_core::proc::run(
-            "launchctl",
-            &[verb, &format!("gui/{uid}/{name}")],
-            Duration::from_secs(20),
-        )
-        .await?;
-        anyhow::ensure!(
-            out.success(),
-            "launchctl {verb} failed: {}",
-            out.stderr.trim()
-        );
-        Ok(())
-    }
-}
+#[path = "startup_items/launchd.rs"]
+mod imp;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protection_and_devices_come_with_a_hint() {
+        let hint = |name: &str, publisher: Option<&str>| {
+            caution(&StartupItem {
+                name: name.into(),
+                label: None,
+                command: String::new(),
+                location: String::new(),
+                enabled: true,
+                source: StartupSource::Run,
+                needs_admin: false,
+                publisher: publisher.map(str::to_string),
+                measured: None,
+            })
+            .map(|said| said.id)
+        };
+        let id = |id: &str| Some(id.to_string());
+        assert_eq!(
+            hint("SecurityHealth", None),
+            id("startup.caution.protection")
+        );
+        assert_eq!(
+            hint("x", Some("Logitech Inc.")),
+            id("startup.caution.device")
+        );
+        assert_eq!(hint("AVG", None), id("startup.caution.protection"));
+        // Not every name with these letters in it.
+        assert_eq!(hint("Resetter", None), None);
+        assert_eq!(hint("Discord", Some("Discord Inc.")), None);
+    }
 
     const DESKTOP: &str = "[Desktop Entry]\n\
         Type=Application\n\

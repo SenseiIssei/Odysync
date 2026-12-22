@@ -284,6 +284,12 @@ enum Command {
         action: Option<StartupAction>,
     },
 
+    /// What Odysync changed on this machine, and a way to put it back.
+    Changes {
+        #[command(subcommand)]
+        action: Option<ChangeAction>,
+    },
+
     /// List the largest files in your home folder. Reports only; deletes nothing.
     LargeFiles {
         /// How many files to list.
@@ -310,6 +316,17 @@ enum StartupAction {
     Enable { name: String, location: String },
     /// Stop an entry from starting, without removing it.
     Disable { name: String, location: String },
+}
+
+#[derive(clap::Subcommand)]
+enum ChangeAction {
+    /// Put one change back. ID as `odysync changes` lists it.
+    Undo {
+        id: String,
+        /// Also when something else has changed the same thing since.
+        #[arg(long)]
+        anyway: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -957,6 +974,35 @@ async fn run(cli: Cli) -> Result<u8> {
                 Ok(0)
             }
         },
+
+        Command::Changes { action: None } => {
+            let changes = odysync_backends::startup_items::changes().await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&changes)?);
+            } else if changes.is_empty() {
+                println!("Odysync has changed nothing that it could put back.");
+            }
+            for change in changes.iter().filter(|_| !cli.json) {
+                let state = if change.undone {
+                    "undone"
+                } else if change.changed_since {
+                    "changed again since"
+                } else if change.undoable {
+                    "can be undone"
+                } else {
+                    "needs administrator rights to undo"
+                };
+                println!("  {}  {}  {}", change.id, change.title, style.dim(state));
+            }
+            Ok(0)
+        }
+        Command::Changes {
+            action: Some(ChangeAction::Undo { id, anyway }),
+        } => {
+            odysync_backends::startup_items::undo_change(&id, anyway).await?;
+            println!("Undone.");
+            Ok(0)
+        }
 
         Command::Sysinfo => {
             let r = odysync_backends::system_info::report().await;

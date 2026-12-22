@@ -1,5 +1,6 @@
 import { invoke } from "./bridge";
 import type {
+  ChangeDto,
   HealthReportDto,
   ScanResult,
   BackendDto,
@@ -208,6 +209,15 @@ export async function listStartupPrograms(): Promise<StartupProgramDto[]> {
 
 export async function toggleStartupProgram(name: string, location: string, enable: boolean): Promise<void> {
   return invoke<void>("toggle_startup_program", { name, location, enable });
+}
+
+export async function listChanges(): Promise<ChangeDto[]> {
+  return invoke<ChangeDto[]>("list_changes");
+}
+
+/** `anyway` also undoes what something else has changed since. Ask first. */
+export async function undoChange(id: string, anyway = false): Promise<void> {
+  return invoke<void>("undo_change", { id, anyway });
 }
 
 export async function listBackups(): Promise<BackupDto[]> {

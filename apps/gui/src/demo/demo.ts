@@ -243,10 +243,10 @@ const installed: InstalledPackageDto[] = [
 ];
 
 const startup: StartupProgramDto[] = [
-  { name: "Discord", command: "\"C:\\Users\\demo\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe", location: "HKCU\\Run", enabled: true },
-  { name: "Steam", command: "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent", location: "HKCU\\Run", enabled: false },
-  { name: "OneDrive", command: "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background", location: "HKCU\\Run", enabled: true },
-  { name: "Odysync", command: "\"C:\\Program Files\\Odysync\\odysync-gui.exe\" --minimized", location: "HKCU\\Run", enabled: true },
+  { name: "Discord", command: "\"C:\\Users\\demo\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
+  { name: "Steam", command: "\"C:\\Program Files (x86)\\Steam\\steam.exe\" -silent", location: "HKCU\\Run", enabled: false, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
+  { name: "OneDrive", command: "\"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe\" /background", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
+  { name: "Odysync", command: "\"C:\\Program Files\\Odysync\\odysync-gui.exe\" --minimized", location: "HKCU\\Run", enabled: true, source: "run", needs_admin: false, publisher: null, measured: null, caution: null },
 ];
 
 const security: ScanReport = {
@@ -437,6 +437,10 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer([]);
     case "list_startup_programs":
       return answer(startup);
+    case "list_changes":
+      return answer([]);
+    case "undo_change":
+      return answer(undefined);
     case "list_backups":
       return answer([
         { name: "Odysync: before applying 4 updates", created_at: at("2026-10-12T19:03:40Z"), sequence_number: 41, backup_type: "APPLICATION_INSTALL" },

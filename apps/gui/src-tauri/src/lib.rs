@@ -107,6 +107,8 @@ pub fn run() {
             commands::disable_autostart,
             commands::list_startup_programs,
             commands::toggle_startup_program,
+            commands::list_changes,
+            commands::undo_change,
             commands::list_backups,
             commands::create_backup,
             commands::restore_backup,
