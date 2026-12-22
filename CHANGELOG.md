@@ -79,6 +79,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
 - A privacy policy and a code signing policy.
+- New apps enter the direct catalog only with evidence read from their real
+  installers. A maintainer tool drafts, proves and checks entries.
 
 ### Changed
 - **Closing the window frees its memory.** The app stays in the tray without a

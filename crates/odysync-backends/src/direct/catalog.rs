@@ -74,6 +74,11 @@ pub struct CatalogApp {
     /// Arguments appended after the installer kind's own silent switches.
     #[serde(default)]
     pub extra_args: Vec<String>,
+    /// Arguments that only one scope needs, under `user` and `machine`. Some
+    /// publishers ship one installer for both and let a switch decide; without
+    /// it a per-user program could be installed a second time for everybody.
+    #[serde(default)]
+    pub scope_args: BTreeMap<String, Vec<String>>,
     /// Subject CN or O the installer's code signature must carry.
     pub signer: String,
     /// How the path of the running program ends, for installs that do not
@@ -85,6 +90,36 @@ pub struct CatalogApp {
 impl CatalogApp {
     pub fn matches(&self, app: &InstalledApp) -> bool {
         self.matcher.matches(app) && self.installer.compatible_with(app.technology)
+    }
+
+    /// The program and arguments that install `file` for `scope`.
+    pub fn install_command(&self, scope: Scope, file: String) -> (String, Vec<String>) {
+        let own = self.installer_args(scope);
+        match self.installer {
+            InstallerKind::Msi => {
+                let mut args = vec!["/i".to_string(), file];
+                args.extend(own);
+                ("msiexec.exe".to_string(), args)
+            }
+            InstallerKind::Nsis | InstallerKind::Inno => (file, own),
+        }
+    }
+
+    /// Everything the installer is started with, apart from its own path.
+    fn installer_args(&self, scope: Scope) -> Vec<String> {
+        self.installer
+            .silent_args()
+            .iter()
+            .map(|s| s.to_string())
+            .chain(self.extra_args.iter().cloned())
+            .chain(
+                self.scope_args
+                    .get(scope.as_str())
+                    .into_iter()
+                    .flatten()
+                    .cloned(),
+            )
+            .collect()
     }
 }
 
@@ -466,6 +501,13 @@ mod tests {
             if let Some(p) = &entry.matcher.publisher {
                 Regex::new(p).unwrap_or_else(|e| panic!("{}: bad publisher regex: {e}", entry.id));
             }
+            for (scope, args) in &entry.scope_args {
+                assert!(
+                    ["user", "machine"].contains(&scope.as_str()) && !args.is_empty(),
+                    "{}: scope_args {scope}",
+                    entry.id
+                );
+            }
             match &entry.source {
                 Source::Github {
                     repo,
@@ -507,6 +549,85 @@ mod tests {
                     }
                 }
                 Source::Nodejs => {}
+            }
+        }
+    }
+
+    /// The whole command, as one line, for `file.bin`.
+    fn command(entry: &CatalogApp, scope: Scope) -> String {
+        let (program, args) = entry.install_command(scope, "file.bin".into());
+        format!("{program} {}", args.join(" "))
+    }
+
+    fn with_scope_args(id: &str) -> CatalogApp {
+        let mut entry = Catalog::embedded().find(id).unwrap().clone();
+        entry.scope_args = BTreeMap::from([
+            ("user".into(), vec!["/CURRENTUSER".into()]),
+            ("machine".into(), vec!["/ALLUSERS".into()]),
+        ]);
+        entry
+    }
+
+    #[test]
+    fn a_program_for_one_user_is_updated_for_that_user_only() {
+        assert_eq!(
+            command(&with_scope_args("vscode"), Scope::User),
+            "file.bin /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode /CURRENTUSER"
+        );
+    }
+
+    #[test]
+    fn a_program_for_everybody_is_updated_for_everybody() {
+        assert_eq!(
+            command(&with_scope_args("vscode"), Scope::Machine),
+            "file.bin /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /MERGETASKS=!runcode /ALLUSERS"
+        );
+    }
+
+    /// An entry may need a switch for one case only.
+    #[test]
+    fn a_scope_without_switches_gets_none() {
+        let mut entry = with_scope_args("vscode");
+        entry.scope_args.remove("machine");
+        assert!(!command(&entry, Scope::Machine).contains("USER"));
+        assert!(command(&entry, Scope::User).ends_with(" /CURRENTUSER"));
+    }
+
+    /// The commands of the entries that ship, word for word: whoever changes
+    /// how arguments are put together sees here what it does to them.
+    #[test]
+    fn the_shipped_entries_start_exactly_these_commands() {
+        const INNO: &str = "file.bin /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-";
+        const NSIS: &str = "file.bin /S";
+        const MSI: &str = "msiexec.exe /i file.bin /qn /norestart";
+        let expected: BTreeMap<&str, String> = BTreeMap::from([
+            ("notepad-plus-plus", NSIS.to_string()),
+            ("git", format!("{INNO} /NOCANCEL")),
+            ("github-cli", MSI.to_string()),
+            ("telegram-desktop", INNO.to_string()),
+            ("keepassxc", MSI.to_string()),
+            ("obs-studio", NSIS.to_string()),
+            ("audacity", MSI.to_string()),
+            ("handbrake", NSIS.to_string()),
+            ("winmerge", INNO.to_string()),
+            ("localsend", INNO.to_string()),
+            ("rustdesk", MSI.to_string()),
+            ("vscode", format!("{INNO} /MERGETASKS=!runcode")),
+            ("nodejs", MSI.to_string()),
+            ("powershell", MSI.to_string()),
+            ("shotcut", INNO.to_string()),
+        ]);
+        let catalog = Catalog::embedded();
+        assert_eq!(catalog.apps.len(), expected.len());
+        for entry in &catalog.apps {
+            for scope in [Scope::User, Scope::Machine] {
+                assert_eq!(
+                    command(entry, scope),
+                    expected[entry.id.as_str()],
+                    "{} for {}",
+                    entry.id,
+                    scope.as_str()
+                );
             }
         }
     }

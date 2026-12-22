@@ -36,7 +36,8 @@ cd apps/gui && npx tsc -b && npx oxlint && npm test
 - **Test parsers against captured real output**, including Windows line
   endings, and assert counts, not just shapes.
 - **Adding an app to the direct-update catalog** (`crates/odysync-backends/src/direct/catalog.json`)
-  needs the signer read from the real installer (`Get-AuthenticodeSignature`).
+  needs evidence read from the real installers in CI; how that works is in
+  `crates/odysync-backends/catalog/README.md`.
   Publishers who do not sign their installers are not added.
 - **Never write a system's constant from memory.** Import it, or assert in a
   test that it equals the imported one. Windows Update's result codes were off

@@ -38,6 +38,11 @@ pub mod private_dir;
 pub mod signer;
 pub mod sparkle;
 
+/// Checks the catalog against what `examples/catalog_tool` read from the real
+/// installers. Tests only; nothing of it ships.
+#[cfg(test)]
+mod catalog_evidence;
+
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -150,7 +155,7 @@ fn find_install(
 }
 
 /// Ask the entry's source for its latest release, for this install.
-async fn resolve(
+pub async fn resolve(
     client: &reqwest::Client,
     entry: &CatalogApp,
     app: &InstalledApp,
@@ -679,20 +684,7 @@ pub mod windows_apply {
         refuse_if_running(entry, app).await?;
 
         let file_arg = file.to_string_lossy().to_string();
-        let (program, args): (String, Vec<String>) = match entry.installer {
-            catalog::InstallerKind::Msi => {
-                let mut args = vec!["/i".to_string(), file_arg];
-                args.extend(entry.installer.silent_args().iter().map(|s| s.to_string()));
-                args.extend(entry.extra_args.iter().cloned());
-                ("msiexec.exe".to_string(), args)
-            }
-            kind => {
-                let mut args: Vec<String> =
-                    kind.silent_args().iter().map(|s| s.to_string()).collect();
-                args.extend(entry.extra_args.iter().cloned());
-                (file_arg, args)
-            }
-        };
+        let (program, args) = entry.install_command(app.scope, file_arg);
 
         tracing::info!(app = %entry.id, version = %release.version, "running installer");
         let dir = file.parent().unwrap_or(file);
