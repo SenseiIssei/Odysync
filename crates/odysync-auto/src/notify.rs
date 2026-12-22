@@ -319,10 +319,13 @@ fn toast_xml(title: &str, body: &str) -> String {
 
 #[cfg(windows)]
 mod on_this_computer {
+    use std::sync::Once;
+
     use anyhow::{Result, ensure};
     use jiff::{SignedDuration, Timestamp};
     use windows::Data::Xml::Dom::XmlDocument;
     use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+    use windows::Win32::System::Com::CoIncrementMTAUsage;
     use windows::Win32::System::Registry::{
         HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW,
     };
@@ -343,8 +346,23 @@ mod on_this_computer {
     /// Windows ignores longer ones.
     const LONGEST_COMMAND: usize = 260;
 
+    /// An empty document, and COM kept running for it.
+    ///
+    /// This thread does not enter COM itself. It would get along with what
+    /// another one entered, for example to ask the task scheduler, and lose
+    /// the ground under its objects the moment that one leaves.
+    pub fn document() -> Result<XmlDocument> {
+        static KEPT: Once = Once::new();
+        KEPT.call_once(|| {
+            // SAFETY: no arguments. Never given back: it lasts as long as the
+            // program. If it fails, `new` below does as well.
+            let _ = unsafe { CoIncrementMTAUsage() };
+        });
+        Ok(XmlDocument::new()?)
+    }
+
     pub fn show(body: &str) -> Result<()> {
-        let xml = XmlDocument::new()?;
+        let xml = document()?;
         xml.LoadXml(&HSTRING::from(super::toast_xml("Odysync", body)))?;
         let toast = ToastNotification::CreateToastNotification(&xml)?;
         ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?
@@ -591,12 +609,11 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn windows_understands_what_it_is_given() {
-        use windows::Data::Xml::Dom::XmlDocument;
         let config = include_str!("../../../apps/gui/src-tauri/tauri.conf.json");
         let config: serde_json::Value = serde_json::from_str(config).unwrap();
         assert_eq!(config["identifier"], on_this_computer::APP_ID);
 
-        let xml = XmlDocument::new().unwrap();
+        let xml = on_this_computer::document().unwrap();
         let text = toast_xml("Odysync", "A & B");
         xml.LoadXml(&windows::core::HSTRING::from(text)).unwrap();
 
@@ -610,6 +627,39 @@ mod tests {
             r#""C:\Program Files\Odysync\odysync-background.exe" --after-restart"#
         );
         assert!(on_this_computer::command(&program.join("x".repeat(260))).is_err());
+    }
+
+    /// Without COM of its own the notification used that of whoever was there,
+    /// and the program crashed when that one left.
+    #[cfg(windows)]
+    #[test]
+    fn a_notification_outlives_the_com_of_another_thread() {
+        use std::sync::mpsc::channel;
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninitialize};
+
+        let (entered, is_entered) = channel();
+        let (leave, may_leave) = channel::<()>();
+        let other = std::thread::spawn(move || {
+            // SAFETY: left as often as entered, and nothing is used in between.
+            unsafe {
+                let ok = CoInitializeEx(None, COINIT_MULTITHREADED).is_ok();
+                entered.send(ok).unwrap();
+                may_leave.recv().unwrap();
+                if ok {
+                    CoUninitialize();
+                }
+            }
+        });
+        assert!(is_entered.recv().unwrap());
+        let xml = on_this_computer::document().unwrap();
+        leave.send(()).unwrap();
+        other.join().unwrap();
+        let text = windows::core::HSTRING::from(toast_xml("Odysync", "A"));
+        xml.LoadXml(&text).unwrap();
+        on_this_computer::document()
+            .unwrap()
+            .LoadXml(&text)
+            .unwrap();
     }
 
     /// Shows a real notification and writes a real entry, so only where that
