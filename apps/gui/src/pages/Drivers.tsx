@@ -274,10 +274,10 @@ export default function Drivers() {
             {waiting.map((s, i) => (
               <li key={`${s.backend}:${s.id}:${i}`} className="flex items-center gap-3 px-5 py-3 text-sm">
                 <span className="w-4" />
-                <span className="flex-1 min-w-0 truncate text-muted" title={s.name}>
-                  <bdi>{s.name}</bdi>
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate text-muted" title={s.name}><bdi>{s.name}</bdi></span>
+                  <span className="block text-faint">{saidOr(s.said, s.reason)}</span>
                 </span>
-                <span className="text-sm text-faint">{saidOr(s.said, s.reason)}</span>
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} />
                 )}
