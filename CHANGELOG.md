@@ -66,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Release files carry provenance attestations.
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
+- A privacy policy and a code signing policy.
 
 ### Changed
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
