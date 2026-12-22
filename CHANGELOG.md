@@ -61,6 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishers renamed or dropped files.
 - Being offline, or a source that fails, is shown as such instead of as
   "everything is up to date" with a full score.
+- An update refused because its program is open, or because another Odysync is
+  installing, said "not available on this system" first. Only the reason is left.
 - A leftover uninstall entry no longer offers the same update for ever.
 - The scan interval, notification, proxy and timeout settings had no effect. The
   system proxy is used when none is set.

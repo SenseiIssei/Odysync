@@ -184,7 +184,7 @@ pub mod imp {
     use odysync_core::version::Version;
 
     use super::*;
-    use crate::direct::{http, sparkle};
+    use crate::direct::{http, refusal, sparkle};
 
     pub const NATIVE_PREFIX: &str = "app:";
     const TOOL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -449,15 +449,13 @@ pub mod imp {
             .await
             .ok()
             .flatten()
-            .ok_or_else(|| {
-                Error::unavailable("direct", format!("{bundle_id} is no longer installed"))
-            })?;
+            .ok_or_else(|| refusal::not_installed(&bundle_id))?;
 
         // 1. The approved release, and the app closed.
         let os = os_version().await;
         let release = latest_for(client, &app, &os, http::Purpose::Install)
             .await?
-            .ok_or_else(|| Error::unavailable("direct", "the feed no longer offers an update"))?;
+            .ok_or_else(|| refusal::no_installer(&app.name))?;
         let (installed, available) =
             sparkle::comparable_versions(app.short_version.as_deref(), &app.build, &release);
         if available.trim() != candidate.available.raw().trim() {
@@ -473,10 +471,7 @@ pub mod imp {
         crate::guard::still_older(candidate, Some(&installed))?;
         let ps = proc::run("ps", &["-axo", "comm="], TOOL_TIMEOUT).await?;
         if is_running(&app.path, &ps.stdout) {
-            return Err(Error::unavailable(
-                "direct",
-                format!("{} is running; quit it and try again", app.name),
-            ));
+            return Err(refusal::running(&app.name, None));
         }
         let installed_team = team_id(&app.path).await.ok_or_else(|| {
             refuse(

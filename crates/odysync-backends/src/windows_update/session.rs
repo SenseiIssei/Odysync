@@ -29,6 +29,7 @@ use std::sync::LazyLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use odysync_core::Said;
 use odysync_core::error::{Error, Result};
 use odysync_core::windows_update::{UpdateClass, classify};
 
@@ -332,11 +333,11 @@ static INSTALLING: AtomicBool = AtomicBool::new(false);
 /// Not a timeout like any other: nothing was stopped, because nothing can stop
 /// it. Windows finishes on its own.
 fn still_working() -> Error {
-    Error::unavailable(
-        "Windows Update",
+    Error::Said(Said::new(
+        "apply.windowsBusy",
         "Windows is still installing an update and continues in the background; \
          check again when it has finished",
-    )
+    ))
 }
 
 #[cfg(windows)]
@@ -739,6 +740,14 @@ pub async fn install(_criteria: &'static str, _key: String) -> Result<InstallOut
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_install_that_goes_on_is_not_called_unavailable() {
+        let error = still_working();
+        assert_eq!(error.said().id, "apply.windowsBusy");
+        assert!(error.to_string().starts_with("Windows is still"), "{error}");
+        assert!(!error.is_retryable());
+    }
 
     /// The constants are Windows', not ours; they were once off by two.
     #[cfg(windows)]
