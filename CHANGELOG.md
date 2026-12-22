@@ -137,6 +137,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Closing the window frees its memory.** The app stays in the tray without a
   WebView and builds the window again when it is opened. During an install it is
   only hidden, and a notification says how the install ended.
+- The window is built before anything else, so it shows up sooner after the start.
 - Scan results reach the window source by source, starting with what is known
   from last time. Sources that answered a moment ago, or whose packages have not
   changed, are not asked again when a window opens.

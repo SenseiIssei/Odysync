@@ -41,18 +41,19 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(state::AppState::new())
         .setup(|app| {
-            care_state::start(app.handle());
-            tray::setup(app.handle())?;
-            background::start(app.handle().clone());
-            automation::move_old_tasks();
-
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
+            // Otherwise the window comes first: everything below would only
+            // take processor time away from it.
             if std::env::args().any(|a| a == "--minimized") {
                 tracing::info!("started in the tray");
             } else {
                 window::build(app.handle(), None)?;
             }
+            care_state::start(app.handle());
+            tray::setup(app.handle())?;
+            background::start(app.handle().clone());
+            automation::move_old_tasks();
             Ok(())
         })
         .on_window_event(|window, event| {
