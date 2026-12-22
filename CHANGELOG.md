@@ -119,6 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only one Odysync installs at a time, across app, terminal and schedule.
   Quitting during an install asks first.
 - An update is not started when the disk has no room for it.
+- The tray menu starts automatic care at once and pauses it for a day. While
+  automatic care is on, the app itself no longer wakes up to look for updates.
 - Background scans at the interval set in Settings, not on battery, with a
   notification.
 - `odysync apply --unattended`. Schedules and the daemon leave drivers,
@@ -135,6 +137,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Closing the window frees its memory.** The app stays in the tray without a
   WebView and builds the window again when it is opened. During an install it is
   only hidden, and a notification says how the install ended.
+- The window is built before anything else, so it shows up sooner after the start.
 - Scan results reach the window source by source, starting with what is known
   from last time. Sources that answered a moment ago, or whose packages have not
   changed, are not asked again when a window opens.

@@ -1,6 +1,9 @@
 {
   "tray.show": "Show Odysync",
   "tray.scan": "Scan for updates",
+  "tray.care": "Run care now",
+  "tray.pause": "Pause automatic care",
+  "tray.resume": "Resume automatic care",
   "tray.quit": "Quit",
   "ready.one": "{n} update is ready to install.",
   "ready.other": "{n} updates are ready to install.",

@@ -33,6 +33,8 @@ pub enum Frequency {
 #[serde(default)]
 pub struct Settings {
     pub frequency: Frequency,
+    /// "12:00". Kept while care is off; the task itself has the last word.
+    pub time: Option<String>,
     pub paused_until: Option<Timestamp>,
     /// When it was switched on.
     pub since: Option<Timestamp>,
@@ -221,6 +223,7 @@ mod tests {
         assert_eq!(store.log(), Log::default());
 
         let settings = Settings {
+            time: Some("08:30".into()),
             frequency: Frequency::Weekly,
             paused_until: Timestamp::from_second(1_800_000_000).ok(),
             since: None,

@@ -67,6 +67,21 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
         }
     };
 
+    // Somebody who asked for it now is told why nothing happens. A task that
+    // came at the wrong moment is no news.
+    let not_begun = |end| {
+        if !options.now {
+            return Ok((end, None));
+        }
+        let report = nothing_done(started, end, options.dry_run);
+        if keep {
+            let mut log = store.log();
+            log.add(report.clone());
+            store.save_log(&log)?;
+        }
+        Ok((end, Some(report)))
+    };
+
     let here = if options.now {
         let here = (computer.surroundings)();
         may_go_on(false, here, false).map_or(Ok(here), Err)
@@ -76,12 +91,12 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
     };
     let here = match here {
         Ok(here) => here,
-        Err(end) => return Ok((end, None)),
+        Err(end) => return not_begun(end),
     };
     // Only a look: the scan takes minutes, and somebody who wants to install
     // something meanwhile shall not have to wait for it.
     if (computer.lock)().is_err() {
-        return Ok((End::Busy, None));
+        return not_begun(End::Busy);
     }
 
     config.policy.elevated = odysync_core::platform::is_elevated();
@@ -418,6 +433,17 @@ mod tests {
         let seen = run_on(&computer, &options).unwrap();
         assert_eq!(seen, (End::Busy, None));
         assert!(!dir.path().join("data").exists(), "nothing is written");
+
+        // Somebody who asked for it gets an answer.
+        let asked = Options {
+            now: true,
+            ..options
+        };
+        let (end, report) = run_on(&computer, &asked).unwrap();
+        assert_eq!((end, report.unwrap().end), (End::Busy, End::Busy));
+        let log = Store::at(dir.path().join("data")).log();
+        assert_eq!(log.runs.len(), 1);
+        assert_eq!(log.last_complete, None);
 
         // It starts installing only after our scan: the last moment counts.
         let runtime = tokio::runtime::Builder::new_current_thread()

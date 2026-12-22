@@ -1,6 +1,9 @@
 {
   "tray.show": "Odysync anzeigen",
   "tray.scan": "Nach Updates suchen",
+  "tray.care": "Jetzt pflegen",
+  "tray.pause": "Automatik pausieren",
+  "tray.resume": "Automatik fortsetzen",
   "tray.quit": "Beenden",
   "ready.one": "{n} Update kann installiert werden.",
   "ready.other": "{n} Updates können installiert werden.",
