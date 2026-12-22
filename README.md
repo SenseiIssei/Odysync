@@ -12,7 +12,7 @@
 [![Release](https://img.shields.io/github/v/release/SenseiIssei/Odysync?logo=github&color=5a6ad8)](https://github.com/SenseiIssei/Odysync/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5a6ad8)](LICENSE)
 ![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-app%20%2B%20CLI-5a6ad8)
-![Rust](https://img.shields.io/badge/Rust-1.90%2B-ce422b?logo=rust&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-1.92%2B-ce422b?logo=rust&logoColor=white)
 ![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
 
 **Odysync keeps programs, drivers, runtimes and the system itself up to date, cleans up what is safe to clean, and explains what it finds.**<br>
@@ -213,7 +213,7 @@ odysync backends                     # every source, and who verifies what it in
 
 ## Build from source
 
-Requirements: Rust 1.90+, Node.js 22+, and on Linux the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+Requirements: Rust 1.92+, Node.js 22+, and on Linux the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 cargo build --release -p odysync-cli          # the CLI, in target/release/
