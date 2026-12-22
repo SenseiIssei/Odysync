@@ -119,6 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Only one Odysync installs at a time, across app, terminal and schedule.
   Quitting during an install asks first.
 - An update is not started when the disk has no room for it.
+- The tray menu starts automatic care at once and pauses it for a day. While
+  automatic care is on, the app itself no longer wakes up to look for updates.
 - Background scans at the interval set in Settings, not on battery, with a
   notification.
 - `odysync apply --unattended`. Schedules and the daemon leave drivers,

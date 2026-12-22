@@ -42,6 +42,7 @@ impl Texts {
         }
     }
 
+    #[cfg(test)]
     pub fn language(&self) -> &'static str {
         self.language
     }

@@ -1,5 +1,6 @@
 mod automation;
 mod background;
+mod care_state;
 mod commands;
 mod scanning;
 mod state;
@@ -40,9 +41,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .manage(state::AppState::new())
         .setup(|app| {
+            care_state::start(app.handle());
             tray::setup(app.handle())?;
             background::start(app.handle().clone());
-            #[cfg(windows)]
             automation::move_old_tasks();
 
             // Launched by the Windows "Run" key with --minimized: stay in the
