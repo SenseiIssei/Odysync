@@ -94,7 +94,12 @@ function Assert-Installed($wanted, [string] $when) {
     $found = ($installed | ForEach-Object { "$($_.Name) $($_.Text)" }) -join ', '
     Write-Host "registry ${when}: $found"
     if ($installed.Count -ne 1) { throw "${when}: expected exactly one entry for $App, found $($installed.Count): $found" }
-    if ($installed[0].Version -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
+    # Audacity and RustDesk add a build number that their releases do not name.
+    $found = $installed[0].Version
+    if ([regex]::Matches($wanted.Text, '\d+').Count -lt 4) {
+        $found = New-Object Version $found.Major, $found.Minor, $found.Build, 0
+    }
+    if ($found -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
 }
 
 # --- Running things ---------------------------------------------------------

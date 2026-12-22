@@ -62,6 +62,79 @@ pub fn install_dir_from(
     None
 }
 
+/// The architecture of a program that is listed in the 32-bit view.
+///
+/// The view tells what the *installer* was. NSIS builds 32-bit installers, and
+/// those of OBS Studio and HandBrake put a 64-bit program on the disk. Taken
+/// for 32-bit ones, they had no matching download and were never updated.
+///
+/// So the program itself is asked, and the folder where it cannot be. Nothing
+/// is read for what lives in the 32-bit program folder, which is most of them.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn arch_in_32bit_view(
+    install_dir: Option<&Path>,
+    display_icon: Option<&str>,
+    folders: &ProgramFolders,
+    native: &'static str,
+) -> &'static str {
+    let within = |folder: &Option<PathBuf>| match (install_dir, folder) {
+        (Some(dir), Some(folder)) => is_within(dir, folder),
+        _ => false,
+    };
+    if within(&folders.x86) {
+        return "x86";
+    }
+    let program = display_icon
+        .and_then(executable_path)
+        // The uninstaller is as 32-bit as the installer that wrote it.
+        .filter(|path| !path.to_ascii_lowercase().contains("unins"));
+    if let Some(arch) = program.and_then(|p| arch_of_executable(Path::new(&p))) {
+        return arch;
+    }
+    if within(&folders.native) {
+        native
+    } else {
+        "x86"
+    }
+}
+
+/// Where Windows puts programs, by architecture.
+struct ProgramFolders {
+    native: Option<PathBuf>,
+    x86: Option<PathBuf>,
+}
+
+/// Whether `path` is in `folder`, whatever the case of either.
+fn is_within(path: &Path, folder: &Path) -> bool {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    lower(path).starts_with(lower(folder))
+}
+
+/// What a program file says it was built for.
+fn arch_of_executable(path: &Path) -> Option<&'static str> {
+    use std::io::{Read, Seek, SeekFrom};
+
+    let mut file = std::fs::File::open(path).ok()?;
+    let mut dos = [0u8; 0x40];
+    file.read_exact(&mut dos).ok()?;
+    if &dos[..2] != b"MZ" {
+        return None;
+    }
+    let header = u32::from_le_bytes(dos[0x3c..0x40].try_into().ok()?);
+    file.seek(SeekFrom::Start(header.into())).ok()?;
+    let mut pe = [0u8; 6];
+    file.read_exact(&mut pe).ok()?;
+    if &pe[..4] != b"PE\0\0" {
+        return None;
+    }
+    match u16::from_le_bytes([pe[4], pe[5]]) {
+        0x8664 => Some("x64"),
+        0xaa64 => Some("arm64"),
+        0x014c => Some("x86"),
+        _ => None,
+    }
+}
+
 /// The executable path at the start of a command line or icon reference.
 fn executable_path(raw: &str) -> Option<String> {
     let raw = raw.trim();
@@ -88,6 +161,11 @@ pub fn installed_apps() -> Vec<InstalledApp> {
 
     const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     let native = machine_arch();
+    let folder = |name: &str| std::env::var_os(name).map(PathBuf::from);
+    let folders = ProgramFolders {
+        native: folder("ProgramW6432"),
+        x86: folder("ProgramFiles(x86)"),
+    };
 
     let views: [(RegKey, u32, Scope, &'static str); 3] = [
         (
@@ -153,6 +231,13 @@ pub fn installed_apps() -> Vec<InstalledApp> {
                 s("DisplayIcon").as_deref(),
                 s("UninstallString").as_deref(),
             );
+
+            let arch = if view == KEY_WOW64_32KEY {
+                let icon = s("DisplayIcon");
+                arch_in_32bit_view(install_dir.as_deref(), icon.as_deref(), &folders, native)
+            } else {
+                arch
+            };
 
             out.push(InstalledApp {
                 display_name,
@@ -379,5 +464,61 @@ mod tests {
             running_inside(Path::new(r"C:\Program Files\Notepad"), &running),
             None
         );
+    }
+
+    /// A file that is nothing but the header of a program for `machine`.
+    #[cfg(windows)]
+    fn program(dir: &Path, name: &str, machine: u16) -> String {
+        let mut bytes = vec![0u8; 0x40];
+        bytes[..2].copy_from_slice(b"MZ");
+        bytes[0x3c] = 0x40;
+        bytes.extend(b"PE\0\0");
+        bytes.extend(machine.to_le_bytes());
+        let path = dir.join(name);
+        std::fs::write(&path, bytes).unwrap();
+        path.to_string_lossy().into_owned()
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_32bit_installer_does_not_make_a_32bit_program() {
+        let elsewhere = tempfile::tempdir().unwrap();
+        let folders = ProgramFolders {
+            native: Some(r"C:\Program Files".into()),
+            x86: Some(r"C:\Program Files (x86)".into()),
+        };
+        let arch = |dir: &str, icon: Option<&str>| {
+            arch_in_32bit_view(Some(Path::new(dir)), icon, &folders, "x64")
+        };
+
+        // OBS Studio and HandBrake: nothing to read here, the folder decides.
+        assert_eq!(arch(r"C:\Program Files\obs-studio", None), "x64");
+        assert_eq!(arch(r"c:\program files\HandBrake", None), "x64");
+        assert_eq!(arch(r"C:\Program Files (x86)\Old", None), "x86");
+
+        // Anywhere else only the program knows.
+        let dir = elsewhere.path();
+        let at = dir.to_string_lossy();
+        let new = program(dir, "new.exe", 0x8664);
+        let old = program(dir, "old.exe", 0x014c);
+        let uninstaller = program(dir, "uninstall.exe", 0x8664);
+        assert_eq!(arch(&at, Some(&format!("{new},0"))), "x64");
+        assert_eq!(arch(&at, Some(&old)), "x86");
+        assert_eq!(arch(&at, Some(&uninstaller)), "x86");
+        assert_eq!(arch(&at, None), "x86");
+        // A 32-bit program that was put among the 64-bit ones stays one.
+        assert_eq!(arch(r"C:\Program Files\Odd", Some(&old)), "x86");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_is_no_program_has_no_architecture() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.exe");
+        assert_eq!(arch_of_executable(&path), None);
+        std::fs::write(&path, b"MZ").unwrap();
+        assert_eq!(arch_of_executable(&path), None);
+        std::fs::write(&path, [0u8; 200]).unwrap();
+        assert_eq!(arch_of_executable(&path), None);
     }
 }
