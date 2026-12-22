@@ -35,6 +35,8 @@ pub mod inventory;
 pub mod macos;
 #[cfg(windows)]
 pub mod private_dir;
+#[cfg(any(windows, target_os = "macos", test))]
+mod refusal;
 pub mod signer;
 pub mod sparkle;
 
@@ -596,26 +598,14 @@ pub mod windows_apply {
         let installed = tokio::task::spawn_blocking(inventory::installed_apps)
             .await
             .unwrap_or_default();
-        let app = find_install(installed, &entry, scope).ok_or_else(|| {
-            Error::unavailable(
-                "direct",
-                format!("{} is no longer installed for this scope", entry.name),
-            )
-        })?;
+        let app = find_install(installed, &entry, scope)
+            .ok_or_else(|| refusal::not_installed(&entry.name))?;
 
         // 1. Exactly the version that was approved.
         let client = backend.client(Duration::from_secs(60))?;
         let release = resolve(&client, &entry, &app, Purpose::Install)
             .await?
-            .ok_or_else(|| {
-                Error::unavailable(
-                    "direct",
-                    format!(
-                        "{} no longer offers an installer for this machine",
-                        entry.name
-                    ),
-                )
-            })?;
+            .ok_or_else(|| refusal::no_installer(&entry.name))?;
         if release.version.trim() != candidate.available.raw().trim() {
             return Err(Error::Verification {
                 package: entry.name.clone(),
@@ -659,14 +649,7 @@ pub mod windows_apply {
         .or_else(|| inventory::running_named(&entry.processes, &running));
         match found {
             None => Ok(()),
-            Some(exe) => {
-                let en = "{name} is running ({path}); close it and try again";
-                Err(Error::Said(
-                    Said::new("apply.running", en)
-                        .with("name", entry.name.as_str())
-                        .with("path", exe.display().to_string()),
-                ))
-            }
+            Some(exe) => Err(refusal::running(&entry.name, Some(exe))),
         }
     }
 

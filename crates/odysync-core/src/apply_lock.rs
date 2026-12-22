@@ -10,6 +10,7 @@ use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 
 use crate::error::{Error, Result};
+use crate::said::Said;
 
 /// Held for as long as updates are being installed.
 #[derive(Debug)]
@@ -46,10 +47,10 @@ impl ApplyLock {
         };
         match file.try_lock() {
             Ok(()) => Ok(Self { _file: file }),
-            Err(TryLockError::WouldBlock) => Err(Error::unavailable(
-                "Odysync",
+            Err(TryLockError::WouldBlock) => Err(Error::Said(Said::new(
+                "apply.otherRun",
                 "another Odysync is installing updates right now; wait for it to finish",
-            )),
+            ))),
             Err(TryLockError::Error(e)) => Err(e.into()),
         }
     }
@@ -79,7 +80,11 @@ mod tests {
         let path = dir.path().join("sub").join("apply.lock");
         let first = ApplyLock::acquire_at(&path).expect("free");
         let err = ApplyLock::acquire_at(&path).expect_err("taken");
-        assert!(err.to_string().contains("another Odysync"), "{err}");
+        assert_eq!(err.said().id, "apply.otherRun");
+        assert_eq!(
+            err.to_string(),
+            "another Odysync is installing updates right now; wait for it to finish"
+        );
         drop(first);
         ApplyLock::acquire_at(&path).expect("free again");
     }

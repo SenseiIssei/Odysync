@@ -203,12 +203,7 @@ pub async fn running_executables() -> odysync_core::error::Result<Vec<PathBuf>> 
         TH32CS_SNAPPROCESS,
     };
 
-    let unknown = |why: String| {
-        odysync_core::error::Error::unavailable(
-            "direct",
-            format!("could not tell which programs are running: {why}"),
-        )
-    };
+    let unknown = super::refusal::running_unknown;
     let mut running = Vec::new();
     // The longest path Windows has, once for all of them.
     let mut buffer = vec![0u16; 32_768];
