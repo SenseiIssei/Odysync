@@ -1,6 +1,8 @@
 /** Formatting helpers shared by every page. */
 
 import { getLocale, isolate, t, type Key } from "./i18n";
+import { said } from "./i18n/backend";
+import type { Said } from "./types";
 
 const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"];
 
@@ -89,9 +91,14 @@ export function isApplyRunning(e: unknown): boolean {
   return e === "apply-running" || (e instanceof Error && e.message === "apply-running");
 }
 
+/** A reason the Rust side sends with an id of its own. */
+const isSaid = (e: unknown): e is Said =>
+  typeof e === "object" && e !== null && "id" in e && "en" in e;
+
 export function errorText(e: unknown): string {
   if (e instanceof Error) return errorText(e.message);
   if (typeof e === "string") return Object.hasOwn(ERROR_CODES, e) ? t(ERROR_CODES[e]) : e;
+  if (isSaid(e)) return said(e);
   try {
     return JSON.stringify(e);
   } catch {

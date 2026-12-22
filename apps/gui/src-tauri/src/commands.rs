@@ -1,5 +1,6 @@
 use crate::state::AppState;
 use odysync_backends::security;
+use odysync_core::Said;
 use odysync_core::config::Config;
 use odysync_core::history::HistoryOutcome;
 use odysync_core::maintenance::MaintenanceKind;
@@ -10,7 +11,6 @@ use odysync_core::model::{ApplyOutcome, BackendKind, PackageId, UpdateCandidate}
 use odysync_core::proc;
 use odysync_core::report::RunReport;
 use odysync_core::runner::{ProgressEmitter, ProgressEvent, Runner};
-use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 
@@ -633,31 +633,22 @@ pub async fn unhold(request: HoldRequest, state: State<'_, AppState>) -> Result<
     state.save_config(config).map_err(|e| e.to_string())
 }
 
-#[derive(Serialize)]
-pub struct MaintenanceDto {
-    summary: String,
-    /// `summary`, line by line and translatable. Empty when it is a tool's
-    /// own output.
-    said: Vec<Said>,
-}
-
 #[tauri::command]
-pub async fn run_maintenance(action: String) -> Result<MaintenanceDto, String> {
+pub async fn run_maintenance(action: String) -> Result<odysync_core::MaintenanceResult, Said> {
     let kind = match action.as_str() {
         "temp_cleanup" => MaintenanceKind::TempCleanup,
         "clean_recycle_bin" => MaintenanceKind::CleanRecycleBin,
         "system_health" => MaintenanceKind::SystemHealth,
         "startup_programs" => MaintenanceKind::StartupPrograms,
-        _ => return Err(format!("unknown maintenance action: {action}")),
+        _ => {
+            let said = Said::new("maintenance.unknown", "Odysync has no task named {action}.");
+            return Err(said.with("action", action));
+        }
     };
 
-    let result = odysync_backends::maintenance::run_maintenance(kind)
+    odysync_backends::maintenance::run_maintenance(kind)
         .await
-        .map_err(|e| e.to_string())?;
-    Ok(MaintenanceDto {
-        summary: result.summary,
-        said: result.said,
-    })
+        .map_err(|e| e.said())
 }
 
 #[tauri::command]

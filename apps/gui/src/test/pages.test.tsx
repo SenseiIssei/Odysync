@@ -12,8 +12,8 @@ vi.mock("../api", async (importOriginal) => {
     cleanupRun: vi.fn(async () => []),
     saveConfig: vi.fn(async () => undefined),
     undoChange: vi.fn(real.undoChange),
-    checkSchedule: vi.fn(async () => false),
-    createSchedule: vi.fn(async () => "OdysyncCare"),
+    automationSet: vi.fn(real.automationSet),
+    automationPause: vi.fn(real.automationPause),
   };
 });
 
@@ -21,6 +21,7 @@ import * as api from "../api";
 import { StoreProvider } from "../store";
 import Dashboard from "../pages/Dashboard";
 import Maintenance from "../pages/Maintenance";
+import Schedule from "../pages/Schedule";
 import Settings from "../pages/Settings";
 import Startup from "../pages/Startup";
 import Updates from "../pages/Updates";
@@ -179,15 +180,41 @@ describe("Home", () => {
     expect(await screen.findByText(/driver or system update to review/, {}, { timeout: 4000 })).toBeTruthy();
   }, 20000);
 
-  it("turns automatic care on as a scheduled care run", async () => {
+  it("switches automatic care and keeps when it runs", async () => {
     withStore(<Dashboard onNavigate={() => {}} />);
     const toggle = await screen.findByRole("switch", { name: "Automatic care" });
     await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(toggle);
-    await waitFor(() => expect(api.createSchedule).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(api.createSchedule).mock.calls[0][0]).toMatchObject({
-      task_name: "OdysyncCare",
-      care: true,
-    });
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(false, "daily", "12:00"));
+    await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(true, "daily", "12:00"));
+  });
+});
+
+describe("Automatic care", () => {
+  it("takes a new time when the field is left, and a pause that ends again", async () => {
+    withStore(<Schedule />);
+    const time = await screen.findByLabelText("At", { selector: "#care-time" }, { timeout: 4000 });
+    const calls = vi.mocked(api.automationSet).mock.calls.length;
+    fireEvent.change(time, { target: { value: "18:30" } });
+    expect(api.automationSet).toHaveBeenCalledTimes(calls);
+    fireEvent.blur(time);
+    await waitFor(() => expect(api.automationSet).toHaveBeenLastCalledWith(true, "daily", "18:30"));
+    await screen.findByText(/^Every day at 18:30/);
+
+    fireEvent.click(screen.getByRole("button", { name: "For one week" }));
+    await screen.findByText(/^Paused until/);
+    const until = new Date(vi.mocked(api.automationPause).mock.calls[0][0]!).getTime();
+    expect(Math.round((until - Date.now()) / 86_400_000)).toBe(7);
+    fireEvent.click(screen.getByRole("button", { name: "Go on now" }));
+    await screen.findByText(/^Every day at 18:30/);
+  });
+
+  it("says what the last run did and why something waits", async () => {
+    withStore(<Schedule />);
+    expect(await screen.findByText("Telegram Desktop", {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText("Firefox is open. Close it, then the update works.")).toBeTruthy();
+    expect(screen.getByText(/Stopped because you were using the PC/)).toBeTruthy();
   });
 });

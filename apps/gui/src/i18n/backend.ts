@@ -13,10 +13,10 @@ import type { CleanupItemDto, Reason, Said } from "../types";
 
 /** Values that are written differently from language to language. */
 const WRITTEN: Record<string, (value: number) => string> = {
-  free: formatSize,
-  needed: formatSize,
+  free: (value) => formatSize(value),
+  needed: (value) => formatSize(value),
   percent: (value) => formatPercent(value / 100),
-  celsius: formatCelsius,
+  celsius: (value) => formatCelsius(value),
   // A name, not a number: no thousands separator.
   code: String,
 };
@@ -29,7 +29,8 @@ export function said(sentence: Said | Reason): string {
       if (typeof value === "number") {
         return [name, Object.hasOwn(WRITTEN, name) ? WRITTEN[name](value) : value];
       }
-      return [name, name === "source" ? sourceName(value, value) : value];
+      const text = String(value);
+      return [name, name === "source" ? sourceName(text, text) : text];
     }),
   );
   const key = id === "reason.held" && values.note ? "rust.reason.heldNote" : `rust.${id}`;

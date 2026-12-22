@@ -10,6 +10,8 @@ import { emitLocal } from "../events";
 import type {
   ApplyRequest,
   ApplyResultDto,
+  AutomationStatus,
+  AutoReport,
   BackendDto,
   ChangeDto,
   CleanupItemDto,
@@ -50,6 +52,47 @@ const cleaned = new Set<string>();
 const schedules = new Set<string>();
 /** Startup programs that were switched since, by name. */
 const switched = new Map<string, boolean>();
+let automation: AutomationStatus = {
+  enabled: true,
+  frequency: "daily",
+  time: "12:00",
+  quiet: true,
+  paused_until: null,
+  last_run: at("2026-10-15T10:04:12Z"),
+  problems: [],
+};
+const autoReports: AutoReport[] = [
+  {
+    started: at("2026-10-15T10:00:00Z"),
+    finished: at("2026-10-15T10:04:12Z"),
+    end: "complete",
+    dry_run: false,
+    updated: [
+      { name: "Telegram Desktop", from: "7.5.3", to: "7.5.4" },
+      { name: "7-Zip", from: "26.02", to: "26.06" },
+    ],
+    waiting: [
+      { name: "Git for Windows", reason: { id: "reason.admin" } },
+      { name: "Firefox", reason: { id: "apply.running", args: { name: "Firefox" } } },
+    ],
+    failed: [],
+    unreachable: [],
+    reclaimed_bytes: 1_288_490_188,
+    reboot_required: false,
+  },
+  {
+    started: at("2026-10-14T10:00:00Z"),
+    finished: at("2026-10-14T10:01:30Z"),
+    end: "user-returned",
+    dry_run: false,
+    updated: [],
+    waiting: [],
+    failed: [],
+    unreachable: [],
+    reclaimed_bytes: 0,
+    reboot_required: false,
+  },
+];
 /** Held packages, as `backend:id`. */
 const holds = new Set<string>();
 
@@ -577,6 +620,19 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         last_quick_scan: at("2026-10-15T07:02:11Z"),
         last_full_scan: at("2026-10-01T03:12:40Z"),
       });
+    case "automation_status":
+      return answer(automation);
+    case "automation_set":
+      automation = { ...automation, ...(args as Partial<AutomationStatus>) };
+      return answer(automation);
+    case "automation_pause":
+      automation = { ...automation, paused_until: (args?.until as string | null) ?? null };
+      return answer(automation);
+    case "automation_reports":
+      return answer(autoReports);
+    case "automation_run_now":
+      await wait(1500);
+      return answer(autoReports[0]);
     case "check_schedule":
       return answer(schedules.has(String(args?.taskName ?? args?.task_name ?? "")));
     case "create_schedule": {
@@ -635,6 +691,8 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "run_maintenance":
       await wait(900);
       return answer({
+        kind: "system_health",
+        success: true,
         summary: "DISM: finished\nSFC: finished",
         said: ["DISM", "SFC"].map((tool) => says("maintenance.step.ok", "{tool}: finished", { tool })),
       });

@@ -59,7 +59,9 @@ interface FixOutcome {
 export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => void }) {
   const store = useStore();
   const { sysInfo, backends, scan, cleanup, devices, components } = store;
-  const { security, defender, health, config, apply, history, automaticCare } = store;
+  const { security, defender, health, config, apply, history } = store;
+  const automatic = store.automaticCare.status;
+  const caring = automatic?.enabled && !automatic.paused_until;
   const windows = sysInfo.data?.platform === "windows";
 
   // ── What the machine looks like ──────────────────────────────────────────
@@ -300,8 +302,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
               : tn("home.readyUpdates", updates.length),
         text: joinSentences([
           names && t("word.sentence", { text: names }),
-          automaticCare.enabled
-            ? t(automaticCare.frequency === "daily" ? "home.autoDaily" : "home.autoWeekly")
+          caring
+            ? t(automatic.frequency === "daily" ? "home.autoDaily" : "home.autoWeekly", { time: automatic.time })
             : t("home.readyText"),
         ]),
       };
@@ -320,7 +322,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       progress: null,
       mark: <Check strokeWidth={2.5} />,
       title: t("home.fine"),
-      text: t(automaticCare.enabled ? "home.fineAutomatic" : "home.fineText"),
+      text: t(caring ? "home.fineAutomatic" : "home.fineText"),
     };
   })();
 

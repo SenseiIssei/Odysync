@@ -19,6 +19,7 @@ import {
   ErrorBar,
   PageHeader,
   SuccessBar,
+  WarningBar,
 } from "../components/ui";
 import { errorText, formatSize, joinSentences, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
@@ -114,7 +115,7 @@ export default function Maintenance() {
     selected.reduce((n, i) => n + (i.parts?.length ? 0 : i.bytes), 0) +
     selectedParts.reduce((n, p) => n + p.bytes, 0);
   const permanent = selected.filter((i) => i.needs_confirmation);
-  const selection = selected.map((i) => i.id).join("|");
+  const selection = [...selected, ...selectedParts].map((x) => x.id).join("|");
   const confirming = confirmFor !== null && confirmFor === selection;
 
   const clean = async () => {
@@ -145,6 +146,8 @@ export default function Maintenance() {
   };
 
   const removed = results?.reduce((n, r) => n + r.removed_bytes, 0) ?? 0;
+  // Windows does not say how much its own cleanup freed, so size is not all.
+  const done = results?.some((r) => r.removed_files > 0 || r.skipped.length === 0) ?? false;
   const stayed = (results ?? []).flatMap((r) => r.skipped_said?.map(said) ?? r.skipped);
 
   return (
@@ -180,14 +183,17 @@ export default function Maintenance() {
           }
         />
       )}
-      {results && (
-        <SuccessBar
-          message={joinSentences([
-            t("cleanup.reclaimed", { size: formatSize(removed) }),
-            stayed.length > 0 ? tn("cleanup.leftAlone", stayed.length) : "",
-          ])}
-        />
-      )}
+      {results &&
+        (done ? (
+          <SuccessBar
+            message={joinSentences([
+              removed > 0 ? t("cleanup.reclaimed", { size: formatSize(removed) }) : t("cleanup.done"),
+              stayed.length > 0 ? tn("cleanup.leftAlone", stayed.length) : "",
+            ])}
+          />
+        ) : (
+          <WarningBar message={t("cleanup.nothing")} />
+        ))}
       {stayed.length > 0 && (
         <details className="text-sm text-muted">
           <summary className="cursor-pointer w-fit">{t("cleanup.whatStayed")}</summary>
@@ -541,8 +547,10 @@ function DiskTools({ elevated }: { elevated: boolean }) {
             busy={busy === t("repair.system")}
             title={elevated ? undefined : t("word.needsAdmin")}
             onClick={() => void run(t("repair.system"), async () => {
-              const { said: lines, summary } = await api.runMaintenance("system_health");
-              return lines.length > 0 ? lines.map(said).join("\n") : summary;
+              const { success, said: lines, summary } = await api.runMaintenance("system_health");
+              const text = lines.length > 0 ? lines.map(said).join("\n") : summary;
+              if (!success) throw text;
+              return text;
             })}
           >
             {t("repair.run")}

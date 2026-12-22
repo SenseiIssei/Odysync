@@ -1,5 +1,8 @@
 import { invoke } from "./bridge";
 import type {
+  AutomationFrequency,
+  AutomationStatus,
+  AutoReport,
   ChangeDto,
   HealthReportDto,
   ScanResult,
@@ -31,7 +34,7 @@ import type {
   DriverBackupDto,
   DriverRestoreDto,
   VolumeOptimization,
-  MaintenanceDto,
+  MaintenanceResultDto,
 } from "./types";
 
 /**
@@ -94,8 +97,8 @@ export async function unhold(request: HoldRequest): Promise<void> {
   return invoke<void>("unhold", { request });
 }
 
-export async function runMaintenance(action: string): Promise<MaintenanceDto> {
-  return invoke<MaintenanceDto>("run_maintenance", { action });
+export async function runMaintenance(action: string): Promise<MaintenanceResultDto> {
+  return invoke<MaintenanceResultDto>("run_maintenance", { action });
 }
 
 export async function createSchedule(request: ScheduleRequest): Promise<string> {
@@ -108,6 +111,36 @@ export async function removeSchedule(taskName: string): Promise<boolean> {
 
 export async function checkSchedule(taskName: string): Promise<boolean> {
   return invoke<boolean>("check_schedule", { taskName });
+}
+
+/* Automatic care. These reject with a `Said`, not with a string. */
+
+export async function automationStatus(): Promise<AutomationStatus> {
+  return invoke<AutomationStatus>("automation_status");
+}
+
+/** Time and frequency are kept while it is off. */
+export async function automationSet(
+  enabled: boolean,
+  frequency: AutomationFrequency,
+  time: string,
+): Promise<AutomationStatus> {
+  return invoke<AutomationStatus>("automation_set", { enabled, frequency, time });
+}
+
+/** `until` in RFC 3339 (`Date.toISOString()`), or null to go on. */
+export async function automationPause(until: string | null): Promise<AutomationStatus> {
+  return invoke<AutomationStatus>("automation_pause", { until });
+}
+
+/** The last ten runs, newest first. */
+export async function automationReports(): Promise<AutoReport[]> {
+  return invoke<AutoReport[]>("automation_reports");
+}
+
+/** Resolves when the run has ended, which can take minutes. */
+export async function automationRunNow(): Promise<AutoReport> {
+  return invoke<AutoReport>("automation_run_now");
 }
 
 export async function getSystemInfo(): Promise<SystemInfoDto> {

@@ -132,6 +132,59 @@ export interface ScheduleRequest {
   care?: boolean;
 }
 
+// ── Automatic care ──────────────────────────────────────────────────────────
+
+export type AutomationFrequency = "daily" | "weekly";
+
+/** Also the payload of the `automation-changed` event. */
+export interface AutomationStatus {
+  enabled: boolean;
+  frequency: AutomationFrequency;
+  /** "12:00", local time. */
+  time: string;
+  /**
+   * Reports, pause and "care now" exist. False on macOS and Linux and in a
+   * development build: then show only the switch, the time and how often.
+   */
+  quiet: boolean;
+  /** RFC 3339, or null when it is not paused. */
+  paused_until: string | null;
+  last_run: string | null;
+  /** What needs a look, such as an old schedule that could not be updated. */
+  problems: Said[];
+}
+
+/** An id with its values, without a sentence: the report outlives a change of language. */
+export interface Reason {
+  id: string;
+  args?: Record<string, unknown>;
+}
+
+export interface AutoReport {
+  started: string;
+  finished: string;
+  /** "complete", or why the run ended early or did not begin. */
+  end:
+    | "complete"
+    | "paused"
+    | "battery"
+    | "fullscreen"
+    | "metered"
+    | "user-returned"
+    | "busy"
+    | "offline"
+    | "settings-unreadable";
+  dry_run: boolean;
+  updated: { name: string; from: string; to: string }[];
+  /** Nothing went wrong, it is just not their turn. */
+  waiting: { name: string; reason: Reason }[];
+  failed: { name: string; reason: Reason }[];
+  /** Sources that could not be asked. */
+  unreachable: { name: string; reason: Reason }[];
+  reclaimed_bytes: number;
+  reboot_required: boolean;
+}
+
 // ── Hardware health ─────────────────────────────────────────────────────────
 
 export type HealthState = "good" | "warning" | "bad" | "unknown";
@@ -386,15 +439,13 @@ export interface Said {
   en: string;
 }
 
-/** A `Said` as it is kept in a file: without its English sentence. */
-export interface Reason {
-  id: string;
-  args?: Record<string, string | number>;
-}
-
-export interface MaintenanceDto {
+export interface MaintenanceResultDto {
+  kind: string;
+  /** False when the task ran and did not do its job; `said` has the reason. */
+  success: boolean;
+  /** `said` in English, line by line. */
   summary: string;
-  /** `summary`, line by line; empty when it is a tool's own output. */
+  /** Empty when the summary is what another tool printed. */
   said: Said[];
 }
 
