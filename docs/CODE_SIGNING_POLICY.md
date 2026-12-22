@@ -7,7 +7,8 @@
 
 ## What is signed
 
-Only files built from this repository: `odysync.exe`, `odysync-gui.exe` and the
+Only files built from this repository: `odysync.exe`, `odysync-gui.exe`,
+`odysync-background.exe` and the
 Windows installer. Files made by other projects are never signed as Odysync.
 Every signed file names the product "Odysync" and the version of the release.
 

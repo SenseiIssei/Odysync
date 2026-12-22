@@ -55,9 +55,13 @@ windows = { version = "0.101", features = [
     "Win32_Storage_FileSystem",
     # `scheduler::local_now`: when the first scheduled run is due.
     "Win32_System_SystemInformation",
-    # `direct::inventory::running_executables`: what is open right now.
+    # `direct::inventory::running_executables` and `cleanup::caches`: what is
+    # open right now.
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Threading",
+    # `startup_items::measure`: memory per program, and the time of sign-in.
+    "Win32_System_ProcessStatus",
+    "Win32_System_RemoteDesktop",
 ] }
 
 [dev-dependencies]

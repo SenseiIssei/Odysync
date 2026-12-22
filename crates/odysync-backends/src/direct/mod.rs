@@ -448,6 +448,7 @@ async fn installed_apps() -> Vec<InstalledApp> {
 
 #[cfg(windows)]
 pub mod windows_apply {
+    use odysync_core::Said;
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::Path;
 
@@ -528,9 +529,13 @@ pub mod windows_apply {
             .await
             .map_err(|e| Error::Io(std::io::Error::other(e)))??;
 
-        let refuse = |detail: String| Error::Verification {
-            package: name.to_string(),
-            detail,
+        // The id names the reason, the values are what a translation needs.
+        let refuse = |why: Said| {
+            let en = format!("verification failed for {name}: {why}");
+            Error::Said(Said {
+                en,
+                ..why.with("name", name)
+            })
         };
 
         let (algorithm, expected, actual) = match expected_digest {
@@ -539,30 +544,40 @@ pub mod windows_apply {
             Some(ExpectedDigest::Sha512(e)) => ("SHA-512", e, sha512.as_str()),
         };
         if !algorithm.is_empty() && !actual.eq_ignore_ascii_case(expected.trim()) {
-            return Err(refuse(format!(
-                "{algorithm} mismatch: expected {expected}, got {actual}"
-            )));
+            let en = "{algorithm} mismatch: expected {expected}, got {actual}";
+            return Err(refuse(
+                Said::new("signature.checksum", en)
+                    .with("algorithm", algorithm)
+                    .with("expected", expected)
+                    .with("actual", actual),
+            ));
         }
 
         match odysync_verify::verify_signature(file).await {
             odysync_verify::SignatureStatus::Valid { subject } => {
                 if !signer::signer_matches(&subject, expected_signer) {
-                    return Err(refuse(format!(
-                        "signed by {subject:?}, but {expected_signer:?} was expected"
-                    )));
+                    let en = "signed by {subject}, but {expected} was expected";
+                    return Err(refuse(
+                        Said::new("signature.otherSigner", en)
+                            .with("subject", subject)
+                            .with("expected", expected_signer),
+                    ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
                 Ok(lock)
             }
             odysync_verify::SignatureStatus::Unsigned => {
-                Err(refuse("the installer is not signed".into()))
+                let en = "the installer is not signed";
+                Err(refuse(Said::new("signature.missing", en)))
             }
-            odysync_verify::SignatureStatus::Invalid { detail } => Err(refuse(format!(
-                "the installer's signature does not validate: {detail}"
-            ))),
-            odysync_verify::SignatureStatus::Unsupported => Err(refuse(
-                "signatures cannot be checked on this platform".into(),
-            )),
+            odysync_verify::SignatureStatus::Invalid { detail } => {
+                let en = format!("the installer's signature does not validate: {detail}");
+                Err(refuse(Said { en, ..detail }))
+            }
+            odysync_verify::SignatureStatus::Unsupported => {
+                let en = "signatures cannot be checked on this platform";
+                Err(refuse(Said::new("signature.platform", en)))
+            }
         }
     }
 
@@ -644,14 +659,14 @@ pub mod windows_apply {
         .or_else(|| inventory::running_named(&entry.processes, &running));
         match found {
             None => Ok(()),
-            Some(exe) => Err(Error::unavailable(
-                "direct",
-                format!(
-                    "{} is running ({}); close it and try again",
-                    entry.name,
-                    exe.display()
-                ),
-            )),
+            Some(exe) => {
+                let en = "{name} is running ({path}); close it and try again";
+                Err(Error::Said(
+                    Said::new("apply.running", en)
+                        .with("name", entry.name.as_str())
+                        .with("path", exe.display().to_string()),
+                ))
+            }
         }
     }
 
@@ -697,6 +712,14 @@ pub mod windows_apply {
         // restart is pending afterwards, so it is reported either way.
         match out.code {
             0 | 3010 | 1641 => Ok(()),
+            // Windows Installer does one thing at a time.
+            1618 => Err(Error::Said(
+                Said::new(
+                    "apply.installerBusy",
+                    "another program is being installed; {name} was not started",
+                )
+                .with("name", entry.name.as_str()),
+            )),
             code => Err(Error::CommandFailed {
                 command: format!("{} installer", entry.name),
                 code,

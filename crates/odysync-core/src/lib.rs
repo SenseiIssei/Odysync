@@ -4,6 +4,7 @@
 
 pub mod apply_lock;
 pub mod backend;
+pub mod changes;
 #[cfg(windows)]
 pub mod clean_env;
 pub mod cleanup;

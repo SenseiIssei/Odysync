@@ -4,6 +4,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{ApplyOutcome, PackageId};
+use crate::said::Said;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunReport {
@@ -19,6 +20,32 @@ pub struct ReportEntry {
     pub package: PackageId,
     pub name: String,
     pub outcome: ApplyOutcome,
+    /// Why it did not work, when the outcome only has a sentence for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<Said>,
+}
+
+impl ReportEntry {
+    /// Why this update was not installed, as an id with values. `None` when it
+    /// was.
+    pub fn said(&self) -> Option<Said> {
+        if let Some(why) = &self.why {
+            return Some(why.clone());
+        }
+        Some(match &self.outcome {
+            ApplyOutcome::Updated { .. } => return None,
+            ApplyOutcome::Skipped { reason } => reason.said(),
+            ApplyOutcome::DidNotConverge { expected, actual } => Said::new(
+                "apply.notConfirmed",
+                "Version {expected} was to be installed, but {actual} is",
+            )
+            .with("expected", expected.as_str())
+            .with("actual", actual.as_str()),
+            ApplyOutcome::VerificationFailed { detail } | ApplyOutcome::Failed { detail } => {
+                Said::new("apply.failed", "{detail}").with("detail", detail.as_str())
+            }
+        })
+    }
 }
 
 impl Default for RunReport {
@@ -38,10 +65,22 @@ impl RunReport {
     }
 
     pub fn push(&mut self, package: PackageId, name: String, outcome: ApplyOutcome) {
+        self.push_with(package, name, outcome, None);
+    }
+
+    /// [`push`](Self::push) with the reason as an id.
+    pub fn push_with(
+        &mut self,
+        package: PackageId,
+        name: String,
+        outcome: ApplyOutcome,
+        why: Option<Said>,
+    ) {
         self.entries.push(ReportEntry {
             package,
             name,
             outcome,
+            why,
         });
     }
 

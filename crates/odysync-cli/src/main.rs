@@ -5,6 +5,7 @@
 //! survives. Every safety decision belongs to the core, so the CLI and the
 //! forthcoming GUI cannot drift apart in what they consider safe.
 
+mod care;
 mod daemon;
 mod render;
 
@@ -284,6 +285,12 @@ enum Command {
         action: Option<StartupAction>,
     },
 
+    /// What Odysync changed on this machine, and a way to put it back.
+    Changes {
+        #[command(subcommand)]
+        action: Option<ChangeAction>,
+    },
+
     /// List the largest files in your home folder. Reports only; deletes nothing.
     LargeFiles {
         /// How many files to list.
@@ -310,6 +317,17 @@ enum StartupAction {
     Enable { name: String, location: String },
     /// Stop an entry from starting, without removing it.
     Disable { name: String, location: String },
+}
+
+#[derive(clap::Subcommand)]
+enum ChangeAction {
+    /// Put one change back. ID as `odysync changes` lists it.
+    Undo {
+        id: String,
+        /// Also when something else has changed the same thing since.
+        #[arg(long)]
+        anyway: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -882,7 +900,7 @@ async fn run(cli: Cli) -> Result<u8> {
 
         Command::Clean { apply, only, yes } => run_clean(apply, only, yes, cli.json, &style).await,
 
-        Command::Care { yes, dry_run } => run_care(&config, yes, dry_run, cli.json, &style).await,
+        Command::Care { yes, dry_run } => care::run(&config, yes, dry_run, cli.json, &style).await,
 
         Command::Health => {
             let report = odysync_backends::device_health::report().await;
@@ -957,6 +975,35 @@ async fn run(cli: Cli) -> Result<u8> {
                 Ok(0)
             }
         },
+
+        Command::Changes { action: None } => {
+            let changes = odysync_backends::startup_items::changes().await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&changes)?);
+            } else if changes.is_empty() {
+                println!("Odysync has changed nothing that it could put back.");
+            }
+            for change in changes.iter().filter(|_| !cli.json) {
+                let state = if change.undone {
+                    "undone"
+                } else if change.changed_since {
+                    "changed again since"
+                } else if change.undoable {
+                    "can be undone"
+                } else {
+                    "needs administrator rights to undo"
+                };
+                println!("  {}  {}  {}", change.id, change.title, style.dim(state));
+            }
+            Ok(0)
+        }
+        Command::Changes {
+            action: Some(ChangeAction::Undo { id, anyway }),
+        } => {
+            odysync_backends::startup_items::undo_change(&id, anyway).await?;
+            println!("Undone.");
+            Ok(0)
+        }
 
         Command::Sysinfo => {
             let r = odysync_backends::system_info::report().await;
@@ -1037,169 +1084,6 @@ async fn run(cli: Cli) -> Result<u8> {
         #[cfg(windows)]
         Command::OptimizeDisk { apply } => run_optimize_disk(apply, cli.json, &style).await,
     }
-}
-
-/// `odysync care`: the updates that pass every rule, then the safe cleanup.
-///
-/// Deliberately narrower than `apply` followed by `clean --apply`: no filters,
-/// no drivers, firmware, OS upgrades or developer packages (pip, npm, cargo …),
-/// no opt-in or destructive cleanup
-/// categories, and the restore point setting from the config. It is what a
-/// schedule runs while nobody is watching.
-async fn run_care(
-    config: &Config,
-    yes: bool,
-    dry_run: bool,
-    json: bool,
-    style: &Style,
-) -> Result<u8> {
-    use odysync_core::cleanup::CleanupCategory;
-
-    // ── Look ──
-    let backends = select_backends(config, &[]).await?;
-    let scan = scan_all(config, &backends).await;
-    let nothing_answered = scan.nothing_answered;
-    let candidates = scan.candidates;
-    // Drivers, firmware, OS upgrades and developer packages wait for a
-    // person; see `BackendKind::in_unattended_care`.
-    let (attended, plan): (Vec<_>, Vec<_>) = config
-        .policy
-        .plan(candidates)
-        .into_iter()
-        .partition(|p| p.is_actionable() && !p.candidate.id.backend.in_unattended_care());
-    let actionable = plan.iter().filter(|p| p.is_actionable()).count();
-
-    let findings = odysync_backends::cleanup::scan().await;
-    let to_clean: Vec<CleanupCategory> = findings
-        .iter()
-        .filter(|f| f.is_actionable() && f.category.selected_by_default())
-        .filter(|f| !f.category.reversibility().needs_explicit_confirmation())
-        .map(|f| f.category)
-        .collect();
-    let reclaimable: u64 = findings
-        .iter()
-        .filter(|f| to_clean.contains(&f.category))
-        .map(|f| f.bytes)
-        .sum();
-
-    if !json {
-        print!("{}", render::plan_table(&plan, style, false));
-        println!(
-            "{} {} in {} cleanup categor{} that are safe to clear.",
-            style.bold("Cleanup:"),
-            render::human_bytes(reclaimable),
-            to_clean.len(),
-            if to_clean.len() == 1 { "y" } else { "ies" }
-        );
-        if !attended.is_empty() {
-            println!(
-                "{}",
-                style.dim(&format!(
-                    "{} driver, firmware, system or developer-package update(s) are left for you \
-                     to start with `odysync apply`.",
-                    attended.len()
-                ))
-            );
-        }
-    }
-
-    if actionable == 0 && to_clean.is_empty() {
-        if json {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&serde_json::json!({
-                    "updates": serde_json::Value::Null,
-                    "cleanup": [],
-                    "reclaimed_bytes": 0,
-                }))?
-            );
-        } else if nothing_answered {
-            println!("\nNo update source could be reached, so there may still be updates.");
-        } else {
-            println!("\nNothing to do: this machine is up to date and tidy.");
-        }
-        return Ok(if nothing_answered { 2 } else { 0 });
-    }
-
-    if dry_run {
-        if json {
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&serde_json::json!({
-                    "dry_run": true,
-                    "updates": plan,
-                    "cleanup": to_clean.iter().map(|c| c.id()).collect::<Vec<_>>(),
-                    "reclaimable_bytes": reclaimable,
-                    "left_for_you": attended,
-                }))?
-            );
-        } else {
-            println!(
-                "\n{}",
-                style.dim("Dry run: nothing was installed or deleted.")
-            );
-        }
-        return Ok(0);
-    }
-
-    if !yes {
-        use std::io::BufRead;
-        eprint!(
-            "\nInstall {actionable} update(s) and clear {}? [y/N] ",
-            render::human_bytes(reclaimable)
-        );
-        let mut line = String::new();
-        // A closed stdin is never consent.
-        if std::io::stdin().lock().read_line(&mut line)? == 0
-            || !matches!(line.trim().to_ascii_lowercase().as_str(), "y" | "yes")
-        {
-            println!("Cancelled.");
-            return Ok(0);
-        }
-    }
-
-    // ── Updates ──
-    let report = if actionable > 0 {
-        run_updates(config, &backends, &plan, false, config.restore_point).await?
-    } else {
-        RunReport::new()
-    };
-
-    // ── Cleanup ──
-    let results = if to_clean.is_empty() {
-        Vec::new()
-    } else {
-        odysync_backends::cleanup::clean(to_clean).await
-    };
-    let reclaimed: u64 = results.iter().map(|(_, o)| o.removed_bytes).sum();
-
-    if json {
-        let cleanup: Vec<_> = results
-            .iter()
-            .map(|(c, o)| serde_json::json!({ "category": c.id(), "outcome": o }))
-            .collect();
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&serde_json::json!({
-                "updates": report,
-                "cleanup": cleanup,
-                "reclaimed_bytes": reclaimed,
-            }))?
-        );
-    } else {
-        if actionable > 0 {
-            print!("{}", render::summary(&report, style));
-        }
-        if !results.is_empty() {
-            println!(
-                "{} {}",
-                style.bold("Cleared:"),
-                render::human_bytes(reclaimed)
-            );
-        }
-    }
-
-    Ok(report.exit_code() as u8)
 }
 
 /// `odysync clean`.

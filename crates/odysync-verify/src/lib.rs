@@ -199,7 +199,7 @@ mod tests {
         let v = Verdict {
             hash_checked: true,
             signature: SignatureStatus::Invalid {
-                detail: "chain broken".into(),
+                detail: odysync_core::Said::new("signature.untrusted", "chain broken"),
             },
         };
         assert!(!v.is_acceptable(true));

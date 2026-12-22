@@ -64,7 +64,7 @@ marked as a draft and may change.
 | Uninstaller | met |
 | Built from source by CI, on machines GitHub provides | met |
 | Code signing policy and privacy policy | [written](CODE_SIGNING_POLICY.md), linked from the README; the download page must mention the foundation too, once accepted |
-| Product name and version in every signed file | **open**: `odysync.exe` carries neither, `odysync-gui.exe` does |
+| Product name and version in every signed file | met for `odysync.exe`, `odysync-gui.exe` and `odysync-background.exe`; the installer is to be checked |
 | Manual approval, multi-factor sign-in | the owner's account |
 | Reputation | **weak**: a new project with few users. No threshold is published |
 | No features that find vulnerabilities | **conflict, see below** |
@@ -80,7 +80,7 @@ not apply without mentioning them: a certificate can be revoked.
 **The workflow, after acceptance.** SignPath signs GitHub artifacts, not files on
 the build machine, so signing the parts takes two requests:
 
-1. `tauri build --no-bundle`, then upload `odysync.exe` and `odysync-gui.exe`
+1. `tauri build --no-bundle`, then upload `odysync.exe`, `odysync-background.exe` and `odysync-gui.exe`
    as one artifact.
 2. First request, `signpath/github-action-submit-signing-request`, approved by
    hand. The signed files replace the unsigned ones.

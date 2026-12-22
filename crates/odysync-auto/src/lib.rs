@@ -1,0 +1,12 @@
+//! Unattended care: when to work, what to do, what came of it.
+//!
+//! `odysync-background` is started by the task scheduler, decides within
+//! milliseconds whether this is a good moment, and ends. Nothing here waits in
+//! the background. `odysync care` plans the same way, see [`care`].
+
+pub mod care;
+pub mod moment;
+pub mod run;
+pub mod store;
+#[cfg(windows)]
+pub mod task;

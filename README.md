@@ -164,7 +164,7 @@ Package managers are asked again right before installing: if the version on offe
 | 🚫 Drivers from a third-party database | Odysync uses Windows Update and the hardware makers only. |
 | 🚫 Dropping "missing DLLs" into System32 | That is how DLL-download sites work; Odysync installs Microsoft's own runtime packages instead. |
 | 🚫 Deleting browser history or cookies | That is your data, and browsers clear it correctly themselves. Odysync clears caches only. |
-| 🚫 A startup "impact score" | Task Manager's score comes from undocumented telemetry; a number that disagrees with it is worse than none. |
+| 🚫 A startup "impact score" | Task Manager's score comes from undocumented telemetry; a number that disagrees with it is worse than none. Odysync shows what it measured itself, in seconds and megabytes. |
 
 ## Install
 

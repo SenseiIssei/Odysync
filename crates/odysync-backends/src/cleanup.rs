@@ -30,6 +30,9 @@
 //! TrustedInstaller, and a half-working reimplementation of Disk Cleanup that
 //! fails partway through is worse than sending the user to the tool that works.
 
+mod caches;
+mod walk;
+
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -39,6 +42,8 @@ use odysync_core::cleanup::{
 };
 use odysync_core::error::Result;
 use odysync_core::said::Said;
+
+pub use caches::is_known_part;
 
 /// DISM's component cleanup genuinely takes several minutes on a machine that
 /// has been servicing itself for years.
@@ -425,31 +430,8 @@ fn cutoff_for(min_age: Duration) -> Option<SystemTime> {
 /// Size of a whole tree, and whether anything in it is recent. Links are
 /// neither followed nor counted.
 fn measure_tree(dir: &Path, cutoff: Option<SystemTime>) -> (Measured, bool) {
-    let mut found = Measured::default();
-    let mut recent = false;
-    let entries = match std::fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) => {
-            found.unreadable = usize::from(e.kind() != std::io::ErrorKind::NotFound);
-            return (found, recent);
-        }
-    };
-    for entry in entries.flatten() {
-        let Ok(meta) = entry.metadata() else { continue };
-        if meta.is_symlink() {
-            continue;
-        }
-        recent |= is_recent(&meta, cutoff);
-        if meta.is_dir() {
-            let (inner, inner_recent) = measure_tree(&entry.path(), cutoff);
-            found.add(inner);
-            recent |= inner_recent;
-        } else if meta.is_file() {
-            found.bytes += meta.len();
-            found.files += 1;
-        }
-    }
-    (found, recent)
+    let tree = walk::tree(dir, cutoff, &[]);
+    (tree.found, tree.recent)
 }
 
 /// What the strategy matches directly under `dir`, never following a link.
@@ -470,26 +452,7 @@ fn measure(dir: &Path, strategy: Strategy, cutoff: Option<SystemTime>) -> Measur
         }
     };
 
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !matches_strategy(strategy, &path) {
-            continue;
-        }
-        let Ok(meta) = entry.metadata() else { continue };
-        if meta.is_symlink() {
-            continue;
-        }
-
-        let mut recent = is_recent(&meta, cutoff);
-        let mut found = Measured::default();
-        if meta.is_dir() {
-            let (inner, inner_recent) = measure_tree(&path, cutoff);
-            found = inner;
-            recent |= inner_recent;
-        } else if meta.is_file() {
-            found.bytes = meta.len();
-            found.files = 1;
-        }
+    let mut add = |mut found: Measured, recent: bool| {
         if recent {
             found = Measured {
                 kept_bytes: found.bytes,
@@ -498,6 +461,32 @@ fn measure(dir: &Path, strategy: Strategy, cutoff: Option<SystemTime>) -> Measur
             };
         }
         total.add(found);
+    };
+    let mut folders = Vec::new();
+    let mut folder_is_recent = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if !matches_strategy(strategy, &path) {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_dir() {
+            folders.push(path);
+            folder_is_recent.push(is_recent(&meta, cutoff));
+        } else if meta.is_file() {
+            let found = Measured {
+                bytes: meta.len(),
+                files: 1,
+                ..Measured::default()
+            };
+            add(found, is_recent(&meta, cutoff));
+        }
+    }
+    for (tree, recent) in walk::trees(folders, cutoff, &[])
+        .into_iter()
+        .zip(folder_is_recent)
+    {
+        add(tree.found, recent || tree.recent);
     }
 
     total
@@ -544,6 +533,89 @@ fn not_removed(path: &Path, why: &std::io::Error) -> Said {
         .with("detail", why.to_string())
 }
 
+/// Why the first file that cannot go cannot go: a program has it open, runs it
+/// or has it mapped into its memory. Nothing is changed.
+#[cfg(windows)]
+fn first_in_use(dir: &Path) -> Option<std::io::Error> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) => return Some(e),
+    };
+    entries.flatten().find_map(|entry| {
+        let meta = match entry.metadata() {
+            Ok(meta) => meta,
+            Err(e) => return Some(e),
+        };
+        if meta.is_symlink() {
+            None
+        } else if meta.is_dir() {
+            first_in_use(&entry.path())
+        } else {
+            // Shared with nobody. Asking to write is what a running program
+            // refuses; a read-only file would refuse it in any case.
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(!meta.permissions().readonly())
+                .share_mode(0)
+                .open(entry.path())
+                .err()
+        }
+    })
+}
+
+#[cfg(not(windows))]
+fn first_in_use(_dir: &Path) -> Option<std::io::Error> {
+    None
+}
+
+/// Remove a folder whole or, while anything in it is in use, not at all.
+///
+/// `remove_dir_all` deletes file by file until it meets one that is open, which
+/// leaves a running program with half of its files. So the whole tree is asked
+/// for first: every file by [`first_in_use`], then by renaming the folder, which
+/// Windows refuses while anything in it is open. The second question alone is
+/// not enough, a folder that a program was started from can be renamed.
+/// Elsewhere a program keeps the open files that are deleted.
+fn remove_whole(path: &Path, outcome: &mut CleanupOutcome) {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".odysync-old");
+    let aside = path.with_file_name(name);
+
+    let (before, _) = measure_tree(path, None);
+    // Still there when an earlier run was interrupted.
+    let free = match std::fs::symlink_metadata(&aside) {
+        Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(&aside),
+        Ok(_) => Err(std::io::ErrorKind::AlreadyExists.into()),
+        Err(_) => Ok(()),
+    };
+    let unused = free.and_then(|()| first_in_use(path).map_or(Ok(()), Err));
+    if let Err(e) = unused.and_then(|()| std::fs::rename(path, &aside)) {
+        outcome.skip(
+            Said::new(
+                "cleanup.skip.inUse",
+                "{path}: in use or protected, left as it is ({detail})",
+            )
+            .with("path", path.display().to_string())
+            .with("detail", e.to_string()),
+        );
+        return;
+    }
+
+    let mut left = Measured::default();
+    if let Err(e) = std::fs::remove_dir_all(&aside) {
+        // Not in use, but something in it may not be deleted. Count what is
+        // left instead of guessing, and give it its name back.
+        left = measure_tree(&aside, None).0;
+        outcome.skip(not_removed(path, &e));
+        if let Err(e) = std::fs::rename(&aside, path) {
+            tracing::warn!(path = %aside.display(), error = %e, "could not rename it back");
+        }
+    }
+    outcome.removed_bytes += before.bytes.saturating_sub(left.bytes);
+    outcome.removed_files += before.files.saturating_sub(left.files);
+}
+
 /// Remove everything under `root` that the strategy matches and that is older
 /// than `cutoff`.
 ///
@@ -576,7 +648,9 @@ fn remove_matching(
         }
     };
 
-    for entry in entries.flatten() {
+    // Read to the end first: removing a folder renames it in here.
+    let entries: Vec<_> = entries.flatten().collect();
+    for entry in entries {
         let path = entry.path();
         if !matches_strategy(strategy, &path) {
             continue;
@@ -614,24 +688,8 @@ fn remove_matching(
         }
 
         if meta.is_dir() {
-            let (before, recent) = measure_tree(&path, cutoff);
-            if recent {
-                continue;
-            }
-            match std::fs::remove_dir_all(&path) {
-                Ok(()) => {
-                    outcome.removed_bytes += before.bytes;
-                    outcome.removed_files += before.files;
-                }
-                Err(e) => {
-                    // Partial success is the norm: one locked file inside a
-                    // directory fails the whole `remove_dir_all`, but the rest
-                    // may well be gone. Re-measure instead of guessing.
-                    let (left, _) = measure_tree(&path, None);
-                    outcome.removed_bytes += before.bytes.saturating_sub(left.bytes);
-                    outcome.removed_files += before.files.saturating_sub(left.files);
-                    outcome.skip(not_removed(&path, &e));
-                }
+            if !measure_tree(&path, cutoff).1 {
+                remove_whole(&path, outcome);
             }
         } else {
             let size = meta.len();
@@ -658,12 +716,20 @@ pub async fn scan() -> Vec<CleanupFinding> {
 fn scan_blocking() -> Vec<CleanupFinding> {
     let mut findings: Vec<CleanupFinding> = Vec::new();
     let restart_pending = odysync_core::platform::reboot_pending();
+    let program_caches = caches::all();
+    let running = caches::running_programs();
+    let home = home_dir();
 
     for category in &CleanupCategory::for_this_platform() {
         let finding = match category {
             CleanupCategory::RecycleBin if cfg!(windows) => measure_recycle_bin(),
             CleanupCategory::PreviousWindows => measure_previous_windows(),
-            CleanupCategory::BrowserCache => measure_browser_caches(),
+            CleanupCategory::BrowserCache => {
+                caches::measure(*category, &program_caches, &running, home.as_deref())
+            }
+            CleanupCategory::AppCaches if cfg!(windows) => {
+                caches::measure(*category, &program_caches, &running, home.as_deref())
+            }
             // DISM does not report what it would reclaim without doing the
             // analysis, which itself takes minutes. Offering the action with
             // an honest "size unknown" beats blocking a scan on it.
@@ -677,7 +743,7 @@ fn scan_blocking() -> Vec<CleanupFinding> {
             _ => measure_category(
                 *category,
                 targets().iter().filter(|t| t.category == *category),
-                home_dir().as_deref(),
+                home.as_deref(),
                 restart_pending,
             ),
         };
@@ -744,6 +810,14 @@ fn measure_category<'a>(
         ..CleanupFinding::empty(category)
     }
     .with_notes(notes)
+}
+
+fn report_only(name: &str) -> Said {
+    Said::new(
+        "cleanup.skip.reportOnly",
+        "{category} is reported only; Odysync does not remove it",
+    )
+    .with("category", name)
 }
 
 fn restart_first() -> Said {
@@ -821,6 +895,27 @@ fn measure_previous_windows() -> CleanupFinding {
 /// enough when the operation is one this module has decided it cannot perform
 /// correctly.
 pub async fn clean(selected: Vec<CleanupCategory>) -> Vec<(CleanupCategory, CleanupOutcome)> {
+    clean_parts(selected, None).await
+}
+
+/// [`clean`], with the programs whose caches may go named by their
+/// [`CleanupPart::id`](odysync_core::cleanup::CleanupPart::id).
+///
+/// Without a list only the caches go that cost nothing but a slower start.
+pub async fn clean_parts(
+    selected: Vec<CleanupCategory>,
+    parts: Option<Vec<String>>,
+) -> Vec<(CleanupCategory, CleanupOutcome)> {
+    let restart_pending = odysync_core::platform::reboot_pending();
+    clean_targets(selected, parts, targets(), restart_pending).await
+}
+
+async fn clean_targets(
+    selected: Vec<CleanupCategory>,
+    parts: Option<Vec<String>>,
+    targets: Vec<Target>,
+    restart_pending: bool,
+) -> Vec<(CleanupCategory, CleanupOutcome)> {
     let mut results = Vec::new();
 
     for category in selected {
@@ -830,18 +925,12 @@ pub async fn clean(selected: Vec<CleanupCategory>) -> Vec<(CleanupCategory, Clea
         if category.is_report_only() {
             results.push((
                 category,
-                CleanupOutcome::refused(
-                    Said::new(
-                        "cleanup.skip.reportOnly",
-                        "{category} is reported only; Odysync does not remove it",
-                    )
-                    .with("category", category.label()),
-                ),
+                CleanupOutcome::refused(report_only(category.label())),
             ));
             continue;
         }
 
-        if category.waits_for_restart() && odysync_core::platform::reboot_pending() {
+        if category.waits_for_restart() && restart_pending {
             results.push((category, CleanupOutcome::refused(restart_first())));
             continue;
         }
@@ -849,17 +938,32 @@ pub async fn clean(selected: Vec<CleanupCategory>) -> Vec<(CleanupCategory, Clea
         let outcome = match category {
             CleanupCategory::RecycleBin if cfg!(windows) => empty_recycle_bin().await,
             CleanupCategory::ComponentStore => run_component_cleanup().await,
-            CleanupCategory::BrowserCache => clean_browser_caches().await,
-            other => tokio::task::spawn_blocking(move || {
-                let mut outcome = CleanupOutcome::default();
-                let cutoff = cutoff_for(other.min_age());
-                for target in targets().iter().filter(|t| t.category == other) {
-                    remove_matching(&target.root, target.strategy, cutoff, &mut outcome);
-                }
-                outcome
-            })
-            .await
-            .unwrap_or_default(),
+            other => {
+                let parts = parts.clone();
+                let targets: Vec<Target> = targets
+                    .iter()
+                    .filter(|t| t.category == other)
+                    .cloned()
+                    .collect();
+                tokio::task::spawn_blocking(move || {
+                    let mut outcome = CleanupOutcome::default();
+                    let cutoff = cutoff_for(other.min_age());
+                    for target in &targets {
+                        remove_matching(&target.root, target.strategy, cutoff, &mut outcome);
+                    }
+                    caches::clean(
+                        other,
+                        parts.as_deref(),
+                        &caches::all(),
+                        &caches::running_programs,
+                        home_dir().as_deref(),
+                        &mut outcome,
+                    );
+                    outcome
+                })
+                .await
+                .unwrap_or_default()
+            }
         };
 
         tracing::info!(
@@ -956,305 +1060,6 @@ async fn run_component_cleanup() -> CleanupOutcome {
 #[cfg(not(windows))]
 async fn run_component_cleanup() -> CleanupOutcome {
     CleanupOutcome::default()
-}
-
-// ── Browsers ────────────────────────────────────────────────────────────────
-
-/// A browser whose cache Odysync knows how to find.
-struct Browser {
-    /// Display name.
-    name: &'static str,
-    /// Process image name, used to refuse cleaning while it is running.
-    process: &'static str,
-    /// Directory holding the browser's profiles.
-    profiles_root: Option<PathBuf>,
-    /// Cache directories relative to a profile directory.
-    cache_dirs: &'static [&'static str],
-    /// Whether profiles are the immediate subdirectories of `profiles_root`.
-    profiles_are_subdirs: bool,
-}
-
-fn browsers() -> Vec<Browser> {
-    if cfg!(windows) {
-        windows_browsers()
-    } else if cfg!(target_os = "macos") {
-        mac_browsers()
-    } else {
-        linux_browsers()
-    }
-}
-
-fn windows_browsers() -> Vec<Browser> {
-    let local = env_path("LOCALAPPDATA");
-    let roaming = env_path("APPDATA");
-    let under = |base: &Option<PathBuf>, parts: &[&str]| {
-        base.as_ref()
-            .map(|b| parts.iter().fold(b.clone(), |acc, p| acc.join(p)))
-    };
-
-    vec![
-        Browser {
-            name: "Google Chrome",
-            process: "chrome.exe",
-            profiles_root: under(&local, &["Google", "Chrome", "User Data"]),
-            // Never `Network`, `Cookies` or `Login Data` — those are the
-            // things a user would be furious to lose.
-            cache_dirs: &["Cache", "Code Cache", "GPUCache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Microsoft Edge",
-            process: "msedge.exe",
-            profiles_root: under(&local, &["Microsoft", "Edge", "User Data"]),
-            cache_dirs: &["Cache", "Code Cache", "GPUCache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Brave",
-            process: "brave.exe",
-            profiles_root: under(&local, &["BraveSoftware", "Brave-Browser", "User Data"]),
-            cache_dirs: &["Cache", "Code Cache", "GPUCache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Mozilla Firefox",
-            process: "firefox.exe",
-            // Firefox keeps its cache under Local and its profiles under
-            // Roaming; the cache tree mirrors the profile names.
-            profiles_root: under(&local, &["Mozilla", "Firefox", "Profiles"])
-                .or_else(|| under(&roaming, &["Mozilla", "Firefox", "Profiles"])),
-            cache_dirs: &["cache2"],
-            profiles_are_subdirs: true,
-        },
-    ]
-}
-
-/// On macOS the caches live apart from the profiles, under
-/// `~/Library/Caches`, laid out per profile like the profiles themselves.
-fn mac_browsers() -> Vec<Browser> {
-    let caches = env_path("HOME").map(|h| h.join("Library").join("Caches"));
-    let under = |parts: &[&str]| {
-        caches
-            .as_ref()
-            .map(|b| parts.iter().fold(b.clone(), |acc, p| acc.join(p)))
-    };
-    vec![
-        Browser {
-            name: "Google Chrome",
-            process: "Google Chrome",
-            profiles_root: under(&["Google", "Chrome"]),
-            cache_dirs: &["Cache", "Code Cache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Microsoft Edge",
-            process: "Microsoft Edge",
-            profiles_root: under(&["Microsoft Edge"]),
-            cache_dirs: &["Cache", "Code Cache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Mozilla Firefox",
-            process: "firefox",
-            profiles_root: under(&["Firefox", "Profiles"]),
-            cache_dirs: &["cache2"],
-            profiles_are_subdirs: true,
-        },
-    ]
-}
-
-/// On Linux, under `~/.cache` per the XDG base-directory spec.
-fn linux_browsers() -> Vec<Browser> {
-    let cache = env_path("XDG_CACHE_HOME").or_else(|| env_path("HOME").map(|h| h.join(".cache")));
-    let under = |parts: &[&str]| {
-        cache
-            .as_ref()
-            .map(|b| parts.iter().fold(b.clone(), |acc, p| acc.join(p)))
-    };
-    vec![
-        Browser {
-            name: "Google Chrome",
-            process: "chrome",
-            profiles_root: under(&["google-chrome"]),
-            cache_dirs: &["Cache", "Code Cache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Chromium",
-            process: "chromium",
-            profiles_root: under(&["chromium"]),
-            cache_dirs: &["Cache", "Code Cache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Microsoft Edge",
-            process: "msedge",
-            profiles_root: under(&["microsoft-edge"]),
-            cache_dirs: &["Cache", "Code Cache"],
-            profiles_are_subdirs: true,
-        },
-        Browser {
-            name: "Mozilla Firefox",
-            process: "firefox",
-            profiles_root: under(&["mozilla", "firefox"]),
-            cache_dirs: &["cache2"],
-            profiles_are_subdirs: true,
-        },
-    ]
-}
-
-/// Cache directories that exist right now, per browser.
-fn browser_cache_dirs() -> Vec<(&'static str, &'static str, PathBuf)> {
-    let mut out = Vec::new();
-
-    for browser in browsers() {
-        let Some(root) = browser.profiles_root.clone() else {
-            continue;
-        };
-        if !root.is_dir() {
-            continue;
-        }
-
-        let profile_dirs: Vec<PathBuf> = if browser.profiles_are_subdirs {
-            std::fs::read_dir(&root)
-                .into_iter()
-                .flatten()
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.is_dir())
-                .collect()
-        } else {
-            vec![root.clone()]
-        };
-
-        for profile in profile_dirs {
-            for cache in browser.cache_dirs {
-                let dir = profile.join(cache);
-                if dir.is_dir() && is_safe_cleanup_root(&dir) {
-                    out.push((browser.name, browser.process, dir));
-                }
-            }
-        }
-    }
-
-    out
-}
-
-/// Is a process with this image name running?
-///
-/// Clearing a live browser's cache corrupts its index, so this is a refusal
-/// rather than a warning.
-#[cfg(windows)]
-async fn is_process_running(image: &str) -> bool {
-    // `tasklist /FI` filters server-side and returns a fixed-format line; the
-    // "no tasks" message is localised, so the check is for the image name in
-    // the output rather than for the absence of that message.
-    let filter = format!("IMAGENAME eq {image}");
-    match odysync_core::proc::run(
-        "tasklist.exe",
-        &["/FI", &filter, "/NH", "/FO", "CSV"],
-        Duration::from_secs(30),
-    )
-    .await
-    {
-        Ok(out) => out
-            .stdout
-            .to_ascii_lowercase()
-            .contains(&image.to_ascii_lowercase()),
-        // Unknown is treated as running: refusing to clean a cache costs the
-        // user some disk space, corrupting a live profile costs them more.
-        Err(e) => {
-            tracing::warn!(image, error = %e, "could not determine whether the browser is running");
-            true
-        }
-    }
-}
-
-/// `pgrep -x` exits 0 when a process with exactly this name runs, 1 when
-/// none does. Anything else — pgrep missing, an error — is treated as
-/// running, for the same reason as on Windows.
-#[cfg(not(windows))]
-async fn is_process_running(name: &str) -> bool {
-    match odysync_core::proc::run("pgrep", &["-x", name], std::time::Duration::from_secs(15)).await
-    {
-        Ok(out) => out.code != 1,
-        Err(e) => {
-            tracing::warn!(name, error = %e, "could not determine whether the browser is running");
-            true
-        }
-    }
-}
-
-fn measure_browser_caches() -> CleanupFinding {
-    let dirs = browser_cache_dirs();
-    if dirs.is_empty() {
-        return CleanupFinding::empty(CleanupCategory::BrowserCache);
-    }
-
-    let home = home_dir();
-    let mut total = Measured::default();
-    let mut names: Vec<&str> = Vec::new();
-
-    for (name, _, dir) in &dirs {
-        if link_on_the_way(dir, home.as_deref()).is_some() {
-            continue;
-        }
-        total.add(measure(dir, Strategy::Contents, None));
-        if !names.contains(name) {
-            names.push(name);
-        }
-    }
-
-    CleanupFinding {
-        bytes: total.bytes,
-        file_count: total.files,
-        unreadable: total.unreadable,
-        ..CleanupFinding::empty(CleanupCategory::BrowserCache)
-    }
-    .with_notes(vec![
-        Said::new(
-            "cleanup.note.browsers",
-            "{names}. Cached page assets only: cookies, logins and saved passwords are \
-             never touched. A browser that is running is skipped.",
-        )
-        .with("names", names.join(", ")),
-    ])
-}
-
-async fn clean_browser_caches() -> CleanupOutcome {
-    let mut outcome = CleanupOutcome::default();
-    let dirs = browser_cache_dirs();
-
-    // Checked once per browser rather than once per profile directory.
-    let mut checked: Vec<(&str, bool)> = Vec::new();
-    for (name, process, _) in &dirs {
-        if !checked.iter().any(|(n, _)| n == name) {
-            checked.push((name, is_process_running(process).await));
-        }
-    }
-
-    for (name, _, dir) in dirs {
-        let running = checked
-            .iter()
-            .find(|(n, _)| *n == name)
-            .map(|(_, r)| *r)
-            .unwrap_or(true);
-
-        if running {
-            outcome.skip(
-                Said::new(
-                    "cleanup.skip.running",
-                    "{name} is running; close it before clearing its cache",
-                )
-                .with("name", name),
-            );
-            continue;
-        }
-
-        remove_matching(&dir, Strategy::Contents, None, &mut outcome);
-    }
-
-    outcome
 }
 
 // ── Large files ─────────────────────────────────────────────────────────────
@@ -1799,42 +1604,139 @@ mod tests {
         assert_eq!((found.bytes, found.kept_bytes), (50, 0));
     }
 
+    /// A folder as a program leaves it: some files on either side of the one
+    /// that is in use.
+    #[cfg(windows)]
+    fn program_folder(cache: &Path) -> PathBuf {
+        let folder = cache.join("app");
+        std::fs::create_dir_all(folder.join("m")).unwrap();
+        for name in ["a.dat", "m/used.dat", "z.dat"] {
+            std::fs::write(folder.join(name), [0u8; 10]).unwrap();
+        }
+        folder
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_with_an_open_file_is_kept_whole() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = program_folder(dir.path());
+        // Others may read and write it, but not delete it.
+        let used = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(1 | 2)
+            .open(folder.join("m").join("used.dat"))
+            .unwrap();
+
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(dir.path(), Strategy::Contents, None, &mut outcome);
+        assert_eq!(measure_tree(&folder, None).0.files, 3, "half deleted");
+        assert_eq!((outcome.removed_files, outcome.skipped.len()), (0, 1));
+
+        drop(used);
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(dir.path(), Strategy::Contents, None, &mut outcome);
+        assert_eq!((outcome.removed_files, outcome.removed_bytes), (3, 30));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_a_program_runs_from_is_kept_whole() {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let dir = tempfile::tempdir().unwrap();
+        let folder = program_folder(dir.path());
+        let program = folder.join("m").join("program.exe");
+        std::fs::copy(windows_dir().join(r"System32\cmd.exe"), &program).unwrap();
+        // Waits for input that never comes.
+        let mut running = std::process::Command::new(&program)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .unwrap();
+
+        let mut outcome = CleanupOutcome::default();
+        remove_matching(dir.path(), Strategy::Contents, None, &mut outcome);
+        let left = measure_tree(&folder, None).0.files;
+        running.kill().unwrap();
+        running.wait().unwrap();
+        assert_eq!(left, 4, "half deleted");
+        assert_eq!((outcome.removed_files, outcome.skipped.len()), (0, 1));
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn cleaning_waits_for_a_restart_too() {
+        use std::os::windows::fs::FileTimesExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("left-over.tmp");
+        let long_ago = SystemTime::now() - Duration::from_secs(48 * 60 * 60);
+        let old = std::fs::FileTimes::new()
+            .set_modified(long_ago)
+            .set_created(long_ago);
+        std::fs::File::create(&path)
+            .unwrap()
+            .set_times(old)
+            .unwrap();
+        let clean = |restart_pending| {
+            let target = Target {
+                category: CleanupCategory::TempFiles,
+                root: dir.path().to_path_buf(),
+                strategy: Strategy::Contents,
+            };
+            clean_targets(vec![target.category], None, vec![target], restart_pending)
+        };
+
+        let results = clean(true).await;
+        assert_eq!(results[0].1.skipped_said, [restart_first()]);
+        assert!(path.exists());
+
+        // The restart was the only thing in the way.
+        let results = clean(false).await;
+        assert_eq!(results[0].1.removed_files, 1);
+        assert!(!path.exists());
+    }
+
+    /// Git and Cargo leave such files; they are not in use.
+    #[test]
+    fn a_read_only_file_does_not_keep_its_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("app");
+        std::fs::create_dir(&folder).unwrap();
+        let file = folder.join("object");
+        std::fs::write(&file, b"x").unwrap();
+        let mut rights = std::fs::metadata(&file).unwrap().permissions();
+        rights.set_readonly(true);
+        std::fs::set_permissions(&file, rights).unwrap();
+
+        let mut outcome = CleanupOutcome::default();
+        remove_whole(&folder, &mut outcome);
+        assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
+        assert!(!folder.exists());
+    }
+
+    #[test]
+    fn what_an_interrupted_run_left_behind_goes_too() {
+        let dir = tempfile::tempdir().unwrap();
+        for name in ["Cache", "Cache.odysync-old"] {
+            std::fs::create_dir(dir.path().join(name)).unwrap();
+            std::fs::write(dir.path().join(name).join("f"), b"x").unwrap();
+        }
+        let mut outcome = CleanupOutcome::default();
+        remove_whole(&dir.path().join("Cache"), &mut outcome);
+        assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
     #[test]
     fn only_a_certain_hard_disk_is_defragmented() {
         assert_eq!(operation_for("SSD"), Some("Retrim"));
         assert_eq!(operation_for("HDD"), Some("Defrag"));
         for unknown in ["Unspecified", "SCM", "", "0"] {
             assert_eq!(operation_for(unknown), None, "{unknown}");
-        }
-    }
-
-    #[test]
-    fn browser_cache_dirs_never_include_a_credential_store() {
-        // The single most important property of the browser cleaner: it must
-        // never be pointed at cookies or saved passwords.
-        for (_, _, dir) in browser_cache_dirs() {
-            let lowered = dir.to_string_lossy().to_ascii_lowercase();
-            for forbidden in ["cookies", "login data", "network", "logins.json", "key4.db"] {
-                assert!(
-                    !lowered.ends_with(forbidden),
-                    "browser cleaner would target {}",
-                    dir.display()
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn every_declared_browser_cache_dir_is_a_cache() {
-        for browser in browsers() {
-            for dir in browser.cache_dirs {
-                let lowered = dir.to_ascii_lowercase();
-                assert!(
-                    lowered.contains("cache"),
-                    "{} declares a non-cache directory: {dir}",
-                    browser.name
-                );
-            }
         }
     }
 }

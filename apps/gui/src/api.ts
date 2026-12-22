@@ -1,5 +1,6 @@
 import { invoke } from "./bridge";
 import type {
+  ChangeDto,
   HealthReportDto,
   ScanResult,
   BackendDto,
@@ -210,6 +211,15 @@ export async function toggleStartupProgram(name: string, location: string, enabl
   return invoke<void>("toggle_startup_program", { name, location, enable });
 }
 
+export async function listChanges(): Promise<ChangeDto[]> {
+  return invoke<ChangeDto[]>("list_changes");
+}
+
+/** `anyway` also undoes what something else has changed since. Ask first. */
+export async function undoChange(id: string, anyway = false): Promise<void> {
+  return invoke<void>("undo_change", { id, anyway });
+}
+
 export async function listBackups(): Promise<BackupDto[]> {
   return invoke<BackupDto[]>("list_backups");
 }
@@ -277,8 +287,12 @@ export async function cleanupScan(): Promise<CleanupItemDto[]> {
 }
 
 /** Remove exactly these categories, and nothing else. */
-export async function cleanupRun(categories: string[]): Promise<CleanupResultDto[]> {
-  return invoke<CleanupResultDto[]>("cleanup_run", { categories });
+export async function cleanupRun(
+  categories: string[],
+  /** Ids of the programs whose caches may go; without it only the harmless ones. */
+  parts?: string[],
+): Promise<CleanupResultDto[]> {
+  return invoke<CleanupResultDto[]>("cleanup_run", { categories, parts });
 }
 
 /** The largest files in the user's home folder. Report only. */

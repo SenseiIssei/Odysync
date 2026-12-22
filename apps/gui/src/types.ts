@@ -268,6 +268,28 @@ export interface StartupProgramDto {
   command: string;
   location: string;
   enabled: boolean;
+  source: "run" | "run32" | "folder" | "xdg" | "launchd";
+  /** Starts for every user: without administrator rights it is only shown. */
+  needs_admin: boolean;
+  /** The maker the program itself names. */
+  publisher: string | null;
+  /** Median over the last `samples` sign-ins; null while not measured yet. */
+  measured: { cpu_ms: number; read_bytes: number; private_bytes: number; samples: number } | null;
+  /** Why someone may want to keep it on. A hint, never a lock. */
+  caution: Said | null;
+}
+
+/** Something Odysync changed and wrote down first, newest first. */
+export interface ChangeDto {
+  id: string;
+  at: string;
+  /** What was changed, in English; `said` is the same, translatable. */
+  title: string;
+  said: Said;
+  undoable: boolean;
+  undone: boolean;
+  /** Changed again since by something else: `undoChange` then needs `anyway`. */
+  changed_since: boolean;
 }
 
 export interface BackupDto {
@@ -363,6 +385,22 @@ export interface Said {
 
 export type Reversibility = "regenerated" | "discardable" | "loses-capability";
 
+/** One program's share of a cleanup category. */
+export interface CleanupPartDto {
+  id: string;
+  name: string;
+  bytes: number;
+  file_count: number;
+  /** Stays until its program is closed. */
+  running: boolean;
+  /** Automatic care may clear it right now. */
+  automatic: boolean;
+  /** Shown, never removed. */
+  report_only: boolean;
+  consequence: string;
+  said: Said;
+}
+
 export interface CleanupItemDto {
   id: string;
   label: string;
@@ -376,6 +414,8 @@ export interface CleanupItemDto {
   note: string | null;
   /** `note`, sentence by sentence and translatable. */
   said?: Said[];
+  /** Its programs. `bytes` leaves out the ones that have to be picked. */
+  parts?: CleanupPartDto[];
   error: string | null;
   reversibility: Reversibility;
   selected_by_default: boolean;

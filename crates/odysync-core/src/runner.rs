@@ -16,6 +16,7 @@ use crate::history::UpdateHistory;
 use crate::model::{ApplyOutcome, BackendKind, PlannedUpdate, SkipReason};
 use crate::report::RunReport;
 use crate::restore::RestorePointGuard;
+use crate::said::Said;
 
 /// Default number of retries when no explicit value is configured.
 pub const DEFAULT_MAX_RETRIES: u32 = 2;
@@ -27,6 +28,7 @@ pub struct Runner<'a> {
     history: Option<UpdateHistory>,
     max_retries: u32,
     cancel: Option<Arc<AtomicBool>>,
+    gate: Option<&'a (dyn Fn() -> bool + Sync)>,
 }
 
 impl<'a> Runner<'a> {
@@ -37,6 +39,7 @@ impl<'a> Runner<'a> {
             history: None,
             max_retries: DEFAULT_MAX_RETRIES,
             cancel: None,
+            gate: None,
         }
     }
 
@@ -49,10 +52,18 @@ impl<'a> Runner<'a> {
         self
     }
 
+    /// Ask `go_on` before each package and stop like
+    /// [`with_cancel`](Self::with_cancel) once it says no.
+    pub fn with_gate(mut self, go_on: &'a (dyn Fn() -> bool + Sync)) -> Self {
+        self.gate = Some(go_on);
+        self
+    }
+
     fn cancelled(&self) -> bool {
         self.cancel
             .as_ref()
             .is_some_and(|c| c.load(Ordering::Relaxed))
+            || self.gate.is_some_and(|go_on| !go_on())
     }
 
     /// Enable persistent update history recording.
@@ -163,12 +174,14 @@ impl<'a> Runner<'a> {
             }
 
             let Some(backend) = self.backends.get(&candidate.id.backend) else {
-                report.push(
+                let detail = format!("no backend registered for {}", candidate.id.backend);
+                let why =
+                    Said::new("apply.noBackend", &detail).with("source", candidate.id.backend.id());
+                report.push_with(
                     candidate.id.clone(),
                     candidate.name.clone(),
-                    ApplyOutcome::Failed {
-                        detail: format!("no backend registered for {}", candidate.id.backend),
-                    },
+                    ApplyOutcome::Failed { detail },
+                    Some(why),
                 );
                 continue;
             };
@@ -186,13 +199,17 @@ impl<'a> Runner<'a> {
             }
 
             // Checked before each one: the previous update may have used it up.
-            if let Some(why) = crate::health::not_enough_space(candidate.size_bytes) {
-                report.push(
+            if let Some(short) = crate::health::not_enough_space(candidate.size_bytes) {
+                let detail = format!("not started: {short}");
+                let why = Said {
+                    en: detail.clone(),
+                    ..short
+                };
+                report.push_with(
                     candidate.id.clone(),
                     candidate.name.clone(),
-                    ApplyOutcome::Failed {
-                        detail: format!("not started: {why}"),
-                    },
+                    ApplyOutcome::Failed { detail },
+                    Some(why),
                 );
                 current += 1;
                 continue;
@@ -211,7 +228,7 @@ impl<'a> Runner<'a> {
             // installing and no "done" event ever followed.
             emit(emitter, &candidate.name, current, "installing");
 
-            let outcome = self.apply_with_retry(*backend, planned).await;
+            let (outcome, why) = self.apply_with_retry(*backend, planned).await;
 
             if !outcome.is_success() {
                 tracing::warn!(package = %candidate.id, ?outcome, "update did not succeed");
@@ -233,7 +250,7 @@ impl<'a> Runner<'a> {
                 }
             }
 
-            report.push(candidate.id.clone(), candidate.name.clone(), outcome);
+            report.push_with(candidate.id.clone(), candidate.name.clone(), outcome, why);
             current += 1;
             emit(emitter, &candidate.name, current, "installing");
         }
@@ -267,13 +284,13 @@ impl<'a> Runner<'a> {
         &self,
         backend: &dyn Backend,
         planned: &PlannedUpdate,
-    ) -> ApplyOutcome {
+    ) -> (ApplyOutcome, Option<Said>) {
         let max_retries = self.max_retries;
         let candidate = &planned.candidate;
 
         for attempt in 0..=max_retries {
             match backend.apply(candidate).await {
-                Ok(()) => return self.confirm(backend, planned).await,
+                Ok(()) => return (self.confirm(backend, planned).await, None),
                 Err(e @ Error::CommandTimeout { .. }) => {
                     tracing::warn!(
                         package = %candidate.id,
@@ -281,13 +298,17 @@ impl<'a> Runner<'a> {
                         "time limit reached; checking what is installed"
                     );
                     return match self.confirm(backend, planned).await {
-                        done @ ApplyOutcome::Updated { .. } => done,
-                        _ => ApplyOutcome::Failed {
-                            detail: format!(
-                                "{}; it was stopped and not started again",
-                                e.sanitize()
-                            ),
-                        },
+                        done @ ApplyOutcome::Updated { .. } => (done, None),
+                        _ => {
+                            let detail =
+                                format!("{}; it was stopped and not started again", e.sanitize());
+                            let why = Said {
+                                id: "apply.timeLimit".into(),
+                                en: detail.clone(),
+                                ..e.said()
+                            };
+                            (ApplyOutcome::Failed { detail }, Some(why))
+                        }
                     };
                 }
                 Err(e) => {
@@ -306,17 +327,16 @@ impl<'a> Runner<'a> {
                         tokio::time::sleep(delay).await;
                         continue;
                     }
-                    return ApplyOutcome::Failed {
-                        detail: e.sanitize(),
-                    };
+                    let detail = e.sanitize();
+                    return (ApplyOutcome::Failed { detail }, Some(e.said()));
                 }
             }
         }
 
         // Unreachable: the loop always returns.
-        ApplyOutcome::Failed {
-            detail: "exhausted retries".into(),
-        }
+        let detail = "exhausted retries".to_string();
+        let why = Said::new("apply.retries", &detail);
+        (ApplyOutcome::Failed { detail }, Some(why))
     }
 
     /// Read the installed version back and check it matches what we asked for.
@@ -567,5 +587,36 @@ mod tests {
             )
             .await;
         assert_eq!(watcher.1.load(Ordering::Relaxed), 2);
+    }
+
+    /// The gate is asked before each package, never in the middle of one.
+    #[tokio::test]
+    async fn a_gate_that_closes_lets_the_current_package_finish() {
+        let fake = Fake::new(|| None, "1.1");
+        let go_on = || fake.applies() < 1;
+        let mut report = RunReport::new();
+        Runner::new([&fake as &dyn Backend], false)
+            .with_gate(&go_on)
+            .run(&[planned("a"), planned("b")], &mut report, false)
+            .await;
+        assert_eq!((fake.applies(), report.updated()), (1, 1));
+        assert_eq!(report.entries[0].said(), None);
+        assert_eq!(report.entries[1].said().unwrap().id, "reason.cancelled");
+    }
+
+    #[tokio::test]
+    async fn a_failure_keeps_the_id_of_its_reason() {
+        let revoked = || Some(Error::Said(Said::new("signature.revoked", "Revoked.")));
+        let report = run(&Fake::new(revoked, "1.0"), &[planned("a")]).await;
+        assert_eq!(report.entries[0].said().unwrap().id, "signature.revoked");
+
+        let report = run(&Fake::new(timed_out, "1.0"), &[planned("a")]).await;
+        let said = report.entries[0].said().unwrap();
+        assert_eq!(said.id, "apply.timeLimit");
+        assert_eq!(said.args["n"], 1);
+
+        let report = run(&Fake::new(|| None, "1.0"), &[planned("a")]).await;
+        let said = report.entries[0].said().unwrap();
+        assert_eq!(said.id, "apply.notConfirmed");
     }
 }

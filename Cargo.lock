@@ -2573,6 +2573,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "odysync-auto"
+version = "3.1.1"
+dependencies = [
+ "anyhow",
+ "jiff",
+ "odysync-backends",
+ "odysync-core",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "tauri-winres",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "windows 0.101.0",
+]
+
+[[package]]
 name = "odysync-backends"
 version = "3.1.1"
 dependencies = [
@@ -2610,6 +2628,7 @@ dependencies = [
  "clap",
  "futures",
  "jiff",
+ "odysync-auto",
  "odysync-backends",
  "odysync-core",
  "serde_json",
@@ -2643,6 +2662,7 @@ version = "3.1.1"
 dependencies = [
  "directories",
  "futures",
+ "odysync-auto",
  "odysync-backends",
  "odysync-core",
  "serde",

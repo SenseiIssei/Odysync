@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   jiff.
 
 ### Fixed
+- **Cleanup no longer takes half a folder.** When a program still had a file
+  open, everything around that file was deleted. Such a folder stays whole now.
 - **Windows Update and driver installs.** The result codes were off by two:
   every successful install was reported as failed, and a real failure passed as
   success. A search that fails is no longer "up to date", an update that waits
@@ -78,6 +80,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights.
 
 ### Added
+- **Every startup program, and a way back.** The list now has 32-bit programs
+  and all of the Startup folder, with the maker of each program. Entries for all
+  users are shown and need administrator rights to change. Turning one off sets
+  the same mark as Task Manager; nothing is renamed any more, and shortcuts an
+  earlier version renamed are put back when turned on.
+- **Odysync writes down what it changes** before it changes it. `odysync changes`
+  lists it and `odysync changes undo` puts it back, to the exact state from
+  before. What another program changed since is only overwritten when asked to.
+- What startup programs cost, measured on this computer: processor time, data
+  read and memory three minutes after signing in, as the median of the last
+  five. Windows only, and only when Odysync itself starts with you.
+- **Program caches on Windows,** one by one: Discord, Steam and VS Code, and on
+  request Microsoft Teams, npm, Yarn, pip, uv, Cargo, Gradle and NuGet.
+- **Automatic care clears large browser and program caches,** from 500 MB per
+  program and only while it is closed. If that cannot be told, nothing is
+  deleted. History, cookies and passwords are never touched.
+- The cleanup scan reads several folders at once and takes about a quarter of
+  the time.
+- `odysync-background`, automatic care without a console window. It works when
+  nobody is at the computer, and not on battery, during a game, film or
+  presentation, or on a connection that costs money. Somebody who comes back
+  gets the computer after the program being installed. It keeps a report of
+  the last ten runs.
+- Automatic care starts when the computer rests, and at the chosen time as a
+  fallback. The schedule 3.1.1 created is brought up to date by itself and keeps
+  its time, how often it runs, and whether it is switched off. An old update
+  schedule leaves developer packages alone from now on. Schedules changed by
+  hand are not touched.
+- The setup waits for a run that is installing updates instead of replacing its
+  program in the middle. Uninstalling removes the schedules that would start
+  nothing afterwards; updating keeps them.
+- Why an update was not installed or an installer was refused is available as an
+  id with values, so that it can be shown in every language. An update that
+  meets another running installation is no longer reported as an unknown error.
 - Scans show which sources are still busy, have a time limit each, and can be
   cancelled; installs can be cancelled between packages, with Ctrl-C too.
 - Only one Odysync installs at a time, across app, terminal and schedule.

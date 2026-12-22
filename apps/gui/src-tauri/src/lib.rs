@@ -1,3 +1,5 @@
+#[cfg(windows)]
+mod automation;
 mod background;
 mod commands;
 mod scanning;
@@ -41,6 +43,8 @@ pub fn run() {
         .setup(|app| {
             tray::setup(app.handle())?;
             background::start(app.handle().clone());
+            #[cfg(windows)]
+            automation::move_old_tasks();
 
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
@@ -107,6 +111,8 @@ pub fn run() {
             commands::disable_autostart,
             commands::list_startup_programs,
             commands::toggle_startup_program,
+            commands::list_changes,
+            commands::undo_change,
             commands::list_backups,
             commands::create_backup,
             commands::restore_backup,
