@@ -187,7 +187,11 @@ if ($WrongSignerOdysync) {
         $program = Start-Process "$env:ProgramFiles\Notepad++\notepad++.exe" -PassThru
         Start-Sleep -Seconds 5
         if ($program.HasExited) { throw 'Notepad++ did not stay open, so the check for open programs proves nothing' }
-        Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running' 'an open program'
+        # It starts its own updater, which outlives it and is refused as well.
+        # Without it, the open program itself has to be the reason.
+        Get-Process -Name 'gup' -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep -Seconds 1
+        Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running \(.*notepad\+\+\.exe\)' 'an open program'
         Assert-Installed $previous 'after the refused open program'
         if ($program.HasExited) { throw 'Notepad++ was closed by Odysync' }
         Stop-Process -Id $program.Id -Force
