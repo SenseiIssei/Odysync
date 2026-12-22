@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-XX
+
 ### Security
 - **Elevated installers run from a protected directory.** The installer file was
   locked, but another program of the same user could have put a library next to
@@ -134,6 +136,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `odysync apply --unattended`. Schedules and the daemon leave drivers,
   firmware, system upgrades and developer packages to a person.
 - Holds can be set and released in the app.
+- A setting or a source in the config file that Odysync does not know is named
+  in a warning, in the terminal and in the app's log. `disabled_backends`
+  instead of `disabled-backends` used to leave every source on without a word.
+- The Windows setup speaks 30 languages instead of two and suggests the one
+  Windows is set to.
 - Release files carry provenance attestations.
 - `odysync.exe` names its product, version and publisher in its file properties,
   as the app does.
@@ -157,7 +164,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   starting each one.
 - **German.** The app speaks German and English. It follows the system, and
   Settings has a switch, kept as `language` in the config file. Messages from
-  programs and tools stay as they are.
+  programs and tools stay as they are, and the command line is English only.
 - The app is ready for more languages: every plural form, regions such as
   Brazilian and European Portuguese, writing from right to left, the system's
   own typeface for each script, and lists, sizes and percentages the way the
@@ -173,7 +180,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Faster.** A full scan on the test machine went from 31 to 45 s to 11 to
   24 s. Naming one source asks only that one.
 - Windows schedules make up for a missed run and are not stopped when a laptop
-  is unplugged. Create yours again to get this.
+  is unplugged. A schedule for updates only has to be created again for this;
+  automatic care changes by itself.
 - pip lists only packages nothing else depends on, and refuses an update that
   would break the rest.
 - PowerShell and Node.js stay on the installed line.

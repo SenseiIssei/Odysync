@@ -9,7 +9,7 @@ draft in between, so everything above the tag has to be done before it.
 | File | What |
 |---|---|
 | `Cargo.toml` | `[workspace.package] version`; every crate inherits it |
-| `Cargo.lock` | the five `odysync*` packages; follows from `cargo check` |
+| `Cargo.lock` | the `odysync*` packages; follows from `cargo update --workspace` |
 | `apps/gui/src-tauri/tauri.conf.json` | names the installers and the installed program |
 | `apps/gui/package.json` | the front-end |
 | `apps/gui/package-lock.json` | twice, at the top; follows from `npm install --package-lock-only` |
@@ -32,7 +32,7 @@ program.
 
 - [ ] Everything that belongs in the version is merged, and nothing half-done.
 - [ ] `CHANGELOG.md`: `[Unreleased]` becomes `[<version>] - <date>`, with an
-      empty `[Unreleased]` above it.
+      empty `[Unreleased]` above it. No `XX` is left in the date.
 - [ ] `docs/release-notes/v<version>.md` exists. Without it the release page
       says only the version number.
 - [ ] The version is raised in the places above.
@@ -44,26 +44,29 @@ program.
       systems, `audit` and `deny` included.
 - [ ] "Install paths" is green on the same commit, started by hand so that it
       covers every app and not just one per installer kind.
-- [ ] `odysync.exe` and `odysync-gui.exe` from that run both say product
-      "Odysync" and the new version: `(Get-Item <file>).VersionInfo`.
+- [ ] "Upgrade path" is green on the same commit: 3.1.1, this version over it,
+      and out again.
+- [ ] `odysync.exe`, `odysync-background.exe` and `odysync-gui.exe` all say
+      product "Odysync" and the new version: `(Get-Item <file>).VersionInfo`.
 - [ ] The installer from the CI run (artifact `odysync-app-windows-latest`)
       installed over the previous version on a real machine: settings, holds,
       history and the schedule are still there, a scan runs, the app closes.
 
 For 3.2.0 also:
 
-- [ ] `odysync/signierung` (241845a) is merged: the code signing policy, the
-      privacy policy and the SignPath route. Texts only. `release.yml` is
-      changed for SignPath after they have said yes, not before.
-- [ ] The installer speaks every language the app does. Tauri brings its own
-      texts for 21 of the 30: English, German, French, Spanish, Italian,
-      Portuguese (both), Dutch, Swedish, Norwegian, Polish, Turkish, Russian,
-      Ukrainian, Arabic, Hebrew, Vietnamese, Japanese, Korean, Chinese (both).
-      Danish, Finnish, Czech, Hungarian, Romanian, Greek, Hindi, Thai and
-      Indonesian exist in NSIS itself but not in Tauri: each needs a file under
-      `nsis.customLanguageFiles` with the strings of Tauri's `English.nsh`.
-      Checked against Tauri CLI 2.13.1. `tauri.conf.json` lists only English
-      and German so far.
+- [ ] The release notes and the changelog name the languages the app really
+      offers, and that the command line is English only.
+- [ ] The README describes the new Home and the seven areas, and its pictures
+      show them. It still has the care score and the glass look of 3.1.
+
+## The languages of the setup
+
+`tauri.conf.json` lists all 30. Tauri has texts of its own for 21 of them, the
+files in `apps/gui/src-tauri/windows/languages` are for the other nine and for
+four whose texts from Tauri have faults. The sentences of `setup-hooks.nsh` are
+in that file, by Windows' language number. After raising the Tauri CLI, compare
+the names in its `English.nsh` with ours: a missing one is only a warning in
+the build and an empty text in the setup. Checked against 2.13.1.
 
 ## The tag
 
