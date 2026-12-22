@@ -10,9 +10,21 @@ use std::process::ExitCode;
 use odysync_auto::moment::End;
 use odysync_auto::run::{Options, run};
 
-const USAGE: &str = "usage: odysync-background [--now] [--dry-run] [--dir <directory>]";
+const USAGE: &str =
+    "usage: odysync-background [--now] [--dry-run] [--dir <directory>] | --remove-tasks";
 
 fn main() -> ExitCode {
+    // The uninstaller, before it deletes this program.
+    #[cfg(windows)]
+    if std::env::args_os().skip(1).eq(["--remove-tasks"]) {
+        return match odysync_auto::task::remove_own_tasks() {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("error: {e}");
+                ExitCode::from(1)
+            }
+        };
+    }
     let options = match parse(std::env::args_os().skip(1)) {
         Some(options) => options,
         None => {
@@ -57,7 +69,12 @@ mod tests {
 
     #[test]
     fn what_is_not_understood_does_not_run() {
-        for wrong in [&["--dryrun"][..], &["--dir"], &["--now", "x"]] {
+        for wrong in [
+            &["--dryrun"][..],
+            &["--dir"],
+            &["--now", "x"],
+            &["--now", "--remove-tasks"],
+        ] {
             assert!(parsed(wrong).is_none(), "{wrong:?}");
         }
     }

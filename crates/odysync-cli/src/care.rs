@@ -2,6 +2,8 @@
 
 use anyhow::Result;
 use odysync_auto::care::CarePlan;
+#[cfg(windows)]
+use odysync_auto::store::Store;
 use odysync_core::config::Config;
 use odysync_core::report::RunReport;
 
@@ -20,6 +22,24 @@ pub async fn run(
     json: bool,
     style: &Style,
 ) -> Result<u8> {
+    let done = work(config, yes, dry_run, json, style).await;
+    // This is what the task of 3.1.1 starts. Its last run with a window sees
+    // to it that the next one has none, also when nobody opens the app.
+    #[cfg(windows)]
+    if yes && !dry_run {
+        let moved = tokio::task::spawn_blocking(|| {
+            let file = Config::default_path()?;
+            let store = Store::at(file.parent().unwrap_or(&file));
+            odysync_auto::task::move_old_tasks(&store)
+        });
+        if let Ok(Err(e)) = moved.await {
+            tracing::warn!(error = %e, "the scheduled task could not be brought up to date");
+        }
+    }
+    done
+}
+
+async fn work(config: &Config, yes: bool, dry_run: bool, json: bool, style: &Style) -> Result<u8> {
     // ── Look ──
     let backends = select_backends(config, &[]).await?;
     let scan = scan_all(config, &backends).await;

@@ -1,0 +1,79 @@
+name: Upgrade path
+
+# The released 3.1.1, this version over it, and out again, with real scheduled
+# tasks. Nothing else notices when an update takes somebody's automatic care
+# away, or when an uninstalled Odysync keeps being started every day.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/odysync-auto/**"
+      - "crates/odysync-backends/src/scheduler.rs"
+      - "crates/odysync-cli/src/care.rs"
+      - "apps/gui/src-tauri/windows/**"
+      - "apps/gui/src-tauri/*.conf.json"
+      - ".github/workflows/upgrade.yml"
+      - ".github/scripts/upgrade-test.ps1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  upgrade:
+    name: 3.1.1 to this version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: apps/gui/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/tauri
+          key: tauri-tools-windows-latest-${{ hashFiles('apps/gui/package-lock.json') }}
+          restore-keys: tauri-tools-windows-latest-
+
+      - name: Install frontend dependencies
+        working-directory: apps/gui
+        run: npm ci
+
+      - name: Build the program without a window
+        run: cargo build --locked --release -p odysync-auto
+
+      # The second configuration adds that program to the package. It can go
+      # once release-windows.conf.json names it.
+      - name: Build the setup
+        working-directory: apps/gui
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '{"bundle":{"resources":{"../../../target/release/odysync-background.exe":"odysync-background.exe"}}}' > "$RUNNER_TEMP/background.conf.json"
+          npx tauri build --config src-tauri/release-windows.conf.json --config "$RUNNER_TEMP/background.conf.json"
+
+      - name: Download 3.1.1
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir old new
+          gh release download v3.1.1 -R "$GITHUB_REPOSITORY" -p "*x64-setup.exe" -p "*x64-setup.exe.sha256" -D old
+          expected=$(grep -oiE '[0-9a-f]{64}' old/*.sha256 | head -1 | tr 'A-F' 'a-f')
+          actual=$(sha256sum old/*-setup.exe | cut -c1-64)
+          [ -n "$expected" ] && [ "$expected" = "$actual" ]
+          mv old/*-setup.exe old/setup.exe
+          cp target/release/bundle/nsis/*-setup.exe new/setup.exe
+
+      - name: Update, run, uninstall
+        shell: powershell
+        run: ./.github/scripts/upgrade-test.ps1 -Setup "$PWD\new\setup.exe" -OldSetup "$PWD\old\setup.exe"

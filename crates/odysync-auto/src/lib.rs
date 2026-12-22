@@ -8,3 +8,5 @@ pub mod care;
 pub mod moment;
 pub mod run;
 pub mod store;
+#[cfg(windows)]
+pub mod task;

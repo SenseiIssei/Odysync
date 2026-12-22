@@ -48,7 +48,8 @@
           "English",
           "German"
         ],
-        "displayLanguageSelector": true
+        "displayLanguageSelector": true,
+        "installerHooks": "windows/setup-hooks.nsh"
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

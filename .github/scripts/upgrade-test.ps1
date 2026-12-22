@@ -1,0 +1,242 @@
+# From the released 3.1.1 to this version and out again, with real scheduled
+# tasks, on a machine that is thrown away afterwards.
+#
+#   1. installs 3.1.1 and leaves the tasks it left on real computers;
+#   2. installs the new version over it while a run holds the lock;
+#   3. lets the old task run once: it must bring itself up to date;
+#   4. removes the old version the way a setup does: the tasks stay;
+#   5. uninstalls: no task may be left that starts something in the folder;
+#   6. the same as somebody without administrator rights.
+#
+# Windows PowerShell 5.1 on purpose: it is what every Windows has.
+param(
+    # The setup built from this commit.
+    [Parameter(Mandatory)] [string] $Setup,
+    # The setup of 3.1.1, straight from its release.
+    [Parameter(Mandatory)] [string] $OldSetup
+)
+
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+if (-not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted')) {
+    throw 'This installs programs and changes scheduled tasks. It only runs on a GitHub-hosted runner.'
+}
+
+$dir = Join-Path $env:ProgramFiles 'Odysync'
+$cli = Join-Path $dir 'odysync.exe'
+$background = Join-Path $dir 'odysync-background.exe'
+$template = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\crates\odysync-auto\tests\task-3.1.1.xml')
+$sidInTemplate = 'S-1-5-21-1-2-3-1001'
+
+function Assert([bool] $condition, [string] $what) {
+    if (-not $condition) { throw "FAILED: $what" }
+    Write-Host "ok: $what"
+}
+
+# A setup that hangs must fail the test, not the job's time limit.
+function Invoke-Program([string] $file, [string] $arguments, [int] $seconds = 300) {
+    $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+    # Without this, Windows PowerShell forgets the exit code.
+    $null = $process.Handle
+    if (-not $process.WaitForExit($seconds * 1000)) {
+        $process.Kill()
+        throw "$file $arguments did not end within $seconds seconds"
+    }
+    $process.ExitCode
+}
+
+function Get-Definition([string] $name) {
+    [xml] (Export-ScheduledTask -TaskName $name -TaskPath '\')
+}
+
+function Get-OurTasks {
+    @(Get-ScheduledTask | Where-Object {
+        $_.Actions | Where-Object {
+            $_.PSObject.Properties['Execute'] -and "$($_.Execute)" -like "*$dir\*"
+        }
+    })
+}
+
+# Only the tasks are tested here, not the updates of the runner's programs.
+function Write-QuietConfig {
+    $ids = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
+    $folder = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
+    $null = New-Item -ItemType Directory -Force $folder
+    $json = ConvertTo-Json @{ disabled_backends = $ids }
+    [IO.File]::WriteAllText((Join-Path $folder 'config.json'), $json)
+    Write-Host "switched off: $($ids -join ', ')"
+}
+
+function Assert-NewCareTask([string] $hour) {
+    $task = (Get-Definition 'OdysyncCare').Task
+    Assert ($task.Actions.Exec.Command -eq $background) 'the care task starts the program without a window'
+    Assert (-not $task.Actions.Exec.PSObject.Properties['Arguments']) 'and hands it nothing'
+    Assert ($task.Triggers.CalendarTrigger.StartBoundary -like "*T${hour}:00*") "it kept its hour, $hour"
+    Assert ($task.Settings.StopIfGoingOnBatteries -eq 'false') 'a pulled plug does not stop an installer'
+    Assert ($task.OuterXml -notlike '*HighestAvailable*') 'it has no more rights than its user'
+    if ($task.Triggers.PSObject.Properties['IdleTrigger']) { 'idle' }
+    elseif ($task.OuterXml -like '*PT30M*') { 'every half hour' }
+    else { throw 'FAILED: nothing but the hour starts the care task' }
+}
+
+# --- 1. 3.1.1 and its tasks -------------------------------------------------
+
+Assert ((Invoke-Program $OldSetup '/S') -eq 0) '3.1.1 is installed'
+Assert (Test-Path $cli) 'its command line is there'
+Assert (-not (Test-Path $background)) 'and no program without a window'
+Write-QuietConfig
+
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$null = Register-ScheduledTask -TaskName 'OdysyncCare' -Xml $template.Replace($sidInTemplate, $me)
+& $cli schedule --frequency weekly --time 08:30
+if ($LASTEXITCODE -ne 0) { throw '3.1.1 could not create its update schedule' }
+# Somebody's own task, which starts something else.
+$null = Register-ScheduledTask -TaskName 'NotOurs' -Action (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\whoami.exe")
+$careBefore = (Get-Definition 'OdysyncCare').OuterXml
+$applyBefore = (Get-Definition 'Odysync').OuterXml
+Write-Host $applyBefore
+
+# --- 2. The new version over it ---------------------------------------------
+
+$lockFile = Join-Path $env:ProgramData 'Odysync\apply.lock'
+$null = New-Item -ItemType Directory -Force (Split-Path $lockFile)
+$holder = Start-Job -ArgumentList $lockFile -ScriptBlock {
+    param($file)
+    $stream = [IO.File]::Open($file, 'OpenOrCreate', 'ReadWrite', 'ReadWrite, Delete')
+    $stream.Lock(0, 1)
+    'held'
+    Start-Sleep 20
+    $stream.Close()
+}
+while (-not ($holder.ChildJobs[0].Output -contains 'held')) {
+    if ($holder.State -eq 'Failed') { throw 'the lock could not be taken' }
+    Start-Sleep -Milliseconds 200
+}
+$watch = [Diagnostics.Stopwatch]::StartNew()
+Assert ((Invoke-Program $Setup '/S') -eq 0) 'the new version is installed'
+Assert ($holder.State -eq 'Completed') "the setup waited for the run to end ($([int] $watch.Elapsed.TotalSeconds) s)"
+Remove-Job -Force $holder
+Assert (Test-Path $background) 'the program without a window is there'
+Assert ((Get-Definition 'OdysyncCare').OuterXml -eq $careBefore) 'the setup leaves the care task alone'
+Assert ((Get-Definition 'Odysync').OuterXml -eq $applyBefore) 'and the update task'
+
+# --- 3. The old task runs once more -----------------------------------------
+
+# A task for the signed-in user needs a session, which a runner may not have.
+Start-ScheduledTask -TaskName 'OdysyncCare'
+$ran = $false
+for ($i = 0; $i -lt 300; $i++) {
+    Start-Sleep 1
+    $state = (Get-ScheduledTask -TaskName 'OdysyncCare').State
+    $info = Get-ScheduledTaskInfo -TaskName 'OdysyncCare'
+    # 267011: has not run yet. 267009: is running.
+    if ($state -ne 'Running' -and $state -ne 'Queued' -and $info.LastTaskResult -notin 267011, 267009) { $ran = $true; break }
+    if ($i -ge 60 -and $state -ne 'Running') { break }
+}
+if ($ran) {
+    # 0: done. 2: no source answered, because all are switched off here.
+    # Anything else means that rewriting the task stopped its own run.
+    Assert ($info.LastTaskResult -in 0, 2) "the run that changed its own task ended by itself ($($info.LastTaskResult))"
+} else {
+    Write-Host '::warning::This runner does not start tasks for the signed-in user. The command of the task was started directly.'
+    & $cli care --yes
+    if ($LASTEXITCODE -notin 0, 2) { throw "care ended with $LASTEXITCODE" }
+}
+Write-Host "started by: $(Assert-NewCareTask '12:00')"
+
+[xml] $expected = $applyBefore
+$expected.Task.Actions.Exec.Arguments = 'apply --yes --unattended'
+$apply = (Get-Definition 'Odysync').Task
+Assert ($apply.Actions.Exec.Arguments -eq 'apply --yes --unattended') 'the update task leaves developer packages alone'
+Assert ($apply.Actions.Exec.Command -eq $expected.Task.Actions.Exec.Command) 'and starts the same program'
+Assert ($apply.Triggers.OuterXml -eq $expected.Task.Triggers.OuterXml) 'at the same time'
+Assert ($null -ne (Get-ScheduledTask -TaskName 'NotOurs')) "somebody else's task is still there"
+
+$settings = Get-Content -Raw (Join-Path $env:APPDATA 'SenseiIssei\Odysync\config\automation.json') | ConvertFrom-Json
+Assert ($settings.frequency -eq 'daily') 'how often is remembered'
+
+if ($ran) {
+    Start-ScheduledTask -TaskName 'OdysyncCare'
+    Start-Sleep 10
+    $info = Get-ScheduledTaskInfo -TaskName 'OdysyncCare'
+    Assert ($info.LastTaskResult -eq 0) 'the new task starts its program'
+}
+Assert ((Invoke-Program $background '') -eq 0) 'the program itself runs and ends'
+
+# --- 4. A setup removes the old version first -------------------------------
+
+$uninstaller = Join-Path $dir 'uninstall.exe'
+Assert ((Invoke-Program $uninstaller "/S _?=$dir") -eq 0) 'the old version is removed by a setup'
+Assert (-not (Test-Path $cli)) 'its files are gone'
+Assert ((Get-OurTasks).Count -eq 2) 'both tasks survive an update'
+Assert ((Invoke-Program $Setup '/S') -eq 0) 'the new version is installed again'
+
+# --- 5. Uninstalling --------------------------------------------------------
+
+function Uninstall {
+    $null = Invoke-Program $uninstaller '/S'
+    # It works in a copy of itself and returns at once.
+    for ($i = 0; $i -lt 60 -and (Test-Path $uninstaller); $i++) { Start-Sleep 1 }
+    Assert (-not (Test-Path $cli)) 'Odysync is uninstalled'
+    $left = Get-OurTasks
+    Assert ($left.Count -eq 0) "no task is left behind $($left.TaskName -join ', ')"
+    Assert ($null -ne (Get-ScheduledTask -TaskName 'NotOurs')) "somebody else's task is still there"
+}
+Uninstall
+
+# --- 6. Without administrator rights ----------------------------------------
+
+Assert ((Invoke-Program $Setup '/S') -eq 0) 'installed for somebody else to use'
+$shared = Join-Path $env:PUBLIC 'odysync-test'
+$null = New-Item -ItemType Directory -Force $shared
+& icacls.exe $shared /grant '*S-1-5-32-545:(OI)(CI)M' | Out-Null
+[IO.File]::WriteAllText("$shared\old.xml", $template)
+
+# Exists for this one step, on this one machine.
+$bytes = New-Object byte[] 24
+$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+$random.GetBytes($bytes)
+$password = ConvertTo-SecureString ('aA1!' + [Convert]::ToBase64String($bytes)) -AsPlainText -Force
+$null = New-LocalUser -Name 'odysync-user' -Password $password
+Add-LocalGroupMember -SID 'S-1-5-32-545' -Member 'odysync-user'
+
+$asUser = @'
+$ErrorActionPreference = 'Stop'
+try {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ((New-Object Security.Principal.WindowsPrincipal $identity).IsInRole('Administrators')) { throw 'this account is an administrator' }
+    $folder = "$env:APPDATA\SenseiIssei\Odysync\config"
+    $null = New-Item -ItemType Directory -Force $folder
+    $cli = "$env:ProgramFiles\Odysync\odysync.exe"
+    $ids = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
+    [IO.File]::WriteAllText("$folder\config.json", (ConvertTo-Json @{ disabled_backends = $ids }))
+    $xml = [IO.File]::ReadAllText("$PSScriptRoot\old.xml").Replace('S-1-5-21-1-2-3-1001', $identity.User.Value)
+    $null = Register-ScheduledTask -TaskName 'OdysyncCare' -Xml $xml
+    # Windows PowerShell takes a line on standard error for a failure.
+    $ErrorActionPreference = 'Continue'
+    & $cli care --yes *> "$PSScriptRoot\care.txt"
+    $ErrorActionPreference = 'Stop'
+    if ($LASTEXITCODE -notin 0, 2) { throw "care ended with $LASTEXITCODE" }
+    'done' > "$PSScriptRoot\result.txt"
+} catch {
+    "$_" > "$PSScriptRoot\result.txt"
+}
+'@
+[IO.File]::WriteAllText("$shared\as-user.ps1", $asUser)
+$credential = New-Object Management.Automation.PSCredential "$env:COMPUTERNAME\odysync-user", $password
+Start-Process -FilePath "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Credential $credential -LoadUserProfile `
+    -WorkingDirectory $shared -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File $shared\as-user.ps1"
+for ($i = 0; $i -lt 300 -and -not (Test-Path "$shared\result.txt"); $i++) { Start-Sleep 1 }
+Start-Sleep 1
+if (Test-Path "$shared\care.txt") { Get-Content "$shared\care.txt" | Write-Host }
+Assert (Test-Path "$shared\result.txt") 'the other user got to the end'
+$result = (Get-Content -Raw "$shared\result.txt").Trim()
+Assert ($result -eq 'done') "nothing went wrong there: $result"
+# Both are fine. Which one it is, is worth knowing.
+Write-Host "::notice::Without administrator rights the care task is started by: $(Assert-NewCareTask '12:00')"
+
+Uninstall
+Unregister-ScheduledTask -TaskName 'NotOurs' -Confirm:$false
+Write-Host 'From 3.1.1 to this version and out again: everything as expected.'

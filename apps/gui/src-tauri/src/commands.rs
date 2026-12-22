@@ -699,6 +699,15 @@ pub async fn create_schedule(app: AppHandle, request: ScheduleRequest) -> Result
             .to_string()
     })?;
 
+    // Automatic care has a program of its own that opens no window. Where it is
+    // missing, in a development build, the command line does the work.
+    #[cfg(windows)]
+    if request.care && crate::automation::takes(&task_name, &cli) {
+        let weekly = freq == ScheduleFrequency::Weekly;
+        crate::automation::turn_on(cli, weekly, request.time).await?;
+        return Ok(task_name);
+    }
+
     let spec = ScheduleSpec {
         frequency: freq,
         time: request.time,

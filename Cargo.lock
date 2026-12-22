@@ -2580,6 +2580,7 @@ dependencies = [
  "jiff",
  "odysync-backends",
  "odysync-core",
+ "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
@@ -2660,6 +2661,7 @@ version = "3.1.1"
 dependencies = [
  "directories",
  "futures",
+ "odysync-auto",
  "odysync-backends",
  "odysync-core",
  "serde",
