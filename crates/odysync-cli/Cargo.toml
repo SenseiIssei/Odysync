@@ -27,5 +27,9 @@ tracing-subscriber.workspace = true
 jiff.workspace = true
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
 
+# Already built for the app, by tauri-build. Only when building on Windows.
+[target.'cfg(windows)'.build-dependencies]
+tauri-winres = "0.3"
+
 [lints]
 workspace = true

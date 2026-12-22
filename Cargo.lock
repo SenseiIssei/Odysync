@@ -2613,6 +2613,7 @@ dependencies = [
  "odysync-backends",
  "odysync-core",
  "serde_json",
+ "tauri-winres",
  "tokio",
  "tracing",
  "tracing-subscriber",
