@@ -17,6 +17,8 @@ use std::path::Path;
 use odysync_core::error::{Error, Result};
 use sha2::{Digest, Sha256};
 
+#[cfg(windows)]
+mod authenticode;
 mod signature;
 
 pub use signature::{SignatureStatus, verify_signature};

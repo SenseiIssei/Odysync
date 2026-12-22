@@ -296,9 +296,10 @@ impl Backend for NvidiaGpuBackend {
                 .await?;
 
                 let path = file.to_string_lossy().to_string();
-                let out = odysync_core::proc::run_installer(
+                let out = crate::direct::windows_apply::run_installer(
                     &path,
                     &["-s", "-noreboot", "-noeula", "-nofinish", "-nosplash"],
+                    dir.path(),
                     INSTALL_TIMEOUT,
                 )
                 .await;

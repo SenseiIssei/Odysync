@@ -45,6 +45,10 @@ windows = { version = "0.101", features = [
     "Win32_System_Power",
     # `platform::resident_memory_bytes`, for the idle-RSS target.
     "Win32_System_ProcessStatus",
+    # `clean_env`: the computer's own variables and the user's real folders.
+    "Win32_System_Com",
+    "Win32_System_Environment",
+    "Win32_UI_Shell",
 ] }
 
 [dev-dependencies]

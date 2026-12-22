@@ -463,6 +463,27 @@ pub mod windows_apply {
     /// not write to it, rename it or delete it.
     const FILE_SHARE_READ: u32 = 0x0000_0001;
 
+    /// Run an installer that lies in a [`http::DownloadDir`] of its own.
+    ///
+    /// With administrator rights it gets an environment no other program of
+    /// the user can influence, and unpacks into that directory, which is
+    /// removed afterwards. Without them there is nothing to gain by either.
+    pub async fn run_installer<S: AsRef<std::ffi::OsStr>>(
+        program: &str,
+        args: &[S],
+        download_dir: &Path,
+        timeout: Duration,
+    ) -> Result<odysync_core::proc::Output> {
+        use odysync_core::proc;
+        if !odysync_core::platform::is_elevated() {
+            return proc::run_installer(program, args, timeout).await;
+        }
+        let temp = download_dir.join("temp");
+        // Not `create_dir_all`: one that is already there is not ours.
+        std::fs::create_dir(&temp)?;
+        proc::run_installer_isolated(program, args, timeout, &temp).await
+    }
+
     /// Lock `file`, then check it is what the publisher shipped.
     ///
     /// The returned handle denies other processes write, rename and delete
@@ -674,7 +695,8 @@ pub mod windows_apply {
         };
 
         tracing::info!(app = %entry.id, version = %release.version, "running installer");
-        let out = odysync_core::proc::run_installer(&program, &args, INSTALL_TIMEOUT).await;
+        let dir = file.parent().unwrap_or(file);
+        let out = run_installer(&program, &args, dir, INSTALL_TIMEOUT).await;
         drop(lock);
         let out = out?;
 

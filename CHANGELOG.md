@@ -13,6 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   it, which would have been loaded with administrator rights.
 - Windows' own tools, among them the one that checks every installer's
   signature, are run by their full path instead of through `PATH`.
+- **Signatures are checked by Windows directly, not through PowerShell.** With
+  administrator rights, PowerShell could be made to load another program's
+  library through the user's environment variables, before it checked anything.
+  A file whose own signature is broken, or whose certificate cannot be asked
+  about, is refused.
+- **Elevated installers get a clean environment.** They see the computer's
+  variables only, not those other programs of the user can set, and unpack into
+  the protected directory.
+- Which programs are running is read from Windows directly as well. Both checks
+  no longer start a process.
 - Pre-releases such as `1.0.0-rc1`, `2.0b3` and `5.0 Beta 2` were offered as
   stable versions. `3.5a` to `3.5` counted as an upgrade.
 - Installing asks the publisher afresh and never uses an answer stored on disk.

@@ -19,5 +19,19 @@ tokio.workspace = true
 tracing.workspace = true
 serde.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+    # A signature can also lie in one of Windows' own catalogs.
+    "Win32_Security_Cryptography_Catalog",
+    # The signer is read from structures that mention this one.
+    "Win32_Security_Cryptography_Sip",
+    "Win32_Security_WinTrust",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tempfile = "3"
+
 [lints]
 workspace = true

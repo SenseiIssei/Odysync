@@ -171,7 +171,7 @@ mod windows_impl {
 
     use super::*;
     use crate::direct::http;
-    use crate::direct::windows_apply::{ExpectedDigest, lock_and_verify};
+    use crate::direct::windows_apply::{ExpectedDigest, lock_and_verify, run_installer};
 
     const MICROSOFT: &str = "Microsoft Corporation";
     const INSTALL_TIMEOUT: Duration = Duration::from_secs(20 * 60);
@@ -427,7 +427,7 @@ mod windows_impl {
             )
             .await?;
             let path = file.to_string_lossy().to_string();
-            let out = odysync_core::proc::run_installer(&path, &args, INSTALL_TIMEOUT).await;
+            let out = run_installer(&path, &args, dir.path(), INSTALL_TIMEOUT).await;
             drop(lock);
             let out = out?;
             // 1638: a newer version is already installed — for "install the

@@ -197,23 +197,78 @@ pub fn installed_apps() -> Vec<InstalledApp> {
 /// "nothing is running" is what lets an installer start.
 #[cfg(windows)]
 pub async fn running_executables() -> odysync_core::error::Result<Vec<PathBuf>> {
-    let script = "Get-Process | ForEach-Object { $_.Path } | Where-Object { $_ }";
-    let out = odysync_core::proc::powershell(script, std::time::Duration::from_secs(60)).await?;
-    let running: Vec<PathBuf> = out
-        .stdout
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .map(PathBuf::from)
-        .collect();
-    // PowerShell itself is always in its own list.
-    if running.is_empty() {
-        return Err(odysync_core::error::Error::unavailable(
+    use windows::Win32::Foundation::{CloseHandle, ERROR_NO_MORE_FILES};
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+        TH32CS_SNAPPROCESS,
+    };
+
+    let unknown = |why: String| {
+        odysync_core::error::Error::unavailable(
             "direct",
-            "could not tell which programs are running",
-        ));
+            format!("could not tell which programs are running: {why}"),
+        )
+    };
+    let mut running = Vec::new();
+    // The longest path Windows has, once for all of them.
+    let mut buffer = vec![0u16; 32_768];
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..Default::default()
+    };
+    // SAFETY: the snapshot is closed below, and `entry` has its size set.
+    let end = unsafe {
+        let list =
+            CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(|e| unknown(e.to_string()))?;
+        let mut more = Process32FirstW(list, &mut entry);
+        while more.is_ok() {
+            running.extend(executable_of(entry.th32ProcessID, &mut buffer));
+            more = Process32NextW(list, &mut entry);
+        }
+        let _ = CloseHandle(list);
+        more
+    };
+    // A list that broke off is not a list.
+    if let Err(e) = end
+        && e.code() != ERROR_NO_MORE_FILES.to_hresult()
+    {
+        return Err(unknown(e.to_string()));
+    }
+    // This process is always in its own list.
+    if running.is_empty() {
+        return Err(unknown("the list is empty".into()));
     }
     Ok(running)
+}
+
+/// The file a process was started from. `None` for one that has just ended and
+/// for the few Windows shows nobody, such as its own protected ones.
+#[cfg(windows)]
+fn executable_of(pid: u32, path: &mut [u16]) -> Option<PathBuf> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
+
+    let mut len = path.len() as u32;
+    // SAFETY: the handle is closed right after its only use, and `len` is the
+    // size of the buffer it goes with.
+    let read = unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let read = QueryFullProcessImageNameW(
+            process,
+            PROCESS_NAME_WIN32,
+            windows::core::PWSTR(path.as_mut_ptr()),
+            &mut len,
+        );
+        let _ = CloseHandle(process);
+        read
+    };
+    read.ok()?;
+    let path = path.get(..len as usize).filter(|p| !p.is_empty())?;
+    Some(std::ffi::OsString::from_wide(path).into())
 }
 
 /// The first running executable whose path ends in one of `suffixes`.
@@ -259,6 +314,11 @@ mod tests {
     async fn the_running_programs_can_be_listed() {
         let running = running_executables().await.expect("list");
         assert!(running.len() > 1);
+        let own = std::env::current_exe().unwrap();
+        assert!(
+            running_inside(own.parent().unwrap(), &running).is_some(),
+            "this test is running, and from there"
+        );
     }
 
     #[test]
