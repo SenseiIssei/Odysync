@@ -78,7 +78,8 @@ try {
     Write-Host "certutil ended with $($adding.ExitCode), $answered dialogs answered"
 
     # In a process of its own, because each reads the stores once.
-    $found = powershell.exe -NoProfile -Command "`$s = Get-AuthenticodeSignature -LiteralPath '$program'; `"`$(`$s.Status) `$(`$s.SignerCertificate.Thumbprint)`""
+    # Without double quotes, which do not survive the way there.
+    $found = powershell.exe -NoProfile -Command "`$s = Get-AuthenticodeSignature -LiteralPath '$program'; `$s.Status.ToString() + ' ' + `$s.SignerCertificate.Thumbprint"
     Write-Host "Windows says: $found"
     if ($found -ne "Valid $($certificate.Thumbprint)") {
         throw 'Windows does not accept the signature, so its refusal proves nothing'
