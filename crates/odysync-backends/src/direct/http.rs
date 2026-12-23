@@ -147,7 +147,7 @@ impl DownloadDir {
 
         let root = cache_root()?.join("downloads");
         std::fs::create_dir_all(&root)?;
-        remove_leftovers(&root, "");
+        remove_leftovers(&root, "", |_| true);
         let dir = root.join(format!(
             "{label}-{}",
             jiff::Timestamp::now().as_millisecond()
@@ -198,7 +198,7 @@ fn hold_directory(path: &Path) -> std::io::Result<std::fs::File> {
 /// Part of every scan, so that they do not stay until the next update.
 pub fn remove_abandoned() {
     if let Ok(root) = cache_root() {
-        remove_leftovers(&root.join("downloads"), "");
+        remove_leftovers(&root.join("downloads"), "", |_| true);
     }
     #[cfg(windows)]
     if odysync_core::platform::is_elevated() {
@@ -236,8 +236,8 @@ fn take_over(dir: &Path, age: Duration) -> Option<PathBuf> {
 }
 
 /// Remove what an interrupted update left behind: directories in `root` that
-/// start with `prefix` and that no running process uses.
-pub(super) fn remove_leftovers(root: &Path, prefix: &str) {
+/// start with `prefix`, are `ours`, and that no running process uses.
+pub(super) fn remove_leftovers(root: &Path, prefix: &str, ours: impl Fn(&Path) -> bool) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
@@ -251,6 +251,7 @@ pub(super) fn remove_leftovers(root: &Path, prefix: &str) {
             .unwrap_or_default();
         if entry.file_name().to_string_lossy().starts_with(prefix)
             && entry.file_type().is_ok_and(|t| t.is_dir())
+            && ours(&entry.path())
             && let Some(dir) = take_over(&entry.path(), age)
         {
             let _ = std::fs::remove_dir_all(dir);
@@ -619,7 +620,7 @@ mod tests {
         for name in ["mine-new", "theirs"] {
             std::fs::create_dir(root.path().join(name)).unwrap();
         }
-        remove_leftovers(root.path(), "mine-");
+        remove_leftovers(root.path(), "mine-", |_| true);
         assert!(root.path().join("mine-new").exists(), "just made");
         assert!(root.path().join("theirs").exists(), "not ours");
     }
@@ -648,8 +649,10 @@ mod tests {
         assert_eq!(take_over(&gone, Duration::ZERO), None, "just made");
         let taken = take_over(&gone, later).expect("nobody uses it");
         assert!(!gone.exists() && taken.exists());
+        remove_leftovers(root.path(), "", |_| false);
+        assert!(taken.exists(), "somebody else made it");
         // Even if removing it was interrupted once.
-        remove_leftovers(root.path(), "");
+        remove_leftovers(root.path(), "", |_| true);
         assert!(!taken.exists());
         drop((open, used));
         assert!(!root.path().join("used").exists());

@@ -1,9 +1,9 @@
 //! The pipe, who is at its other end, and how the helper is started.
 
 use std::ffi::{OsStr, OsString};
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -18,11 +18,7 @@ use windows::Win32::Security::Authorization::{
 };
 use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
 use windows::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
-use windows::Win32::Storage::FileSystem::{
-    CreateFileW, DELETE, FILE_ADD_FILE, FILE_DELETE_CHILD, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FILE_WRITE_DATA, OPEN_EXISTING,
-    SECURITY_IDENTIFICATION, WRITE_DAC, WRITE_OWNER,
-};
+use windows::Win32::Storage::FileSystem::SECURITY_IDENTIFICATION;
 use windows::Win32::System::LibraryLoader::{
     LOAD_LIBRARY_SEARCH_SYSTEM32, SetDefaultDllDirectories,
 };
@@ -39,6 +35,7 @@ use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
 use odysync_backends::direct::{DirectBackend, catalog::Catalog, machine_candidates};
+use odysync_core::protected::{ANY_CHANGE, REPLACE, only_administrators_have};
 
 use super::call::NotStarted;
 use super::serve::{Served, serve};
@@ -89,7 +86,12 @@ fn arguments(mut args: impl Iterator<Item = OsString>) -> Option<Name> {
 
 // ── The helper ───────────────────────────────────────────────────────────────
 
+/// The exit code of a helper that was started without administrator rights.
+pub const NO_RIGHTS: u8 = 6;
+
 /// The helper from its start to its end. `args` are all of the program's.
+///
+/// To be called before the program has started a thread.
 pub fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
     // Libraries come from Windows' own directory: not from the current one,
     // and not from `PATH`, which every program of the user can change.
@@ -100,6 +102,14 @@ pub fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
     let Some(name) = arguments(args) else {
         return ExitCode::from(2);
     };
+    if !odysync_core::platform::is_elevated() {
+        return ExitCode::from(NO_RIGHTS);
+    }
+    // The variables come from the user who started the app.
+    // SAFETY: this is the only thread so far.
+    if unsafe { odysync_core::clean_env::enter() }.is_err() {
+        return ExitCode::from(3);
+    }
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -278,13 +288,17 @@ pub async fn start(program: &Path) -> Result<NamedPipeServer, NotStarted> {
     let listener = Listener::new(&name).map_err(|e| failed(e.to_string()))?;
     let program = program.to_path_buf();
     // Windows only answers once the user has.
-    let id = tokio::task::spawn_blocking(move || run_elevated(&program, &name))
+    let (id, process) = tokio::task::spawn_blocking(move || run_elevated(&program, &name))
         .await
         .map_err(|e| failed(e.to_string()))??;
-    listener.accept(id).await
+    let pipe = listener.accept(id).await;
+    // While it is open, Windows gives the number to no other process.
+    drop(process);
+    pipe
 }
 
-fn run_elevated(program: &Path, name: &Name) -> Result<u32, NotStarted> {
+/// The number of the new process, and the process itself.
+fn run_elevated(program: &Path, name: &Name) -> Result<(u32, OwnedHandle), NotStarted> {
     let file = HSTRING::from(program.as_os_str());
     let parameters = HSTRING::from(format!("{COMMAND} {}", name.as_str()));
     let directory = HSTRING::from(program.parent().unwrap_or(program).as_os_str());
@@ -299,7 +313,7 @@ fn run_elevated(program: &Path, name: &Name) -> Result<u32, NotStarted> {
         ..Default::default()
     };
     // SAFETY: every string lives through the call, and the handle Windows
-    // gives is closed.
+    // gives is owned by the return value.
     unsafe {
         if let Err(e) = ShellExecuteExW(&mut info) {
             return Err(if e.code() == ERROR_CANCELLED.to_hresult() {
@@ -312,59 +326,36 @@ fn run_elevated(program: &Path, name: &Name) -> Result<u32, NotStarted> {
             return Err(NotStarted::Failed("Windows started no process".into()));
         }
         let id = GetProcessId(info.hProcess);
-        _ = CloseHandle(info.hProcess);
-        Ok(id)
+        Ok((id, OwnedHandle::from_raw_handle(info.hProcess.0)))
     }
 }
 
-/// Whether this process could put something else in the place of `program`,
-/// or next to it. If it can, so can every other program of the user, and
-/// Windows' question would then be asked for whatever they put there.
+/// Whether anybody but administrators could put something else in the place of
+/// `program`, or next to it. Windows' question would then be asked for
+/// whatever they put there.
 ///
-/// Asked of Windows by opening for that kind of access, which changes
-/// nothing. What cannot be told counts as replaceable.
+/// Asked of the owner and the access list of the program, its folder and
+/// every folder above. What cannot be told counts as replaceable, and so does
+/// a way that leads through a link or to another computer.
 pub fn replaceable(program: &Path) -> bool {
-    // What it takes to move a thing away or to give oneself the rights to.
-    let take = DELETE.0 | WRITE_DAC.0 | WRITE_OWNER.0;
-    let any = |path: &Path, rights: u32| {
-        (0..32)
-            .map(|bit| 1 << bit)
-            .filter(|right| rights & right != 0)
-            .any(|right| can_open(path, right))
-    };
+    let on_a_disk = matches!(
+        program.components().next(),
+        Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+    );
+    let linked = |p: &Path| std::fs::symlink_metadata(p).map_or(true, |m| m.is_symlink());
     let Some(dir) = program.parent() else {
         return true;
     };
-    !program.is_file()
-        || any(program, take | FILE_WRITE_DATA.0)
-        || any(dir, take | FILE_ADD_FILE.0 | FILE_DELETE_CHILD.0)
-        || dir
+    !on_a_disk
+        || !program.is_absolute()
+        || !program.is_file()
+        || program.ancestors().any(linked)
+        || !only_administrators_have(program, ANY_CHANGE)
+        || !only_administrators_have(dir, ANY_CHANGE)
+        || !dir
             .ancestors()
             .skip(1)
-            .any(|above| any(above, take | FILE_DELETE_CHILD.0))
-}
-
-fn can_open(path: &Path, right: u32) -> bool {
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: the path ends in a zero and lives through the call; the handle
-    // is owned, and closed, by the return value.
-    let opened = unsafe {
-        CreateFileW(
-            PCWSTR(wide.as_ptr()),
-            right,
-            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-            None,
-            OPEN_EXISTING,
-            FILE_FLAG_BACKUP_SEMANTICS,
-            None,
-        )
-        .map(|h| OwnedHandle::from_raw_handle(h.0))
-    };
-    match opened {
-        Ok(_) => true,
-        // Everything but a plain no is no answer.
-        Err(e) => e.code() != windows::Win32::Foundation::ERROR_ACCESS_DENIED.to_hresult(),
-    }
+            .all(|above| only_administrators_have(above, REPLACE))
 }
 
 #[cfg(test)]
@@ -527,12 +518,18 @@ mod tests {
             b"x",
             "asking changes nothing"
         );
-        // Administrators can replace everything; the app then needs no helper.
-        if !odysync_core::platform::is_elevated() {
-            let windows = std::env::var("SystemRoot").unwrap();
-            assert!(!replaceable(
-                &Path::new(&windows).join(r"System32\msiexec.exe")
-            ));
+        let system = odysync_core::proc::system_directory().unwrap();
+        assert!(!replaceable(&system.join("msiexec.exe")));
+        // The way Tauri may spell it.
+        let long = format!(r"\\?\{}\msiexec.exe", system.display());
+        assert!(!replaceable(Path::new(&long)), "{long}");
+        // The same file on ways that are not followed.
+        for other in [
+            r"\\localhost\C$\Windows\System32\msiexec.exe",
+            r"System32\msiexec.exe",
+            r"C:System32\msiexec.exe",
+        ] {
+            assert!(replaceable(Path::new(other)), "{other}");
         }
     }
 

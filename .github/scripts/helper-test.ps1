@@ -22,6 +22,9 @@ if ($wanted.Count -lt 2) { throw 'fewer than two of the apps have an installer r
 $env:ODYSYNC_HELPER_TEST = $wanted -join ','
 # What cargo says about its progress is no error.
 $ErrorActionPreference = 'Continue'
+# Everything the helper refuses, which it only gets to with administrator rights.
+cargo test --locked -p odysync-auto --test helper
+if ($LASTEXITCODE -ne 0) { throw "the refusals ended with $LASTEXITCODE" }
 cargo test --locked -p odysync-auto --test helper -- --ignored --nocapture --exact it_updates_several_programs_in_one_go
 if ($LASTEXITCODE -ne 0) { throw "the helper test ended with $LASTEXITCODE" }
 $ErrorActionPreference = 'Stop'

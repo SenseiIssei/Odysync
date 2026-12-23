@@ -25,21 +25,28 @@ use odysync_core::error::{Error, Result};
 const PREFIX: &str = "Odysync-download-";
 
 /// Protected (nothing inherited): full control for Administrators and SYSTEM,
-/// nothing for anyone else.
-const ADMINS_ONLY: &str = "D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)";
+/// nothing for anyone else. Owned by Administrators, because an owner can
+/// always change the list, and it could be the user otherwise.
+const ADMINS_ONLY: &str = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)";
 
 /// Create a fresh directory for `label` under ProgramData.
 pub fn create(label: &str) -> Result<PathBuf> {
     let root = program_data()?;
-    super::http::remove_leftovers(&root, PREFIX);
+    remove_leftovers(&root);
     create_in(&root, label)
 }
 
 /// Remove what a killed run left there.
 pub fn remove_abandoned() {
     if let Ok(root) = program_data() {
-        super::http::remove_leftovers(&root, PREFIX);
+        remove_leftovers(&root);
     }
+}
+
+/// Everybody can make directories in ProgramData. Those others made are theirs.
+fn remove_leftovers(root: &Path) {
+    let ours = odysync_core::protected::owned_by_administrators;
+    super::http::remove_leftovers(root, PREFIX, ours);
 }
 
 /// ProgramData as Windows knows it. Not `%ProgramData%`: an elevated process
@@ -59,6 +66,12 @@ fn program_data() -> Result<PathBuf> {
 }
 
 fn create_in(root: &Path, label: &str) -> Result<PathBuf> {
+    let dir = root.join(name_for(label));
+    create_protected(&dir, ADMINS_ONLY)?;
+    Ok(dir)
+}
+
+fn name_for(label: &str) -> String {
     let label: String = label
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
@@ -68,13 +81,11 @@ fn create_in(root: &Path, label: &str) -> Result<PathBuf> {
     let random = std::collections::hash_map::RandomState::new()
         .build_hasher()
         .finish();
-    let dir = root.join(format!("{PREFIX}{label}-{random:016x}"));
-    create_protected(&dir)?;
-    Ok(dir)
+    format!("{PREFIX}{label}-{random:016x}")
 }
 
-fn create_protected(dir: &Path) -> Result<()> {
-    let sddl = HSTRING::from(ADMINS_ONLY);
+fn create_protected(dir: &Path, sddl: &str) -> Result<()> {
+    let sddl = HSTRING::from(sddl);
     let path = HSTRING::from(dir.as_os_str());
     let mut descriptor = PSECURITY_DESCRIPTOR::default();
     // SAFETY: every pointer is to a live local; the descriptor Windows
@@ -124,20 +135,27 @@ mod tests {
 
     #[test]
     fn only_administrators_can_write_to_it() {
+        use odysync_core::protected::{
+            ANY_CHANGE, only_administrators_have, owned_by_administrators,
+        };
         let root = tempfile::tempdir().unwrap();
-        let dir = create_in(root.path(), "git-2.56.1").expect("create");
-        let name = dir.file_name().unwrap().to_string_lossy().into_owned();
-        assert!(name.starts_with("Odysync-download-git-2.56.1-"), "{name}");
-
         if odysync_core::platform::is_elevated() {
             // CI runs elevated: there the access list itself can be read.
+            let dir = create_in(root.path(), "git-2.56.1").expect("create");
             let acl = access_list(&dir);
             assert!(acl.starts_with("D:P"), "nothing is inherited: {acl}");
             assert_eq!(acl.matches("(A;").count(), 2, "{acl}");
             assert!(acl.contains(";;;BA)") && acl.contains(";;;SY)"), "{acl}");
+            assert!(owned_by_administrators(&dir));
+            assert!(only_administrators_have(&dir, ANY_CHANGE));
         } else {
+            // Nobody else can make one that looks like it.
+            assert!(create_in(root.path(), "git-2.56.1").is_err());
+            assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
             // This is the attack: an ordinary process of the same user puts a
             // library next to the installer.
+            let dir = root.path().join("not-owned");
+            create_protected(&dir, ADMINS_ONLY.trim_start_matches("O:BA")).unwrap();
             let err = std::fs::write(dir.join("version.dll"), b"evil").expect_err("refused");
             assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
         }
@@ -154,15 +172,17 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("planted");
         std::fs::create_dir(&dir).unwrap();
-        assert!(create_protected(&dir).is_err());
+        let list = ADMINS_ONLY.trim_start_matches("O:BA");
+        assert!(create_protected(&dir, list).is_err());
     }
 
     #[test]
     fn names_are_not_guessable_and_stay_inside_the_root() {
-        let root = tempfile::tempdir().unwrap();
-        let a = create_in(root.path(), r"..\..\evil").expect("create");
-        let b = create_in(root.path(), r"..\..\evil").expect("create");
+        let root = Path::new(r"C:\ProgramData");
+        let (a, b) = (name_for(r"..\..\evil"), name_for(r"..\..\evil"));
         assert_ne!(a, b);
-        assert_eq!(a.parent(), Some(root.path()));
+        assert_eq!(root.join(a).parent(), Some(root));
+        let name = name_for("git-2.56.1");
+        assert!(name.starts_with("Odysync-download-git-2.56.1-"), "{name}");
     }
 }

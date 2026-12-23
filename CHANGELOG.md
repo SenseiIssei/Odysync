@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights none are kept or read at all.
 - Elevated installers start in Windows' own directory instead of the one
   Odysync was started from.
+- Directories for elevated downloads belong to the administrators, and cleaning
+  up leaves alone what somebody else made there.
 - A downloaded installer stays locked from the end of its download until it has
   run. Its checksum and its publisher's signature are checked after the download
   and again right before it starts.
@@ -27,8 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator.** They can be picked like any other update. Windows asks once
   for all of them, and a helper without a window installs them and ends. It
   accepts only programs from the built-in catalogue, and checks version,
-  checksum and signer itself. It needs an Odysync installed in a folder that
-  only administrators can write to.
+  checksum and signer itself. It uses none of the user's environment variables
+  and needs an Odysync installed in a folder that only administrators can
+  change.
 
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection

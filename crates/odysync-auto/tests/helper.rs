@@ -1,14 +1,15 @@
 //! The helper as the program it is, over a real pipe.
 //!
-//! Without administrator rights it installs nothing, so all but the last test
-//! are safe anywhere. The last one needs a machine that is thrown away.
+//! Without administrator rights it ends at once, and that is all these tests
+//! can see then. With them, on the machines of the CI, they see the rest. Only
+//! the last one installs anything, and it runs nowhere else.
 #![cfg(windows)]
 
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use odysync_auto::helper::call::{Cancel, update};
-use odysync_auto::helper::windows::{Listener, Name};
+use odysync_auto::helper::windows::{Listener, NO_RIGHTS, Name};
 use odysync_core::model::{BackendKind, PackageId, UpdateCandidate};
 use odysync_core::{RunReport, Version};
 use tokio::io::AsyncWriteExt;
@@ -23,6 +24,17 @@ fn helper(program: impl AsRef<std::ffi::OsStr>, args: &[&str]) -> Child {
         .stderr(Stdio::null())
         .spawn()
         .unwrap()
+}
+
+/// Whether the helper can do its work here. Without rights it has to end
+/// before it says a word to anybody, and that is checked instead.
+fn has_rights(name: &Name) -> bool {
+    let elevated = odysync_core::platform::is_elevated();
+    if !elevated {
+        let code = ended(helper(EXE, &["helper", name.as_str()]));
+        assert_eq!(code, Some(NO_RIGHTS.into()));
+    }
+    elevated
 }
 
 /// The exit code. A helper that stays would be the worst of all errors here.
@@ -50,8 +62,8 @@ fn candidate(entry: &str, version: &str) -> UpdateCandidate {
 
 #[test]
 fn it_ends_at_once_when_it_is_not_called_properly() {
-    let name = Name::random().unwrap();
-    let name = name.as_str();
+    let proper = Name::random().unwrap();
+    let name = proper.as_str();
     for wrong in [
         &["helper"][..],
         &["helper", name, name],
@@ -61,16 +73,21 @@ fn it_ends_at_once_when_it_is_not_called_properly() {
     ] {
         assert_eq!(ended(helper(EXE, wrong)), Some(2), "{wrong:?}");
     }
-    assert_eq!(ended(helper(EXE, &["helper", name])), Some(3), "no pipe");
+    if has_rights(&proper) {
+        assert_eq!(ended(helper(EXE, &["helper", name])), Some(3), "no pipe");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn it_answers_its_app_and_never_installs_an_old_version() {
     let name = Name::random().unwrap();
     let listener = Listener::new(&name).unwrap();
+    if !has_rights(&name) {
+        return;
+    }
     let child = helper(EXE, &["helper", name.as_str()]);
     let id = child.id();
-    // Installed or not, with rights or without: a version this old is not
+    // Installed or not: a version this old is not
     // even looked for.
     let candidates = ["git", "notepad-plus-plus", "winmerge"].map(|e| candidate(e, "0.0.1"));
     let mut report = RunReport::new();
@@ -95,6 +112,9 @@ async fn it_ends_when_the_app_is_gone_or_talks_nonsense() {
     for said in [&b""[..], b"{\"v\":1,\"op\":\"run\",\"command\":\"cmd\"}\n"] {
         let name = Name::random().unwrap();
         let listener = Listener::new(&name).unwrap();
+        if !has_rights(&name) {
+            return;
+        }
         let child = helper(EXE, &["helper", name.as_str()]);
         let mut pipe = listener.accept(child.id()).await.unwrap();
         pipe.write_all(said).await.unwrap();
@@ -114,6 +134,9 @@ async fn it_does_not_talk_to_a_program_from_somewhere_else() {
     std::fs::copy(EXE, &copy).unwrap();
     let name = Name::random().unwrap();
     let listener = Listener::new(&name).unwrap();
+    if !has_rights(&name) {
+        return;
+    }
     let child = helper(&copy, &["helper", name.as_str()]);
     let _ = listener.accept(child.id()).await;
     assert_eq!(ended(child), Some(4));
