@@ -815,7 +815,7 @@
   "rust.cleanup.note.recent.other": "Bestanden van de afgelopen {hours} uur blijven staan. Een programma heeft ze misschien nog nodig.",
   "rust.cleanup.note.restart": "Windows wacht op een herstart en heeft deze bestanden misschien nog nodig.",
   "rust.cleanup.note.link": "Een map die alleen naar een andere plek verwijst, blijft ongemoeid.",
-  "rust.cleanup.note.ownFolders": "Je eigen mappen blijven ongemoeid zolang Odysync met beheerdersrechten draait. Start het gewoon om ze op te ruimen.",
+  "rust.cleanup.note.ownFolders": "Je eigen mappen blijven ongemoeid zolang Odysync met administratorrechten draait. Start het op de normale manier om ze op te ruimen.",
   "rust.driverBackup.unprotected": "Deze back-up staat in {path}, waar andere programma's hem kunnen wijzigen. Daarom installeert Odysync er geen stuurprogramma's uit. Hij blijft bewaard, en in Apparaatbeheer kun je die map nog steeds kiezen voor een stuurprogramma.",
   "rust.cleanup.note.unreadable.one": "{n} map kon zonder administratorrechten niet worden gelezen.",
   "rust.cleanup.note.unreadable.other": "{n} mappen konden zonder administratorrechten niet worden gelezen.",
