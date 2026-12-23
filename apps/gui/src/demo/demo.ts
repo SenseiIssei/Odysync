@@ -102,6 +102,9 @@ let applyRunning = false;
 let applyCancelled = false;
 let scanCancelled = false;
 
+/** `?warn` shows what the demo otherwise has no reason to: things going wrong. */
+const WARN = new URLSearchParams(window.location.search).has("warn");
+
 /** A sentence the way the Rust side sends it, its English complete. */
 function says(id: string, en: string, args: Said["args"] = {}): Said {
   return { id, args, en: en.replace(/\{(\w+)\}/g, (_, name: string) => String(args[name])) };
@@ -547,7 +550,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
 
   switch (command) {
     case "get_system_info":
-      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.0", config_error: null });
+      return answer({ os: "Windows", platform: "windows", elevated: WARN, version: "3.2.0", config_error: null });
     case "scan":
       return answer(await runScan());
     case "cancel_scan":
@@ -737,6 +740,13 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         },
       ]);
     case "disk_optimization_schedule":
+      if (WARN) {
+        return answer({
+          state: "warning",
+          said: says("disk.schedule.late", "Windows is set to optimize the drives by itself, but has not done it for more than a month."),
+          last_run: weeksAgo(7),
+        });
+      }
       return answer({
         state: "good",
         said: says("disk.schedule.on", "Windows optimizes the drives by itself, about once a week."),
