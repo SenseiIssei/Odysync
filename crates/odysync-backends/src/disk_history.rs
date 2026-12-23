@@ -138,12 +138,7 @@ fn load(path: &Path) -> Record {
 }
 
 fn save(path: &Path, record: &Record) -> Result<()> {
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let written = path.with_extension("json.tmp");
-    std::fs::write(&written, serde_json::to_vec(record)?)?;
-    Ok(std::fs::rename(written, path)?)
+    odysync_core::files::replace(path, &serde_json::to_vec(record)?)
 }
 
 /// Write down how the disks are and fill in how they were. That this fails is

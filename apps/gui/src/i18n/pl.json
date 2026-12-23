@@ -990,6 +990,8 @@
   "rust.cleanup.note.restart": "Windows czeka na ponowne uruchomienie i może jeszcze potrzebować tych plików.",
   "rust.cleanup.note.link": "Folder, który tylko wskazuje inne miejsce, pozostaje nietknięty.",
   "rust.cleanup.note.ownFolders": "Twoje własne foldery pozostają nietknięte, dopóki Odysync działa z uprawnieniami administratora. Uruchom go normalnie, aby je wyczyścić.",
+  "rust.files.leadsElsewhere": "{path} prowadzi w inne miejsce, dlatego Odysync nie zmienia go z uprawnieniami administratora. Uruchom go w tym celu normalnie.",
+  "rust.offline.notWithAdmin": "Instalatory offline znajdują się w Twoich własnych folderach i pozostają nietknięte, dopóki Odysync działa z uprawnieniami administratora. Uruchom go normalnie, aby je zmienić.",
   "rust.driverBackup.unprotected": "Ta kopia zapasowa znajduje się w {path}, gdzie inne programy mogłyby ją zmienić. Dlatego Odysync nie instaluje z niej sterowników. Kopia zostaje zachowana, a w Menedżerze urządzeń nadal możesz wybrać ten folder dla sterownika.",
   "rust.cleanup.note.unreadable.one": "Bez uprawnień administratora nie udało się odczytać {n} folderu.",
   "rust.cleanup.note.unreadable.few": "Bez uprawnień administratora nie udało się odczytać {n} folderów.",

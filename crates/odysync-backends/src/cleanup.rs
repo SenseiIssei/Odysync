@@ -130,7 +130,7 @@ enum Reach {
 impl Reach {
     fn now() -> Self {
         #[cfg(windows)]
-        if odysync_core::platform::is_elevated() && separates_rights() {
+        if odysync_core::platform::has_rights_the_user_lacks() {
             return Self::ComputerOnly;
         }
         Self::Everything
@@ -151,24 +151,17 @@ impl Reach {
                 | ShaderCache
                 | AppCaches
         );
-        (self == Self::ComputerOnly && has_own_folders).then(|| {
-            Said::new(
-                "cleanup.note.ownFolders",
-                "Your own folders are left alone while Odysync runs with administrator \
-                 rights. Start it normally to clean them.",
-            )
-        })
+        (self == Self::ComputerOnly && has_own_folders).then(own_folders)
     }
 }
 
-/// Whether an administrator's programs run without those rights until asked.
-/// Where that is switched off, all of them can do what this process can.
-#[cfg(windows)]
-fn separates_rights() -> bool {
-    winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
-        .open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System")
-        .and_then(|key| key.get_value::<u32, _>("EnableLUA"))
-        .map_or(true, |on| on != 0)
+/// Why something in the user's folders is left as it is.
+pub(crate) fn own_folders() -> Said {
+    Said::new(
+        "cleanup.note.ownFolders",
+        "Your own folders are left alone while Odysync runs with administrator \
+         rights. Start it normally to clean them.",
+    )
 }
 
 /// Whether nobody but administrators can put something else in the place of

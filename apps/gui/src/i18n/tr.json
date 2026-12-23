@@ -866,6 +866,8 @@
   "rust.cleanup.note.restart": "Windows yeniden başlatılmayı bekliyor ve bu dosyalara hâlâ ihtiyacı olabilir.",
   "rust.cleanup.note.link": "Bir klasör aslında başka bir yere yönlendiriyorsa ona dokunulmaz.",
   "rust.cleanup.note.ownFolders": "Odysync yönetici haklarıyla çalıştığı sürece kendi klasörlerinize dokunulmaz. Onları temizlemek için programı normal şekilde başlatın.",
+  "rust.files.leadsElsewhere": "{path} başka bir yere götürüyor, bu yüzden Odysync onu yönetici haklarıyla değiştirmez. Bunun için programı normal şekilde başlatın.",
+  "rust.offline.notWithAdmin": "Çevrimdışı yükleyiciler kendi klasörlerinizde durur ve Odysync yönetici haklarıyla çalıştığı sürece onlara dokunulmaz. Onları değiştirmek için programı normal şekilde başlatın.",
   "rust.driverBackup.unprotected": "Bu yedek {path} konumunda duruyor ve başka programlar onu orada değiştirebilir. Bu yüzden Odysync buradan sürücü yüklemez. Yedek korunur ve Aygıt Yöneticisi'nde bir sürücü için bu klasörü yine seçebilirsiniz.",
   "rust.cleanup.note.unreadable.one": "{n} klasör yönetici hakları olmadan okunamadı.",
   "rust.cleanup.note.unreadable.other": "{n} klasör yönetici hakları olmadan okunamadı.",

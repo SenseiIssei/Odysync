@@ -866,6 +866,8 @@
   "rust.cleanup.note.restart": "Windows wartet auf einen Neustart und braucht diese Dateien vielleicht noch.",
   "rust.cleanup.note.link": "Ein Ordner, der nur auf einen anderen Ort verweist, bleibt unberührt.",
   "rust.cleanup.note.ownFolders": "Deine eigenen Ordner bleiben unberührt, solange Odysync mit Administratorrechten läuft. Starte es normal, um sie aufzuräumen.",
+  "rust.files.leadsElsewhere": "{path} führt an einen anderen Ort, deshalb ändert Odysync dort mit Administratorrechten nichts. Starte es dafür normal.",
+  "rust.offline.notWithAdmin": "Die Offline-Installer liegen in deinen eigenen Ordnern und bleiben unberührt, solange Odysync mit Administratorrechten läuft. Starte es normal, um sie zu ändern.",
   "rust.driverBackup.unprotected": "Diese Sicherung liegt in {path}. Dort könnten andere Programme sie ändern, deshalb installiert Odysync daraus keine Treiber. Sie bleibt erhalten, und im Geräte-Manager kannst du den Ordner weiter für einen Treiber auswählen.",
   "rust.cleanup.note.unreadable.one": "{n} Ordner ließ sich ohne Administratorrechte nicht lesen.",
   "rust.cleanup.note.unreadable.other": "{n} Ordner ließen sich ohne Administratorrechte nicht lesen.",

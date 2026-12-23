@@ -804,6 +804,8 @@
   "rust.cleanup.note.restart": "Windows 正在等待重启，可能还需要这些文件。",
   "rust.cleanup.note.link": "仅指向其他位置的文件夹不会被改动。",
   "rust.cleanup.note.ownFolders": "Odysync 以管理员权限运行时，不会动你自己的文件夹。要清理它们，请正常启动 Odysync。",
+  "rust.files.leadsElsewhere": "{path} 指向其他位置，因此 Odysync 不会以管理员权限更改它。如需更改，请正常启动 Odysync。",
+  "rust.offline.notWithAdmin": "离线安装程序位于你自己的文件夹中，Odysync 以管理员权限运行时不会动它们。要更改它们，请正常启动 Odysync。",
   "rust.driverBackup.unprotected": "此备份位于 {path}，其他程序可能会在那里更改它。因此 Odysync 不会从中安装驱动程序。备份会保留，你仍可在设备管理器中为驱动程序选择该文件夹。",
   "rust.cleanup.note.unreadable.other": "没有管理员权限，{n} 个文件夹无法读取。",
   "rust.cleanup.note.previousWindows": "仅在此显示。可在“设置 → 系统 → 存储 → 临时文件”中移除。",

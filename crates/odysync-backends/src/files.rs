@@ -352,7 +352,21 @@ pub const HAS_TRASH: bool = cfg!(windows);
 impl Found {
     /// Move the files with these numbers to the Recycle Bin. This reads every
     /// duplicate again, so it blocks for as long as that takes.
+    ///
+    /// Not with administrator rights: the shell is only given a path, and in
+    /// the user's folders that can lead somewhere else by then.
     pub fn move_to_trash(&mut self, ids: &[u32], stop: &AtomicBool) -> Vec<Moved> {
+        if odysync_core::platform::has_rights_the_user_lacks() {
+            let stays = Some(crate::cleanup::own_folders());
+            return ids
+                .iter()
+                .map(|&id| Moved {
+                    id,
+                    bytes: 0,
+                    stays: stays.clone(),
+                })
+                .collect();
+        }
         #[cfg(windows)]
         let trash = recycle_bin::RecycleBin;
         #[cfg(not(windows))]

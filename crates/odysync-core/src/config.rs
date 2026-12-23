@@ -218,15 +218,8 @@ impl Config {
 
     /// Write config to `path`, creating parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let text = serde_json::to_string_pretty(self)?;
-        // Write-then-rename so an interrupted save cannot truncate the config.
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
+        crate::files::replace(path, text.as_bytes())
     }
 
     /// Choose the language, or follow the system with `None`. Refuses what

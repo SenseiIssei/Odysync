@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and again right before it starts.
 - Directories for elevated downloads belong to the administrators, and cleaning
   up leaves alone what somebody else made there.
+- **With administrator rights Odysync only writes in the user's folders where
+  the path really says so.** Settings, history, the list of changes, stored scan
+  results, the log, reports and diagnostics bundles are not written through a
+  folder that leads to another place, and the message says which one it is. The
+  same goes for switching startup files and removing shortcuts. All of these
+  files stay where they are and are read as before.
+- With administrator rights the offline installers stay as they are, and no
+  files are moved to the Recycle Bin. Both work when Odysync is started
+  normally.
 
 ### Added
 - **Firefox, Thunderbird, Chrome, the Visual C++ runtime and the .NET Desktop

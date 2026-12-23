@@ -197,7 +197,11 @@ fn hold_directory(path: &Path) -> std::io::Result<std::fs::File> {
 ///
 /// Part of every scan, so that they do not stay until the next update.
 pub fn remove_abandoned() {
-    if let Ok(root) = cache_root() {
+    // What lies in the user's cache can lead anywhere, and downloads with
+    // administrator rights are not there. Those are left to a normal start.
+    if !odysync_core::platform::has_rights_the_user_lacks()
+        && let Ok(root) = cache_root()
+    {
         remove_leftovers(&root.join("downloads"), "", |_| true);
     }
     #[cfg(windows)]

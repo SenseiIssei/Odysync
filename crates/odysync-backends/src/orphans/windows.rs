@@ -1,10 +1,11 @@
-use std::io::Write;
+use std::io::{Read, Write};
 use std::os::windows::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use odysync_core::changes::{ChangeLog, RegistryValue, ShortcutPlace, Step, UninstallList};
 use odysync_core::error::{Error, Result};
+use odysync_core::files;
 use odysync_core::said::Said;
 use sha2::{Digest, Sha256};
 use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW};
@@ -834,13 +835,20 @@ impl Place for Machine {
     }
 
     fn make(&self, step: &Step) -> Result<()> {
+        let mut held = None;
         // Only what is written down goes.
         let unchanged = match step {
             Step::Shortcut {
                 place,
                 path,
                 content,
-            } => hex::encode(std::fs::read(self.file(*place, path)?)?) == *content,
+            } => {
+                let mut file = files::hold(&self.file(*place, path)?)?;
+                let mut now = Vec::new();
+                file.read_to_end(&mut now)?;
+                held = Some(file);
+                hex::encode(now) == *content
+            }
             Step::UninstallEntry { list, name, values } => self
                 .entry(*list, name)?
                 .is_some_and(|now| !now.has_keys && now.values == *values),
@@ -851,7 +859,7 @@ impl Place for Machine {
         }
         self.set_seal(step, true)?;
         let removed = match step {
-            Step::Shortcut { place, path, .. } => std::fs::remove_file(self.file(*place, path)?),
+            Step::Shortcut { .. } => held.as_ref().map_or(Ok(()), files::remove_open),
             Step::UninstallEntry { list, name, .. } => {
                 let path = self.key_path(*list, name)?;
                 // Refuses a key that has others below it.
@@ -877,16 +885,15 @@ impl Place for Machine {
             } => {
                 let file = self.file(*place, path)?;
                 let content = hex::decode(content).map_err(std::io::Error::other)?;
-                if let Some(folder) = file.parent() {
-                    std::fs::create_dir_all(folder)?;
-                }
                 // What is there by now stays.
-                let mut new = match std::fs::File::create_new(&file) {
+                let mut as_new = std::fs::File::options();
+                as_new.write(true).create_new(true);
+                let mut new = match files::open(&file, &mut as_new) {
                     Ok(new) => new,
-                    Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                         return Err(exists(&stem(path)));
                     }
-                    Err(e) => return Err(e.into()),
+                    Err(e) => return Err(e),
                 };
                 if let Err(e) = new.write_all(&content) {
                     drop(new);

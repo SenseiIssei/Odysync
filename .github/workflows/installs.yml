@@ -23,6 +23,8 @@ on:
       - "crates/odysync-backends/src/security/quarantine.rs"
       - "crates/odysync-backends/src/security/remediate.rs"
       - "crates/odysync-backends/src/tls.rs"
+      - "crates/odysync-core/src/files.rs"
+      - "crates/odysync-core/src/files/**"
       - "crates/odysync-core/src/protected.rs"
       - "crates/odysync-core/src/proc.rs"
       - "crates/odysync-core/src/runner.rs"
@@ -189,6 +191,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: powershell
         run: ./.github/scripts/admin-rights-test.ps1 -Part drivers
+      - name: Settings
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./.github/scripts/admin-rights-test.ps1 -Part settings
       # Last, because it clears folders of the machine.
       - name: Cleanup
         if: ${{ !cancelled() }}

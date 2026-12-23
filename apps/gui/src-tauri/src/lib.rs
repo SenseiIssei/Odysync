@@ -16,17 +16,18 @@ use tracing_subscriber::prelude::*;
 
 pub fn run() {
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync");
-    let file_writer = if let Some(d) = &dirs {
-        let log_dir = d.data_dir().join("logs");
-        std::fs::create_dir_all(&log_dir).ok();
-        Some(tracing_appender::rolling::never(&log_dir, "odysync.log"))
-    } else {
-        None
-    };
+    let file_writer = dirs.and_then(|d| {
+        let log = d.data_dir().join("logs").join("odysync.log");
+        let mut as_log = std::fs::OpenOptions::new();
+        as_log.append(true).create(true);
+        odysync_core::files::open(&log, &mut as_log)
+            .inspect_err(|e| eprintln!("nothing is logged: {e}"))
+            .ok()
+    });
 
     let file_layer = file_writer.map(|w| {
         tracing_subscriber::fmt::layer()
-            .with_writer(w)
+            .with_writer(std::sync::Mutex::new(w))
             .with_ansi(false)
     });
 

@@ -928,6 +928,8 @@
   "rust.cleanup.note.restart": "O Windows está à espera de ser reiniciado e ainda pode precisar destes ficheiros.",
   "rust.cleanup.note.link": "Não se mexe numa pasta que apenas aponta para outro local.",
   "rust.cleanup.note.ownFolders": "As suas próprias pastas não são alteradas enquanto o Odysync estiver a ser executado com direitos de administrador. Inicie-o normalmente para as limpar.",
+  "rust.files.leadsElsewhere": "{path} conduz a outro local, por isso o Odysync não o altera com direitos de administrador. Inicie-o normalmente para o fazer.",
+  "rust.offline.notWithAdmin": "Os instaladores offline estão nas suas próprias pastas e não são alterados enquanto o Odysync estiver a ser executado com direitos de administrador. Inicie-o normalmente para os alterar.",
   "rust.driverBackup.unprotected": "Esta cópia de segurança está em {path}, onde outros programas a poderiam alterar. Por isso, o Odysync não instala controladores a partir dela. É mantida, e ainda pode escolher essa pasta para um controlador no Gestor de Dispositivos.",
   "rust.cleanup.note.unreadable.one": "Não foi possível ler {n} pasta sem direitos de administrador.",
   "rust.cleanup.note.unreadable.many": "Não foi possível ler {n} de pastas sem direitos de administrador.",

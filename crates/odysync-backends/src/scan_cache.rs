@@ -81,14 +81,9 @@ impl ScanCache {
     }
 
     /// Write-then-rename, so an interrupted write leaves the old file.
-    pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
+    pub fn save(&mut self, path: &Path) -> odysync_core::Result<()> {
         self.written_by = WRITTEN_BY.to_string();
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, serde_json::to_vec(self)?)?;
-        std::fs::rename(&tmp, path)
+        odysync_core::files::replace(path, &serde_json::to_vec(self)?)
     }
 
     pub fn get(&self, kind: BackendKind) -> Option<&Entry> {

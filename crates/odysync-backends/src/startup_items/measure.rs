@@ -133,12 +133,7 @@ impl Record {
     }
 
     fn save(&self, path: &Path) -> Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let written = path.with_extension("json.tmp");
-        std::fs::write(&written, serde_json::to_vec(self)?)?;
-        Ok(std::fs::rename(written, path)?)
+        odysync_core::files::replace(path, &serde_json::to_vec(self)?)
     }
 
     /// Add one sign-in. Entries that are gone take their samples with them.

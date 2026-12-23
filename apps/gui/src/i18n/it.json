@@ -928,6 +928,8 @@
   "rust.cleanup.note.restart": "Windows è in attesa di un riavvio e potrebbe avere ancora bisogno di questi file.",
   "rust.cleanup.note.link": "Una cartella che rimanda soltanto a un’altra posizione non viene toccata.",
   "rust.cleanup.note.ownFolders": "Le tue cartelle personali non vengono toccate finché Odysync è in esecuzione con diritti di amministratore. Avvialo normalmente per pulirle.",
+  "rust.files.leadsElsewhere": "{path} porta a un'altra posizione, quindi Odysync non lo modifica con diritti di amministratore. Avvialo normalmente per farlo.",
+  "rust.offline.notWithAdmin": "I programmi di installazione offline si trovano nelle tue cartelle personali e non vengono toccati finché Odysync è in esecuzione con diritti di amministratore. Avvialo normalmente per modificarli.",
   "rust.driverBackup.unprotected": "Questo backup si trova in {path}, dove altri programmi potrebbero modificarlo. Per questo Odysync non installa driver da lì. Viene conservato e puoi ancora scegliere quella cartella per un driver in Gestione dispositivi.",
   "rust.cleanup.note.unreadable.one": "Non è stato possibile leggere {n} cartella senza i diritti di amministratore.",
   "rust.cleanup.note.unreadable.many": "Non è stato possibile leggere {n} di cartelle senza i diritti di amministratore.",
