@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "dbeaver",
+  "version": "26.3.1",
+  "checked_at": "2026-12-22T18:21:27.4449552Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51133785936",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-windows-aarch64.exe",
+      "size_bytes": 115123112,
+      "sha256": "10047b6fc574385afc1df647cea7fc8ee45936f994a99133d370dd0cea235bd0",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=DBeaver Corp, O=DBeaver Corp, L=New York, S=New York, C=US",
+      "kind": "nsis",
+      "file_version": "26.3.1",
+      "product_name": "DBeaver Community"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/dbeaver/dbeaver/releases/download/26.3.1/dbeaver-ce-26.3.1-windows-x86_64.exe",
+      "size_bytes": 119845168,
+      "sha256": "2a637e912596569340cacdc53d03bb1812e4b1265f4f33a5119d733fa204d4d2",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=DBeaver Corp, O=DBeaver Corp, L=New York, S=New York, C=US",
+      "kind": "nsis",
+      "file_version": "26.3.1",
+      "product_name": "DBeaver Community"
+    }
+  ]
+}

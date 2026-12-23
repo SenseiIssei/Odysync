@@ -12,6 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run. Its checksum and its publisher's signature are checked after the download
   and again right before it starts.
 
+### Added
+- **Seven more programs are updated straight from their publisher:** Ollama,
+  Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
+  Community. Who signs each installer was read from the real files, and the
+  record of it is kept with the catalog.
+
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection
   that breaks off costs one update and leaves the computer as it was. This holds
