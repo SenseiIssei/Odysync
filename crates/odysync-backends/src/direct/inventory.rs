@@ -136,7 +136,7 @@ fn arch_of_executable(path: &Path) -> Option<&'static str> {
 }
 
 /// The executable path at the start of a command line or icon reference.
-fn executable_path(raw: &str) -> Option<String> {
+pub(crate) fn executable_path(raw: &str) -> Option<String> {
     let raw = raw.trim();
     if let Some(rest) = raw.strip_prefix('"') {
         return rest.split('"').next().map(str::to_string);

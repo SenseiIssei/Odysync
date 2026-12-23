@@ -302,6 +302,11 @@ enum Command {
         min_mb: u64,
     },
 
+    /// List shortcuts that lead nowhere and entries of programs that are gone.
+    /// Reports only; removes nothing.
+    #[cfg(windows)]
+    Leftovers,
+
     /// List files with the same content. Reports only; deletes nothing.
     Duplicates {
         /// Where to look. Your home folder when left out.
@@ -1096,6 +1101,17 @@ async fn run(cli: Cli) -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 print!("{}", render::large_files(&report, &style));
+            }
+            Ok(0)
+        }
+
+        #[cfg(windows)]
+        Command::Leftovers => {
+            let (orphans, _) = tokio::task::spawn_blocking(odysync_backends::orphans::find).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&orphans)?);
+            } else {
+                print!("{}", render::leftovers(&orphans, &style));
             }
             Ok(0)
         }

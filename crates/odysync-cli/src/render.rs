@@ -88,6 +88,41 @@ pub fn large_files(report: &odysync_backends::cleanup::LargeFileReport, style: &
     out
 }
 
+/// `odysync leftovers`.
+#[cfg(windows)]
+pub fn leftovers(found: &odysync_backends::orphans::Orphans, style: &Style) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Shortcuts that lead nowhere\n\n");
+    for s in &found.shortcuts {
+        let _ = writeln!(
+            out,
+            "  {}\n    leads to {}",
+            s.path.display(),
+            s.target.display()
+        );
+    }
+    if found.shortcuts.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    out.push_str(&style.bold("\nEntries of programs that are gone\n\n"));
+    for p in &found.programs {
+        let _ = writeln!(out, "  {}\n    was in {}", p.name, p.folder.display());
+    }
+    if found.programs.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} shortcuts and {} entries looked at. Nothing was removed.",
+            found.shortcuts_seen, found.programs_seen
+        ))
+    );
+    out
+}
+
 /// `odysync duplicates`.
 pub fn duplicates(report: &odysync_backends::files::DuplicateReport, style: &Style) -> String {
     use std::fmt::Write;

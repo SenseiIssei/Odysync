@@ -170,7 +170,7 @@ describe("words from the Rust side", () => {
   });
 
   it("have no text for an id that is gone", () => {
-    const said = /^rust\.(reason|apply|signature|error|maintenance|component|disk|battery|health|change|startup|automation|trash)\./;
+    const said = /^rust\.(reason|apply|signature|error|maintenance|component|disk|battery|health|change|startup|automation|trash|orphan)\./;
     const cleaning = /^rust\.cleanup\.(note|skip|part)\./;
     const gone = Object.keys(en)
       .filter((k) => said.test(k) || cleaning.test(k))

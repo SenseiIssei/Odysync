@@ -20,6 +20,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each one is compared again right before it is moved, one copy always stays,
   and a file the Recycle Bin would not take is left alone instead of deleted.
   This is for Windows; elsewhere the files are listed.
+- **Leftovers of programs that are gone** (Windows): shortcuts that lead
+  nowhere, and entries in the list of installed programs whose program and
+  uninstaller are both missing. Only what is surely broken is shown, nothing is
+  removed by itself, and what you remove can be undone. `odysync leftovers`
+  lists them.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of

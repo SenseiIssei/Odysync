@@ -28,6 +28,7 @@ import type {
   InstalledPackageDto,
   DuplicateReport,
   LargeFileReport,
+  OrphansDto,
   Said,
   ScanProgressEvent,
   ScanReport,
@@ -459,6 +460,18 @@ const duplicateFiles: DuplicateReport = {
   ],
 };
 
+const orphans: OrphansDto = {
+  shortcuts_seen: 184,
+  programs_seen: 212,
+  shortcuts: [
+    { id: 21, name: "Old Racer", path: "C:\\Users\\demo\\Desktop\\Old Racer.lnk", target: "C:\\Games\\Old Racer\\racer.exe", needs_admin: false },
+    { id: 22, name: "Uninstall Old Racer", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Old Racer\\Uninstall Old Racer.lnk", target: "C:\\Games\\Old Racer\\uninstall.exe", needs_admin: true },
+  ],
+  programs: [
+    { id: 23, name: "Old Racer", version: "1.4", publisher: "Demo Games", folder: "C:\\Games\\Old Racer", needs_admin: false },
+  ],
+};
+
 /** A scan that takes a moment and reports every source, like the real one. */
 async function runScan(): Promise<ScanResult> {
   const sources = backends.filter((s) => s.available && s.enabled);
@@ -728,6 +741,13 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     }
     case "stop_files":
       return answer(null);
+    case "find_orphans":
+      await wait(500);
+      return answer(orphans);
+    case "remove_orphans": {
+      const { ids } = args as { ids: number[] };
+      return answer(ids.map((id) => ({ id, stays: null })));
+    }
     case "trash_files": {
       await wait(500);
       const { ids } = args as { ids: number[] };

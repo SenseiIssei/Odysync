@@ -563,6 +563,43 @@ export interface DuplicatesProgressEvent {
   total: number;
 }
 
+/** A shortcut whose target is surely gone. */
+export interface BrokenShortcutDto {
+  id: number;
+  name: string;
+  /** Where the shortcut is. */
+  path: string;
+  target: string;
+  /** For all users: removing it needs administrator rights. */
+  needs_admin: boolean;
+}
+
+/** An entry in the list of installed programs whose program is gone. */
+export interface LeftoverEntryDto {
+  id: number;
+  name: string;
+  version: string | null;
+  publisher: string | null;
+  /** Where the program was. */
+  folder: string;
+  needs_admin: boolean;
+}
+
+export interface OrphansDto {
+  shortcuts: BrokenShortcutDto[];
+  programs: LeftoverEntryDto[];
+  /** How many were looked at. */
+  shortcuts_seen: number;
+  programs_seen: number;
+}
+
+/** What became of one that was picked. */
+export interface RemovedOrphanDto {
+  id: number;
+  /** Why it is still there; null once it is gone. */
+  stays: Said | null;
+}
+
 /** What became of one picked file. */
 export interface MovedFileDto {
   id: number;

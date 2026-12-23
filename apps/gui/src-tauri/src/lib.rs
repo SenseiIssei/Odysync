@@ -131,6 +131,8 @@ pub fn run() {
             file_finds::duplicate_files,
             file_finds::stop_files,
             file_finds::trash_files,
+            file_finds::find_orphans,
+            file_finds::remove_orphans,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
