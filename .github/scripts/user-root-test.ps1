@@ -27,7 +27,10 @@ function Invoke-Test([string] $name, [string[]] $options) {
 $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Odysync CI user root' `
     -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
 $program = Join-Path $env:RUNNER_TEMP 'user-signed.exe'
-Copy-Item (Join-Path $env:SystemRoot 'System32\where.exe') $program
+# Made here: a copy of one of Windows' programs is vouched for by a catalog,
+# whatever else it is signed with.
+Add-Type -TypeDefinition 'public static class Nothing { public static void Main() { } }' `
+    -OutputAssembly $program -OutputType ConsoleApplication
 # Windows ignores a root that is only written into the user's own store: it keeps
 # a protected list of those the user agreed to, and asks for each in a window.
 # What a policy names for the user needs no such consent.
@@ -42,7 +45,7 @@ try {
         [void] (New-ItemProperty -Path $place -Name Blob -PropertyType Binary `
             -Value $certificate.Export('SerializedCert'))
         # A process of its own, because each reads the stores once.
-        $status = powershell.exe -NoProfile -Command "(Get-AuthenticodeSignature -LiteralPath '$program').Status"
+        $status = powershell.exe -NoProfile -Command "`$s = Get-AuthenticodeSignature -LiteralPath '$program'; if (`$s.SignerCertificate.Thumbprint -eq '$($certificate.Thumbprint)') { `$s.Status } else { 'signed by somebody else' }"
         Write-Host "with ${place}: $status"
         if ($status -eq 'Valid') { $accepted = $true; break }
     }
