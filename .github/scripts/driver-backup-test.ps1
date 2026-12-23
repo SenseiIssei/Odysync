@@ -11,7 +11,10 @@
     `a_replaced_driver_comes_back`.
 #>
 $ErrorActionPreference = 'Stop'
-if ($env:CI -ne 'true') { throw 'This changes the driver store and runs in CI only.' }
+# `CI` alone is set on self-hosted runners too, and those are somebody's machine.
+if (-not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted')) {
+    throw 'This changes the driver store. It only runs on a GitHub-hosted runner.'
+}
 
 $hardwareId = 'ROOT\ODYSYNCTEST'
 $work = Join-Path $env:RUNNER_TEMP 'odysync-driver'

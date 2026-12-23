@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Build the test
@@ -34,3 +36,12 @@ jobs:
       - name: Run it
         shell: powershell
         run: ./.github/scripts/driver-backup-test.ps1
+      # Why Windows took or refused a package is only written there.
+      - name: What Windows says about it
+        if: failure()
+        shell: powershell
+        run: |
+          pnputil /enum-devices /class System | Select-String -Context 1,8 'ODYSYNCTEST'
+          $log = "$env:SystemRoot\INF\setupapi.dev.log"
+          if (Test-Path $log) { Get-Content $log -Tail 400 }
+          exit 0

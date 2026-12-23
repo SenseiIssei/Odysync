@@ -10,21 +10,28 @@ use odysync_core::proc;
 use super::in_use::matching;
 use super::*;
 
-async fn version_in_use(hardware_id: &str) -> Option<String> {
+async fn test_device(hardware_id: &str) -> Device {
     let devices = connected().await.unwrap();
     let mut ours = matching(devices, &[hardware_id.to_string()]);
     assert_eq!(ours.len(), 1, "the test device");
-    ours.remove(0).version
+    ours.remove(0)
+}
+
+async fn version_in_use(hardware_id: &str) -> Option<String> {
+    test_device(hardware_id).await.version
 }
 
 #[tokio::test]
 #[ignore = "changes the driver store; CI only"]
 async fn a_replaced_driver_comes_back() {
-    assert_eq!(std::env::var("CI").as_deref(), Ok("true"), "CI only");
+    // Not `CI`: that is set on self-hosted runners too.
+    let runner = std::env::var("RUNNER_ENVIRONMENT");
+    assert_eq!(runner.as_deref(), Ok("github-hosted"), "CI only");
     let id = std::env::var("ODYSYNC_TEST_DEVICE").expect("the hardware id");
     let newer = std::env::var("ODYSYNC_TEST_NEWER_INF").expect("the newer INF");
     let ids = [id.clone()];
     assert_eq!(version_in_use(&id).await.as_deref(), Some("1.0.0.0"));
+    let older = test_device(&id).await.driver.expect("its package");
 
     // Nothing is known about this device, so nothing may be installed for it.
     let unknown = ["ROOT\\NOBODY".to_string()];
@@ -44,6 +51,14 @@ async fn a_replaced_driver_comes_back() {
     });
     let backup = saved.await.unwrap().backup.expect("a backup was made");
     assert_eq!(version_in_use(&id).await.as_deref(), Some("2.0.0.0"));
+
+    // The older package leaves the store. Otherwise Windows would find it there
+    // later, and a backup that restores nothing would pass.
+    let args = ["/delete-driver", older.as_str()];
+    let out = proc::run("pnputil", &args, RESTORE_TIMEOUT).await.unwrap();
+    assert!(out.success(), "{}: {}", out.code, out.stdout);
+    let left = list_packages().await.unwrap();
+    assert!(left.iter().all(|p| p.published_name != older), "{left:?}");
 
     // The newer package is still in the store and wins. That has to be said.
     let report = restore(&backup).await.unwrap();
