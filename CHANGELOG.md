@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   problems it did not report before, or has used up most of its write endurance.
 - `odysync optimize-disk` says whether Windows optimizes the drives by itself,
   and whether that schedule is switched off or has not run for a month.
+- The app shows both: the hardware page says since when a disk is worse and
+  draws its earlier readings, with a gap where a value could not be read, and
+  the cleanup page says whether Windows optimizes the drives, when it last did,
+  and which drives are left alone and why.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of

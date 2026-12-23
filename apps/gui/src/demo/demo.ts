@@ -20,6 +20,7 @@ import type {
   ComponentStatus,
   Config,
   DeviceProblem,
+  DiskReadingDto,
   DriverBackupDto,
   HardwareInfoDto,
   HealthReportDto,
@@ -107,6 +108,16 @@ function says(id: string, en: string, args: Said["args"] = {}): Said {
 }
 const NEEDS_ADMIN = says("reason.admin", "requires administrator privileges");
 
+const weeksAgo = (weeks: number) => new Date(Date.now() - weeks * 7 * 24 * 3600_000).toISOString();
+
+/** One reading a week, the latest today; the last few of them with a problem. */
+const readings = (wear: (number | null)[], problems = 0): DiskReadingDto[] =>
+  wear.map((wear_percent, i) => ({
+    at: weeksAgo(wear.length - 1 - i),
+    reported: i >= wear.length - problems ? "warning" : "good",
+    wear_percent,
+  }));
+
 const health: HealthReportDto = {
   disks: [
     {
@@ -119,6 +130,7 @@ const health: HealthReportDto = {
       temperature_c: 41,
       wear_percent: 3,
       power_on_hours: 4211,
+      history: readings([1, 1, null, 2, 2, 2, null, 3, 3]),
     },
     {
       name: "WD_BLACK SN850X 4TB",
@@ -130,6 +142,23 @@ const health: HealthReportDto = {
       temperature_c: 46,
       wear_percent: 9,
       power_on_hours: 9873,
+      history: readings([7, 7, 8, 8, 8, 9]),
+    },
+    {
+      name: "Crucial MX500 1TB",
+      kind: "SATA SSD",
+      size_bytes: 1000 * GB,
+      state: "warning",
+      summary: "The disk reports first problems. Keep a current backup.",
+      said: says("disk.warning", "The disk reports first problems. Keep a current backup."),
+      temperature_c: 38,
+      wear_percent: 71,
+      power_on_hours: 31_240,
+      history: readings([62, 63, 64, null, null, 66, 67, 68, 69, 70, 71], 3),
+      worse: {
+        since: weeksAgo(2),
+        said: says("disk.worse.reported", "The disk reports problems it did not report before."),
+      },
     },
   ],
   battery: null,
@@ -699,7 +728,13 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "disk_optimization_plan":
       return answer([
         { drive: "C:", media_type: "SSD", operation: "Retrim" },
-        { drive: "D:", media_type: "SSD", operation: "Retrim" },
+        { drive: "D:", media_type: "HDD", operation: "Defrag" },
+        {
+          drive: "E:",
+          media_type: "Unspecified",
+          operation: "None",
+          said: says("disk.unknownType", "Windows does not say whether {drive} is an SSD or a hard disk, so it is left alone.", { drive: "E:" }),
+        },
       ]);
     case "disk_optimization_schedule":
       return answer({
