@@ -64,15 +64,21 @@ function Get-OurTasks {
 
 # Only the tasks are tested here, not the updates of the runner's programs.
 function Write-QuietConfig {
-    $ids = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
     $folder = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
     $null = New-Item -ItemType Directory -Force $folder
-    $json = ConvertTo-Json @{ 'disabled-backends' = $ids }
-    [IO.File]::WriteAllText((Join-Path $folder 'config.json'), $json)
-    Write-Host "switched off: $($ids -join ', ')"
+    $ids = @()
+    # A source that answers slowly on a fresh machine can be missing the first
+    # time, so what turns up later is switched off as well.
+    foreach ($attempt in 1..4) {
+        $left = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ } | ForEach-Object { $_.id })
+        if ($attempt -gt 1 -and $left.Count -eq 0) { break }
+        $ids = @($ids + $left | Select-Object -Unique)
+        $json = ConvertTo-Json @{ 'disabled-backends' = $ids }
+        [IO.File]::WriteAllText((Join-Path $folder 'config.json'), $json)
+        Write-Host "switched off: $($ids -join ', ')"
+    }
     # A key Odysync does not know is ignored, and then this would install
     # real updates.
-    $left = @(& $cli --json backends | Out-String | ConvertFrom-Json | ForEach-Object { $_ })
     Assert ($left.Count -eq 0) 'every source is switched off'
 }
 
