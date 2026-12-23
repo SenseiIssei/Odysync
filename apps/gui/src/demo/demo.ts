@@ -591,15 +591,30 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
   applyRunning = true;
   applyCancelled = false;
   const entries: ApplyResultDto["entries"] = [];
-  const progress = (name: string, phase: string) =>
+  // Half of the bar is the downloads, as far as there are any.
+  let downloaded = request?.dry_run ? updates.length : 0;
+  const progress = (name: string, phase: string, bytes?: number, total_bytes?: number | null) =>
     emitLocal("apply-progress", {
       package: name,
       current: entries.length,
       total: updates.length,
       phase,
-      percent: updates.length > 0 ? Math.round((entries.length / updates.length) * 100) : 100,
+      percent:
+        phase === "done" ? 100 : Math.round(((downloaded + entries.length) / (2 * updates.length)) * 100),
+      bytes: bytes ?? null,
+      total_bytes: total_bytes ?? null,
     });
   try {
+    for (const [i, u] of updates.entries()) {
+      if (request?.dry_run || applyCancelled) break;
+      // Not every server says how much there is to come.
+      const size = (38 + 47 * i) * MB;
+      for (let part = 0; part <= 8 && !applyCancelled; part++) {
+        downloaded = i + part / 8;
+        progress(u.name, "downloading", (size * part) / 8, i === 1 ? null : size);
+        await wait(1600 / updates.length / 8);
+      }
+    }
     for (const u of updates) {
       if (applyCancelled) {
         entries.push({ name: u.name, status: "skipped", detail: "cancelled", said: says("reason.cancelled", "cancelled") });

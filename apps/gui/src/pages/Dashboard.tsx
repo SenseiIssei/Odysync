@@ -233,7 +233,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
   // ── The state, in one sentence ───────────────────────────────────────────
   const installed =
     apply.progress && apply.progress.total > 0
-      ? apply.progress.current / apply.progress.total
+      ? (apply.progress.percent ?? (apply.progress.current / apply.progress.total) * 100) / 100
       : 0;
   const reclaim = ready.some((i) => i.id === "cleanup") ? safeCleanup.bytes : 0;
   const checkedAt = scan.loadedAt === null ? null : formatRecent(scan.loadedAt);
@@ -255,7 +255,13 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
         tone: "accent",
         progress,
         mark: percent(progress),
-        title: t(fixing ? "home.working" : "home.installing"),
+        title: t(
+          fixing
+            ? "home.working"
+            : apply.progress?.phase === "downloading"
+              ? "home.downloading"
+              : "home.installing",
+        ),
         text: installing ? applyText(apply) : t(fixing!.step),
       };
     }
