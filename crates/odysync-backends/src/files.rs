@@ -367,6 +367,11 @@ impl Found {
                 })
                 .collect();
         }
+        self.recycle(ids, stop)
+    }
+
+    /// [`Self::move_to_trash`] without asking which rights this process has.
+    fn recycle(&mut self, ids: &[u32], stop: &AtomicBool) -> Vec<Moved> {
         #[cfg(windows)]
         let trash = recycle_bin::RecycleBin;
         #[cfg(not(windows))]
@@ -854,7 +859,12 @@ mod tests {
         let before = recycle_bin::used(dir.path()).unwrap_or(0);
         let mut found = copies(dir.path(), 2);
         let ids = ids(&found);
-        let moved = found.move_to_trash(&ids[1..], &GO);
+        if odysync_core::platform::has_rights_the_user_lacks() {
+            let left = found.move_to_trash(&ids[1..], &GO);
+            assert_eq!(why(&left), ["cleanup.note.ownFolders"], "{left:?}");
+            assert!(dir.path().join("1.bin").exists());
+        }
+        let moved = found.recycle(&ids[1..], &GO);
         assert_eq!(why(&moved), ["moved"], "{moved:?}");
         assert!(!dir.path().join("1.bin").exists());
         let after = recycle_bin::used(dir.path()).expect("the bin can be asked");

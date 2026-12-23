@@ -213,6 +213,7 @@ pub struct DriverBackupDto {
 #[serde(untagged)]
 pub enum Refused {
     Code(String),
+    #[cfg(windows)]
     Said(Said),
 }
 
