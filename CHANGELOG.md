@@ -8,23 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- **An installer's signature has to be trusted by the computer**, not only by
-  the current user's certificate settings. The same goes for its timestamp.
-- Installing no longer writes the publisher's answers to disk, and with
-  administrator rights none are kept or read at all.
-- Elevated installers start in Windows' own directory instead of the one
-  Odysync was started from.
-- Directories for elevated downloads belong to the administrators, and cleaning
-  up leaves alone what somebody else made there.
 - A downloaded installer stays locked from the end of its download until it has
   run. Its checksum and its publisher's signature are checked after the download
   and again right before it starts.
+- Directories for elevated downloads belong to the administrators, and cleaning
+  up leaves alone what somebody else made there.
 
 ### Added
-- **Seven more programs are updated straight from their publisher:** Ollama,
-  Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
-  Community. Who signs each installer was read from the real files, and the
-  record of it is kept with the catalog.
+- **Firefox, Thunderbird, Chrome, the Visual C++ runtime and the .NET Desktop
+  Runtime are updated straight from their publisher.** Firefox and Thunderbird
+  stay on their channel, normal or ESR, and .NET stays on its line. Chrome is
+  offered once a version has reached everybody. Not included: Chrome from the
+  MSI package, and Firefox or Thunderbird installed for one user only.
+- A program whose own updater is at work is left to it.
 - **Programs installed for every user are updated without restarting Odysync as
   administrator.** They can be picked like any other update. Windows asks once
   for all of them, and a helper without a window installs them and ends. It
@@ -32,24 +28,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checksum and signer itself. It uses none of the user's environment variables
   and needs an Odysync installed in a folder that only administrators can
   change.
+- **Disks that get worse are noticed.** Odysync keeps up to 24 readings of each
+  disk, one a week and one at every change, and says since when a disk reports
+  problems it did not report before, or has used up most of its write endurance.
+- `odysync optimize-disk` says whether Windows optimizes the drives by itself,
+  and whether that schedule is switched off or has not run for a month.
+- **Duplicate files.** Odysync finds files with the same content in your home
+  folder, leaving out programs, projects under version control and files that
+  are only in the cloud. `odysync duplicates` lists them.
+- **Large and duplicate files can go to the Recycle Bin**, only those you pick.
+  Each one is compared again right before it is moved, one copy always stays,
+  and a file the Recycle Bin would not take is left alone instead of deleted.
+  This is for Windows; elsewhere the files are listed.
+- The cleanup page shows large and duplicate files. Nothing is picked
+  beforehand, the last copy of a file cannot be picked, the button says how much
+  goes to the Recycle Bin, and a file that stays says why.
+- The app shows how disks do: the hardware page says since when a disk is worse and
+  draws its earlier readings, with a gap where a value could not be read, and
+  the cleanup page says whether Windows optimizes the drives, when it last did,
+  and which drives are left alone and why.
+- **Leftovers of programs that are gone** (Windows): shortcuts that lead
+  nowhere, and entries in the list of installed programs whose program and
+  uninstaller are both missing. Only what is surely broken is shown, nothing is
+  removed by itself, and what you remove can be undone. `odysync leftovers`
+  lists them. On the cleanup page you pick what goes, and take it back right
+  there.
 
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection
   that breaks off costs one update and leaves the computer as it was. This holds
   for programs that come directly from their publisher; package managers and
   driver sources still download and install in one go.
-- The progress bar counts downloads as well, and the command line shows their
-  size. The restore point is made after the downloads, and only if there is
-  something to install.
 - Cancelling breaks off a running download at once. An installer that has
   started is still finished.
+- The progress bar counts downloads as well, and the app and the command line
+  show their size. The restore point is made after the downloads, and only if
+  there is something to install.
+- A drive Windows cannot tell apart is named and left alone. It was left out of
+  the plan without a word.
 
 ### Fixed
-- Started as administrator, the app listed updates as needing administrator
-  rights all the same.
 - Downloads left behind by a run that was killed are removed by the next scan
   instead of after a day; those of a run with administrator rights by the next
   scan that has them too.
+- An installer that was stopped at its time limit counted as a success if the
+  new version was entered already. It may have been in the middle of its work,
+  so it is reported as failed now.
+- Started as administrator, the app listed updates as needing administrator
+  rights all the same.
+
+## [3.2.2] - 2026-12-23
+
+### Security
+- **Drivers are only restored from a folder that nobody but administrators can
+  change.** New driver backups go to `Odysync Backups` in Program Files, so
+  making one now needs administrator rights too. Backups made with earlier
+  versions stay where they are. Odysync lists them, says where they are and why
+  it does not restore from them, and never deletes them.
+- **With administrator rights the cleanup leaves the user's own folders alone**
+  and cleans only those of the computer. It says so, and cleans the user's
+  folders when it is started normally.
+- What the security page saves with administrator rights, quarantined files, the
+  previous `hosts` file and removed autostart entries, goes to a protected
+  folder as well.
+- With administrator rights, connections trust the computer's certificates only,
+  no longer those of the current user. Proxy settings work as before. A company
+  proxy that inspects connections needs its certificate installed for the
+  computer.
+
+## [3.2.1] - 2026-12-23
+
+### Security
+- **An installer's signature has to be trusted by the computer**, not only by
+  the current user's certificate settings. The same goes for its timestamp.
+- Installing no longer writes the publisher's answers to disk, and with
+  administrator rights none are kept or read at all.
+- Installers that run with administrator rights start in Windows' own directory
+  instead of the one Odysync was started from.
+
+### Added
+- **Seven more programs are updated straight from their publisher:** Ollama,
+  Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
+  Community. Who signs each installer was read from the real files, and the
+  record of it is kept with the catalog.
 
 ## [3.2.0] - 2026-12-22
 
