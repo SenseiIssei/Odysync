@@ -877,6 +877,8 @@
   "rust.cleanup.note.recent.other": "Los archivos de las últimas {hours} horas se conservan; puede que un programa aún los necesite.",
   "rust.cleanup.note.restart": "Windows está esperando un reinicio y puede que aún necesite estos archivos.",
   "rust.cleanup.note.link": "Una carpeta que solo apunta a otro lugar no se toca.",
+  "rust.cleanup.note.ownFolders": "Tus propias carpetas no se tocan mientras Odysync se ejecuta con permisos de administrador. Inícialo normalmente para limpiarlas.",
+  "rust.driverBackup.unprotected": "Esta copia está en {path}, donde otros programas podrían modificarla. Por eso Odysync no instala controladores desde ella. Se conserva, y todavía puedes elegir esa carpeta para un controlador en el Administrador de dispositivos.",
   "rust.cleanup.note.unreadable.one": "No se pudo leer {n} carpeta sin permisos de administrador.",
   "rust.cleanup.note.unreadable.many": "No se pudieron leer {n} de carpetas sin permisos de administrador.",
   "rust.cleanup.note.unreadable.other": "No se pudieron leer {n} carpetas sin permisos de administrador.",

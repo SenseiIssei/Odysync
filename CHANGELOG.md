@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Drivers are only restored from a folder that nobody but administrators can
+  change.** New driver backups go to `Odysync Backups` in Program Files, so
+  making one now needs administrator rights too. Backups made with earlier
+  versions stay where they are. Odysync lists them, says where they are and why
+  it does not restore from them, and never deletes them.
+- **With administrator rights the cleanup leaves the user's own folders alone**
+  and cleans only those of the computer. It says so, and cleans the user's
+  folders when it is started normally.
+- What the security page saves with administrator rights, quarantined files, the
+  previous `hosts` file and removed autostart entries, goes to a protected
+  folder as well.
+- With administrator rights, connections trust the computer's certificates only,
+  no longer those of the current user. Proxy settings work as before. A company
+  proxy that inspects connections needs its certificate installed for the
+  computer.
+
 ## [3.2.1] - 2026-12-23
 
 ### Security

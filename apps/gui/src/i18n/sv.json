@@ -815,6 +815,8 @@
   "rust.cleanup.note.recent.other": "Filer från de senaste {hours} timmarna finns kvar eftersom ett program fortfarande kan behöva dem.",
   "rust.cleanup.note.restart": "Windows väntar på en omstart och kan fortfarande behöva de här filerna.",
   "rust.cleanup.note.link": "En mapp som bara pekar på en annan plats lämnas orörd.",
+  "rust.cleanup.note.ownFolders": "Dina egna mappar lämnas orörda så länge Odysync körs med administratörsrättigheter. Starta det som vanligt för att rensa dem.",
+  "rust.driverBackup.unprotected": "Den här säkerhetskopian ligger i {path}, där andra program kan ändra den. Därför installerar Odysync inga drivrutiner från den. Den behålls, och du kan fortfarande välja mappen för en drivrutin i Enhetshanteraren.",
   "rust.cleanup.note.unreadable.one": "{n} mapp kunde inte läsas utan administratörsbehörighet.",
   "rust.cleanup.note.unreadable.other": "{n} mappar kunde inte läsas utan administratörsbehörighet.",
   "rust.cleanup.note.previousWindows": "Visas bara här. Du kan ta bort den under Inställningar → System → Lagring → Tillfälliga filer.",

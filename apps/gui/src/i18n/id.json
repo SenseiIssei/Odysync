@@ -753,6 +753,8 @@
   "rust.cleanup.note.recent.other": "File dari {hours} jam terakhir tidak dihapus; mungkin masih diperlukan program.",
   "rust.cleanup.note.restart": "Windows menunggu dimulai ulang dan mungkin masih memerlukan file ini.",
   "rust.cleanup.note.link": "Folder yang hanya menunjuk ke tempat lain tidak disentuh.",
+  "rust.cleanup.note.ownFolders": "Folder milik Anda sendiri tidak disentuh selama Odysync berjalan dengan hak administrator. Jalankan secara biasa untuk membersihkannya.",
+  "rust.driverBackup.unprotected": "Cadangan ini berada di {path}, tempat program lain dapat mengubahnya. Karena itu Odysync tidak memasang driver dari sana. Cadangan tetap disimpan, dan Anda masih bisa memilih folder itu untuk driver di Pengelola Perangkat.",
   "rust.cleanup.note.unreadable.other": "{n} folder tidak bisa dibaca tanpa hak administrator.",
   "rust.cleanup.note.previousWindows": "Hanya ditampilkan di sini. Anda bisa menghapusnya di Pengaturan → Sistem → Penyimpanan → File sementara.",
   "rust.cleanup.note.browsers": "{names}. Odysync melewati browser yang sedang berjalan.",

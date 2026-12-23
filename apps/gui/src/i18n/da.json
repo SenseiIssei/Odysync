@@ -815,6 +815,8 @@
   "rust.cleanup.note.recent.other": "Filer fra de seneste {hours} timer bliver liggende, fordi et program stadig kan have brug for dem.",
   "rust.cleanup.note.restart": "Windows venter på en genstart og kan stadig have brug for disse filer.",
   "rust.cleanup.note.link": "En mappe, der kun peger på et andet sted, bliver ikke rørt.",
+  "rust.cleanup.note.ownFolders": "Dine egne mapper bliver ikke rørt, så længe Odysync kører med administratorrettigheder. Start det normalt for at rydde op i dem.",
+  "rust.driverBackup.unprotected": "Denne sikkerhedskopi ligger i {path}, hvor andre programmer kan ændre den. Derfor installerer Odysync ikke drivere fra den. Den bliver bevaret, og du kan stadig vælge mappen til en driver i Enhedshåndtering.",
   "rust.cleanup.note.unreadable.one": "{n} mappe kunne ikke læses uden administratorrettigheder.",
   "rust.cleanup.note.unreadable.other": "{n} mapper kunne ikke læses uden administratorrettigheder.",
   "rust.cleanup.note.previousWindows": "Vises kun her. Du kan fjerne den under Indstillinger → System → Lager → Midlertidige filer.",

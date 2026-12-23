@@ -13,6 +13,9 @@
 //!     the finding claimed.
 //!   * **Registry changes are backed up first.** The original value is written
 //!     to a JSON restore file before it is removed, so "disable" is reversible.
+//!   * **What is saved with administrator rights is safe from the user's
+//!     programs.** It goes to a folder only administrators can change, and a
+//!     file is moved by the open file itself, never by its path.
 //!   * **Elevation is checked up front.** An action that needs administrator
 //!     rights fails with a sentence telling the user what to do, rather than
 //!     with whatever PowerShell says when access is denied.
@@ -270,6 +273,12 @@ pub fn quarantine_name(original: &str, stamp: &str) -> String {
 // ---------------------------------------------------------------------------
 
 fn app_dir(sub: &str) -> Result<PathBuf> {
+    // With administrator rights nothing is written to the user's folders.
+    #[cfg(windows)]
+    if odysync_core::platform::is_elevated() {
+        use crate::admin_folder::{Readers, open};
+        return open(sub, Readers::Administrators);
+    }
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")
         .ok_or_else(|| Error::Config("could not resolve the application data directory".into()))?;
     let dir = dirs.data_dir().join(sub);
@@ -288,8 +297,25 @@ pub fn quarantine_dir() -> Result<PathBuf> {
 }
 
 /// The user-writable roots that files may be quarantined from.
+///
+/// With administrator rights they are asked of Windows, because the user's
+/// programs can change the variables.
 #[cfg(windows)]
-fn quarantine_roots() -> Vec<String> {
+fn quarantine_roots(elevated: bool) -> Vec<String> {
+    if elevated {
+        use windows::Win32::UI::Shell::{
+            FOLDERID_CommonStartup, FOLDERID_LocalAppData, FOLDERID_RoamingAppData,
+        };
+        return [
+            FOLDERID_LocalAppData,
+            FOLDERID_RoamingAppData,
+            FOLDERID_CommonStartup,
+        ]
+        .iter()
+        .filter_map(|id| crate::direct::private_dir::known_folder(id).ok())
+        .map(|dir| dir.display().to_string())
+        .collect();
+    }
     ["TEMP", "TMP", "APPDATA", "LOCALAPPDATA"]
         .iter()
         .filter_map(|v| std::env::var(v).ok())
@@ -447,7 +473,8 @@ Disable-ScheduledTask -TaskPath {} -TaskName {} | Out-Null
 /// Move a file into quarantine rather than deleting it.
 #[cfg(windows)]
 async fn quarantine_file(path: &str) -> Result<String> {
-    let roots = quarantine_roots();
+    let elevated = odysync_core::platform::is_elevated();
+    let roots = quarantine_roots(elevated);
     check_quarantinable(path, &roots)?;
 
     let source = PathBuf::from(path);
@@ -463,7 +490,13 @@ async fn quarantine_file(path: &str) -> Result<String> {
         .to_string();
     let dest = quarantine_dir()?.join(quarantine_name(path, &stamp));
 
-    let moved = move_file(&source, &dest)?;
+    let moved = if elevated {
+        let held = super::quarantine::hold(&source)?;
+        check_quarantinable(&held.path.display().to_string(), &roots)?;
+        held.move_to(&dest)?
+    } else {
+        move_file(&source, &dest)?
+    };
     Ok(format!(
         "Moved {path} to quarantine at {}. Nothing was deleted: if this was a mistake, \
          rename the file and move it back.{}",
@@ -518,10 +551,9 @@ Set-Service -Name {quoted} -StartupType Disabled
 async fn reset_hosts_file() -> Result<String> {
     require_elevation("Resetting the hosts file")?;
 
-    let root = std::env::var_os("SystemRoot")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    let hosts = root.join(r"System32\drivers\etc\hosts");
+    let hosts = odysync_core::proc::system_directory()
+        .ok_or_else(|| Error::Config("Windows did not name its own directory".into()))?
+        .join(r"drivers\etc\hosts");
 
     let backup = restore_dir()?.join(format!(
         "hosts-{}.bak",
@@ -698,6 +730,15 @@ mod tests {
         );
         // Case and slash direction must not matter.
         assert!(check_quarantinable(r"c:/users/bob/appdata/roaming/x.exe", &roots).is_ok());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn with_administrator_rights_windows_names_the_folders() {
+        let roots = quarantine_roots(true);
+        assert_eq!(roots.len(), 3, "{roots:?}");
+        let temp = format!(r"{}\Temp\dropper.exe", roots[0]);
+        assert!(check_quarantinable(&temp, &roots).is_ok());
     }
 
     #[test]

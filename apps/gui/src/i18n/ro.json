@@ -877,6 +877,8 @@
   "rust.cleanup.note.recent.other": "Fișierele din ultimele {hours} de ore rămân; un program poate avea încă nevoie de ele.",
   "rust.cleanup.note.restart": "Windows așteaptă o repornire și poate avea încă nevoie de aceste fișiere.",
   "rust.cleanup.note.link": "Un folder care doar trimite la alt loc nu este atins.",
+  "rust.cleanup.note.ownFolders": "Folderele dumneavoastră nu sunt atinse cât timp Odysync rulează cu drepturi de administrator. Porniți-l normal pentru a le curăța.",
+  "rust.driverBackup.unprotected": "Această copie de rezervă se află în {path}, unde alte programe ar putea să o modifice. De aceea, Odysync nu instalează drivere din ea. Copia se păstrează, iar în Manager dispozitive puteți alege în continuare acel folder pentru un driver.",
   "rust.cleanup.note.unreadable.one": "{n} folder nu a putut fi citit fără drepturi de administrator.",
   "rust.cleanup.note.unreadable.few": "{n} foldere nu au putut fi citite fără drepturi de administrator.",
   "rust.cleanup.note.unreadable.other": "{n} de foldere nu au putut fi citite fără drepturi de administrator.",

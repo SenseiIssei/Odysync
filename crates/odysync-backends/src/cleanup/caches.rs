@@ -20,7 +20,7 @@ use odysync_core::cleanup::{
 };
 use odysync_core::said::Said;
 
-use super::{Measured, env_path, link_on_the_way, remove_whole, walk};
+use super::{Measured, Reach, env_path, link_on_the_way, remove_whole, walk};
 
 /// When a program's caches may go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -345,8 +345,16 @@ pub(super) fn running_programs() -> Running {
     (!names.is_empty()).then_some(names)
 }
 
+/// Every program cache that may be looked at. All of them are the user's own.
+pub(super) fn all(reach: Reach) -> Vec<ProgramCache> {
+    match reach {
+        Reach::Everything => known(),
+        Reach::ComputerOnly => Vec::new(),
+    }
+}
+
 /// Every program cache Odysync knows on this platform.
-pub(super) fn all() -> Vec<ProgramCache> {
+fn known() -> Vec<ProgramCache> {
     let mut out = browser_caches(&browsers());
     if cfg!(windows) {
         out.extend(windows_apps(&Folders {
@@ -360,7 +368,7 @@ pub(super) fn all() -> Vec<ProgramCache> {
 
 /// Is this the id of a program whose caches can be picked?
 pub fn is_known_part(id: &str) -> bool {
-    all().iter().any(|cache| cache.id == id)
+    known().iter().any(|cache| cache.id == id)
 }
 
 /// Where Windows programs keep their data.
@@ -948,7 +956,7 @@ mod tests {
     /// The names are compared in lower case.
     #[test]
     fn every_program_name_is_in_lower_case() {
-        for cache in all() {
+        for cache in known() {
             for program in cache.programs {
                 assert_eq!(*program, program.to_lowercase());
             }

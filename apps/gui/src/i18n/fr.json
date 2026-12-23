@@ -877,6 +877,8 @@
   "rust.cleanup.note.recent.other": "Les fichiers des {hours} dernières heures restent ; un programme peut encore en avoir besoin.",
   "rust.cleanup.note.restart": "Windows attend un redémarrage et peut encore avoir besoin de ces fichiers.",
   "rust.cleanup.note.link": "Un dossier qui ne fait que renvoyer à un autre emplacement n’est pas touché.",
+  "rust.cleanup.note.ownFolders": "Vos propres dossiers ne sont pas touchés tant qu’Odysync s’exécute avec les droits d’administrateur. Démarrez-le normalement pour les nettoyer.",
+  "rust.driverBackup.unprotected": "Cette sauvegarde se trouve dans {path}, où d’autres programmes pourraient la modifier. Odysync n’installe donc pas de pilotes à partir de là. Elle est conservée, et vous pouvez toujours choisir ce dossier pour un pilote dans le Gestionnaire de périphériques.",
   "rust.cleanup.note.unreadable.one": "{n} dossier n’a pas pu être lu sans droits d’administrateur.",
   "rust.cleanup.note.unreadable.many": "{n} de dossiers n’ont pas pu être lus sans droits d’administrateur.",
   "rust.cleanup.note.unreadable.other": "{n} dossiers n’ont pas pu être lus sans droits d’administrateur.",

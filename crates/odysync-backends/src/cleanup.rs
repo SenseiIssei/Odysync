@@ -10,8 +10,8 @@
 //! Every path removed here has to satisfy three separate checks, and they are
 //! independent on purpose — a mistake in one is caught by the next:
 //!
-//! 1. The category's roots are built from environment variables, then filtered
-//!    through [`is_safe_cleanup_root`]. An unset `%LOCALAPPDATA%` turning a
+//! 1. The category's roots are built from what Windows and the environment
+//!    name, then filtered through [`is_safe_cleanup_root`]. An unset `%LOCALAPPDATA%` turning a
 //!    root into `\Temp` is dropped here rather than acted on.
 //! 2. The walk never follows a directory symlink, so a junction inside a cache
 //!    cannot lead the delete somewhere else. A root that is itself reached
@@ -22,6 +22,14 @@
 //! Working files get time on top of that: an entry of the temporary folders or
 //! of Windows Update's downloads stays while anything in it is younger than
 //! [`CleanupCategory::min_age`], and all of it stays while a restart is pending.
+//!
+//! ## With administrator rights
+//!
+//! The user's own folders, and the variables that name them, can be changed by
+//! every program of that user, also between a check and the removal. So a
+//! process that has more rights than those programs leaves them alone and
+//! cleans only folders of the computer that nobody else can put something in
+//! the place of. See [`Reach`].
 //!
 //! ## What is not here
 //!
@@ -98,11 +106,92 @@ fn env_path(name: &str) -> Option<PathBuf> {
     }
 }
 
-/// The Windows directory, from the environment, falling back to `C:\Windows`.
+/// The Windows directory. Asked of Windows: `%SystemRoot%` can be set per user.
 fn windows_dir() -> PathBuf {
-    env_path("SystemRoot")
-        .or_else(|| env_path("windir"))
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+    #[cfg(windows)]
+    if let Some(system) = odysync_core::proc::system_directory()
+        && let Some(windows) = system.parent()
+    {
+        return windows.to_path_buf();
+    }
+    PathBuf::from(r"C:\Windows")
+}
+
+/// Whose folders may be cleaned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reach {
+    /// The user's own and the computer's, as far as the rights go.
+    Everything,
+    /// Only the computer's: this process has more rights than the programs
+    /// that can change the user's folders.
+    ComputerOnly,
+}
+
+impl Reach {
+    fn now() -> Self {
+        #[cfg(windows)]
+        if odysync_core::platform::is_elevated() && separates_rights() {
+            return Self::ComputerOnly;
+        }
+        Self::Everything
+    }
+
+    /// Why (part of) `category` is left alone, if it is.
+    fn left_out(self, category: CleanupCategory) -> Option<Said> {
+        use CleanupCategory::*;
+        let has_own_folders = matches!(
+            category,
+            TempFiles
+                | ThumbnailCache
+                | RecentItems
+                | RecycleBin
+                | ErrorReports
+                | CrashDumps
+                | BrowserCache
+                | ShaderCache
+                | AppCaches
+        );
+        (self == Self::ComputerOnly && has_own_folders).then(|| {
+            Said::new(
+                "cleanup.note.ownFolders",
+                "Your own folders are left alone while Odysync runs with administrator \
+                 rights. Start it normally to clean them.",
+            )
+        })
+    }
+}
+
+/// Whether an administrator's programs run without those rights until asked.
+/// Where that is switched off, all of them can do what this process can.
+#[cfg(windows)]
+fn separates_rights() -> bool {
+    winreg::RegKey::predef(winreg::enums::HKEY_LOCAL_MACHINE)
+        .open_subkey(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System")
+        .and_then(|key| key.get_value::<u32, _>("EnableLUA"))
+        .map_or(true, |on| on != 0)
+}
+
+/// Whether nobody but administrators can put something else in the place of
+/// `path` or of a folder on the way there.
+#[cfg(windows)]
+fn stays_in_place(path: &Path) -> bool {
+    use odysync_core::protected::{REPLACE, only_administrators_have};
+    path.ancestors()
+        .all(|p| only_administrators_have(p, REPLACE))
+}
+
+/// Where Windows keeps error reports of programs that run for everybody.
+#[cfg(windows)]
+fn shared_error_reports(reach: Reach) -> Option<PathBuf> {
+    use windows::Win32::UI::Shell::FOLDERID_ProgramData;
+    let data = crate::direct::private_dir::known_folder(&FOLDERID_ProgramData).ok()?;
+    let reports = data.join(r"Microsoft\Windows\WER");
+    (reach == Reach::Everything || stays_in_place(&reports)).then_some(reports)
+}
+
+#[cfg(not(windows))]
+fn shared_error_reports(_reach: Reach) -> Option<PathBuf> {
+    None
 }
 
 /// Every target on this machine, already filtered for root safety.
@@ -111,8 +200,12 @@ fn windows_dir() -> PathBuf {
 /// is correct and keeps the table declarative. A root that is *unsafe* is
 /// dropped and logged, because that indicates the environment lied to us.
 pub fn targets() -> Vec<Target> {
+    targets_for(Reach::now())
+}
+
+fn targets_for(reach: Reach) -> Vec<Target> {
     let mut out = if cfg!(windows) {
-        windows_targets()
+        windows_targets(reach)
     } else {
         unix_targets()
     };
@@ -235,7 +328,7 @@ fn unix_targets() -> Vec<Target> {
     out
 }
 
-fn windows_targets() -> Vec<Target> {
+fn windows_targets(reach: Reach) -> Vec<Target> {
     let mut out: Vec<Target> = Vec::new();
     let mut push = |category, root: PathBuf, strategy| {
         if is_safe_cleanup_root(&root) {
@@ -254,11 +347,16 @@ fn windows_targets() -> Vec<Target> {
     };
 
     let windows = windows_dir();
+    // Without a variable there is no target.
+    let own = |name: &str| match reach {
+        Reach::Everything => env_path(name),
+        Reach::ComputerOnly => None,
+    };
 
     // Temporary files. `%TEMP%` and `%TMP%` are usually the same directory;
     // duplicates are collapsed after the table is built.
     for var in ["TEMP", "TMP"] {
-        let Some(dir) = env_path(var) else { continue };
+        let Some(dir) = own(var) else { continue };
         if looks_like_temp_dir(&dir) {
             push(CleanupCategory::TempFiles, dir, Strategy::Contents);
         } else {
@@ -271,7 +369,7 @@ fn windows_targets() -> Vec<Target> {
         Strategy::Contents,
     );
 
-    if let Some(local) = env_path("LOCALAPPDATA") {
+    if let Some(local) = own("LOCALAPPDATA") {
         push(
             CleanupCategory::ThumbnailCache,
             local.join(r"Microsoft\Windows\Explorer"),
@@ -303,7 +401,7 @@ fn windows_targets() -> Vec<Target> {
             push(CleanupCategory::ShaderCache, root, Strategy::Contents);
         }
     }
-    if let Some(profile) = env_path("USERPROFILE") {
+    if let Some(profile) = own("USERPROFILE") {
         push(
             CleanupCategory::ShaderCache,
             profile
@@ -316,7 +414,7 @@ fn windows_targets() -> Vec<Target> {
         );
     }
 
-    if let Some(roaming) = env_path("APPDATA") {
+    if let Some(roaming) = own("APPDATA") {
         push(
             CleanupCategory::RecentItems,
             roaming.join("Microsoft").join("Windows").join("Recent"),
@@ -324,12 +422,8 @@ fn windows_targets() -> Vec<Target> {
         );
     }
 
-    if let Some(program_data) = env_path("ProgramData") {
-        push(
-            CleanupCategory::ErrorReports,
-            program_data.join(r"Microsoft\Windows\WER"),
-            Strategy::Contents,
-        );
+    if let Some(reports) = shared_error_reports(reach) {
+        push(CleanupCategory::ErrorReports, reports, Strategy::Contents);
     }
 
     push(
@@ -716,12 +810,17 @@ pub async fn scan() -> Vec<CleanupFinding> {
 fn scan_blocking() -> Vec<CleanupFinding> {
     let mut findings: Vec<CleanupFinding> = Vec::new();
     let restart_pending = odysync_core::platform::reboot_pending();
-    let program_caches = caches::all();
+    let reach = Reach::now();
+    let targets = targets_for(reach);
+    let program_caches = caches::all(reach);
     let running = caches::running_programs();
     let home = home_dir();
 
     for category in &CleanupCategory::for_this_platform() {
-        let finding = match category {
+        let mut finding = match category {
+            CleanupCategory::RecycleBin if reach == Reach::ComputerOnly => {
+                CleanupFinding::empty(*category)
+            }
             CleanupCategory::RecycleBin if cfg!(windows) => measure_recycle_bin(),
             CleanupCategory::PreviousWindows => measure_previous_windows(),
             CleanupCategory::BrowserCache => {
@@ -742,11 +841,16 @@ fn scan_blocking() -> Vec<CleanupFinding> {
             }
             _ => measure_category(
                 *category,
-                targets().iter().filter(|t| t.category == *category),
+                targets.iter().filter(|t| t.category == *category),
                 home.as_deref(),
                 restart_pending,
             ),
         };
+        if let Some(why) = reach.left_out(*category) {
+            let mut notes = std::mem::take(&mut finding.said);
+            notes.push(why);
+            finding = finding.with_notes(notes);
+        }
         findings.push(finding);
     }
 
@@ -907,7 +1011,8 @@ pub async fn clean_parts(
     parts: Option<Vec<String>>,
 ) -> Vec<(CleanupCategory, CleanupOutcome)> {
     let restart_pending = odysync_core::platform::reboot_pending();
-    clean_targets(selected, parts, targets(), restart_pending).await
+    let reach = Reach::now();
+    clean_targets(selected, parts, targets_for(reach), restart_pending, reach).await
 }
 
 async fn clean_targets(
@@ -915,6 +1020,7 @@ async fn clean_targets(
     parts: Option<Vec<String>>,
     targets: Vec<Target>,
     restart_pending: bool,
+    reach: Reach,
 ) -> Vec<(CleanupCategory, CleanupOutcome)> {
     let mut results = Vec::new();
 
@@ -935,7 +1041,10 @@ async fn clean_targets(
             continue;
         }
 
-        let outcome = match category {
+        let mut outcome = match category {
+            CleanupCategory::RecycleBin if reach == Reach::ComputerOnly => {
+                CleanupOutcome::default()
+            }
             CleanupCategory::RecycleBin if cfg!(windows) => empty_recycle_bin().await,
             CleanupCategory::ComponentStore => run_component_cleanup().await,
             other => {
@@ -954,7 +1063,7 @@ async fn clean_targets(
                     caches::clean(
                         other,
                         parts.as_deref(),
-                        &caches::all(),
+                        &caches::all(reach),
                         &caches::running_programs,
                         home_dir().as_deref(),
                         &mut outcome,
@@ -966,6 +1075,9 @@ async fn clean_targets(
             }
         };
 
+        if let Some(why) = reach.left_out(category) {
+            outcome.skip(why);
+        }
         tracing::info!(
             category = category.id(),
             bytes = outcome.removed_bytes,
@@ -1407,6 +1519,55 @@ mod tests {
         }
     }
 
+    /// Only looks: no folder is changed.
+    #[cfg(windows)]
+    #[test]
+    fn with_more_rights_only_folders_of_the_computer_are_cleaned() {
+        let own = home_dir().expect("a user folder");
+        let targets = targets_for(Reach::ComputerOnly);
+        assert!(targets.iter().any(|t| t.root == windows_dir().join("Temp")));
+        for target in &targets {
+            assert!(!is_within(&own, &target.root), "{:?}", target.root);
+        }
+        assert!(caches::all(Reach::ComputerOnly).is_empty());
+        // Without them the user's own are there as before.
+        assert!(
+            targets_for(Reach::Everything)
+                .iter()
+                .any(|t| is_within(&own, &t.root))
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_of_the_user_does_not_stay_in_place() {
+        assert!(stays_in_place(&windows_dir()));
+        if !odysync_core::platform::is_elevated() {
+            let dir = tempfile::tempdir().unwrap();
+            assert!(!stays_in_place(dir.path()));
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn what_is_left_out_with_more_rights_is_said() {
+        // Neither has a target, so nothing is removed.
+        for category in [CleanupCategory::RecycleBin, CleanupCategory::ShaderCache] {
+            let reach = Reach::ComputerOnly;
+            let done = clean_targets(vec![category], None, Vec::new(), false, reach).await;
+            let outcome = &done[0].1;
+            assert_eq!(outcome.removed_files, 0);
+            assert_eq!(outcome.skipped_said[0].id, "cleanup.note.ownFolders");
+        }
+        let computers = CleanupCategory::WindowsUpdateCache;
+        assert!(Reach::ComputerOnly.left_out(computers).is_none());
+        assert!(
+            Reach::Everything
+                .left_out(CleanupCategory::TempFiles)
+                .is_none()
+        );
+    }
+
     #[test]
     fn no_target_root_is_duplicated() {
         // %TEMP% and %TMP% are normally the same directory; counting it twice
@@ -1687,7 +1848,13 @@ mod tests {
                 root: dir.path().to_path_buf(),
                 strategy: Strategy::Contents,
             };
-            clean_targets(vec![target.category], None, vec![target], restart_pending)
+            clean_targets(
+                vec![target.category],
+                None,
+                vec![target],
+                restart_pending,
+                Reach::Everything,
+            )
         };
 
         let results = clean(true).await;

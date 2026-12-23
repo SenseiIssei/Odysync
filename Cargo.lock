@@ -2608,6 +2608,8 @@ dependencies = [
  "regex",
  "reqwest",
  "roxmltree",
+ "rustls",
+ "rustls-platform-verifier",
  "serde",
  "serde_json",
  "sha2",

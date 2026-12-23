@@ -815,6 +815,8 @@
   "rust.cleanup.note.recent.other": "Az utolsó {hours} óra fájljai megmaradnak, egy programnak még szüksége lehet rájuk.",
   "rust.cleanup.note.restart": "A Windows újraindításra vár, és még szüksége lehet ezekre a fájlokra.",
   "rust.cleanup.note.link": "A csak máshová mutató mappa érintetlen marad.",
+  "rust.cleanup.note.ownFolders": "A saját mappái érintetlenek maradnak, amíg az Odysync rendszergazdai jogokkal fut. A megtisztításukhoz indítsa el a szokásos módon.",
+  "rust.driverBackup.unprotected": "Ez a biztonsági mentés itt van: {path}. Ott más programok módosíthatják, ezért az Odysync nem telepít belőle illesztőprogramokat. A mentés megmarad, és az Eszközkezelőben továbbra is kiválaszthatja ezt a mappát egy illesztőprogramhoz.",
   "rust.cleanup.note.unreadable.one": "{n} mappa rendszergazdai jog nélkül nem olvasható.",
   "rust.cleanup.note.unreadable.other": "{n} mappa rendszergazdai jog nélkül nem olvasható.",
   "rust.cleanup.note.previousWindows": "Itt csak látható. Eltávolítani itt lehet: Gépház → Rendszer → Tárterület → Ideiglenes fájlok.",

@@ -877,6 +877,8 @@
   "rust.cleanup.note.recent.other": "Arquivos com menos de {hours} horas ficam; um programa ainda pode precisar deles.",
   "rust.cleanup.note.restart": "O Windows está aguardando uma reinicialização e ainda pode precisar destes arquivos.",
   "rust.cleanup.note.link": "Uma pasta que só aponta para outro lugar não é tocada.",
+  "rust.cleanup.note.ownFolders": "Suas próprias pastas não são tocadas enquanto o Odysync estiver em execução com direitos de administrador. Inicie-o normalmente para limpá-las.",
+  "rust.driverBackup.unprotected": "Este backup está em {path}, onde outros programas poderiam alterá-lo. Por isso, o Odysync não instala drivers a partir dele. Ele é mantido, e você ainda pode escolher essa pasta para um driver no Gerenciador de Dispositivos.",
   "rust.cleanup.note.unreadable.one": "Não foi possível ler {n} pasta sem direitos de administrador.",
   "rust.cleanup.note.unreadable.many": "Não foi possível ler {n} de pastas sem direitos de administrador.",
   "rust.cleanup.note.unreadable.other": "Não foi possível ler {n} pastas sem direitos de administrador.",

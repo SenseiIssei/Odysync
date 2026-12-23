@@ -9,7 +9,7 @@ import {
   Wrench,
 } from "lucide-react";
 import * as api from "../api";
-import { saidOr } from "../i18n/backend";
+import { said, saidOr } from "../i18n/backend";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -515,7 +515,8 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
           size="sm"
           onClick={() => void backupNow()}
           busy={busy === "backup"}
-          disabled={busy !== null && busy !== "backup"}
+          disabled={!elevated || (busy !== null && busy !== "backup")}
+          title={elevated ? undefined : t("word.needsAdmin")}
           icon={<Archive className="w-3.5 h-3.5" />}
         >
           {t("driverBackup.now")}
@@ -549,19 +550,24 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
                     {tn("word.packages", b.package_count)} · {formatSize(b.size_bytes)} · {b.reason}
                     {!b.complete && ` · ${t("driverBackup.incomplete")}`}
                   </div>
+                  {b.not_restorable && (
+                    <div className="text-sm text-muted mt-0.5 break-words selectable">{said(b.not_restorable)}</div>
+                  )}
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  busy={busy === `restore:${b.id}`}
-                  disabled={!elevated || busy !== null || confirmRestore === b.id}
-                  title={elevated ? undefined : t("word.needsAdmin")}
-                  aria-label={t("driverBackup.restoreOf", { when: formatDate(b.created_at) })}
-                  icon={<RotateCcw className="w-3.5 h-3.5" />}
-                  onClick={() => setConfirmRestore(b.id)}
-                >
-                  {t("action.restore")}
-                </Button>
+                {!b.not_restorable && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    busy={busy === `restore:${b.id}`}
+                    disabled={!elevated || busy !== null || confirmRestore === b.id}
+                    title={elevated ? undefined : t("word.needsAdmin")}
+                    aria-label={t("driverBackup.restoreOf", { when: formatDate(b.created_at) })}
+                    icon={<RotateCcw className="w-3.5 h-3.5" />}
+                    onClick={() => setConfirmRestore(b.id)}
+                  >
+                    {t("action.restore")}
+                  </Button>
+                )}
               </div>
               {confirmRestore === b.id && (
                 <ConfirmBar

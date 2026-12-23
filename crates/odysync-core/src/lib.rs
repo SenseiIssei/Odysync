@@ -18,6 +18,8 @@ pub mod model;
 pub mod platform;
 pub mod policy;
 pub mod proc;
+#[cfg(windows)]
+pub mod protected;
 pub mod report;
 pub mod restore;
 pub mod runner;
