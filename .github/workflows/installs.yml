@@ -71,6 +71,7 @@ jobs:
           apps='"notepad-plus-plus","winmerge","keepassxc"'
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             apps="$apps,"'"github-cli","telegram-desktop","obs-studio","audacity","handbrake","localsend","rustdesk","shotcut"'
+            apps="$apps,"'"ollama","nextcloud","windirstat","cmake","greenshot","obsidian","dbeaver"'
           fi
           echo "apps=[$apps]" >> "$GITHUB_OUTPUT"
 
