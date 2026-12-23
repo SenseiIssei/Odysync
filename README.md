@@ -224,7 +224,7 @@ odysync clean                        # measure reclaimable space; deletes nothin
 odysync clean --apply                # remove the safe-by-default categories
 odysync large-files --min-mb 500     # the biggest files in your home folder
 
-odysync drivers backup               # export the driver store (Windows)
+odysync drivers backup               # export the driver store (Windows, as administrator)
 odysync components                   # Visual C++, DirectX and .NET status (Windows)
 odysync devices                      # devices Windows reports as not working
 odysync startup                      # programs that start at sign-in

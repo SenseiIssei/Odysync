@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.2] - 2026-12-23
+
 ### Security
 - **Drivers are only restored from a folder that nobody but administrators can
   change.** New driver backups go to `Odysync Backups` in Program Files, so
