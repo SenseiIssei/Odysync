@@ -122,10 +122,15 @@ function Install-Release($release, [string] $folder) {
         $actual = 'sha256:' + (Get-FileHash -Algorithm SHA256 $file).Hash
         if ($actual -ne $digest) { throw "$($release.Asset.name): $actual instead of $digest" }
     }
+    # Some installers refuse to run silently unless they are told for whom.
+    # Odysync tells them the same when it updates.
+    $whom = @()
+    $scopes = Get-Field $entry 'scope_args'
+    if ($scopes) { $whom = @($scopes.user) }
     $code = switch ($entry.installer) {
         'msi'  { Invoke-Program 'msiexec.exe' @('/i', "`"$file`"", '/qn', '/norestart') }
-        'inno' { Invoke-Program $file @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') }
-        'nsis' { Invoke-Program $file @('/S') }
+        'inno' { Invoke-Program $file (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') + $whom) }
+        'nsis' { Invoke-Program $file (@('/S') + $whom) }
         default { throw "unknown installer kind $_" }
     }
     if ($code -notin 0, 3010, 1641) { throw "$($release.Asset.name) ended with $code" }
@@ -182,15 +187,23 @@ $null = New-Item -ItemType Directory -Force $folder
 Install-Release $previous $folder
 Assert-Installed $previous 'after installing the previous release'
 
-# RustDesk leaves its service running, and Odysync does not replace a program
-# that runs. Its user has to stop it first, and so does this script.
-if ($App -eq 'rustdesk') {
+# These run once they are installed, RustDesk as a service, and Odysync does not
+# replace a program that runs. Its user has to close it first, and so does this
+# script. In the order in which they have to be stopped.
+$runs = @{
+    'rustdesk'  = @('RustDesk')
+    'greenshot' = @('Greenshot')
+    'ollama'    = @('ollama app', 'ollama')
+}
+if ($runs.ContainsKey($App)) {
+    $names = $runs[$App]
     Start-Sleep -Seconds 5
-    if (-not (Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue)) { throw 'RustDesk does not run, so its refusal proves nothing' }
-    Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running \(.*RustDesk\.exe\)' 'a running service'
-    Assert-Installed $previous 'after the refused running service'
-    Get-Service -Name 'RustDesk*' | Stop-Service -Force
-    Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue | Stop-Process -Force
+    if (-not (Get-Process -Name $names -ErrorAction SilentlyContinue)) { throw "$App does not run, so its refusal proves nothing" }
+    $pattern = 'is running \(.*\\(' + (($names | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\.exe\)'
+    Assert-Refused (Invoke-Apply $Odysync) 'failed' $pattern 'a running program'
+    Assert-Installed $previous 'after the refused running program'
+    Get-Service -Name "$App*" | Stop-Service -Force
+    foreach ($name in $names) { Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force }
     Start-Sleep -Seconds 3
 }
 
