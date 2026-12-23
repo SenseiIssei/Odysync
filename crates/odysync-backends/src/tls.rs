@@ -195,6 +195,29 @@ mod computer {
             assert!(none.build().is_err());
         }
 
+        /// `.github/scripts/admin-rights-test.ps1` starts a server whose root
+        /// only the user trusts. For machines that are thrown away.
+        #[tokio::test]
+        #[ignore = "needs a changed certificate store"]
+        async fn a_server_only_the_user_trusts_is_refused() {
+            let url = std::env::var("ODYSYNC_TEST_SERVER").unwrap();
+            // Or the refusals below would prove nothing.
+            let windows = ClientBuilder::new().no_proxy().build().unwrap();
+            let answer = windows.get(&url).send().await.expect("Windows accepts it");
+            assert_eq!(answer.text().await.unwrap(), "ok");
+
+            assert!(odysync_core::platform::is_elevated());
+            for builder in [
+                only(ClientBuilder::new()),
+                // What every connection of Odysync goes through.
+                crate::tls::trust(ClientBuilder::new()),
+            ] {
+                let client = builder.no_proxy().build().unwrap();
+                let refused = format!("{:?}", client.get(&url).send().await.unwrap_err());
+                assert!(refused.contains("UnknownIssuer"), "{refused}");
+            }
+        }
+
         #[tokio::test]
         #[ignore = "asks real servers"]
         async fn the_publishers_are_trusted_by_the_computer() {

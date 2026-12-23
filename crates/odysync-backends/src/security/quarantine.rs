@@ -123,11 +123,11 @@ impl Held {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// A junction, which needs no rights to make.
-    fn junction(at: &Path, to: &Path) {
+    pub(in crate::security) fn junction(at: &Path, to: &Path) {
         let cmd = odysync_core::proc::system_directory()
             .unwrap()
             .join("cmd.exe");

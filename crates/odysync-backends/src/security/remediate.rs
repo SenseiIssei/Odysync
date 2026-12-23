@@ -771,6 +771,70 @@ mod tests {
         assert_eq!(back[0], backup);
     }
 
+    /// `.github/scripts/admin-rights-test.ps1` runs this. It writes to Program
+    /// Files, so it is for machines that are thrown away.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "writes to Program Files"]
+    async fn a_file_is_quarantined_with_administrator_rights() {
+        use crate::direct::private_dir::known_folder;
+        use odysync_core::protected::{ANY_CHANGE, only_administrators_have};
+        use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, FOLDERID_ProgramData};
+
+        assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(), Ok("true"));
+        assert!(odysync_core::platform::is_elevated());
+
+        // As the page asks for it.
+        async fn ask(path: &std::path::Path) -> Result<String> {
+            let json = serde_json::json!({ "kind": "delete-file", "path": path });
+            apply(&serde_json::from_value(json).unwrap()).await
+        }
+        let kept = crate::admin_folder::path("quarantine").unwrap();
+        let files = || -> Vec<PathBuf> {
+            std::fs::read_dir(&kept)
+                .map(|all| all.map(|entry| entry.unwrap().path()).collect())
+                .unwrap_or_default()
+        };
+        let local = known_folder(&FOLDERID_LocalAppData).unwrap();
+        let data = known_folder(&FOLDERID_ProgramData).unwrap();
+        let own = tempfile::tempdir_in(local).unwrap();
+        let elsewhere = tempfile::tempdir_in(data).unwrap();
+
+        let dropper = own.path().join("dropper.exe");
+        std::fs::write(&dropper, "bad").unwrap();
+        ask(&dropper).await.unwrap();
+        assert!(!dropper.exists());
+        let found = files();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0]
+                .to_string_lossy()
+                .ends_with("_dropper.exe.quarantined")
+        );
+        assert_eq!(std::fs::read_to_string(&found[0]).unwrap(), "bad");
+        assert!(only_administrators_have(&kept, ANY_CHANGE));
+
+        // Reached through a folder that leads elsewhere, and through a link.
+        let theirs = elsewhere.path().join("theirs.exe");
+        std::fs::write(&theirs, "good").unwrap();
+        let folder = own.path().join("folder");
+        super::super::quarantine::tests::junction(&folder, elsewhere.path());
+        let link = own.path().join("link.exe");
+        std::os::windows::fs::symlink_file(&theirs, &link).unwrap();
+        for path in [folder.join("theirs.exe"), link.clone()] {
+            let refused = ask(&path).await.unwrap_err();
+            assert!(
+                matches!(refused, Error::SecurityViolation { .. }),
+                "{path:?}: {refused:?}"
+            );
+            assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "good");
+        }
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(files(), found, "nothing else was moved");
+        // Taken away as a link, before the folders are cleared.
+        std::fs::remove_dir(&folder).unwrap();
+    }
+
     #[tokio::test]
     async fn manual_remediation_needs_no_platform_support() {
         let out = apply(&Remediation::Manual {
