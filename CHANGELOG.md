@@ -13,6 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Community. Who signs each installer was read from the real files, and the
   record of it is kept with the catalog.
 
+### Security
+- **An installer's signature has to be trusted by the computer**, not only by
+  the current user's certificate settings. The same goes for its timestamp.
+- Installing no longer writes the publisher's answers to disk, and with
+  administrator rights none are kept or read at all.
+- Elevated installers start in Windows' own directory instead of the one
+  Odysync was started from.
+
 ## [3.2.0] - 2026-12-22
 
 ### Security

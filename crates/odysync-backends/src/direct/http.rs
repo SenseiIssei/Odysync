@@ -11,7 +11,9 @@
 //!   `304 Not Modified` counts against that limit unless the request carries a
 //!   token (measured: three of them, three calls gone), so a scan reuses an
 //!   answer that is a few minutes old instead of asking again. Installing
-//!   always asks afresh and never falls back to what is on disk.
+//!   always asks afresh and neither reads nor writes what is on disk. With
+//!   administrator rights nothing is kept at all: the directory belongs to the
+//!   user.
 //! * **A hard size cap on downloads**, checked while streaming, so a hostile or
 //!   broken server cannot fill the disk.
 
@@ -195,6 +197,14 @@ fn cache_file_for(url: &str) -> Result<PathBuf> {
     Ok(cache_root()?.join("http").join(format!("{key}.json")))
 }
 
+/// Where the answer for `url` may be kept, if anywhere.
+fn cache_for(url: &str, purpose: Purpose, elevated: bool) -> Option<PathBuf> {
+    match purpose {
+        Purpose::Scan if !elevated => cache_file_for(url).ok(),
+        _ => None,
+    }
+}
+
 /// The stored answer for `url` and how old it is.
 fn read_cached(path: &Path) -> Option<(CachedResponse, Duration)> {
     let text = std::fs::read_to_string(path).ok()?;
@@ -217,7 +227,8 @@ pub async fn get_text(client: &reqwest::Client, url: &str) -> Result<String> {
 /// For [`Purpose::Scan`] an answer from the last few minutes is reused, an
 /// older one is revalidated, and one from the last day stands in when the
 /// network fails: a slightly stale "latest version" is still a version to
-/// compare against. For [`Purpose::Install`] nothing on disk is consulted.
+/// compare against. For [`Purpose::Install`] nothing on disk is consulted or
+/// changed.
 pub async fn get_text_for(client: &reqwest::Client, url: &str, purpose: Purpose) -> Result<String> {
     if !url.starts_with("https://") {
         return Err(Error::security(
@@ -225,11 +236,14 @@ pub async fn get_text_for(client: &reqwest::Client, url: &str, purpose: Purpose)
             format!("refusing a non-HTTPS URL: {url}"),
         ));
     }
-    let cache_path = cache_file_for(url).ok();
-    let cached = match purpose {
-        Purpose::Scan => cache_path.as_deref().and_then(read_cached),
-        Purpose::Install => None,
-    };
+    let elevated = odysync_core::platform::is_elevated();
+    fetch(client, url, cache_for(url, purpose, elevated)).await
+}
+
+/// GET `url`, with what is known from last time in `cache_path`, if that is
+/// allowed.
+async fn fetch(client: &reqwest::Client, url: &str, cache_path: Option<PathBuf>) -> Result<String> {
+    let cached = cache_path.as_deref().and_then(read_cached);
     if let Some((c, age)) = &cached
         && *age < SCAN_MAX_AGE
     {
@@ -441,6 +455,46 @@ mod tests {
             file_name_for("https://h/...", "fallback.bin"),
             "fallback.bin"
         );
+    }
+
+    /// One answer to one request.
+    fn serve(body: &'static str) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/latest", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            let _ = connection.read(&mut [0u8; 4096]);
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n", body.len());
+            let _ = connection.write_all((head + body).as_bytes());
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn only_a_scan_without_administrator_rights_writes_anything_down() {
+        let url = "https://example.org/latest";
+        assert!(cache_for(url, Purpose::Scan, false).is_some());
+        assert_eq!(cache_for(url, Purpose::Scan, true), None);
+        assert_eq!(cache_for(url, Purpose::Install, false), None);
+        assert_eq!(cache_for(url, Purpose::Install, true), None);
+
+        // The place is the only one `fetch` knows. Nothing is written when an
+        // answer is wanted for an install, wherever that would have been.
+        let client = reqwest::Client::new();
+        let own = cache_file_for(url).unwrap();
+        let before = std::fs::metadata(&own).and_then(|m| m.modified()).ok();
+        let nowhere = cache_for(url, Purpose::Install, false);
+        let answer = fetch(&client, &serve("1.2"), nowhere).await;
+        assert_eq!(answer.unwrap(), "1.2");
+        let after = std::fs::metadata(&own).and_then(|m| m.modified()).ok();
+        assert_eq!(before, after);
+
+        let dir = tempfile::tempdir().unwrap();
+        let place = dir.path().join("http").join("x.json");
+        let answer = fetch(&client, &serve("1.3"), Some(place.clone())).await;
+        assert_eq!(answer.unwrap(), "1.3");
+        assert_eq!(read_cached(&place).expect("stored").0.body, "1.3");
     }
 
     #[test]
