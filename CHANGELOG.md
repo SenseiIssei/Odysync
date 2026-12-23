@@ -8,11 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **An installer's signature has to be trusted by the computer**, not only by
+  the current user's certificate settings. The same goes for its timestamp.
+- Installing no longer writes the publisher's answers to disk, and with
+  administrator rights none are kept or read at all.
+- Elevated installers start in Windows' own directory instead of the one
+  Odysync was started from.
 - A downloaded installer stays locked from the end of its download until it has
   run. Its checksum and its publisher's signature are checked after the download
   and again right before it starts.
 
 ### Added
+- **Seven more programs are updated straight from their publisher:** Ollama,
+  Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
+  Community. Who signs each installer was read from the real files, and the
+  record of it is kept with the catalog.
 - **Programs installed for every user are updated without restarting Odysync as
   administrator.** They can be picked like any other update. Windows asks once
   for all of them, and a helper without a window installs them and ends. It

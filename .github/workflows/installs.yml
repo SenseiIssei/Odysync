@@ -22,10 +22,15 @@ on:
       - ".github/workflows/installs.yml"
       - ".github/scripts/helper-test.ps1"
       - ".github/scripts/install-path-test.ps1"
+      - ".github/scripts/user-root-test.ps1"
   schedule:
     # After the weekly CI run.
     - cron: "0 8 * * 1"
   workflow_dispatch:
+    inputs:
+      apps:
+        description: "Only these apps, separated by spaces (empty: all)"
+        default: ""
 
 permissions:
   contents: read
@@ -70,10 +75,18 @@ jobs:
       - name: Choose the apps
         id: apps
         shell: bash
+        env:
+          ONLY: ${{ inputs.apps }}
         run: |
           apps='"notepad-plus-plus","winmerge","keepassxc"'
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             apps="$apps,"'"github-cli","telegram-desktop","obs-studio","audacity","handbrake","localsend","rustdesk","shotcut"'
+            apps="$apps,"'"ollama","nextcloud","windirstat","cmake","greenshot","obsidian","dbeaver"'
+          fi
+          if [ -n "$ONLY" ]; then
+            apps=$(jq -cn --arg only "$ONLY" '$only | [scan("[a-z0-9-]+")]')
+            echo "apps=$apps" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "apps=[$apps]" >> "$GITHUB_OUTPUT"
 
@@ -123,9 +136,21 @@ jobs:
         # One of each kind of installer.
         run: ./.github/scripts/helper-test.ps1 -Apps notepad-plus-plus, winmerge, keepassxc
 
+  signatures:
+    name: who may vouch for a signature
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Genuine signatures, and one only the user trusts
+        shell: powershell
+        run: ./.github/scripts/user-root-test.ps1
+
   alert:
     name: report a failing weekly run
-    needs: [build, install, helper]
+    needs: [build, install, helper, signatures]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

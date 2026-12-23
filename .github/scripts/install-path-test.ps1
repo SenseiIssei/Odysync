@@ -118,6 +118,18 @@ function Invoke-Program([string] $file, [string[]] $arguments, [int] $minutes = 
     $process.ExitCode
 }
 
+# What runs from the programs in `$names`, and what started it.
+function Show-Running([string] $when) {
+    $all = @(Get-CimInstance Win32_Process)
+    $own = @($all | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) -in $names })
+    Write-Host "running ${when}: $($own.Count)"
+    foreach ($process in $own) {
+        $parent = $all | Where-Object { $_.ProcessId -eq $process.ParentProcessId } | Select-Object -First 1
+        $by = if ($parent) { $parent.Name } else { 'a program that has ended' }
+        Write-Host "  $($process.ProcessId) since $($process.CreationDate.ToString('HH:mm:ss')), started by ${by}: $($process.CommandLine)"
+    }
+}
+
 function Install-Release($release, [string] $folder) {
     $file = Join-Path $folder $release.Asset.name
     Invoke-WebRequest -Uri $release.Asset.browser_download_url -OutFile $file -UseBasicParsing -TimeoutSec 600
@@ -126,10 +138,15 @@ function Install-Release($release, [string] $folder) {
         $actual = 'sha256:' + (Get-FileHash -Algorithm SHA256 $file).Hash
         if ($actual -ne $digest) { throw "$($release.Asset.name): $actual instead of $digest" }
     }
+    # Some installers refuse to run silently unless they are told for whom.
+    # Odysync tells them the same when it updates.
+    $whom = @()
+    $scopes = Get-Field $entry 'scope_args'
+    if ($scopes) { $whom = @($scopes.user) }
     $code = switch ($entry.installer) {
         'msi'  { Invoke-Program 'msiexec.exe' @('/i', "`"$file`"", '/qn', '/norestart') }
-        'inno' { Invoke-Program $file @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') }
-        'nsis' { Invoke-Program $file @('/S') }
+        'inno' { Invoke-Program $file (@('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-') + $whom) }
+        'nsis' { Invoke-Program $file (@('/S') + $whom) }
         default { throw "unknown installer kind $_" }
     }
     if ($code -notin 0, 3010, 1641) { throw "$($release.Asset.name) ended with $code" }
@@ -195,16 +212,31 @@ if ($PreviousOnly) {
     exit 0
 }
 
-# RustDesk leaves its service running, and Odysync does not replace a program
-# that runs. Its user has to stop it first, and so does this script.
-if ($App -eq 'rustdesk') {
+# These run once they are installed, RustDesk as a service, and Odysync does not
+# replace a program that runs. Its user has to close it first, and so does this
+# script. In the order in which they have to be stopped.
+$runs = @{
+    'rustdesk'  = @('RustDesk')
+    'greenshot' = @('Greenshot')
+    'ollama'    = @('ollama app', 'ollama')
+}
+if ($runs.ContainsKey($App)) {
+    $names = $runs[$App]
     Start-Sleep -Seconds 5
-    if (-not (Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue)) { throw 'RustDesk does not run, so its refusal proves nothing' }
-    Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running \(.*RustDesk\.exe\)' 'a running service'
-    Assert-Installed $previous 'after the refused running service'
-    Get-Service -Name 'RustDesk*' | Stop-Service -Force
-    Get-Process -Name 'RustDesk' -ErrorAction SilentlyContinue | Stop-Process -Force
-    Start-Sleep -Seconds 3
+    if (-not (Get-Process -Name $names -ErrorAction SilentlyContinue)) { throw "$App does not run, so its refusal proves nothing" }
+    $pattern = 'is running \(.*\\(' + (($names | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\.exe\)'
+    Assert-Refused (Invoke-Apply $Odysync) 'failed' $pattern 'a running program'
+    Assert-Installed $previous 'after the refused running program'
+    Get-Service -Name "$App*" | Stop-Service -Force
+    Show-Running 'before closing it'
+    # Until it stays closed: some start themselves again.
+    foreach ($attempt in 1..6) {
+        foreach ($name in $names) { Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force }
+        Start-Sleep -Seconds 5
+        Show-Running "after closing it $attempt time(s)"
+        if (-not (Get-Process -Name $names -ErrorAction SilentlyContinue)) { break }
+    }
+    if (Get-Process -Name $names -ErrorAction SilentlyContinue) { throw "$App cannot be closed" }
 }
 
 if ($WrongSignerOdysync) {

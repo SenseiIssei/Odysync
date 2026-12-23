@@ -41,7 +41,7 @@ academic: the [Notepad++ update server was hijacked](https://helpnetsecurity.com
 from June to December 2025, and its own updater did not verify what it
 downloaded. Odysync's pin refuses exactly that.
 
-**What it lacks:** coverage (15 apps in the catalogue; on the development
+**What it lacks:** coverage (22 apps in the catalogue; on the development
 machine 6 of 119 installed programs are recognised), rollback, signed releases,
 any language but English, portable apps, and until this release proof that its
 own installs work: Windows Update had been reporting success as failure since

@@ -616,14 +616,33 @@ mod tests {
             ("nodejs", MSI.to_string()),
             ("powershell", MSI.to_string()),
             ("shotcut", INNO.to_string()),
+            ("ollama", INNO.to_string()),
+            ("nextcloud", MSI.to_string()),
+            ("windirstat", MSI.to_string()),
+            ("cmake", MSI.to_string()),
+            ("greenshot", INNO.to_string()),
+            ("obsidian", NSIS.to_string()),
+            ("dbeaver", NSIS.to_string()),
         ]);
+        // These ask who the program is for unless they are told.
+        let for_whom = |id: &str, scope: Scope| match (id, scope) {
+            ("greenshot", Scope::User) => " /CURRENTUSER",
+            ("greenshot", Scope::Machine) => " /ALLUSERS",
+            ("obsidian" | "dbeaver", Scope::User) => " /currentuser",
+            ("obsidian" | "dbeaver", Scope::Machine) => " /allusers",
+            _ => "",
+        };
         let catalog = Catalog::embedded();
         assert_eq!(catalog.apps.len(), expected.len());
         for entry in &catalog.apps {
             for scope in [Scope::User, Scope::Machine] {
                 assert_eq!(
                     command(entry, scope),
-                    expected[entry.id.as_str()],
+                    format!(
+                        "{}{}",
+                        expected[entry.id.as_str()],
+                        for_whom(&entry.id, scope)
+                    ),
                     "{} for {}",
                     entry.id,
                     scope.as_str()
@@ -686,6 +705,46 @@ mod tests {
                 Some("Node.js Foundation"),
                 Technology::Msi,
                 Some("nodejs"),
+            ),
+            (
+                "Ollama version 0.40.25",
+                Some("Ollama"),
+                Technology::Inno,
+                Some("ollama"),
+            ),
+            (
+                "Nextcloud",
+                Some("Nextcloud GmbH"),
+                Technology::Msi,
+                Some("nextcloud"),
+            ),
+            ("Nextcloud Talk", None, Technology::Msi, None),
+            (
+                "WinDirStat 2.9.3",
+                None,
+                Technology::Msi,
+                Some("windirstat"),
+            ),
+            // The old one came with an NSIS installer.
+            ("WinDirStat 1.1.2", None, Technology::Other, None),
+            ("CMake", Some("Kitware"), Technology::Msi, Some("cmake")),
+            (
+                "Greenshot 1.3.328",
+                Some("Greenshot"),
+                Technology::Inno,
+                Some("greenshot"),
+            ),
+            (
+                "Obsidian",
+                Some("Obsidian"),
+                Technology::Other,
+                Some("obsidian"),
+            ),
+            (
+                "DBeaver 26.3.1",
+                Some("DBeaver Corp"),
+                Technology::Other,
+                Some("dbeaver"),
             ),
             (
                 "Microsoft Visual Studio Installer",
