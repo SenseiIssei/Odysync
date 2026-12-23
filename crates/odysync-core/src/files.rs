@@ -63,6 +63,7 @@ pub struct NewFile {
     /// Where it is until then.
     at: PathBuf,
     to: PathBuf,
+    #[cfg(windows)]
     careful: bool,
 }
 
@@ -84,6 +85,7 @@ impl NewFile {
             file: Some(file),
             at,
             to,
+            #[cfg(windows)]
             careful,
         })
     }
