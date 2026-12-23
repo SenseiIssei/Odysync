@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   copy.
 - `odysync drivers rollback --remove-newer` removes a newer driver that won over
   the saved one.
+- The app says before a driver update what is saved, and that firmware cannot be
+  taken back. After a restore it names the driver each device uses, and offers
+  to remove the other one as a step of its own that asks first.
 
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection

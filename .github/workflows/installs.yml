@@ -20,6 +20,7 @@ on:
       - "crates/odysync-backends/src/cleanup.rs"
       - "crates/odysync-backends/src/cleanup/**"
       - "crates/odysync-backends/src/driver_backup.rs"
+      - "crates/odysync-backends/src/driver_backup/**"
       - "crates/odysync-backends/src/security/quarantine.rs"
       - "crates/odysync-backends/src/security/remediate.rs"
       - "crates/odysync-backends/src/tls.rs"
@@ -186,9 +187,19 @@ jobs:
         shell: powershell
         run: ./.github/scripts/admin-rights-test.ps1 -Part quarantine
       - name: Driver backup
+        id: drivers
         if: ${{ !cancelled() }}
         shell: powershell
         run: ./.github/scripts/admin-rights-test.ps1 -Part drivers
+      # Why Windows took or refused a package is only written there.
+      - name: What Windows says about the drivers
+        if: ${{ failure() && steps.drivers.outcome == 'failure' }}
+        shell: powershell
+        run: |
+          pnputil /enum-devices /class System | Select-String -Context 1,8 'ODYSYNCTEST'
+          $log = "$env:SystemRoot\INF\setupapi.dev.log"
+          if (Test-Path $log) { Get-Content $log -Tail 400 }
+          exit 0
       # Last, because it clears folders of the machine.
       - name: Cleanup
         if: ${{ !cancelled() }}

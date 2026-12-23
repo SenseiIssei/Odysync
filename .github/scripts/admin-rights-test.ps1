@@ -4,7 +4,8 @@
 #   quarantine   a file goes to the protected folder, one reached through a
 #                link stays where it is;
 #   drivers      a driver is saved, restored, and refused once others can
-#                change the backup or if it lies in the user's folder;
+#                change the backup or if it lies in the user's folder; one that
+#                is replaced is saved first and comes back;
 #   cleanup      the user's folders stay, the computer's are cleaned.
 #
 # This changes certificates, drivers and the registry and deletes files, so it
@@ -218,6 +219,30 @@ function Test-Drivers {
     $pruned = Invoke-Odysync 'drivers', 'prune', '--keep', '0'
     Assert ($pruned.Code -eq 0 -and -not (Test-Path $dir)) 'pruning removes the new one'
     Assert (@(Get-ChildItem $old -Recurse -File).Count -eq $before) 'and leaves the old one whole'
+
+    # A newer version replaces the driver. Which of the two the device ends up
+    # with is Windows' decision, so the test asks the device after every step.
+    $newer = New-Package '2.0.0.0' '06/01/2025'
+    pnputil /add-driver $inf /install | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw "The first driver was not installed again: $LASTEXITCODE" }
+    $env:ODYSYNC_TEST_DEVICE = $hardwareId
+    $env:ODYSYNC_TEST_NEWER_INF = $newer
+    Invoke-Test 'driver_backup::on_a_real_device::a_replaced_driver_comes_back'
+    Assert ((Get-DeviceVersion) -eq '1.0.0.0') 'the device is back on the driver that was replaced'
+
+    # The backup it made on its own is as safe as one a person asks for.
+    $made = @(Get-Backup | Where-Object { $_.automatic })
+    Assert ($made.Count -eq 1) 'one backup was made before the update'
+    $dir = Join-Path $root $made[0].id
+    Assert (Test-Path $dir) "it is in $dir"
+    Assert (Test-AdministratorsOnly $dir) 'only administrators can change it'
+    $pruned = Invoke-Odysync 'drivers', 'prune', '--keep', '0'
+    Assert ($pruned.Code -eq 0 -and (Test-Path $dir)) 'pruning leaves it alone'
+    icacls (Join-Path $dir 'odysync-driver-backup.json') /grant '*S-1-5-32-545:(M)' | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'the file was not opened up' }
+    $refused = Invoke-Odysync 'drivers', 'rollback', '--to', $made[0].id
+    Assert ($refused.Code -ne 0 -and $refused.Err -match 'other programs could change it') `
+        'and it is refused once others can change it'
 }
 
 # Files the cleanup would take, two days old.

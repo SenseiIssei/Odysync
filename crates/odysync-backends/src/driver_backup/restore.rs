@@ -17,7 +17,7 @@ use odysync_core::{Said, proc};
 use super::in_use::{self, Device};
 use super::{
     BackedUpPackage, ERROR_NO_MORE_ITEMS, RESTORE_TIMEOUT, hash_file, is_published_name,
-    list_packages, needs_admin, open_restorable, safe_backup_path, saved_inf_hash,
+    list_packages, open_restorable, safe_backup_path, saved_inf_hash,
 };
 
 /// `ERROR_SUCCESS_REBOOT_REQUIRED` and `ERROR_SUCCESS_REBOOT_INITIATED`: it
@@ -172,6 +172,11 @@ fn judge(
     } else {
         report.restored.push(name);
     }
+}
+
+fn needs_admin() -> anyhow::Error {
+    let en = "Changing the driver store needs administrator rights.";
+    Error::Said(Said::new("driverBackup.needsAdmin", en)).into()
 }
 
 /// Re-add the packages from backup `id` and let Windows install them where

@@ -173,8 +173,11 @@ fn unprotected(dir: &Path) -> Said {
 }
 
 fn needs_admin() -> anyhow::Error {
-    let en = "Changing the driver store and its backups needs administrator rights.";
-    Error::Said(Said::new("driverBackup.needsAdmin", en)).into()
+    Error::Said(Said::new(
+        "cleanup.skip.admin",
+        "This needs administrator rights.",
+    ))
+    .into()
 }
 
 impl BackupManifest {
@@ -1116,7 +1119,7 @@ mod tests {
         // Refused before anything is exported.
         let e = create_backup_of("test", &[]).await.unwrap_err();
         assert!(
-            matches!(e.downcast::<Error>(), Ok(Error::Said(s)) if s.id == "driverBackup.needsAdmin")
+            matches!(e.downcast::<Error>(), Ok(Error::Said(s)) if s.id == "cleanup.skip.admin")
         );
     }
 }

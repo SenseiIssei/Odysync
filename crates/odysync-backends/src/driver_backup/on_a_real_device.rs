@@ -1,7 +1,7 @@
 //! Export, update and restore of a real driver package, on a machine that is
 //! thrown away afterwards.
 //!
-//! `.github/scripts/driver-backup-test.ps1` makes two versions of a driver
+//! `.github/scripts/admin-rights-test.ps1` makes two versions of a driver
 //! package for a device that does nothing, installs the first and runs this.
 //! It changes the driver store, so it refuses to run anywhere but in CI.
 

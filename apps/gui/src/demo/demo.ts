@@ -22,6 +22,7 @@ import type {
   DeviceProblem,
   DiskReadingDto,
   DriverBackupDto,
+  DriverRestoreDto,
   HardwareInfoDto,
   HealthReportDto,
   HistoryEntryDto,
@@ -227,6 +228,23 @@ const scan: ScanResult = {
   failed_backends: [],
 };
 
+if (WARN) {
+  backends.push(b("dell-firmware", "Dell firmware", true, true, false, "verified by Dell"));
+  scan.skipped = scan.skipped.filter((s) => s.backend !== "nvidia-gpu");
+  scan.actionable.push(
+    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", installed: "616.92", available: "617.42", size_bytes: 890 * MB },
+    { backend: "windows-drivers", id: "realtek-audio", name: "Realtek Audio Driver", installed: "6.0.9990.1", available: "6.0.9998.1", size_bytes: 64 * MB },
+    { backend: "windows-drivers", id: "intel-wifi", name: "Intel Wi-Fi Driver", installed: "24.0.1.2", available: "24.10.0.4", size_bytes: 41 * MB },
+    { backend: "dell-firmware", id: "bios", name: "Dell System BIOS", installed: "1.14.0", available: "1.16.2", size_bytes: 22 * MB },
+  );
+}
+
+/** Why a driver update is refused in the `?warn` demo. */
+const REFUSED: Record<string, Said> = {
+  "geforce-driver": says("driverBackup.noSpace", "{name} was not installed: saving the current driver needs 2970 MB, and only 1229 MB are free", { name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", needed: Math.round(2.9 * GB), free: Math.round(1.2 * GB) }),
+  "intel-wifi": says("driverBackup.deviceUnknown", "{name} was not installed: the device it is for was not found, so its current driver could not be saved", { name: "Intel Wi-Fi Driver" }),
+};
+
 const config: Config = {
   policy: { stable_only: true, require_known_versions: true, exclude: [], holds: [] },
   disabled_backends: [],
@@ -331,8 +349,24 @@ const devices: DeviceProblem[] = [
 ];
 
 const driverBackups: DriverBackupDto[] = [
-  { id: "2026-10-12T19-04-11Z", created_at: at("2026-10-12T19:04:11Z"), reason: "before applying 2 driver updates", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
+  { id: "2026-10-14T18-20-02Z", created_at: at("2026-10-14T18:20:02Z"), reason: "before installing Realtek Audio Driver", said: says("driverBackup.before", "before installing {name}", { name: "Realtek Audio Driver" }), automatic: true, package_count: 2, size_bytes: 64 * MB, complete: true },
+  { id: "2026-10-12T19-04-11Z", created_at: at("2026-10-12T19:04:11Z"), reason: "taken from the Odysync app", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
 ];
+
+const restoredDriver: DriverRestoreDto = {
+  restored: ["oem12.inf"],
+  already_current: ["oem31.inf"],
+  failed: [],
+  kept: [],
+  unused: [],
+  after_restart: [],
+  reboot_required: false,
+};
+
+const keptDriver = (device: string, version: string, removable: string | null) => ({
+  said: says("driverBackup.kept", "{device} still uses the other driver (version {version}); the saved one is back in the driver store", { device, version }),
+  removable,
+});
 
 const history: HistoryEntryDto[] = [
   { timestamp: at("2026-10-14T18:21:03Z"), package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "" },
@@ -622,6 +656,10 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
       }
       progress(u.name, "installing");
       await wait(1600 / updates.length);
+      if (!request?.dry_run && Object.hasOwn(REFUSED, u.id)) {
+        entries.push({ name: u.name, status: "failed", detail: REFUSED[u.id].en, said: REFUSED[u.id] });
+        continue;
+      }
       if (!request?.dry_run) applied.add(`${u.backend}:${u.id}`);
       entries.push({ name: u.name, status: "updated", detail: "" });
     }
@@ -631,9 +669,10 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
   }
   if (!request?.dry_run) emitLocal("apply-finished", null);
   const skipped = entries.filter((e) => e.status === "skipped").length;
+  const failed = entries.filter((e) => e.status === "failed").length;
   return {
-    updated: entries.length - skipped,
-    failed: 0,
+    updated: entries.length - skipped - failed,
+    failed,
     skipped,
     reboot_required: false,
     exit_code: 0,
@@ -910,6 +949,28 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(devices);
     case "driver_backups":
       return answer(driverBackups);
+    case "driver_backup_restore":
+      await wait(900);
+      return answer(
+        WARN
+          ? {
+              ...restoredDriver,
+              restored: [],
+              already_current: [],
+              kept: [
+                keptDriver("Realtek High Definition Audio", "6.0.9998.1", "oem60.inf"),
+                keptDriver("Intel(R) Wi-Fi 7 BE200", "24.10.0.4", null),
+              ],
+              unused: ["oem44.inf"],
+            }
+          : restoredDriver,
+      );
+    case "driver_backup_remove_newer":
+      await wait(900);
+      if (args?.package !== "oem60.inf") {
+        throw says("driverBackup.notRemoved", "{package} was not removed: the saved driver is not ready to take its place", { package: String(args?.package) });
+      }
+      return answer(restoredDriver);
     default:
       throw new Error(`"${command}" is not available in the browser demo`);
   }
