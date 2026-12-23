@@ -195,6 +195,8 @@ pub struct DriverBackupDto {
     pub package_count: usize,
     pub size_bytes: u64,
     pub complete: bool,
+    /// Why it cannot be restored from, if it cannot.
+    pub not_restorable: Option<Said>,
 }
 
 #[tauri::command]
@@ -211,6 +213,7 @@ pub async fn driver_backups() -> Result<Vec<DriverBackupDto>, String> {
                 package_count: m.packages.len(),
                 size_bytes: m.total_size_bytes(),
                 complete: m.is_complete(),
+                not_restorable: m.not_restorable(),
                 id: m.id,
                 created_at: m.created_at,
                 reason: m.reason,
@@ -239,6 +242,7 @@ pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Str
             package_count: m.packages.len(),
             size_bytes: m.total_size_bytes(),
             complete: m.is_complete(),
+            not_restorable: m.not_restorable(),
             id: m.id,
             created_at: m.created_at,
             reason: m.reason,

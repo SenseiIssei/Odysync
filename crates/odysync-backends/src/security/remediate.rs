@@ -13,6 +13,9 @@
 //!     the finding claimed.
 //!   * **Registry changes are backed up first.** The original value is written
 //!     to a JSON restore file before it is removed, so "disable" is reversible.
+//!   * **What is saved with administrator rights is safe from the user's
+//!     programs.** It goes to a folder only administrators can change, and a
+//!     file is moved by the open file itself, never by its path.
 //!   * **Elevation is checked up front.** An action that needs administrator
 //!     rights fails with a sentence telling the user what to do, rather than
 //!     with whatever PowerShell says when access is denied.
@@ -270,6 +273,12 @@ pub fn quarantine_name(original: &str, stamp: &str) -> String {
 // ---------------------------------------------------------------------------
 
 fn app_dir(sub: &str) -> Result<PathBuf> {
+    // With administrator rights nothing is written to the user's folders.
+    #[cfg(windows)]
+    if odysync_core::platform::is_elevated() {
+        use crate::admin_folder::{Readers, open};
+        return open(sub, Readers::Administrators);
+    }
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")
         .ok_or_else(|| Error::Config("could not resolve the application data directory".into()))?;
     let dir = dirs.data_dir().join(sub);
@@ -288,8 +297,25 @@ pub fn quarantine_dir() -> Result<PathBuf> {
 }
 
 /// The user-writable roots that files may be quarantined from.
+///
+/// With administrator rights they are asked of Windows, because the user's
+/// programs can change the variables.
 #[cfg(windows)]
-fn quarantine_roots() -> Vec<String> {
+fn quarantine_roots(elevated: bool) -> Vec<String> {
+    if elevated {
+        use windows::Win32::UI::Shell::{
+            FOLDERID_CommonStartup, FOLDERID_LocalAppData, FOLDERID_RoamingAppData,
+        };
+        return [
+            FOLDERID_LocalAppData,
+            FOLDERID_RoamingAppData,
+            FOLDERID_CommonStartup,
+        ]
+        .iter()
+        .filter_map(|id| crate::direct::private_dir::known_folder(id).ok())
+        .map(|dir| dir.display().to_string())
+        .collect();
+    }
     ["TEMP", "TMP", "APPDATA", "LOCALAPPDATA"]
         .iter()
         .filter_map(|v| std::env::var(v).ok())
@@ -447,7 +473,8 @@ Disable-ScheduledTask -TaskPath {} -TaskName {} | Out-Null
 /// Move a file into quarantine rather than deleting it.
 #[cfg(windows)]
 async fn quarantine_file(path: &str) -> Result<String> {
-    let roots = quarantine_roots();
+    let elevated = odysync_core::platform::is_elevated();
+    let roots = quarantine_roots(elevated);
     check_quarantinable(path, &roots)?;
 
     let source = PathBuf::from(path);
@@ -463,7 +490,13 @@ async fn quarantine_file(path: &str) -> Result<String> {
         .to_string();
     let dest = quarantine_dir()?.join(quarantine_name(path, &stamp));
 
-    let moved = move_file(&source, &dest)?;
+    let moved = if elevated {
+        let held = super::quarantine::hold(&source)?;
+        check_quarantinable(&held.path.display().to_string(), &roots)?;
+        held.move_to(&dest)?
+    } else {
+        move_file(&source, &dest)?
+    };
     Ok(format!(
         "Moved {path} to quarantine at {}. Nothing was deleted: if this was a mistake, \
          rename the file and move it back.{}",
@@ -518,10 +551,9 @@ Set-Service -Name {quoted} -StartupType Disabled
 async fn reset_hosts_file() -> Result<String> {
     require_elevation("Resetting the hosts file")?;
 
-    let root = std::env::var_os("SystemRoot")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
-    let hosts = root.join(r"System32\drivers\etc\hosts");
+    let hosts = odysync_core::proc::system_directory()
+        .ok_or_else(|| Error::Config("Windows did not name its own directory".into()))?
+        .join(r"drivers\etc\hosts");
 
     let backup = restore_dir()?.join(format!(
         "hosts-{}.bak",
@@ -700,6 +732,15 @@ mod tests {
         assert!(check_quarantinable(r"c:/users/bob/appdata/roaming/x.exe", &roots).is_ok());
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn with_administrator_rights_windows_names_the_folders() {
+        let roots = quarantine_roots(true);
+        assert_eq!(roots.len(), 3, "{roots:?}");
+        let temp = format!(r"{}\Temp\dropper.exe", roots[0]);
+        assert!(check_quarantinable(&temp, &roots).is_ok());
+    }
+
     #[test]
     fn quarantine_names_are_unique_and_marked() {
         assert_eq!(
@@ -728,6 +769,70 @@ mod tests {
         let json = serde_json::to_string(&vec![backup.clone()]).unwrap();
         let back: Vec<RunKeyBackup> = serde_json::from_str(&json).unwrap();
         assert_eq!(back[0], backup);
+    }
+
+    /// `.github/scripts/admin-rights-test.ps1` runs this. It writes to Program
+    /// Files, so it is for machines that are thrown away.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "writes to Program Files"]
+    async fn a_file_is_quarantined_with_administrator_rights() {
+        use crate::direct::private_dir::known_folder;
+        use odysync_core::protected::{ANY_CHANGE, only_administrators_have};
+        use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, FOLDERID_ProgramData};
+
+        assert_eq!(std::env::var("GITHUB_ACTIONS").as_deref(), Ok("true"));
+        assert!(odysync_core::platform::is_elevated());
+
+        // As the page asks for it.
+        async fn ask(path: &std::path::Path) -> Result<String> {
+            let json = serde_json::json!({ "kind": "delete-file", "path": path });
+            apply(&serde_json::from_value(json).unwrap()).await
+        }
+        let kept = crate::admin_folder::path("quarantine").unwrap();
+        let files = || -> Vec<PathBuf> {
+            std::fs::read_dir(&kept)
+                .map(|all| all.map(|entry| entry.unwrap().path()).collect())
+                .unwrap_or_default()
+        };
+        let local = known_folder(&FOLDERID_LocalAppData).unwrap();
+        let data = known_folder(&FOLDERID_ProgramData).unwrap();
+        let own = tempfile::tempdir_in(local).unwrap();
+        let elsewhere = tempfile::tempdir_in(data).unwrap();
+
+        let dropper = own.path().join("dropper.exe");
+        std::fs::write(&dropper, "bad").unwrap();
+        ask(&dropper).await.unwrap();
+        assert!(!dropper.exists());
+        let found = files();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0]
+                .to_string_lossy()
+                .ends_with("_dropper.exe.quarantined")
+        );
+        assert_eq!(std::fs::read_to_string(&found[0]).unwrap(), "bad");
+        assert!(only_administrators_have(&kept, ANY_CHANGE));
+
+        // Reached through a folder that leads elsewhere, and through a link.
+        let theirs = elsewhere.path().join("theirs.exe");
+        std::fs::write(&theirs, "good").unwrap();
+        let folder = own.path().join("folder");
+        super::super::quarantine::tests::junction(&folder, elsewhere.path());
+        let link = own.path().join("link.exe");
+        std::os::windows::fs::symlink_file(&theirs, &link).unwrap();
+        for path in [folder.join("theirs.exe"), link.clone()] {
+            let refused = ask(&path).await.unwrap_err();
+            assert!(
+                matches!(refused, Error::SecurityViolation { .. }),
+                "{path:?}: {refused:?}"
+            );
+            assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "good");
+        }
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+        assert_eq!(files(), found, "nothing else was moved");
+        // Taken away as a link, before the folders are cleared.
+        std::fs::remove_dir(&folder).unwrap();
     }
 
     #[tokio::test]

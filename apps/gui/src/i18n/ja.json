@@ -753,6 +753,8 @@
   "rust.cleanup.note.recent.other": "過去{hours}時間以内のファイルは、アプリがまだ必要としている可能性があるため残します。",
   "rust.cleanup.note.restart": "Windowsが再起動を待っているため、これらのファイルはまだ必要な可能性があります。",
   "rust.cleanup.note.link": "別の場所を指しているだけのフォルダーには触れません。",
+  "rust.cleanup.note.ownFolders": "Odysyncが管理者権限で実行されている間は、ご自身のフォルダーには触れません。クリーンアップするには通常どおり起動してください。",
+  "rust.driverBackup.unprotected": "このバックアップは{path}にあり、ほかのプログラムが変更できる場所です。そのため、Odysyncはここからドライバーをインストールしません。バックアップは残り、デバイスマネージャーでこのフォルダーをドライバー用に選ぶことは引き続きできます。",
   "rust.cleanup.note.unreadable.other": "{n}個のフォルダーは、管理者権限がないため読み取れませんでした。",
   "rust.cleanup.note.previousWindows": "ここでは表示のみです。「設定」→「システム」→「ストレージ」→「一時ファイル」で削除できます。",
   "rust.cleanup.note.browsers": "{names}。実行中のブラウザーはスキップします。",

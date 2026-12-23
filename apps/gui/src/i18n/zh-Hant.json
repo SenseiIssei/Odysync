@@ -753,6 +753,8 @@
   "rust.cleanup.note.recent.other": "最近 {hours} 小時內的檔案會保留，程式可能還需要它們。",
   "rust.cleanup.note.restart": "Windows 正在等候重新啟動，可能還需要這些檔案。",
   "rust.cleanup.note.link": "只是指向其他位置的資料夾不會變動。",
+  "rust.cleanup.note.ownFolders": "Odysync 以系統管理員權限執行時，不會動您自己的資料夾。若要清理它們，請正常啟動 Odysync。",
+  "rust.driverBackup.unprotected": "此備份位於 {path}，其他程式可能會在那裡變更它。因此 Odysync 不會從中安裝驅動程式。備份會保留，您仍可在裝置管理員中為驅動程式選擇該資料夾。",
   "rust.cleanup.note.unreadable.other": "沒有系統管理員權限，{n} 個資料夾無法讀取。",
   "rust.cleanup.note.previousWindows": "僅在這裡顯示。您可以在「設定 → 系統 → 儲存體 → 暫存檔案」中移除。",
   "rust.cleanup.note.browsers": "{names}。會略過執行中的瀏覽器。",

@@ -84,7 +84,7 @@ pub async fn check(proxy_url: Option<&str>) -> Result<UpdateCheck> {
     {
         builder = builder.proxy(proxy);
     }
-    let client = builder.build()?;
+    let client = crate::tls::trust(builder).build()?;
 
     let response = client
         .get(RELEASES_API)

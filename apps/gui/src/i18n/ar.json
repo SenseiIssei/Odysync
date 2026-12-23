@@ -1063,6 +1063,8 @@
   "rust.cleanup.note.recent.other": "تبقى ملفات آخر {hours} ساعة، فقد يكون أحد البرامج ما زال يحتاج إليها.",
   "rust.cleanup.note.restart": "ينتظر Windows إعادة التشغيل وقد يكون ما زال يحتاج إلى هذه الملفات.",
   "rust.cleanup.note.link": "لا يُمس أي مجلد يشير فقط إلى مكان آخر.",
+  "rust.cleanup.note.ownFolders": "لا تُمس مجلداتك الخاصة ما دام Odysync يعمل بأذونات المسؤول. شغّله بشكل عادي لتنظيفها.",
+  "rust.driverBackup.unprotected": "توجد هذه النسخة الاحتياطية في {path}، حيث يمكن لبرامج أخرى تغييرها. لذلك لا يثبّت Odysync برامج تشغيل منها. تبقى محفوظة، ولا يزال بإمكانك اختيار هذا المجلد لأي برنامج تشغيل في إدارة الأجهزة.",
   "rust.cleanup.note.unreadable.zero": "تمت قراءة كل المجلدات.",
   "rust.cleanup.note.unreadable.one": "تعذرت قراءة مجلد واحد من دون أذونات المسؤول.",
   "rust.cleanup.note.unreadable.two": "تعذرت قراءة مجلدين من دون أذونات المسؤول.",

@@ -815,6 +815,8 @@
   "rust.cleanup.note.recent.other": "Files from the last {hours} hours stay; a program may still need them.",
   "rust.cleanup.note.restart": "Windows is waiting for a restart and may still need these files.",
   "rust.cleanup.note.link": "A folder that only points to another place is left alone.",
+  "rust.cleanup.note.ownFolders": "Your own folders are left alone while Odysync runs with administrator rights. Start it normally to clean them.",
+  "rust.driverBackup.unprotected": "This backup is in {path}, where other programs could change it. Odysync therefore does not install drivers from it. It is kept, and you can still choose that folder for a driver in Device Manager.",
   "rust.cleanup.note.unreadable.one": "{n} folder could not be read without administrator rights.",
   "rust.cleanup.note.unreadable.other": "{n} folders could not be read without administrator rights.",
   "rust.cleanup.note.previousWindows": "Only shown here. You can remove it under Settings → System → Storage → Temporary files.",

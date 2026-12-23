@@ -110,7 +110,7 @@ pub fn client(proxy_url: Option<&str>, timeout: Duration) -> Result<reqwest::Cli
             Err(e) => tracing::warn!(error = %e, "ignoring an invalid proxy URL"),
         }
     }
-    builder
+    crate::tls::trust(builder)
         .build()
         .map_err(|e| other(format!("could not build an HTTP client: {e}")))
 }

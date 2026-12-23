@@ -542,6 +542,8 @@ export interface DriverBackupDto {
   package_count: number;
   size_bytes: number;
   complete: boolean;
+  /** Why Odysync does not restore from it. */
+  not_restorable?: Said | null;
 }
 
 export interface DriverRestoreDto {

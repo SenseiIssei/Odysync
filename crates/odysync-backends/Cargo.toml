@@ -36,6 +36,10 @@ ed25519-dalek = "3"
 base64 = "0.23"
 
 [target.'cfg(windows)'.dependencies]
+# `tls`: with administrator rights only the computer's roots count. Both are
+# what reqwest uses already.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
+rustls-platform-verifier = "0.7"
 # The direct backend reads the Uninstall keys — the list Settings → Apps shows.
 winreg = "0.56"
 # The winget table is laid out in terminal columns.

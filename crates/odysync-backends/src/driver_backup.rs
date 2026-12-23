@@ -26,6 +26,13 @@
 //! ranks driver packages, and if the newer package is still in the store it may
 //! keep winning. Removing the newer package is a separate, destructive step and
 //! is deliberately not automatic — see [`restore`].
+//!
+//! ## Where backups lie
+//!
+//! Restoring installs drivers with administrator rights, so it only takes them
+//! from a folder that nobody else can change. Making a backup therefore needs
+//! those rights too. Up to 3.2 backups went to the user's folder. They are
+//! still listed and never deleted, but not restored from.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -33,7 +40,9 @@ use std::time::Duration;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use odysync_core::error::Error;
 use odysync_core::proc;
+use odysync_core::said::Said;
 
 /// Enumerating the store is a local registry walk; exporting copies files.
 const ENUM_TIMEOUT: Duration = Duration::from_secs(120);
@@ -99,9 +108,33 @@ pub struct BackupManifest {
     /// should not discard the other eighty — but it must not be mistaken for a
     /// complete one.
     pub failures: Vec<String>,
+    /// Where it lies, if other programs can change it there. Found out when it
+    /// is read, whatever the file says.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub unprotected: Option<PathBuf>,
+}
+
+/// Why a backup in `dir` is not restored from, and what the user can do.
+fn unprotected(dir: &Path) -> Said {
+    Said::new(
+        "driverBackup.unprotected",
+        "This backup is in {path}, where other programs could change it. Odysync \
+         therefore does not install drivers from it. It is kept, and you can still \
+         choose that folder for a driver in Device Manager.",
+    )
+    .with("path", dir.display().to_string())
+}
+
+fn needs_admin() -> Said {
+    Said::new("cleanup.skip.admin", "This needs administrator rights.")
 }
 
 impl BackupManifest {
+    /// Why Odysync does not restore from it, if it does not.
+    pub fn not_restorable(&self) -> Option<Said> {
+        self.unprotected.as_deref().map(unprotected)
+    }
+
     /// Whether every package in the store made it into the backup.
     pub fn is_complete(&self) -> bool {
         self.failures.is_empty()
@@ -232,14 +265,44 @@ fn is_published_name(name: &str) -> bool {
 
 // ── Locations ───────────────────────────────────────────────────────────────
 
-/// Root directory holding every backup, one subdirectory per backup.
-pub fn backup_root() -> Result<PathBuf> {
-    let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")
-        .ok_or_else(|| anyhow::anyhow!("could not resolve the user data directory"))?;
-    let dir = dirs.data_local_dir().join("driver-backup");
-    std::fs::create_dir_all(&dir)
-        .map_err(|e| anyhow::anyhow!("could not create {}: {e}", dir.display()))?;
-    Ok(dir)
+/// The folder of the user where backups went up to 3.2.
+fn old_root() -> Option<PathBuf> {
+    let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")?;
+    Some(dirs.data_local_dir().join("driver-backup"))
+}
+
+/// Root directory holding every backup, one subdirectory per backup. It may
+/// not be there yet.
+fn backup_root() -> Result<PathBuf> {
+    #[cfg(windows)]
+    return Ok(crate::admin_folder::path("Drivers")?);
+    #[cfg(not(windows))]
+    anyhow::bail!("driver backups are a Windows feature")
+}
+
+/// [`backup_root`], made if it is missing.
+fn writable_root() -> Result<PathBuf> {
+    #[cfg(windows)]
+    {
+        use crate::admin_folder::{Readers, open};
+        if !odysync_core::platform::is_elevated() {
+            return Err(Error::Said(needs_admin()).into());
+        }
+        Ok(open("Drivers", Readers::Everybody)?)
+    }
+    #[cfg(not(windows))]
+    backup_root()
+}
+
+/// Whether nobody but administrators can change anything in `dir`.
+fn is_protected(dir: &Path) -> bool {
+    #[cfg(windows)]
+    return crate::admin_folder::all_protected(dir);
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        false
+    }
 }
 
 /// Reject a backup id that is not a single plain directory name.
@@ -271,8 +334,7 @@ fn backup_id_for(now: jiff::Timestamp) -> String {
 
 /// Every third-party driver package currently in the store.
 ///
-/// Works unelevated: enumerating and exporting the driver store does not need
-/// administrator rights, only installing does.
+/// Works unelevated.
 pub async fn list_packages() -> Result<Vec<DriverPackage>> {
     if !cfg!(windows) {
         return Ok(Vec::new());
@@ -289,6 +351,9 @@ pub async fn list_packages() -> Result<Vec<DriverPackage>> {
 /// `pnputil /export-driver` writes a single package's files *flat* into the
 /// target directory, so exporting several into one directory would let two
 /// packages overwrite each other's files.
+///
+/// Requires elevation, because the backup goes where only administrators can
+/// change it.
 pub async fn create_backup(reason: &str) -> Result<BackupManifest> {
     let packages = list_packages().await?;
     create_backup_of(reason, &packages).await
@@ -296,7 +361,7 @@ pub async fn create_backup(reason: &str) -> Result<BackupManifest> {
 
 /// [`create_backup`] over a caller-supplied package list.
 pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Result<BackupManifest> {
-    let root = backup_root()?;
+    let root = writable_root()?;
     let id = backup_id_for(jiff::Timestamp::now());
     let dir = safe_backup_path(&root, &id)?;
     std::fs::create_dir_all(&dir)?;
@@ -364,6 +429,7 @@ pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Resul
         reason: reason.to_string(),
         packages: saved,
         failures,
+        unprotected: None,
     };
 
     std::fs::write(
@@ -378,6 +444,14 @@ pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Resul
         size = manifest.total_size_bytes(),
         "driver backup written"
     );
+    if !is_protected(&dir) {
+        // Better now than when it is needed.
+        let _ = std::fs::remove_dir_all(&dir);
+        anyhow::bail!(
+            "the backup in {} could be changed by other programs, so it cannot be restored",
+            dir.display()
+        );
+    }
 
     Ok(manifest)
 }
@@ -414,11 +488,38 @@ fn measure_dir(dir: &Path) -> (usize, u64) {
 /// A directory without a readable manifest is skipped rather than erroring:
 /// one corrupt backup must not hide the others, which are the ones the user
 /// needs when something has already gone wrong.
+///
+/// Those in the user's folder are among them, marked as
+/// [`unprotected`](BackupManifest::unprotected).
 pub fn list_backups() -> Result<Vec<BackupManifest>> {
-    let root = backup_root()?;
-    let mut out = Vec::new();
+    if !cfg!(windows) {
+        return Ok(Vec::new());
+    }
+    let mut out = backups_in(&backup_root()?)?;
+    if let Some(old) = old_root() {
+        for mut backup in backups_in(&old)? {
+            if let Ok(dir) = safe_backup_path(&old, &backup.id) {
+                backup.unprotected = Some(dir);
+                out.push(backup);
+            }
+        }
+    }
 
-    for entry in std::fs::read_dir(&root)?.flatten() {
+    // Ids are `%Y-%m-%dT%H-%M-%SZ`, which sorts lexicographically by time.
+    out.sort_by(|a, b| b.id.cmp(&a.id));
+    Ok(out)
+}
+
+/// The backups in `root`, in any order. None if it is not there.
+fn backups_in(root: &Path) -> Result<Vec<BackupManifest>> {
+    let mut out = Vec::new();
+    let entries = match std::fs::read_dir(root) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(e.into()),
+    };
+
+    for entry in entries.flatten() {
         if !entry.path().is_dir() {
             continue;
         }
@@ -433,10 +534,25 @@ pub fn list_backups() -> Result<Vec<BackupManifest>> {
                 "skipping a driver backup with no manifest"),
         }
     }
-
-    // Ids are `%Y-%m-%dT%H-%M-%SZ`, which sorts lexicographically by time.
-    out.sort_by(|a, b| b.id.cmp(&a.id));
     Ok(out)
+}
+
+/// The directory of backup `id`, if it may be restored from.
+fn restorable(root: &Path, old: Option<&Path>, id: &str) -> Result<PathBuf> {
+    let dir = safe_backup_path(root, id)?;
+    if dir.is_dir() {
+        if !is_protected(&dir) {
+            return Err(Error::Said(unprotected(&dir)).into());
+        }
+        return Ok(dir);
+    }
+    if let Some(old) = old {
+        let dir = safe_backup_path(old, id)?;
+        if dir.is_dir() {
+            return Err(Error::Said(unprotected(&dir)).into());
+        }
+    }
+    anyhow::bail!("no driver backup {id:?}")
 }
 
 /// Re-add the packages from backup `id` and install them on matching devices.
@@ -450,20 +566,16 @@ pub fn list_backups() -> Result<Vec<BackupManifest>> {
 /// package is exactly the failure this module exists to protect against.
 ///
 /// Requires elevation: adding to the driver store is an administrator
-/// operation, unlike exporting from it.
+/// operation. A backup that others could have changed is refused.
 pub async fn restore(id: &str) -> Result<RestoreReport> {
-    let root = backup_root()?;
-    let dir = safe_backup_path(&root, id)?;
+    let dir = restorable(&backup_root()?, old_root().as_deref(), id)?;
 
     let text = std::fs::read_to_string(dir.join(MANIFEST_FILENAME))
         .map_err(|e| anyhow::anyhow!("no driver backup {id:?}: {e}"))?;
     let manifest: BackupManifest = serde_json::from_str(&text)?;
 
     if !odysync_core::platform::is_elevated() {
-        anyhow::bail!(
-            "restoring drivers writes to the driver store, which needs administrator rights. \
-             Exporting a backup does not — only putting one back."
-        );
+        return Err(Error::Said(needs_admin()).into());
     }
 
     let mut report = RestoreReport::default();
@@ -530,14 +642,22 @@ pub async fn restore(id: &str) -> Result<RestoreReport> {
 ///
 /// A full driver-store export runs to hundreds of megabytes, so keeping every
 /// one would quietly fill the disk of the machine we are meant to be looking
-/// after.
+/// after. Backups in the user's folder are neither counted nor removed.
 pub fn prune(keep: usize) -> Result<usize> {
     let root = backup_root()?;
-    let backups = list_backups()?;
+    if !odysync_core::platform::is_elevated() && backups_in(&root)?.len() > keep {
+        return Err(Error::Said(needs_admin()).into());
+    }
+    prune_in(&root, keep)
+}
+
+fn prune_in(root: &Path, keep: usize) -> Result<usize> {
+    let mut backups = backups_in(root)?;
+    backups.sort_by(|a, b| b.id.cmp(&a.id));
 
     let mut removed = 0;
     for manifest in backups.into_iter().skip(keep) {
-        let dir = safe_backup_path(&root, &manifest.id)?;
+        let dir = safe_backup_path(root, &manifest.id)?;
         match std::fs::remove_dir_all(&dir) {
             Ok(()) => removed += 1,
             Err(e) => tracing::warn!(id = %manifest.id, error = %e,
@@ -747,6 +867,7 @@ mod tests {
             reason: "test".into(),
             packages: Vec::new(),
             failures: Vec::new(),
+            unprotected: None,
         };
         assert!(m.is_complete());
         m.failures.push("oem1.inf: denied".into());
@@ -767,6 +888,7 @@ mod tests {
                 size_bytes: 4096,
             }],
             failures: vec!["oem9.inf: denied".into()],
+            unprotected: None,
         };
         let text = serde_json::to_string(&m).unwrap();
         let back: BackupManifest = serde_json::from_str(&text).unwrap();
@@ -774,5 +896,105 @@ mod tests {
         assert_eq!(back.packages.len(), 1);
         assert_eq!(back.total_size_bytes(), 4096);
         assert!(!back.is_complete());
+    }
+
+    /// A backup as it lies on disk.
+    #[cfg(windows)]
+    fn backup(root: &Path, id: &str) -> PathBuf {
+        let manifest = BackupManifest {
+            id: id.into(),
+            created_at: "2026-12-01T10:00:00Z".into(),
+            reason: "test".into(),
+            packages: Vec::new(),
+            failures: Vec::new(),
+            unprotected: None,
+        };
+        let dir = root.join(id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = serde_json::to_string(&manifest).unwrap();
+        std::fs::write(dir.join(MANIFEST_FILENAME), text).unwrap();
+        dir
+    }
+
+    #[cfg(windows)]
+    fn refusal(result: Result<PathBuf>) -> Said {
+        match result.unwrap_err().downcast::<Error>().unwrap() {
+            Error::Said(said) => said,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_in_the_users_folder_is_kept_but_not_restored() {
+        let (new, old) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let dir = backup(old.path(), "2026-12-01T10-00-00Z");
+
+        let why = refusal(restorable(
+            new.path(),
+            Some(old.path()),
+            "2026-12-01T10-00-00Z",
+        ));
+        assert_eq!(why.id, "driverBackup.unprotected");
+        assert!(why.en.contains(&dir.display().to_string()), "{}", why.en);
+        assert!(dir.join(MANIFEST_FILENAME).is_file());
+
+        let missing = restorable(new.path(), Some(old.path()), "2026-12-02T10-00-00Z");
+        assert!(
+            missing
+                .unwrap_err()
+                .to_string()
+                .contains("no driver backup")
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_others_can_change_is_refused_wherever_it_lies() {
+        if odysync_core::platform::is_elevated() {
+            // Then what a test makes can belong to administrators alone.
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        backup(root.path(), "2026-12-01T10-00-00Z");
+        let why = refusal(restorable(root.path(), None, "2026-12-01T10-00-00Z"));
+        assert_eq!(why.id, "driverBackup.unprotected");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_backup_cannot_claim_to_be_protected_or_not() {
+        let text = r#"{"id":"x","created_at":"","reason":"","packages":[],"failures":[],
+            "unprotected":"C:\\elsewhere"}"#;
+        let read: BackupManifest = serde_json::from_str(text).unwrap();
+        assert_eq!(read.unprotected, None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn pruning_keeps_the_newest() {
+        let root = tempfile::tempdir().unwrap();
+        for day in 1..=4 {
+            backup(root.path(), &format!("2026-12-0{day}T10-00-00Z"));
+        }
+        assert_eq!(prune_in(root.path(), 2).unwrap(), 2);
+        let mut left: Vec<_> = backups_in(root.path()).unwrap();
+        left.sort_by(|a, b| a.id.cmp(&b.id));
+        let ids: Vec<_> = left.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, ["2026-12-03T10-00-00Z", "2026-12-04T10-00-00Z"]);
+        assert_eq!(prune_in(&root.path().join("missing"), 1).unwrap(), 0);
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn without_administrator_rights_no_backup_is_made() {
+        if odysync_core::platform::is_elevated() {
+            return;
+        }
+        // Refused before anything is exported.
+        let e = create_backup_of("test", &[]).await.unwrap_err();
+        assert!(
+            matches!(e.downcast::<Error>(), Ok(Error::Said(s)) if s.id == "cleanup.skip.admin")
+        );
     }
 }

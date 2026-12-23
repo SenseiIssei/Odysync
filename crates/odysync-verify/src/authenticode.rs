@@ -39,9 +39,10 @@ use windows::Win32::Security::Cryptography::{
     CERT_CHAIN_PARA, CERT_CONTEXT, CERT_NAME_STR_REVERSE_FLAG, CERT_OPEN_STORE_FLAGS,
     CERT_QUERY_ENCODING_TYPE, CERT_STORE_ADD_ALWAYS, CERT_STORE_PROV_MEMORY, CERT_STRING_TYPE,
     CERT_USAGE_MATCH, CERT_X500_NAME_STR, CTL_USAGE, CertAddCertificateContextToStore,
-    CertCloseStore, CertFreeCertificateChain, CertGetCertificateChain, CertNameToStrW,
-    CertOpenStore, HCERTCHAINENGINE, USAGE_MATCH_TYPE_AND, X509_ASN_ENCODING,
-    szOID_PKIX_KP_CODE_SIGNING, szOID_PKIX_KP_TIMESTAMP_SIGNING,
+    CertCloseStore, CertCreateCertificateContext, CertFreeCertificateChain,
+    CertFreeCertificateContext, CertGetCertificateChain, CertNameToStrW, CertOpenStore,
+    HCERTCHAINENGINE, USAGE_MATCH_TYPE_AND, X509_ASN_ENCODING, szOID_PKIX_KP_CODE_SIGNING,
+    szOID_PKIX_KP_SERVER_AUTH, szOID_PKIX_KP_TIMESTAMP_SIGNING,
 };
 use windows::Win32::Security::WinTrust::{
     CRYPT_PROVIDER_SGNR, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA,
@@ -388,6 +389,38 @@ unsafe fn computer_trusts(
     }
 }
 
+/// Whether the computer, without the user's own roots, trusts a server that
+/// shows these certificates (DER), its own first.
+///
+/// Says nothing about the server's name or about revocation.
+pub fn computer_trusts_server(certificates: &[&[u8]]) -> bool {
+    let Ok(since_1970) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+        return false;
+    };
+    // Windows counts steps of 100 ns, from 1601 on.
+    let now = (since_1970.as_nanos() / 100) as u64 + 116_444_736_000_000_000;
+    let now = FILETIME {
+        dwLowDateTime: now as u32,
+        dwHighDateTime: (now >> 32) as u32,
+    };
+    // SAFETY: Windows copies the bytes. Each context lives until it is
+    // released, once, after it was used. A certificate that cannot be read is
+    // null, which is refused.
+    unsafe {
+        let contexts: Vec<_> = certificates
+            .iter()
+            .map(|der| CertCreateCertificateContext(X509_ASN_ENCODING, der).cast_const())
+            .collect();
+        let trusted = computer_trusts(&contexts, &now, szOID_PKIX_KP_SERVER_AUTH);
+        for context in contexts {
+            if !context.is_null() {
+                _ = CertFreeCertificateContext(Some(context));
+            }
+        }
+        trusted
+    }
+}
+
 /// What a refusal means.
 ///
 /// "No signature" is also the answer when there is one that could not be read
@@ -564,6 +597,15 @@ mod tests {
         println!("{kept} signatures kept");
         assert!(kept >= 3);
         assert!(lost.is_empty(), "{} lost: {lost:#?}", lost.len());
+    }
+
+    #[test]
+    fn a_server_nobody_vouches_for_is_not_trusted() {
+        let unknown = include_bytes!("../tests/data/root-nobody-trusts.der");
+        assert!(!computer_trusts_server(&[unknown]));
+        assert!(!computer_trusts_server(&[]));
+        assert!(!computer_trusts_server(&[b"no certificate"]));
+        assert!(!computer_trusts_server(&[unknown, b"no certificate"]));
     }
 
     /// `.github/scripts/user-root-test.ps1` makes a certificate whose root only the user

@@ -21,6 +21,8 @@ use sha2::{Digest, Sha256};
 mod authenticode;
 mod signature;
 
+#[cfg(windows)]
+pub use authenticode::computer_trusts_server;
 pub use signature::{SignatureStatus, verify_signature};
 
 /// The combined result of verifying one installer file.

@@ -1332,7 +1332,8 @@ async fn driver_backup_notice(config: &Config, driver_updates: usize, style: &St
     }
 
     let existing = driver_backup::list_backups().unwrap_or_default();
-    match existing.first() {
+    // Only one that can be restored is a way back.
+    match existing.iter().find(|b| b.unprotected.is_none()) {
         Some(latest) => println!(
             "\n{} {} driver update(s). Most recent driver backup: {} ({}).",
             style.bold("Note:"),
@@ -1443,6 +1444,9 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
                         format!("  ({} failed)", b.failures.len())
                     },
                 );
+                if let Some(why) = b.not_restorable() {
+                    println!("  {:<22}  {}", "", style.dim(&why.en));
+                }
             }
             Ok(0)
         }

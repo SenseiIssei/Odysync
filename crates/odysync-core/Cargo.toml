@@ -32,6 +32,8 @@ libc = "0.2"
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
+    # `protected`: who owns a file and who may change it.
+    "Win32_Security_Authorization",
     "Win32_System_Threading",
     # `proc::ProcessTree`: stop everything a timed-out program started.
     "Win32_System_JobObjects",

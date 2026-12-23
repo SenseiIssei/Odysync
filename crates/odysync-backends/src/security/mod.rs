@@ -44,6 +44,8 @@ pub mod integrity;
 pub mod network;
 pub mod persistence;
 pub mod posture;
+#[cfg(windows)]
+mod quarantine;
 pub mod remediate;
 
 use std::collections::HashMap;

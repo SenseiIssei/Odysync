@@ -6,6 +6,8 @@
 //! manager means implementing [`Backend`] and adding one line to
 //! [`detect_backends`] — nothing else in the codebase changes.
 
+#[cfg(windows)]
+mod admin_folder;
 pub mod apt;
 pub mod autostart;
 pub mod chocolatey;
@@ -42,6 +44,7 @@ pub mod self_update;
 pub mod snap;
 pub mod startup_items;
 pub mod system_info;
+mod tls;
 #[cfg(windows)]
 pub mod windows_drivers;
 #[cfg(windows)]

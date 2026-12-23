@@ -753,6 +753,8 @@
   "rust.cleanup.note.recent.other": "Tệp trong {hours} giờ gần nhất được giữ nguyên, có thể chương trình vẫn còn cần.",
   "rust.cleanup.note.restart": "Windows đang chờ khởi động lại và có thể vẫn cần các tệp này.",
   "rust.cleanup.note.link": "Thư mục chỉ trỏ đến nơi khác sẽ được giữ nguyên.",
+  "rust.cleanup.note.ownFolders": "Các thư mục của riêng bạn không bị đụng đến khi Odysync chạy với quyền quản trị. Hãy mở ứng dụng theo cách bình thường để dọn dẹp chúng.",
+  "rust.driverBackup.unprotected": "Bản sao lưu này nằm ở {path}, nơi các chương trình khác có thể thay đổi nó. Vì vậy Odysync không cài đặt trình điều khiển từ đó. Bản sao lưu vẫn được giữ lại và bạn vẫn có thể chọn thư mục đó cho một trình điều khiển trong Trình quản lý Thiết bị.",
   "rust.cleanup.note.unreadable.other": "Không đọc được {n} thư mục vì thiếu quyền quản trị.",
   "rust.cleanup.note.previousWindows": "Chỉ hiển thị ở đây. Bạn có thể xóa trong Cài đặt → Hệ thống → Lưu trữ → Tệp tạm thời.",
   "rust.cleanup.note.browsers": "{names}. Trình duyệt đang chạy sẽ được bỏ qua.",

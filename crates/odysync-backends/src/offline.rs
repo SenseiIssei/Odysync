@@ -462,7 +462,7 @@ pub async fn download_and_cache(
     {
         client_builder = client_builder.proxy(proxy);
     }
-    let client = client_builder.build()?;
+    let client = crate::tls::trust(client_builder).build()?;
 
     let response = client.get(url).send().await?;
     if !response.status().is_success() {
