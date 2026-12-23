@@ -135,6 +135,7 @@ pub fn run() {
             tools::driver_backups,
             tools::driver_backup_create,
             tools::driver_backup_restore,
+            tools::driver_backup_remove_newer,
             tools::driver_backup_prune,
             tools::disk_optimization_plan,
             tools::disk_optimization_run,

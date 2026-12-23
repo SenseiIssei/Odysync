@@ -246,6 +246,7 @@ mod tests {
             reboot_pending: false,
             browse_only: false,
             is_driver: false,
+            hardware_ids: Vec::new(),
             class,
         }
     }

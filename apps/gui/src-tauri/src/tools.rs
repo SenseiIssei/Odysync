@@ -187,11 +187,31 @@ pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DevicePr
     Ok(odysync_backends::devices::problems().await)
 }
 
+#[cfg(windows)]
+impl From<odysync_backends::driver_backup::BackupManifest> for DriverBackupDto {
+    fn from(m: odysync_backends::driver_backup::BackupManifest) -> Self {
+        Self {
+            package_count: m.packages.len(),
+            size_bytes: m.total_size_bytes(),
+            complete: m.is_complete(),
+            id: m.id,
+            created_at: m.created_at,
+            reason: m.reason,
+            said: m.said,
+            automatic: m.automatic,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DriverBackupDto {
     pub id: String,
     pub created_at: String,
     pub reason: String,
+    /// The reason in a form that can be translated, if Odysync gave it.
+    pub said: Option<odysync_core::Said>,
+    /// Made before a driver update, not by the user.
+    pub automatic: bool,
     pub package_count: usize,
     pub size_bytes: u64,
     pub complete: bool,
@@ -205,17 +225,7 @@ pub async fn driver_backups() -> Result<Vec<DriverBackupDto>, String> {
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
-        Ok(list
-            .into_iter()
-            .map(|m| DriverBackupDto {
-                package_count: m.packages.len(),
-                size_bytes: m.total_size_bytes(),
-                complete: m.is_complete(),
-                id: m.id,
-                created_at: m.created_at,
-                reason: m.reason,
-            })
-            .collect())
+        Ok(list.into_iter().map(DriverBackupDto::from).collect())
     }
     #[cfg(not(windows))]
     {
@@ -235,14 +245,7 @@ pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Str
         let m = odysync_backends::driver_backup::create_backup(&reason)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(DriverBackupDto {
-            package_count: m.packages.len(),
-            size_bytes: m.total_size_bytes(),
-            complete: m.is_complete(),
-            id: m.id,
-            created_at: m.created_at,
-            reason: m.reason,
-        })
+        Ok(m.into())
     }
     #[cfg(not(windows))]
     {
@@ -255,8 +258,46 @@ pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Str
 pub struct DriverRestoreDto {
     pub restored: Vec<String>,
     pub already_current: Vec<String>,
+    /// Failures, and saved drivers that a device does not use although they
+    /// are back. `kept` says more about those.
     pub failed: Vec<String>,
+    pub kept: Vec<KeptDriverDto>,
+    pub unused: Vec<String>,
+    pub after_restart: Vec<String>,
     pub reboot_required: bool,
+}
+
+/// A device that stays with another driver than the saved one.
+#[derive(Debug, Clone, Serialize)]
+pub struct KeptDriverDto {
+    pub said: odysync_core::Said,
+    /// What to pass to `driver_backup_remove_newer`. `None`: it cannot be
+    /// removed.
+    pub removable: Option<String>,
+}
+
+#[cfg(windows)]
+impl From<odysync_backends::driver_backup::RestoreReport> for DriverRestoreDto {
+    fn from(r: odysync_backends::driver_backup::RestoreReport) -> Self {
+        let mut failed = r.failed;
+        failed.extend(r.kept.iter().map(|k| k.device.clone()));
+        Self {
+            restored: r.restored,
+            already_current: r.already_current,
+            failed,
+            kept: r
+                .kept
+                .iter()
+                .map(|k| KeptDriverDto {
+                    said: k.said(),
+                    removable: k.in_use.clone().filter(|_| k.removable()),
+                })
+                .collect(),
+            unused: r.unused,
+            after_restart: r.after_restart,
+            reboot_required: r.reboot_required,
+        }
+    }
 }
 
 #[tauri::command]
@@ -274,16 +315,35 @@ pub async fn driver_backup_restore(
         let r = odysync_backends::driver_backup::restore(&id)
             .await
             .map_err(|e| e.to_string())?;
-        Ok(DriverRestoreDto {
-            restored: r.restored,
-            already_current: r.already_current,
-            failed: r.failed,
-            reboot_required: r.reboot_required,
-        })
+        Ok(r.into())
     }
     #[cfg(not(windows))]
     {
         let _ = id;
+        Err("driver backups are a Windows feature".into())
+    }
+}
+
+/// The second step after a restore in which another driver won: remove that
+/// one. The window asks first.
+#[tauri::command]
+pub async fn driver_backup_remove_newer(
+    id: String,
+    package: String,
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<DriverRestoreDto, String> {
+    let _claim = state.claim_apply()?;
+    #[cfg(windows)]
+    {
+        let _lock = crate::state::apply_lock()?;
+        odysync_backends::driver_backup::remove_newer(&id, &package)
+            .await
+            .map(DriverRestoreDto::from)
+            .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (id, package);
         Err("driver backups are a Windows feature".into())
     }
 }

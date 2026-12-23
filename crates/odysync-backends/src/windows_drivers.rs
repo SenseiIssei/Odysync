@@ -9,6 +9,9 @@
 //! with the Windows Update backends. It used to be duplicated here, and the
 //! duplicate was missing the download step, the EULA acceptance and the
 //! reboot flag — see that module's header for what each omission cost.
+//!
+//! The driver in use is saved before another one is installed. That rule is
+//! part of `session::install`, see [`crate::driver_backup`].
 
 use async_trait::async_trait;
 use odysync_core::backend::Backend;
@@ -149,6 +152,7 @@ mod tests {
             reboot_pending: false,
             browse_only: false,
             is_driver: true,
+            hardware_ids: vec![r"PCI\VEN_8086&DEV_9A49".into()],
             class: UpdateClass::Driver,
         }
     }

@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **No driver is installed before the current one is saved.** This holds for
+  Windows Update and for NVIDIA, in the app and on the command line. Only the
+  driver of the device in question is copied, together with its extensions. If
+  the copy fails or the disk is too full, nothing is installed. A driver that is
+  part of Windows needs no copy.
+- `odysync drivers rollback --remove-newer` removes a newer driver that won over
+  the saved one.
+
+### Changed
+- Two saved drivers are kept per device, and one when all of them together take
+  more than 3 GB. Backups you made yourself are not touched by that.
+
+### Fixed
+- **Restoring a driver now says which driver the device uses.** Windows can stay
+  with the newer one, and that was reported as "already current". A driver that
+  only needs a restart was reported as failed.
+
 ## [3.2.0] - 2026-12-22
 
 ### Security
