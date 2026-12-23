@@ -2616,6 +2616,7 @@ dependencies = [
  "tracing",
  "unicode-width",
  "windows 0.101.0",
+ "windows-core 0.101.0",
  "winreg",
  "zip",
 ]

@@ -302,6 +302,25 @@ enum Command {
         min_mb: u64,
     },
 
+    /// List files with the same content. Reports only; deletes nothing.
+    Duplicates {
+        /// Where to look. Your home folder when left out.
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+
+        /// Ignore files smaller than this many megabytes.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
+        min_mb: u64,
+
+        /// How many groups to list.
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+
+        /// Stop reading after this many minutes.
+        #[arg(long, default_value_t = 30)]
+        minutes: u64,
+    },
+
     /// Report how each volume should be optimised, and optionally do it.
     #[cfg(windows)]
     OptimizeDisk {
@@ -1077,6 +1096,37 @@ async fn run(cli: Cli) -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&report)?);
             } else {
                 print!("{}", render::large_files(&report, &style));
+            }
+            Ok(0)
+        }
+
+        Command::Duplicates {
+            folder,
+            min_mb,
+            limit,
+            minutes,
+        } => {
+            use odysync_backends::files;
+            let Some(folder) = folder.or_else(files::home) else {
+                anyhow::bail!("your home folder was not found; name one with --folder");
+            };
+            if !folder.is_dir() {
+                anyhow::bail!("{} is not a folder", folder.display());
+            }
+            let mut report = tokio::task::spawn_blocking(move || {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                let budget = std::time::Duration::from_secs(minutes.saturating_mul(60));
+                let until = files::Until::stopped(&stop).or_after(budget);
+                let min_bytes = min_mb.saturating_mul(1024 * 1024);
+                files::find_duplicates(&folder, min_bytes, until, &mut |_, _| {}).0
+            })
+            .await?;
+            report.truncated |= report.groups.len() > limit;
+            report.groups.truncate(limit);
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::duplicates(&report, &style));
             }
             Ok(0)
         }

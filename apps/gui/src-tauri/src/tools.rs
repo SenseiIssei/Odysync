@@ -1,4 +1,4 @@
-//! Commands for the maintenance tools: cleanup, large files, runtime
+//! Commands for the maintenance tools: cleanup, runtime
 //! components, device problems, driver backups and disk optimisation.
 //!
 //! Each one is a thin shell over `odysync-backends`, which is where the safety
@@ -102,19 +102,6 @@ pub async fn cleanup_run(
             skipped_said: o.skipped_said,
         })
         .collect())
-}
-
-#[tauri::command]
-pub async fn large_files(
-    limit: usize,
-    min_mb: u64,
-) -> Result<odysync_backends::cleanup::LargeFileReport, String> {
-    Ok(odysync_backends::cleanup::largest_files(
-        limit.clamp(1, 500),
-        min_mb.saturating_mul(1024 * 1024),
-        std::time::Duration::from_secs(120),
-    )
-    .await)
 }
 
 /// Show a file in the platform's file manager.

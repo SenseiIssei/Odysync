@@ -30,6 +30,9 @@ import type {
   CleanupItemDto,
   CleanupResultDto,
   LargeFileReport,
+  DuplicateReport,
+  FileListName,
+  MovedFileDto,
   ComponentStatus,
   DeviceProblem,
   DriverBackupDto,
@@ -334,6 +337,27 @@ export async function cleanupRun(
 /** The largest files in the user's home folder. Report only. */
 export async function largeFiles(limit: number, minMb: number): Promise<LargeFileReport> {
   return invoke<LargeFileReport>("large_files", { limit, minMb });
+}
+
+/**
+ * Files with the same content. Reads a lot, so it can take minutes; progress
+ * comes as `duplicates-progress` events (`DuplicatesProgressEvent`).
+ */
+export async function duplicateFiles(): Promise<DuplicateReport> {
+  return invoke<DuplicateReport>("duplicate_files");
+}
+
+/** Stop the search or the move that is going on for a list. */
+export async function stopFiles(list: FileListName): Promise<void> {
+  return invoke<void>("stop_files", { list });
+}
+
+/**
+ * Move the ticked files to the Recycle Bin. Only ids of the last search count;
+ * each file is checked again first, and one copy of each group always stays.
+ */
+export async function trashFiles(list: FileListName, ids: number[]): Promise<MovedFileDto[]> {
+  return invoke<MovedFileDto[]>("trash_files", { list, ids });
 }
 
 /** Show a file in Explorer, Finder or the Linux file manager. */

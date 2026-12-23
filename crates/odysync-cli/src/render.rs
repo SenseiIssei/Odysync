@@ -88,6 +88,42 @@ pub fn large_files(report: &odysync_backends::cleanup::LargeFileReport, style: &
     out
 }
 
+/// `odysync duplicates`.
+pub fn duplicates(report: &odysync_backends::files::DuplicateReport, style: &Style) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Files with the same content\n\n");
+    if report.groups.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    for group in &report.groups {
+        let _ = writeln!(
+            out,
+            "  {} copies of {}",
+            group.files.len(),
+            human_bytes(group.bytes)
+        );
+        for file in &group.files {
+            let _ = writeln!(out, "    {}", file.path.display());
+        }
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} files looked at, {} could be freed.{} Nothing was deleted.",
+            report.scanned,
+            human_bytes(report.spare_bytes),
+            if report.truncated {
+                " There may be more."
+            } else {
+                ""
+            }
+        ))
+    );
+    out
+}
+
 pub struct Style {
     colour: bool,
 }

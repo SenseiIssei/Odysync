@@ -26,6 +26,7 @@ import type {
   HistoryEntryDto,
   HoldRequest,
   InstalledPackageDto,
+  DuplicateReport,
   LargeFileReport,
   Said,
   ScanProgressEvent,
@@ -418,14 +419,43 @@ const security: ScanReport = {
   ],
 };
 
+const programFile = says(
+  "trash.refused.program",
+  "The file belongs to a program. Free the space in that program.",
+);
 const largeFiles: LargeFileReport = {
   scanned: 861_591,
   truncated: false,
+  can_trash: true,
   files: [
-    { path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB) },
-    { path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB) },
-    { path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB) },
-    { path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB) },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB), modified: null, stays: programFile },
+    { id: 1, path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB), modified: "2026-09-30T19:12:00Z", stays: null },
+    { id: 2, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB), modified: "2026-05-02T08:30:00Z", stays: null },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB), modified: null, stays: programFile },
+  ],
+};
+
+const duplicateFiles: DuplicateReport = {
+  scanned: 4_212,
+  truncated: false,
+  can_trash: true,
+  spare_bytes: Math.round(7.4 * GB),
+  groups: [
+    {
+      bytes: Math.round(5.8 * GB),
+      files: [
+        { id: 11, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-02T08:30:00Z" },
+        { id: 12, path: "C:\\Users\\demo\\Documents\\Images\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-04T17:05:00Z" },
+      ],
+    },
+    {
+      bytes: Math.round(0.8 * GB),
+      files: [
+        { id: 13, path: "C:\\Users\\demo\\Pictures\\2025\\Summer.mp4", modified: "2025-08-11T10:00:00Z" },
+        { id: 14, path: "C:\\Users\\demo\\Desktop\\Summer.mp4", modified: "2025-08-19T10:00:00Z" },
+        { id: 15, path: "C:\\Users\\demo\\Downloads\\Summer (1).mp4", modified: "2025-09-01T10:00:00Z" },
+      ],
+    },
   ],
 };
 
@@ -688,6 +718,21 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "large_files":
       await wait(600);
       return answer(largeFiles);
+    case "duplicate_files": {
+      const total = 14 * GB;
+      for (const part of [0, 0.3, 0.7, 1]) {
+        emitLocal("duplicates-progress", { done: part * total, total });
+        await wait(400);
+      }
+      return answer(duplicateFiles);
+    }
+    case "stop_files":
+      return answer(null);
+    case "trash_files": {
+      await wait(500);
+      const { ids } = args as { ids: number[] };
+      return answer(ids.map((id) => ({ id, bytes: 0, stays: null })));
+    }
     case "run_maintenance":
       await wait(900);
       return answer({

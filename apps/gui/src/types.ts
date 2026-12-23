@@ -513,14 +513,62 @@ export interface CleanupResultDto {
 }
 
 export interface LargeFileDto {
+  /** What to pick it by; null when it cannot be moved. */
+  id: number | null;
   path: string;
   bytes: number;
+  modified: string | null;
+  /** Why it cannot be moved. */
+  stays: Said | null;
 }
 
 export interface LargeFileReport {
   files: LargeFileDto[];
   scanned: number;
   truncated: boolean;
+  /** Whether this system has a Recycle Bin Odysync can use. */
+  can_trash: boolean;
+}
+
+/** The two lists files can be picked from. */
+export type FileListName = "large" | "duplicates";
+
+export interface DuplicateFileDto {
+  id: number;
+  path: string;
+  modified: string | null;
+}
+
+export interface DuplicateGroupDto {
+  /** The size of each copy. */
+  bytes: number;
+  /** Oldest first. */
+  files: DuplicateFileDto[];
+}
+
+export interface DuplicateReport {
+  /** What would free most first. */
+  groups: DuplicateGroupDto[];
+  /** Freed when one copy of each stays. */
+  spare_bytes: number;
+  scanned: number;
+  /** It ended early or found more than it lists. */
+  truncated: boolean;
+  can_trash: boolean;
+}
+
+/** Bytes read so far, from the `duplicates-progress` event. */
+export interface DuplicatesProgressEvent {
+  done: number;
+  total: number;
+}
+
+/** What became of one picked file. */
+export interface MovedFileDto {
+  id: number;
+  bytes: number;
+  /** Why it was left where it is; null once it is in the Recycle Bin. */
+  stays: Said | null;
 }
 
 export type ComponentState = "missing" | "installed" | "outdated" | "out-of-support";

@@ -20,6 +20,7 @@ pub mod disk_schedule;
 pub mod dnf;
 #[cfg(windows)]
 pub mod driver_backup;
+pub mod files;
 pub mod flatpak;
 pub mod fwupd;
 // NVIDIA's driver; the adapters it belongs to come from WMI.

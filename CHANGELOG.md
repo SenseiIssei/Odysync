@@ -13,6 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   problems it did not report before, or has used up most of its write endurance.
 - `odysync optimize-disk` says whether Windows optimizes the drives by itself,
   and whether that schedule is switched off or has not run for a month.
+- **Duplicate files.** Odysync finds files with the same content in your home
+  folder, leaving out programs, projects under version control and files that
+  are only in the cloud. `odysync duplicates` lists them.
+- **Large and duplicate files can go to the Recycle Bin**, only those you pick.
+  Each one is compared again right before it is moved, one copy always stays,
+  and a file the Recycle Bin would not take is left alone instead of deleted.
+  This is for Windows; elsewhere the files are listed.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of
