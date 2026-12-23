@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import {
   Brush,
-  FileSearch,
-  FolderOpen,
   HardDrive,
   RefreshCw,
   Stethoscope,
@@ -21,6 +19,7 @@ import {
   SuccessBar,
   WarningBar,
 } from "../components/ui";
+import { DuplicateFiles, LargeFiles } from "../components/FileFinds";
 import { errorText, formatRecent, formatSize, joinSentences } from "../format";
 import { t, tn, type Key } from "../i18n";
 import type {
@@ -28,7 +27,6 @@ import type {
   CleanupPartDto,
   CleanupResultDto,
   DriveScheduleDto,
-  LargeFileReport,
   VolumeOptimization,
 } from "../types";
 
@@ -319,6 +317,7 @@ export default function Maintenance() {
       })}
 
       <LargeFiles />
+      <DuplicateFiles />
       {windows && <DiskTools elevated={elevated} />}
     </>
   );
@@ -383,81 +382,6 @@ function Programs({
         <p className="text-sm text-faint mt-1">{t("cleanup.runningHint")}</p>
       )}
     </div>
-  );
-}
-
-function LargeFiles() {
-  const [report, setReport] = useState<LargeFileReport | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const find = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      setReport(await api.largeFiles(25, 100));
-    } catch (e) {
-      setError(errorText(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Card
-      title={t("large.title")}
-      description={t("large.hint")}
-      padded={false}
-      actions={
-        <Button size="sm" onClick={() => void find()} busy={busy} icon={<FileSearch className="w-3.5 h-3.5" />}>
-          {t(report ? "large.again" : "large.find")}
-        </Button>
-      }
-    >
-      {error && (
-        <div className="px-5 pb-4">
-          <ErrorBar message={error} />
-        </div>
-      )}
-      {report && (
-        <>
-          <ul className="divide-y divide-line border-t border-line">
-            {report.files.length === 0 && (
-              <li className="px-5 py-4 text-sm text-muted">{t("large.none", { size: formatSize(100 * 1024 * 1024) })}</li>
-            )}
-            {report.files.map((f) => (
-              <li key={f.path} className="flex items-center gap-4 px-5 py-2.5">
-                <span className="w-20 text-sm font-medium tabular-nums text-fg flex-shrink-0">
-                  {formatSize(f.bytes)}
-                </span>
-                <span className="flex-1 min-w-0 truncate text-sm text-muted font-mono selectable" title={f.path}>
-                  {f.path}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={<FolderOpen className="w-3.5 h-3.5" />}
-                  aria-label={t("large.showName", { name: f.path })}
-                  onClick={() => {
-                    setError(null);
-                    api
-                      .revealPath(f.path)
-                      .catch((e: unknown) => 
-                        setError(t("large.showFailed", { name: f.path, error: errorText(e) })),
-                      );
-                  }}
-                >
-                  {t("large.show")}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <p className="px-5 py-3 border-t border-line text-xs text-faint">
-            {tn(report.truncated ? "large.stopped" : "large.looked", report.scanned)}
-          </p>
-        </>
-      )}
-    </Card>
   );
 }
 

@@ -467,6 +467,19 @@ const largeFiles: LargeFileReport = {
   ],
 };
 
+/** `?warn` adds enough of them to scroll through. */
+const manyDuplicates: DuplicateReport["groups"] = Array.from({ length: WARN ? 300 : 0 }, (_, i) => ({
+  bytes: (400 - i) * 1024 * 1024,
+  files: [0, 1].map((copy) => ({
+    id: 100 + i * 2 + copy,
+    path: `C:\\Users\\demo\\${copy ? "Desktop\\Backup" : "Pictures"}\\Clip ${i + 1}.mp4`,
+    modified: "2026-03-14T10:00:00Z",
+  })),
+}));
+
+/** Counts up with every stop, so that what is under way sees it. */
+let filesStopped = 0;
+
 const duplicateFiles: DuplicateReport = {
   scanned: 4_212,
   truncated: false,
@@ -752,18 +765,48 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(largeFiles);
     case "duplicate_files": {
       const total = 14 * GB;
+      const before = filesStopped;
       for (const part of [0, 0.3, 0.7, 1]) {
+        if (filesStopped !== before)
+          return answer({
+            ...duplicateFiles,
+            truncated: true,
+            groups: duplicateFiles.groups.slice(0, 1),
+            spare_bytes: duplicateFiles.groups[0].bytes,
+          });
         emitLocal("duplicates-progress", { done: part * total, total });
         await wait(400);
       }
-      return answer(duplicateFiles);
+      return answer({
+        ...duplicateFiles,
+        groups: [...duplicateFiles.groups, ...manyDuplicates],
+        spare_bytes: manyDuplicates.reduce((sum, g) => sum + g.bytes, duplicateFiles.spare_bytes),
+      });
     }
     case "stop_files":
+      filesStopped++;
       return answer(null);
     case "trash_files": {
-      await wait(500);
       const { ids } = args as { ids: number[] };
-      return answer(ids.map((id) => ({ id, bytes: 0, stays: null })));
+      const before = filesStopped;
+      const sizes = new Map<number | null, number>([
+        ...largeFiles.files.map((f) => [f.id, f.bytes] as const),
+        ...[...duplicateFiles.groups, ...manyDuplicates].flatMap((g) =>
+          g.files.map((f) => [f.id, g.bytes] as const),
+        ),
+      ]);
+      const moved = [];
+      for (const [i, id] of ids.entries()) {
+        await wait(500);
+        const stays =
+          filesStopped !== before
+            ? says("trash.stopped", "Stopped before this file was moved.")
+            : WARN && i === 0
+              ? says("trash.refused.inUse", "A program is using the file, so it stays.")
+              : null;
+        moved.push({ id, bytes: sizes.get(id) ?? 0, stays });
+      }
+      return answer(moved);
     }
     case "run_maintenance":
       await wait(900);

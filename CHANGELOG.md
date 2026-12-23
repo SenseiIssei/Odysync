@@ -20,7 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each one is compared again right before it is moved, one copy always stays,
   and a file the Recycle Bin would not take is left alone instead of deleted.
   This is for Windows; elsewhere the files are listed.
-- The app shows both: the hardware page says since when a disk is worse and
+- The cleanup page shows large and duplicate files. Nothing is picked
+  beforehand, the last copy of a file cannot be picked, the button says how much
+  goes to the Recycle Bin, and a file that stays says why.
+- The app shows how disks do: the hardware page says since when a disk is worse and
   draws its earlier readings, with a gap where a value could not be read, and
   the cleanup page says whether Windows optimizes the drives, when it last did,
   and which drives are left alone and why.
