@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-23
+
+### Security
+- A signature only counts when it leads to a certificate the computer trusts,
+  not one that is trusted by a single user account.
+- With administrator rights, Odysync no longer keeps downloaded answers in the
+  user's profile.
+- Installers start in a folder other programs cannot write to.
+
 ### Added
 - **Seven more programs are updated straight from their publisher:** Ollama,
   Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
