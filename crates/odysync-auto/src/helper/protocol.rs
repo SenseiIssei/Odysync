@@ -24,7 +24,8 @@ const WRITE_LIMIT: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
-    /// Its id in the catalog.
+    /// Its id in the catalog, and which one it is where several are installed
+    /// side by side: `dotnet-desktop:8.0-x64`.
     pub entry: String,
     pub scope: Scope,
     /// Only ever compared with what the publisher offers.
@@ -78,7 +79,7 @@ pub fn is_version(text: &str) -> bool {
 
 impl Message {
     /// `None` for everything that is not exactly right. `known` says whether
-    /// the catalog has an entry of that id.
+    /// the catalog has an entry of that id, and an install can be called that.
     pub fn parse(line: &[u8], known: impl Fn(&str) -> bool) -> Option<Self> {
         if line.len() > MAX_LINE {
             return None;

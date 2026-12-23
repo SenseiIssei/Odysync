@@ -389,11 +389,8 @@ pub async fn latest(
 /// Read which version `address` leads to, without downloading the installer.
 async fn look(client: &reqwest::Client, address: &str, purpose: Purpose) -> Result<Found> {
     let key = format!("version of {address}");
-    let known = match purpose {
-        Purpose::Scan => http::remembered(&key)
-            .and_then(|(text, age)| Some((serde_json::from_str::<Found>(&text).ok()?, age))),
-        Purpose::Install => None,
-    };
+    let known = http::remembered(&key, purpose)
+        .and_then(|(text, age)| Some((serde_json::from_str::<Found>(&text).ok()?, age)));
     if let Some((found, age)) = &known
         && *age < http::SCAN_MAX_AGE
     {
@@ -428,7 +425,7 @@ async fn look(client: &reqwest::Client, address: &str, purpose: Purpose) -> Resu
         }
     };
     if let Ok(text) = serde_json::to_string(&found) {
-        http::remember(&key, text);
+        http::remember(&key, purpose, text);
     }
     Ok(found)
 }

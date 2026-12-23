@@ -494,28 +494,36 @@ impl Backend for DirectBackend {
     }
 }
 
-/// What is installed for every user, for a caller that only knows catalog ids
-/// and the versions it wants: the helper with administrator rights. In the
-/// order asked for.
+/// What is installed for every user, for a caller that only knows native ids
+/// without their scope and the versions it wants: the helper with
+/// administrator rights. In the order asked for.
 #[cfg(windows)]
 pub async fn machine_candidates(asked: &[(String, String)]) -> Vec<Result<UpdateCandidate>> {
     let catalog = Catalog::embedded();
     let installed = installed_apps().await;
     asked
         .iter()
-        .map(|(id, version)| {
-            let entry = catalog
-                .find(id)
-                .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
-            let app = find_install(installed.clone(), entry, Scope::Machine)
-                .ok_or_else(|| refusal::not_installed(&entry.name))?;
-            let wanted = Release {
-                version: version.clone(),
-                ..unreadable_release()
-            };
-            Ok(candidate_for(&app, entry, &wanted))
-        })
+        .map(|(id, version)| machine_candidate(&catalog, installed.clone(), id, version))
         .collect()
+}
+
+#[cfg(any(windows, test))]
+fn machine_candidate(
+    catalog: &Catalog,
+    installed: Vec<InstalledApp>,
+    id: &str,
+    version: &str,
+) -> Result<UpdateCandidate> {
+    let (entry, instance) = catalog
+        .find_install_id(id)
+        .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
+    let app = find_install(installed, entry, Scope::Machine, instance)
+        .ok_or_else(|| refusal::not_installed(&entry.name))?;
+    let wanted = Release {
+        version: version.into(),
+        ..Release::default()
+    };
+    Ok(candidate_for(&app, entry, &wanted))
 }
 
 /// The OS's list of installed programs, read off the async runtime.
@@ -1116,6 +1124,29 @@ mod tests {
             let again = find_install(installed.clone(), entry, scope, instance).unwrap();
             assert_eq!(again.display_name, app.display_name);
             assert_eq!(again.arch, app.arch);
+            // The helper with administrator rights finds the same one.
+            let asked = id.strip_prefix(DIRECT_MACHINE_SCOPE).unwrap();
+            let there = machine_candidate(&catalog, installed.clone(), asked, "8.0.34").unwrap();
+            assert_eq!((&there.id, &there.name), (&candidate.id, &candidate.name));
+            assert_eq!(there.installed.raw(), candidate.installed.raw());
+        }
+        let ask = |id: &str| machine_candidate(&catalog, installed.clone(), id, "8.0.34");
+        for wrong in [
+            "dotnet-desktop",
+            "dotnet-desktop:",
+            "dotnet-desktop:9.0-x64",
+            "dotnet-desktop:8.0-x64:1",
+            "dotnet-desktop:../../evil",
+            "dotnet-desktop:8.0 x64",
+            "git:8.0-x64",
+            "machine:dotnet-desktop:8.0-x64",
+        ] {
+            assert!(ask(wrong).is_err(), "{wrong}");
+        }
+        assert!(catalog.find_install_id("dotnet-desktop:9.0-x64").is_some());
+        assert!(catalog.find_install_id("git").is_some());
+        for wrong in ["git:x", "git:", "dotnet-desktop:", "dotnet-desktop:a/b"] {
+            assert!(catalog.find_install_id(wrong).is_none(), "{wrong}");
         }
         assert_eq!(
             found[1].1.name_of(&found[1].0),

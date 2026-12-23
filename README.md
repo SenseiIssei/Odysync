@@ -65,7 +65,7 @@ Every installer Odysync downloads must carry a valid code signature *from the pu
 <td width="50%" valign="top">
 
 ### ↩️ Never downgrade, never guess
-A failed update stays failed; an unreadable version is a reason to skip, not to install. On Windows a restore point is taken first, and a driver backup is one setting away.
+A failed update stays failed; an unreadable version is a reason to skip, not to install. On Windows a restore point is taken first, and a driver from Windows Update or NVIDIA is installed only once the current one is saved.
 
 </td>
 <td width="50%" valign="top">

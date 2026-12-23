@@ -126,7 +126,7 @@ pub fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
         let catalog = Catalog::embedded();
         let served = serve(
             pipe,
-            |id| catalog.find(id).is_some(),
+            |id| catalog.find_install_id(id).is_some(),
             |asked| async move { machine_candidates(&asked).await },
             &DirectBackend::new(),
             odysync_core::platform::is_elevated(),

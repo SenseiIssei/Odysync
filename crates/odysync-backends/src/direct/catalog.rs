@@ -54,6 +54,24 @@ impl Catalog {
         self.apps.iter().find(|a| a.id == id)
     }
 
+    /// The entry behind a native id without its scope, and which of several
+    /// installs side by side is meant: `git`, `dotnet-desktop:8.0-x64`. `None`
+    /// unless the entry is known and names an install the way it has to.
+    pub fn find_install_id<'a>(&self, id: &'a str) -> Option<(&CatalogApp, Option<&'a str>)> {
+        let (id, instance) = match id.split_once(':') {
+            Some((id, instance)) => (id, Some(instance)),
+            None => (id, None),
+        };
+        let plain = |i: &str| {
+            (1..=32).contains(&i.len())
+                && i.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-'))
+        };
+        let entry = self.find(id)?;
+        (entry.side_by_side == instance.is_some() && instance.is_none_or(plain))
+            .then_some((entry, instance))
+    }
+
     /// The catalog entry that describes `app`, if any.
     ///
     /// The first match wins, and the tests assert no installed program can
