@@ -1,13 +1,16 @@
-//! Commands for large and duplicate files.
+//! Commands for large and duplicate files, and for what uninstalled programs
+//! left behind.
 //!
 //! What a search found is kept here, and the window only ever sends back the
-//! numbers the user ticked. `odysync_backends::files` decides what may go.
+//! numbers the user ticked. `odysync_backends::files` and `orphans` decide what
+//! may go.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use odysync_backends::files::{self, DuplicateReport, Found, LargeFileReport, Moved, Until};
+use odysync_backends::orphans::{self, Orphans, Removed};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
 
@@ -26,6 +29,7 @@ struct Finds {
 pub struct FileFinds {
     large: Arc<Finds>,
     duplicates: Arc<Finds>,
+    orphans: Arc<Mutex<orphans::Found>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -150,6 +154,28 @@ pub async fn trash_files(
         lock(&finds.found).move_to_trash(&ids, &mine)
     })
     .await
+}
+
+/// Broken shortcuts, and entries of programs that are gone. Only looks.
+#[tauri::command]
+pub async fn find_orphans(finds: State<'_, FileFinds>) -> Result<Orphans, String> {
+    let kept = Arc::clone(&finds.orphans);
+    blocking(move || {
+        let (orphans, found) = orphans::find();
+        *lock(&kept) = found;
+        orphans
+    })
+    .await
+}
+
+/// Remove the ones the user ticked. Each can be undone with `undo_change`.
+#[tauri::command]
+pub async fn remove_orphans(
+    finds: State<'_, FileFinds>,
+    ids: Vec<u32>,
+) -> Result<Vec<Removed>, String> {
+    let kept = Arc::clone(&finds.orphans);
+    blocking(move || lock(&kept).remove(&ids)).await
 }
 
 #[cfg(test)]

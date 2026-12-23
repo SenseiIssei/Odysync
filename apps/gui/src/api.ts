@@ -33,6 +33,8 @@ import type {
   DuplicateReport,
   FileListName,
   MovedFileDto,
+  OrphansDto,
+  RemovedOrphanDto,
   ComponentStatus,
   DeviceProblem,
   DriverBackupDto,
@@ -358,6 +360,19 @@ export async function stopFiles(list: FileListName): Promise<void> {
  */
 export async function trashFiles(list: FileListName, ids: number[]): Promise<MovedFileDto[]> {
   return invoke<MovedFileDto[]>("trash_files", { list, ids });
+}
+
+/** Broken shortcuts, and list entries of programs that are gone. Only looks. */
+export async function findOrphans(): Promise<OrphansDto> {
+  return invoke<OrphansDto>("find_orphans");
+}
+
+/**
+ * Remove the ticked ones. Only ids of the last search count. Each becomes an
+ * entry in `listChanges` of its own and can be undone there.
+ */
+export async function removeOrphans(ids: number[]): Promise<RemovedOrphanDto[]> {
+  return invoke<RemovedOrphanDto[]>("remove_orphans", { ids });
 }
 
 /** Show a file in Explorer, Finder or the Linux file manager. */

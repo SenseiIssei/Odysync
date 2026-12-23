@@ -142,7 +142,7 @@ fn open(path: &Path, hold: Hold) -> io::Result<File> {
 }
 
 /// Whether reading the file would fetch it from a cloud first.
-fn is_only_in_the_cloud(meta: &Metadata) -> bool {
+pub(crate) fn is_only_in_the_cloud(meta: &Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;

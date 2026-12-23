@@ -14,9 +14,7 @@ use windows::Win32::Foundation::E_ABORT;
 use windows::Win32::Storage::FileSystem::{
     GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeNameForVolumeMountPointW, GetVolumePathNameW,
 };
-use windows::Win32::System::Com::{
-    CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
-};
+use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::UI::Shell::{
     FOF_ALLOWUNDO, FOF_NO_UI, FOFX_ADDUNDORECORD, FOFX_EARLYFAILURE, FOFX_RECYCLEONDELETE,
     FileOperation, IFileOperation, IFileOperationProgressSink, IFileOperationProgressSink_Impl,
@@ -26,6 +24,8 @@ use windows::Win32::UI::Shell::{
 use windows::core::{HRESULT, HSTRING, PCWSTR, Ref, Result as WinResult};
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+
+use crate::com::Apartment;
 
 use super::{Trash, failed, no_trash};
 
@@ -145,26 +145,8 @@ pub(super) fn used(path: &Path) -> Option<u64> {
     u64::try_from(info.i64Size).ok()
 }
 
-/// Leaves COM again once everything made in it is gone.
-struct Entered;
-
-impl Entered {
-    fn new() -> WinResult<Self> {
-        // SAFETY: left again when this is dropped.
-        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.ok()?;
-        Ok(Self)
-    }
-}
-
-impl Drop for Entered {
-    fn drop(&mut self) {
-        // SAFETY: as often as it was entered.
-        unsafe { CoUninitialize() };
-    }
-}
-
 fn recycle(path: &Path) -> WinResult<()> {
-    let _entered = Entered::new()?;
+    let _com = Apartment::enter()?;
     let recycled = Arc::new(AtomicBool::new(false));
     let watch: IFileOperationProgressSink = Watch(Arc::clone(&recycled)).into();
     // SAFETY: COM is entered on this thread, and everything lives until the

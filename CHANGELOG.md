@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   draws its earlier readings, with a gap where a value could not be read, and
   the cleanup page says whether Windows optimizes the drives, when it last did,
   and which drives are left alone and why.
+- **Leftovers of programs that are gone** (Windows): shortcuts that lead
+  nowhere, and entries in the list of installed programs whose program and
+  uninstaller are both missing. Only what is surely broken is shown, nothing is
+  removed by itself, and what you remove can be undone. `odysync leftovers`
+  lists them.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of
