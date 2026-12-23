@@ -5,6 +5,9 @@ name: Driver backup
 # decision, and no unit test can know it.
 
 on:
+  # Only for the first runs, before this workflow is on main.
+  push:
+    branches: [odysync/treiber-ci]
   pull_request:
     branches: [main]
     paths:
