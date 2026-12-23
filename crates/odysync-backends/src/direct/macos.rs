@@ -178,6 +178,7 @@ pub fn swap_bundle(
 pub mod imp {
     use std::time::Duration;
 
+    use odysync_core::backend::{OnBytes, Prepared};
     use odysync_core::error::{Error, Result};
     use odysync_core::model::{BackendKind, PackageId, UpdateCandidate};
     use odysync_core::proc;
@@ -437,7 +438,51 @@ pub mod imp {
             .ok_or_else(|| Error::parse("update archive", "could not find the app inside"))
     }
 
-    pub async fn apply(candidate: &UpdateCandidate, client: &reqwest::Client) -> Result<()> {
+    /// An update that is downloaded, but not unpacked or checked yet.
+    pub struct Loaded {
+        work: http::DownloadDir,
+        archive: PathBuf,
+        app: MacApp,
+        release: sparkle::AppcastRelease,
+        installed_team: String,
+        candidate: UpdateCandidate,
+    }
+
+    #[async_trait::async_trait]
+    impl Prepared for Loaded {
+        async fn install(self: Box<Self>) -> Result<()> {
+            // Time has passed: what was asked before the download is asked
+            // again.
+            let lookup = self.app.bundle_id.clone();
+            let app = tokio::task::spawn_blocking(move || find(&lookup))
+                .await
+                .ok()
+                .flatten()
+                .ok_or_else(|| refusal::not_installed(&self.app.name))?;
+            let (installed, _) = sparkle::comparable_versions(
+                app.short_version.as_deref(),
+                &app.build,
+                &self.release,
+            );
+            crate::guard::still_older(&self.candidate, Some(&installed))?;
+            refuse_if_running(&app).await?;
+            unpack_verify_swap(&app, &self).await
+        }
+    }
+
+    async fn refuse_if_running(app: &MacApp) -> Result<()> {
+        let ps = proc::run("ps", &["-axo", "comm="], TOOL_TIMEOUT).await?;
+        if is_running(&app.path, &ps.stdout) {
+            return Err(refusal::running(&app.name, None));
+        }
+        Ok(())
+    }
+
+    pub async fn load(
+        candidate: &UpdateCandidate,
+        client: &reqwest::Client,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Loaded> {
         let bundle_id = candidate
             .id
             .native
@@ -469,10 +514,7 @@ pub mod imp {
         }
         // Many apps update themselves between the scan and now.
         crate::guard::still_older(candidate, Some(&installed))?;
-        let ps = proc::run("ps", &["-axo", "comm="], TOOL_TIMEOUT).await?;
-        if is_running(&app.path, &ps.stdout) {
-            return Err(refusal::running(&app.name, None));
-        }
+        refuse_if_running(&app).await?;
         let installed_team = team_id(&app.path).await.ok_or_else(|| {
             refuse(
                 &app.name,
@@ -488,107 +530,119 @@ pub mod imp {
             .path()
             .join(http::file_name_for(&release.url, "update.zip"));
 
-        let result = async {
-            // 2. Download, then the app's own EdDSA key.
-            http::download(client, &release.url, &archive, |_, _| {}).await?;
-            if let Some(key) = &app.public_ed_key {
-                let signature = release.ed_signature.as_deref().ok_or_else(|| {
-                    refuse(
-                        &app.name,
-                        "the app requires signed updates but the feed has no signature",
-                    )
-                })?;
-                let bytes = tokio::fs::read(&archive).await?;
-                if !sparkle::verify_ed_signature(key, signature, &bytes) {
-                    return Err(refuse(
-                        &app.name,
-                        "the update's EdDSA signature does not match the app's key",
-                    ));
-                }
-            }
+        http::download(client, &release.url, &archive, on_bytes).await?;
+        Ok(Loaded {
+            work,
+            archive,
+            app,
+            release,
+            installed_team,
+            candidate: candidate.clone(),
+        })
+    }
 
-            // 3. Same app, same developer, accepted by Gatekeeper.
-            let extracted = work.path().join("extracted");
-            std::fs::create_dir_all(&extracted)?;
-            let expected_name = app
-                .path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let new_app = extract(&archive, &extracted, &expected_name).await?;
-            let info = std::fs::read(new_app.join("Contents").join("Info.plist"))?;
-            let new_info = parse_info_plist(&new_app, &info)
-                .ok_or_else(|| refuse(&app.name, "the update has no readable Info.plist"))?;
-            if new_info.bundle_id != app.bundle_id {
+    async fn unpack_verify_swap(app: &MacApp, loaded: &Loaded) -> Result<()> {
+        let Loaded {
+            work,
+            archive,
+            release,
+            installed_team,
+            ..
+        } = loaded;
+        // 2. The app's own EdDSA key.
+        if let Some(key) = &app.public_ed_key {
+            let signature = release.ed_signature.as_deref().ok_or_else(|| {
+                refuse(
+                    &app.name,
+                    "the app requires signed updates but the feed has no signature",
+                )
+            })?;
+            let bytes = tokio::fs::read(archive).await?;
+            if !sparkle::verify_ed_signature(key, signature, &bytes) {
                 return Err(refuse(
                     &app.name,
-                    format!("the update is a different app ({})", new_info.bundle_id),
+                    "the update's EdDSA signature does not match the app's key",
                 ));
             }
-            // The archive must hold the release it was announced as: an older
-            // one would carry the same signatures.
-            if new_info.build.trim() != release.build.trim() {
-                return Err(refuse(
-                    &app.name,
-                    format!(
-                        "the download contains build {} instead of {}",
-                        new_info.build, release.build
-                    ),
-                ));
-            }
-            let new_s = new_app.display().to_string();
-            let verify = proc::run(
-                "codesign",
-                &["--verify", "--deep", "--strict", &new_s],
-                TOOL_TIMEOUT,
-            )
-            .await?;
-            if !verify.success() {
-                return Err(refuse(
-                    &app.name,
-                    format!("code signature invalid: {}", verify.stderr.trim()),
-                ));
-            }
-            let new_team = team_id(&new_app).await;
-            if new_team.as_deref() != Some(installed_team.as_str()) {
-                let detail = format!(
-                    "signed by Team ID {new_team:?}, but the installed app is {installed_team}"
-                );
-                return Err(refuse(&app.name, detail));
-            }
-            let gatekeeper = proc::run(
-                "spctl",
-                &["--assess", "--type", "execute", &new_s],
-                TOOL_TIMEOUT,
-            )
-            .await?;
-            if !gatekeeper.success() {
-                return Err(refuse(&app.name, "Gatekeeper does not accept the update"));
-            }
-
-            // 4. Reversible swap.
-            let installed = app.path.clone();
-            tokio::task::spawn_blocking(move || {
-                swap_bundle(&installed, &new_app, |from, to| {
-                    let status = std::process::Command::new("ditto")
-                        .arg(from)
-                        .arg(to)
-                        .status()?;
-                    if status.success() {
-                        Ok(())
-                    } else {
-                        Err(std::io::Error::other("ditto failed"))
-                    }
-                })
-            })
-            .await
-            .map_err(|e| Error::Io(std::io::Error::other(e)))??;
-            Ok(())
         }
-        .await;
 
-        drop(work);
-        result
+        // 3. Same app, same developer, accepted by Gatekeeper.
+        let extracted = work.path().join("extracted");
+        std::fs::create_dir_all(&extracted)?;
+        let expected_name = app
+            .path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let new_app = extract(archive, &extracted, &expected_name).await?;
+        let info = std::fs::read(new_app.join("Contents").join("Info.plist"))?;
+        let new_info = parse_info_plist(&new_app, &info)
+            .ok_or_else(|| refuse(&app.name, "the update has no readable Info.plist"))?;
+        if new_info.bundle_id != app.bundle_id {
+            return Err(refuse(
+                &app.name,
+                format!("the update is a different app ({})", new_info.bundle_id),
+            ));
+        }
+        // The archive must hold the release it was announced as: an older
+        // one would carry the same signatures.
+        if new_info.build.trim() != release.build.trim() {
+            return Err(refuse(
+                &app.name,
+                format!(
+                    "the download contains build {} instead of {}",
+                    new_info.build, release.build
+                ),
+            ));
+        }
+        let new_s = new_app.display().to_string();
+        let verify = proc::run(
+            "codesign",
+            &["--verify", "--deep", "--strict", &new_s],
+            TOOL_TIMEOUT,
+        )
+        .await?;
+        if !verify.success() {
+            return Err(refuse(
+                &app.name,
+                format!("code signature invalid: {}", verify.stderr.trim()),
+            ));
+        }
+        let new_team = team_id(&new_app).await;
+        if new_team.as_deref() != Some(installed_team.as_str()) {
+            let detail = format!(
+                "signed by Team ID {new_team:?}, but the installed app is {installed_team}"
+            );
+            return Err(refuse(&app.name, detail));
+        }
+        let gatekeeper = proc::run(
+            "spctl",
+            &["--assess", "--type", "execute", &new_s],
+            TOOL_TIMEOUT,
+        )
+        .await?;
+        if !gatekeeper.success() {
+            return Err(refuse(&app.name, "Gatekeeper does not accept the update"));
+        }
+
+        // 4. Reversible swap.
+        let installed = app.path.clone();
+        tokio::task::spawn_blocking(move || {
+            swap_bundle(&installed, &new_app, |from, to| {
+                let status = std::process::Command::new("ditto")
+                    .arg(from)
+                    .arg(to)
+                    .status()?;
+                if status.success() {
+                    Ok(())
+                } else {
+                    Err(std::io::Error::other("ditto failed"))
+                }
+            })
+        })
+        .await
+        .map_err(|e| Error::Io(std::io::Error::other(e)))??;
+        Ok(())
     }
 }
 

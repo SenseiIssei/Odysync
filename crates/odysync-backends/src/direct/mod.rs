@@ -21,12 +21,19 @@
 //!    to or replace it until the installer has finished. This closes the gap
 //!    in which an unprivileged process could swap a verified installer for
 //!    another one just before Odysync runs it elevated.
-//! 4. **SHA-256**, whenever the source publishes one (GitHub does for every
-//!    release asset, VS Code and Node.js do too).
+//!
+//!    Everything is downloaded before the first installer starts, so a file can
+//!    wait for a long time. It stays locked for all of it, and 4 and 5 are done
+//!    twice: after the download, so that a bad one is out early, and right
+//!    before the start.
+//! 4. **The checksum**, whenever the source publishes one (GitHub does for
+//!    every release asset; Mozilla, Google and Microsoft do too).
 //! 5. **The publisher's signature.** Valid, *and* issued to the signer the
 //!    catalog pins for that app — see [`signer`].
 //!
-//! And around it: the program must not be running, and an installer only runs
+//! And around it: neither the program nor its own updater may be running, an
+//! install on another line (beta, extended support) stays on it, and an
+//! installer only runs
 //! over an install of its own kind (see [`catalog::InstallerKind::compatible_with`]).
 
 pub mod catalog;
@@ -38,6 +45,7 @@ pub mod private_dir;
 #[cfg(any(windows, target_os = "macos", test))]
 mod refusal;
 pub mod signer;
+pub mod sources;
 pub mod sparkle;
 
 /// Checks the catalog against what `examples/catalog_tool` read from the real
@@ -49,7 +57,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use odysync_core::backend::Backend;
+use odysync_core::backend::{Backend, OnBytes, Prepared};
 use odysync_core::error::{Error, Result};
 use odysync_core::model::{
     BackendKind, DIRECT_MACHINE_SCOPE, DIRECT_USER_SCOPE, InstalledPackage, PackageId,
@@ -88,29 +96,35 @@ impl Default for DirectBackend {
     }
 }
 
-/// The native id for an app: its scope, then its catalog id.
-pub fn native_id(scope: Scope, entry: &CatalogApp) -> String {
-    let prefix = match scope {
+/// The native id for an install: its scope, its catalog id, and which one it
+/// is where several live side by side (`machine:dotnet-desktop:8.0-x64`).
+pub fn native_id(entry: &CatalogApp, app: &InstalledApp) -> String {
+    let prefix = match app.scope {
         Scope::Machine => DIRECT_MACHINE_SCOPE,
         Scope::User => DIRECT_USER_SCOPE,
     };
-    format!("{prefix}{}", entry.id)
+    match entry.instance(app) {
+        Some(instance) => format!("{prefix}{}:{instance}", entry.id),
+        None => format!("{prefix}{}", entry.id),
+    }
 }
 
-/// Split a native id back into its scope and catalog id.
-pub fn parse_native_id(native: &str) -> Option<(Scope, &str)> {
-    if let Some(id) = native.strip_prefix(DIRECT_MACHINE_SCOPE) {
-        Some((Scope::Machine, id))
+/// Split a native id back into its scope, catalog id and instance.
+pub fn parse_native_id(native: &str) -> Option<(Scope, &str, Option<&str>)> {
+    let (scope, rest) = if let Some(rest) = native.strip_prefix(DIRECT_MACHINE_SCOPE) {
+        (Scope::Machine, rest)
     } else {
-        native
-            .strip_prefix(DIRECT_USER_SCOPE)
-            .map(|id| (Scope::User, id))
-    }
+        (Scope::User, native.strip_prefix(DIRECT_USER_SCOPE)?)
+    };
+    Some(match rest.split_once(':') {
+        Some((id, instance)) => (scope, id, Some(instance)),
+        None => (scope, rest, None),
+    })
 }
 
 /// The installed programs the catalog knows, each with its entry.
 ///
-/// One per app and scope. A second uninstall entry for the same app is a
+/// One per native id. A second uninstall entry for the same app is a
 /// leftover of an older version, not a second install; the newest one is what
 /// is on disk. Taking the first instead offered the same update for ever.
 fn recognised(catalog: &Catalog, installed: Vec<InstalledApp>) -> Vec<(InstalledApp, CatalogApp)> {
@@ -119,10 +133,11 @@ fn recognised(catalog: &Catalog, installed: Vec<InstalledApp>) -> Vec<(Installed
         let Some(entry) = catalog.match_installed(&app) else {
             continue;
         };
-        match out
-            .iter_mut()
-            .find(|(a, e)| e.id == entry.id && a.scope == app.scope)
-        {
+        let Some(app) = entry.recognise(app) else {
+            continue;
+        };
+        let id = native_id(entry, &app);
+        match out.iter_mut().find(|(a, e)| native_id(e, a) == id) {
             Some((known, _)) if is_newer_entry(known, &app) => *known = app,
             Some(_) => {}
             None => out.push((app, entry.clone())),
@@ -143,10 +158,13 @@ fn find_install(
     installed: Vec<InstalledApp>,
     entry: &CatalogApp,
     scope: Scope,
+    instance: Option<&str>,
 ) -> Option<InstalledApp> {
     installed
         .into_iter()
-        .filter(|a| a.scope == scope && entry.matches(a))
+        .filter(|a| a.scope == scope)
+        .filter_map(|a| entry.recognise(a))
+        .filter(|a| entry.instance(a).as_deref() == instance)
         .reduce(|known, app| {
             if is_newer_entry(&known, &app) {
                 app
@@ -154,6 +172,21 @@ fn find_install(
                 known
             }
         })
+}
+
+/// [`resolve`] for a program that is really installed: one that is on another
+/// line, a beta for instance, is left alone.
+async fn resolve_installed(
+    client: &reqwest::Client,
+    entry: &CatalogApp,
+    app: &InstalledApp,
+    purpose: Purpose,
+) -> Result<Option<Release>> {
+    if !sources::on_the_line(entry, app)? {
+        tracing::debug!(app = %entry.id, "installed from another release channel");
+        return Ok(None);
+    }
+    resolve(client, entry, app, purpose).await
 }
 
 /// Ask the entry's source for its latest release, for this install.
@@ -237,6 +270,7 @@ pub async fn resolve(
                 url,
                 sha256: catalog::sha256_from_digest(asset.get("digest").and_then(|v| v.as_str())),
                 size_bytes: asset.get("size").and_then(|v| v.as_u64()),
+                ..Release::default()
             }))
         }
 
@@ -274,7 +308,7 @@ pub async fn resolve(
                 version: version.to_string(),
                 url: url.to_string(),
                 sha256,
-                size_bytes: None,
+                ..Release::default()
             }))
         }
 
@@ -300,26 +334,21 @@ pub async fn resolve(
                 version,
                 url: format!("{base}{file}"),
                 sha256: Some(sha256),
-                size_bytes: None,
+                ..Release::default()
             }))
         }
-    }
-}
 
-/// Stands in for a release that could not be read; the policy refuses it.
-fn unreadable_release() -> Release {
-    Release {
-        version: String::new(),
-        url: String::new(),
-        sha256: None,
-        size_bytes: None,
+        Source::Mozilla { .. } => sources::mozilla(client, entry, app, purpose).await,
+        Source::Chrome => sources::chrome(client, app, purpose).await,
+        Source::DotnetDesktop => sources::dotnet_desktop(client, entry, app, purpose).await,
+        Source::Latest { .. } => sources::latest(client, entry, app, purpose).await,
     }
 }
 
 fn candidate_for(app: &InstalledApp, entry: &CatalogApp, release: &Release) -> UpdateCandidate {
     UpdateCandidate {
-        id: PackageId::new(BackendKind::Direct, native_id(app.scope, entry)).with_alias(&entry.id),
-        name: entry.name.clone(),
+        id: PackageId::new(BackendKind::Direct, native_id(entry, app)).with_alias(&entry.id),
+        name: entry.name_of(app),
         installed: Version::parse(app.display_version.as_deref().unwrap_or("")),
         available: Version::parse(&release.version),
         size_bytes: release.size_bytes,
@@ -346,6 +375,8 @@ impl Backend for DirectBackend {
 
     async fn scan(&self) -> Result<Vec<UpdateCandidate>> {
         let client = self.client(Duration::from_secs(60))?;
+        // Beside the scan; nothing waits for it.
+        tokio::task::spawn_blocking(http::remove_abandoned);
 
         #[cfg(target_os = "macos")]
         let mac = macos::imp::scan(&client).await;
@@ -360,7 +391,13 @@ impl Backend for DirectBackend {
 
         let lookups = found.iter().map(|(app, entry)| {
             let client = &client;
-            async move { (app, entry, resolve(client, entry, app, Purpose::Scan).await) }
+            async move {
+                (
+                    app,
+                    entry,
+                    resolve_installed(client, entry, app, Purpose::Scan).await,
+                )
+            }
         });
 
         let results = futures::future::join_all(lookups).await;
@@ -376,7 +413,7 @@ impl Backend for DirectBackend {
                 // listed as one whose version could not be determined.
                 Err(e) => {
                     tracing::warn!(app = %entry.id, error = %e, "could not read the latest release");
-                    out.push(candidate_for(app, entry, &unreadable_release()));
+                    out.push(candidate_for(app, entry, &Release::default()));
                     failures.push(e);
                 }
             }
@@ -397,27 +434,38 @@ impl Backend for DirectBackend {
         Ok(recognised(&catalog, installed_apps().await)
             .into_iter()
             .map(|(app, entry)| InstalledPackage {
-                id: PackageId::new(BackendKind::Direct, native_id(app.scope, &entry))
+                id: PackageId::new(BackendKind::Direct, native_id(&entry, &app))
                     .with_alias(&entry.id),
-                name: entry.name.clone(),
+                name: entry.name_of(&app),
                 version: app.display_version.unwrap_or_default(),
             })
             .collect())
     }
 
-    async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
+    fn prepares(&self) -> bool {
+        cfg!(any(windows, target_os = "macos"))
+    }
+
+    async fn prepare(
+        &self,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Box<dyn Prepared>> {
         #[cfg(windows)]
         {
-            windows_apply::apply(self, candidate).await
+            let loaded = windows_apply::load(self, candidate, on_bytes).await?;
+            Ok(Box::new(loaded))
         }
         #[cfg(target_os = "macos")]
         {
             candidate.id.validate()?;
             let client = self.client(Duration::from_secs(60 * 60))?;
-            macos::imp::apply(candidate, &client).await
+            let loaded = macos::imp::load(candidate, &client, on_bytes).await?;
+            Ok(Box::new(loaded))
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         {
+            let _ = on_bytes;
             Err(Error::unavailable(
                 "direct",
                 format!("{} cannot be installed on this platform", candidate.name),
@@ -425,19 +473,24 @@ impl Backend for DirectBackend {
         }
     }
 
+    async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
+        self.prepare(candidate, &|_, _| {}).await?.install().await
+    }
+
     async fn installed_version(&self, candidate: &UpdateCandidate) -> Result<Option<String>> {
         #[cfg(target_os = "macos")]
         if candidate.id.native.starts_with(macos::imp::NATIVE_PREFIX) {
             return Ok(macos::imp::installed_version(candidate).await);
         }
-        let Some((scope, id)) = parse_native_id(&candidate.id.native) else {
+        let Some((scope, id, instance)) = parse_native_id(&candidate.id.native) else {
             return Ok(None);
         };
         let catalog = Catalog::embedded();
         let Some(entry) = catalog.find(id).cloned() else {
             return Ok(None);
         };
-        Ok(find_install(installed_apps().await, &entry, scope).and_then(|a| a.display_version))
+        let app = find_install(installed_apps().await, &entry, scope, instance);
+        Ok(app.and_then(|a| a.display_version))
     }
 }
 
@@ -452,10 +505,11 @@ async fn installed_apps() -> Vec<InstalledApp> {
 pub mod windows_apply {
     use odysync_core::Said;
     use std::os::windows::fs::OpenOptionsExt;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use sha2::{Digest, Sha256};
 
+    use super::signer::Signer;
     use super::*;
     use crate::guard;
 
@@ -476,20 +530,22 @@ pub mod windows_apply {
     /// With administrator rights it gets an environment no other program of
     /// the user can influence, and unpacks into that directory, which is
     /// removed afterwards. Without them there is nothing to gain by either.
+    /// `variables` reach it both ways.
     pub async fn run_installer<S: AsRef<std::ffi::OsStr>>(
         program: &str,
         args: &[S],
+        variables: &[(&str, &str)],
         download_dir: &Path,
         timeout: Duration,
     ) -> Result<odysync_core::proc::Output> {
         use odysync_core::proc;
         if !odysync_core::platform::is_elevated() {
-            return proc::run_installer(program, args, timeout).await;
+            return proc::run_installer(program, args, variables, timeout).await;
         }
         let temp = download_dir.join("temp");
         // Not `create_dir_all`: one that is already there is not ours.
         std::fs::create_dir(&temp)?;
-        proc::run_installer_isolated(program, args, timeout, &temp).await
+        proc::run_installer_isolated(program, args, variables, timeout, &temp).await
     }
 
     /// Lock `file`, then check it is what the publisher shipped.
@@ -503,18 +559,37 @@ pub mod windows_apply {
     pub async fn lock_and_verify(
         file: &Path,
         expected_digest: Option<ExpectedDigest<'_>>,
-        expected_signer: &str,
+        expected_signer: impl Into<Signer<'_>>,
         name: &str,
     ) -> Result<std::fs::File> {
-        let lock = std::fs::OpenOptions::new()
+        let lock = lock(file)?;
+        verify(&lock, file, expected_digest, expected_signer.into(), name).await?;
+        Ok(lock)
+    }
+
+    fn lock(file: &Path) -> std::io::Result<std::fs::File> {
+        std::fs::OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
-            .open(file)?;
+            .open(file)
+    }
+
+    /// Check `file`, which `lock` holds.
+    async fn verify(
+        lock: &std::fs::File,
+        file: &Path,
+        expected_digest: Option<ExpectedDigest<'_>>,
+        expected_signer: Signer<'_>,
+        name: &str,
+    ) -> Result<()> {
         let reader = lock.try_clone()?;
         let (sha256, sha512) =
             tokio::task::spawn_blocking(move || -> std::io::Result<(String, String)> {
-                use std::io::Read;
-                let mut reader = std::io::BufReader::with_capacity(1 << 20, reader);
+                use std::io::{Read, Seek};
+                let mut reader = reader;
+                // The position is shared with the lock, and moved by whoever
+                // read it last.
+                reader.rewind()?;
                 let mut h256 = Sha256::new();
                 let mut h512 = sha2::Sha512::new();
                 let mut buf = vec![0u8; 1 << 20];
@@ -557,16 +632,16 @@ pub mod windows_apply {
 
         match odysync_verify::verify_signature(file).await {
             odysync_verify::SignatureStatus::Valid { subject } => {
-                if !signer::signer_matches(&subject, expected_signer) {
+                if !expected_signer.matches(&subject) {
                     let en = "signed by {subject}, but {expected} was expected";
                     return Err(refuse(
                         Said::new("signature.otherSigner", en)
                             .with("subject", subject)
-                            .with("expected", expected_signer),
+                            .with("expected", expected_signer.to_string()),
                     ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
-                Ok(lock)
+                Ok(())
             }
             odysync_verify::SignatureStatus::Unsigned => {
                 let en = "the installer is not signed";
@@ -583,27 +658,99 @@ pub mod windows_apply {
         }
     }
 
-    pub(super) async fn apply(backend: &DirectBackend, candidate: &UpdateCandidate) -> Result<()> {
+    /// An installer that is downloaded, checked and locked.
+    pub(super) struct Loaded {
+        // Before the directory: a locked file cannot be deleted.
+        lock: std::fs::File,
+        dir: http::DownloadDir,
+        file: PathBuf,
+        /// Of the bytes as they came from the publisher.
+        pub(super) sha256: String,
+        candidate: UpdateCandidate,
+        entry: CatalogApp,
+        scope: Scope,
+        instance: Option<String>,
+    }
+
+    impl Loaded {
+        #[cfg(test)]
+        pub(super) fn for_test(dir: http::DownloadDir, file: &Path, signer: &str) -> Self {
+            let mut entry = Catalog::embedded().find("git").unwrap().clone();
+            entry.signer = signer.into();
+            Self {
+                lock: lock(file).unwrap(),
+                dir,
+                file: file.to_path_buf(),
+                sha256: hex::encode(Sha256::digest(std::fs::read(file).unwrap())),
+                candidate: UpdateCandidate {
+                    id: PackageId::new(BackendKind::Direct, "user:git"),
+                    name: "Git".into(),
+                    installed: Version::parse("1.0"),
+                    available: Version::parse("1.1"),
+                    size_bytes: None,
+                    expected_sha256: None,
+                },
+                entry,
+                scope: Scope::User,
+                instance: None,
+            }
+        }
+
+        pub(super) async fn check(&self) -> Result<()> {
+            verify(
+                &self.lock,
+                &self.file,
+                Some(ExpectedDigest::Sha256(&self.sha256)),
+                self.entry.signer(),
+                &self.entry.name,
+            )
+            .await
+        }
+    }
+
+    #[async_trait]
+    impl Prepared for Loaded {
+        async fn install(self: Box<Self>) -> Result<()> {
+            // Other updates were installed since, and somebody may have used
+            // the computer: what was asked before the download is asked again.
+            let instance = self.instance.as_deref();
+            let app = find_install(installed_apps().await, &self.entry, self.scope, instance)
+                .ok_or_else(|| refusal::not_installed(&self.entry.name))?;
+            if !sources::on_the_line(&self.entry, &app)? {
+                return Err(refusal::no_installer(&self.entry.name));
+            }
+            guard::still_older(&self.candidate, app.display_version.as_deref())?;
+            self.check().await?;
+            refuse_if_running(&self.entry, &app).await?;
+            run(&self, &app).await
+        }
+    }
+
+    /// Download the installer of `candidate` and check it.
+    pub(super) async fn load(
+        backend: &DirectBackend,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Loaded> {
         candidate.id.validate()?;
-        let (scope, id) = parse_native_id(&candidate.id.native).ok_or_else(|| {
+        let (scope, id, instance) = parse_native_id(&candidate.id.native).ok_or_else(|| {
             Error::invalid_package_id(&candidate.id.native, "not a direct package id")
         })?;
         let catalog = Catalog::embedded();
-        let entry = catalog
+        let mut entry = catalog
             .find(id)
             .cloned()
             .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
 
         // The install as it is right now, not as the scan saw it.
-        let installed = tokio::task::spawn_blocking(inventory::installed_apps)
-            .await
-            .unwrap_or_default();
-        let app = find_install(installed, &entry, scope)
+        let app = find_install(installed_apps().await, &entry, scope, instance)
             .ok_or_else(|| refusal::not_installed(&entry.name))?;
+        // Messages name the one of several that is meant.
+        entry.name = entry.name_of(&app);
 
         // 1. Exactly the version that was approved.
         let client = backend.client(Duration::from_secs(60))?;
-        let release = resolve(&client, &entry, &app, Purpose::Install)
+        let release = resolve_installed(&client, &entry, &app, Purpose::Install)
             .await?
             .ok_or_else(|| refusal::no_installer(&entry.name))?;
         if release.version.trim() != candidate.available.raw().trim() {
@@ -630,18 +777,36 @@ pub mod windows_apply {
             .path()
             .join(http::file_name_for(&release.url, "installer.bin"));
 
-        download_verify_install(
-            &client_for_download(backend)?,
-            &entry,
-            &app,
-            &release,
-            &file,
-        )
-        .await
+        // 2. HTTPS from the publisher: enforced by the resolver (URL shape)
+        //    and the client (no redirect to plain HTTP).
+        tracing::info!(app = %entry.id, url = %release.url, "downloading installer");
+        let client = backend.client(Duration::from_secs(60 * 60))?;
+        let sha256 = http::download(&client, &release.url, &file, on_bytes).await?;
+
+        // 3-5. Lock, re-hash, check the hash and the publisher's signature.
+        let expected = match (&release.sha512, &release.sha256) {
+            (Some(sha512), _) => ExpectedDigest::Sha512(sha512),
+            (None, named) => ExpectedDigest::Sha256(named.as_deref().unwrap_or(&sha256)),
+        };
+        let expected = Some(expected);
+        let lock = lock_and_verify(&file, expected, entry.signer(), &entry.name).await?;
+        Ok(Loaded {
+            lock,
+            dir,
+            file,
+            sha256,
+            candidate: candidate.clone(),
+            entry,
+            scope,
+            instance: instance.map(str::to_string),
+        })
     }
 
     async fn refuse_if_running(entry: &CatalogApp, app: &InstalledApp) -> Result<()> {
         let running = inventory::running_executables().await?;
+        if inventory::running_through(&entry.updaters, &running).is_some() {
+            return Err(refusal::updating_itself(&entry.name));
+        }
         let found = match &app.install_dir {
             Some(dir) => inventory::running_inside(dir, &running),
             None => None,
@@ -653,48 +818,31 @@ pub mod windows_apply {
         }
     }
 
-    fn client_for_download(backend: &DirectBackend) -> Result<reqwest::Client> {
-        backend.client(Duration::from_secs(60 * 60))
-    }
-
-    async fn download_verify_install(
-        client: &reqwest::Client,
-        entry: &CatalogApp,
-        app: &InstalledApp,
-        release: &Release,
-        file: &Path,
-    ) -> Result<()> {
-        // 2. HTTPS from the publisher: enforced by the resolver (URL shape)
-        //    and the client (no redirect to plain HTTP).
-        tracing::info!(app = %entry.id, url = %release.url, "downloading installer");
-        http::download(client, &release.url, file, |_, _| {}).await?;
-
-        // 3–5. Lock, re-hash, check the hash and the publisher's signature.
-        let lock = lock_and_verify(
-            file,
-            release.sha256.as_deref().map(ExpectedDigest::Sha256),
-            &entry.signer,
-            &entry.name,
-        )
-        .await?;
-
-        // The download took a while; the program may have been started since.
-        refuse_if_running(entry, app).await?;
-
-        let file_arg = file.to_string_lossy().to_string();
+    /// `loaded` keeps the file locked until the installer has ended.
+    async fn run(loaded: &Loaded, app: &InstalledApp) -> Result<()> {
+        let entry = &loaded.entry;
+        let file_arg = loaded.file.to_string_lossy().to_string();
         let (program, args) = entry.install_command(app.scope, file_arg);
+        let args = sources::with_install_dir(args, app.install_dir.as_deref())?;
 
-        tracing::info!(app = %entry.id, version = %release.version, "running installer");
-        let dir = file.parent().unwrap_or(file);
-        let out = run_installer(&program, &args, dir, INSTALL_TIMEOUT).await;
-        drop(lock);
-        let out = out?;
+        tracing::info!(
+            app = %entry.id,
+            version = %loaded.candidate.available,
+            "running installer"
+        );
+        let variables = entry.installer_variables();
+        let dir = loaded.dir.path();
+        let out = run_installer(&program, &args, variables, dir, INSTALL_TIMEOUT).await?;
 
         // 0 is success; 3010 and 1641 are Windows Installer's "succeeded,
         // restart required/initiated". The runner asks the OS whether a
         // restart is pending afterwards, so it is reported either way.
         match out.code {
             0 | 3010 | 1641 => Ok(()),
+            // Chrome's setup, when Google's own is changing the same files.
+            60 if matches!(entry.source, Source::Chrome) => {
+                Err(refusal::updating_itself(&entry.name))
+            }
             // Windows Installer does one thing at a time.
             1618 => Err(Error::Said(
                 Said::new(
@@ -714,7 +862,8 @@ pub mod windows_apply {
 
 #[cfg(all(test, windows))]
 mod verify_tests {
-    use super::windows_apply::{ExpectedDigest, lock_and_verify};
+    use super::signer::Signer;
+    use super::windows_apply::{ExpectedDigest, Loaded, lock_and_verify};
     use std::path::PathBuf;
 
     /// A Microsoft-signed file every Windows machine has, copied somewhere
@@ -759,6 +908,31 @@ mod verify_tests {
         assert!(std::fs::remove_file(&file).is_ok());
     }
 
+    /// Between the download and its turn, however long that takes.
+    #[test]
+    fn a_waiting_installer_cannot_be_exchanged_and_is_checked_again() {
+        let (_source, signed) = signed_copy("waiting");
+        let dir = crate::direct::http::DownloadDir::new("unit-waiting").unwrap();
+        let file = dir.path().join("installer.exe");
+        std::fs::copy(&signed, &file).unwrap();
+        let mut loaded = Loaded::for_test(dir, &file, "Microsoft Windows");
+
+        let place = file.parent().unwrap().to_path_buf();
+        assert!(std::fs::write(&file, b"swapped").is_err());
+        assert!(std::fs::rename(&file, place.join("other.exe")).is_err());
+        assert!(std::fs::rename(&place, place.with_extension("moved")).is_err());
+        // Twice: the second time must read from the start again.
+        for _ in 0..2 {
+            rt().block_on(loaded.check()).expect("still the same file");
+        }
+        loaded.sha256 = "0".repeat(64);
+        let err = rt().block_on(loaded.check()).expect_err("not what came");
+        assert_eq!(err.said().id, "signature.checksum");
+
+        drop(loaded);
+        assert!(!place.exists(), "an update that was not installed is gone");
+    }
+
     #[test]
     fn a_valid_signature_from_someone_else_is_refused() {
         let (_dir, file) = signed_copy("other");
@@ -766,6 +940,23 @@ mod verify_tests {
             .block_on(lock_and_verify(&file, None, "Mozilla Corporation", "test"))
             .expect_err("Microsoft is not Mozilla");
         assert!(err.to_string().contains("was expected"), "{err}");
+    }
+
+    /// On the path that installs: the same name, another organisation.
+    #[test]
+    fn the_right_name_from_another_organisation_is_refused() {
+        let (_dir, file) = signed_copy("organisation");
+        let check = |organization| {
+            let signer = Signer {
+                name: "Microsoft Windows",
+                organization: Some(organization),
+            };
+            rt().block_on(lock_and_verify(&file, None, signer, "test"))
+        };
+        check("Microsoft Corporation").expect("name and organisation are right");
+        let err = check("Somebody Else").expect_err("only the name is right");
+        assert_eq!(err.said().id, "signature.otherSigner");
+        assert!(err.to_string().contains("(Somebody Else)"), "{err}");
     }
 
     #[test]
@@ -827,28 +1018,12 @@ mod tests {
         let catalog = Catalog::embedded();
         let mut problems = Vec::new();
         for entry in &catalog.apps {
-            let app = InstalledApp {
-                display_name: entry.name.clone(),
-                // Sources that stay on a line need one that is alive.
-                display_version: Some(
-                    match entry.id.as_str() {
-                        "powershell" => "7.6.0",
-                        "nodejs" => "24.0.0",
-                        _ => "0",
-                    }
-                    .into(),
-                ),
-                publisher: None,
-                scope: Scope::Machine,
-                arch: "x64",
-                technology: Technology::Other,
-                install_dir: None,
-            };
+            let app = entry.example(Scope::Machine, "x64");
             match resolve(&client, entry, &app, Purpose::Install).await {
-                Ok(Some(r)) if r.sha256.is_some() => {
+                Ok(Some(r)) if r.sha256.is_some() || r.sha512.is_some() => {
                     println!("{:<20} {:<14} {}", entry.id, r.version, r.url);
                 }
-                Ok(Some(r)) => problems.push(format!("{}: {} has no SHA-256", entry.id, r.url)),
+                Ok(Some(r)) => problems.push(format!("{}: {} has no checksum", entry.id, r.url)),
                 Ok(None) => problems.push(format!("{}: no release or no x64 asset", entry.id)),
                 Err(e) => problems.push(format!("{}: {e}", entry.id)),
             }
@@ -860,17 +1035,97 @@ mod tests {
     fn native_ids_round_trip_with_their_scope() {
         let catalog = Catalog::embedded();
         let entry = catalog.find("git").expect("git is in the catalog");
-        assert_eq!(native_id(Scope::Machine, entry), "machine:git");
-        assert_eq!(native_id(Scope::User, entry), "user:git");
+        let of = |scope| native_id(entry, &entry.example(scope, "x64"));
+        assert_eq!(of(Scope::Machine), "machine:git");
+        assert_eq!(of(Scope::User), "user:git");
         assert_eq!(
             parse_native_id("machine:git"),
-            Some((Scope::Machine, "git"))
+            Some((Scope::Machine, "git", None))
         );
         assert_eq!(
             parse_native_id("user:vscode"),
-            Some((Scope::User, "vscode"))
+            Some((Scope::User, "vscode", None))
         );
         assert_eq!(parse_native_id("git"), None);
+    }
+
+    /// Four runtimes side by side are four updates, and each finds its own
+    /// install again.
+    #[test]
+    fn runtimes_side_by_side_are_updated_one_by_one() {
+        let catalog = catalog::with_drafts();
+        let runtime = |version: &str, arch: &str| InstalledApp {
+            display_name: format!("Microsoft Windows Desktop Runtime - {version} ({arch})"),
+            display_version: Some(format!("{version}.36225")),
+            publisher: Some("Microsoft Corporation".into()),
+            // Bundles are listed in the 32-bit view, whatever they install.
+            ..catalog
+                .find("dotnet-desktop")
+                .unwrap()
+                .example(Scope::Machine, "x86")
+        };
+        let installed = vec![
+            runtime("8.0.29", "x64"),
+            runtime("8.0.11", "x64"),
+            runtime("8.0.29", "x86"),
+            runtime("10.0.10", "x64"),
+        ];
+        let found = recognised(&catalog, installed.clone());
+        let ids: Vec<String> = found.iter().map(|(a, e)| native_id(e, a)).collect();
+        assert_eq!(
+            ids,
+            [
+                "machine:dotnet-desktop:8.0-x64",
+                "machine:dotnet-desktop:8.0-x86",
+                "machine:dotnet-desktop:10.0-x64",
+            ]
+        );
+        for ((app, entry), id) in found.iter().zip(&ids) {
+            let release = Release {
+                version: "8.0.34".into(),
+                ..Release::default()
+            };
+            let candidate = candidate_for(app, entry, &release);
+            assert!(candidate.id.is_valid(), "{id}");
+            assert_eq!(candidate.id.alias.as_deref(), Some("dotnet-desktop"));
+            let (scope, _, instance) = parse_native_id(id).unwrap();
+            let again = find_install(installed.clone(), entry, scope, instance).unwrap();
+            assert_eq!(again.display_name, app.display_name);
+            assert_eq!(again.arch, app.arch);
+        }
+        assert_eq!(
+            found[1].1.name_of(&found[1].0),
+            ".NET Desktop Runtime 8.0 (x86)"
+        );
+        // The build number Windows shows does not make it newer than itself.
+        let newest = Version::parse("8.0.29");
+        assert!(!Version::parse("8.0.29.36225").is_upgrade_to(&newest));
+    }
+
+    /// What a scan would say here with the proposed entries. Installs nothing.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "depends on what is installed on this machine"]
+    async fn the_proposed_entries_on_this_machine() {
+        let client = http::client(None, Duration::from_secs(30)).unwrap();
+        let installed = installed_apps().await;
+        let count = installed.len();
+        let start = std::time::Instant::now();
+        let found = recognised(&catalog::with_drafts(), installed);
+        println!("{count} programs recognised in {:?}", start.elapsed());
+        for (app, entry) in found {
+            if matches!(entry.source, Source::Github { .. }) {
+                continue;
+            }
+            let id = native_id(&entry, &app);
+            let release = resolve_installed(&client, &entry, &app, Purpose::Scan).await;
+            let offered = release.unwrap_or_else(|e| panic!("{id}: {e}"));
+            println!(
+                "{id} {:?} -> {:?}",
+                app.display_version,
+                offered.map(|r| r.version)
+            );
+        }
     }
 
     /// The policy engine decides elevation from the candidate, so a per-user
@@ -887,12 +1142,12 @@ mod tests {
             arch: "x64",
             technology: Technology::Inno,
             install_dir: None,
+            uninstall: None,
         };
         let release = Release {
             version: "1.142.0".into(),
             url: "https://vscode.download.prss.microsoft.com/x.exe".into(),
-            sha256: None,
-            size_bytes: None,
+            ..Release::default()
         };
         assert!(!candidate_for(&app(Scope::User), entry, &release).requires_elevation());
         assert!(candidate_for(&app(Scope::Machine), entry, &release).requires_elevation());
@@ -914,6 +1169,7 @@ mod tests {
             arch: "x64",
             technology: Technology::Inno,
             install_dir: Some(dir.into()),
+            uninstall: None,
         };
         let found = recognised(&catalog, vec![git("C:/a"), git("C:/b")]);
         assert_eq!(found.len(), 1);
@@ -931,7 +1187,7 @@ mod tests {
             assert_eq!(found.len(), 1);
             assert_eq!(found[0].0.display_version.as_deref(), Some("2.56.1"));
             let entry = catalog.find("git").unwrap();
-            let picked = find_install(list, entry, Scope::Machine).unwrap();
+            let picked = find_install(list, entry, Scope::Machine, None).unwrap();
             assert_eq!(picked.install_dir, newer.install_dir);
         }
     }
@@ -949,8 +1205,9 @@ mod tests {
             arch: "x64",
             technology: Technology::Inno,
             install_dir: None,
+            uninstall: None,
         };
-        let c = candidate_for(&app, entry, &unreadable_release());
+        let c = candidate_for(&app, entry, &Release::default());
         let policy = odysync_core::Policy {
             elevated: true,
             ..Default::default()

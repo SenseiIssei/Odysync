@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "dotnet-desktop",
+  "version": "10.0.16",
+  "checked_at": "2026-12-23T11:03:47.3875514Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-arm64.exe",
+      "size_bytes": 54055224,
+      "sha256": "cae8e21887118a85a315b8138e5d98dbad261b8586c264a90ffd9a4a718d0b17",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=.NET, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "10.0.16.50000",
+      "product_name": "Microsoft Windows Desktop Runtime 10.0.16 (arm64)"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.exe",
+      "size_bytes": 60025416,
+      "sha256": "cb64d47d25e65b95d9a33acacabc8742bf432db2cc687e0642765566fc3a3fd3",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=.NET, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "10.0.16.50000",
+      "product_name": "Microsoft Windows Desktop Runtime 10.0.16 (x64)"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x86.exe",
+      "size_bytes": 55595352,
+      "sha256": "4c2f5f103cabe571433fd5dea6e8bea2bb7a9128580d4f379cd1cbe5c4e7c1a6",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=.NET, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "10.0.16.50000",
+      "product_name": "Microsoft Windows Desktop Runtime 10.0.16 (x86)"
+    }
+  ]
+}

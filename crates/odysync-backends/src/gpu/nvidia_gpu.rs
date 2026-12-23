@@ -299,6 +299,7 @@ impl Backend for NvidiaGpuBackend {
                 let out = crate::direct::windows_apply::run_installer(
                     &path,
                     &["-s", "-noreboot", "-noeula", "-nofinish", "-nosplash"],
+                    &[],
                     dir.path(),
                     INSTALL_TIMEOUT,
                 )

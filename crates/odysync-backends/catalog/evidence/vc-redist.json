@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "vc-redist",
+  "version": "14.52.37025.0",
+  "checked_at": "2026-12-23T11:03:34.0208446Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/D7396DB95BE3A5F0BC93E02BD915C856081DD5FED9F231A7065F26C57F60ADAC/VC_redist.arm64.exe",
+      "size_bytes": 11967216,
+      "sha256": "d7396db95be3a5f0bc93e02bd915c856081dd5fed9f231a7065f26c57f60adac",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "14.52.37025.0",
+      "product_name": "Microsoft Visual C++ 2022 Redistributable (Arm64) - 14.52.37025"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/c5d455ba-0384-409f-a5c4-c8faba4b0205/7ACA0477C32519E54D888102ECF02495C8C05F83D61858A73BF75958DDC29835/VC_redist.x64.exe",
+      "size_bytes": 18863152,
+      "sha256": "7aca0477c32519e54d888102ecf02495c8c05f83d61858a73bf75958ddc29835",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "14.52.37025.0",
+      "product_name": "Microsoft Visual C++ v14 Redistributable (x64) - 14.52.37025"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download.visualstudio.microsoft.com/download/pr/9b86116f-5f77-4f8f-8eba-bcea3cbdddc6/067B997E8E2D444EDA6F5ADCE816FCAB23154192C4C04F8EEBB24B01A757F4BF/VC_redist.x86.exe",
+      "size_bytes": 6917368,
+      "sha256": "067b997e8e2d444eda6f5adce816fcab23154192c4c04f8eebb24b01a757f4bf",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "14.52.37025.0",
+      "product_name": "Microsoft Visual C++ v14 Redistributable (x86) - 14.52.37025"
+    }
+  ]
+}

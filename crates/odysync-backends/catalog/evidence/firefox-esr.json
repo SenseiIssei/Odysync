@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "firefox-esr",
+  "version": "153.9.0",
+  "checked_at": "2026-12-23T11:01:28.3897507Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/153.9.0esr/win64-aarch64/en-US/Firefox%20Setup%20153.9.0esr.exe",
+      "size_bytes": 83938072,
+      "sha256": "3709d9c6d82c2af9b343cf0cd4acedaeecbc4c923f122a48836ad01aa830c2a0",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/153.9.0esr/win64/en-US/Firefox%20Setup%20153.9.0esr.exe",
+      "size_bytes": 90174512,
+      "sha256": "7d63bd167a5bd61fb3a2b3ce2e49f56c6f56a1a28472bb4284d63bfbefa002c0",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/153.9.0esr/win32/en-US/Firefox%20Setup%20153.9.0esr.exe",
+      "size_bytes": 79646336,
+      "sha256": "ea9da84c5d36074abddbba61e5449e5bdf46d9adfbc6ff016d0c92886f0e303d",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    }
+  ]
+}

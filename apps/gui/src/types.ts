@@ -50,10 +50,13 @@ export interface ApplyProgress {
   package: string;
   current: number;
   total: number;
-  /** "installing" while working, "done" at the end. */
+  /** "downloading", then "installing", and "done" once at the end. */
   phase: string;
-  /** 0 to 100, computed from the completed count. */
+  /** 0 to 100 of the whole run, downloads included. */
   percent: number | null;
+  /** Of the download that is running, `total_bytes` if the server says it. */
+  bytes?: number | null;
+  total_bytes?: number | null;
 }
 
 export interface ScanResult {

@@ -263,8 +263,14 @@ fn nothing_done(started: Timestamp, end: End, dry_run: bool) -> AutoReport {
     }
 }
 
-/// Reasons that solve themselves: the next run finds the program closed.
-const LATER: [&str; 3] = ["apply.running", "apply.installerBusy", "apply.windowsBusy"];
+/// Reasons that solve themselves: the next run finds the program closed,
+/// or its own updater done.
+const LATER: [&str; 4] = [
+    "apply.running",
+    "apply.updatingItself",
+    "apply.installerBusy",
+    "apply.windowsBusy",
+];
 
 fn summarise(started: Timestamp, end: End, dry_run: bool, work: Work) -> AutoReport {
     let mut auto = nothing_done(started, end, dry_run);
@@ -347,6 +353,7 @@ mod tests {
             skipped(SkipReason::RequiresElevation),
             failed("apply.running"),
             failed("apply.installerBusy"),
+            failed("apply.updatingItself"),
             failed("apply.windowsBusy"),
             failed("signature.changed"),
             skipped(SkipReason::Excluded),
@@ -361,6 +368,7 @@ mod tests {
                 "reason.admin",
                 "apply.running",
                 "apply.installerBusy",
+                "apply.updatingItself",
                 "apply.windowsBusy"
             ]
         );

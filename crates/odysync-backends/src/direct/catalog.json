@@ -358,6 +358,179 @@
       "installer": "nsis",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "DBeaver Corp"
+    },
+    {
+      "id": "firefox",
+      "name": "Mozilla Firefox",
+      "homepage": "https://www.mozilla.org/firefox/",
+      "match": {
+        "display_name": "^Mozilla Firefox \\((?P<arch>x64|x86|AArch64) (?P<lang>[A-Za-z]{2,3}(?:-[A-Za-z]+)*)\\)$",
+        "publisher": "^Mozilla$"
+      },
+      "source": {
+        "type": "mozilla",
+        "product": "firefox",
+        "channel": "release",
+        "arches": ["x64", "x86", "arm64"]
+      },
+      "installer": "exe",
+      "extra_args": [
+        "/S",
+        "/PreventRebootRequired=true",
+        "/DesktopShortcut=false",
+        "/StartMenuShortcut=false",
+        "/TaskbarShortcut=false",
+        "/PrivateBrowsingShortcut=false",
+        "/InstallDirectoryPath={install_dir}"
+      ],
+      "updaters": [
+        "\\Mozilla Maintenance Service\\",
+        "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
+        "\\Mozilla\\updates\\"
+      ],
+      "signer": "Mozilla Corporation"
+    },
+    {
+      "id": "firefox-esr",
+      "name": "Mozilla Firefox ESR",
+      "homepage": "https://www.mozilla.org/firefox/",
+      "match": {
+        "display_name": "^Mozilla Firefox ESR \\((?P<arch>x64|x86|AArch64) (?P<lang>[A-Za-z]{2,3}(?:-[A-Za-z]+)*)\\)$",
+        "publisher": "^Mozilla$"
+      },
+      "source": {
+        "type": "mozilla",
+        "product": "firefox",
+        "channel": "esr",
+        "arches": ["x64", "x86", "arm64"]
+      },
+      "installer": "exe",
+      "extra_args": [
+        "/S",
+        "/PreventRebootRequired=true",
+        "/DesktopShortcut=false",
+        "/StartMenuShortcut=false",
+        "/TaskbarShortcut=false",
+        "/PrivateBrowsingShortcut=false",
+        "/InstallDirectoryPath={install_dir}"
+      ],
+      "updaters": [
+        "\\Mozilla Maintenance Service\\",
+        "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
+        "\\Mozilla\\updates\\"
+      ],
+      "signer": "Mozilla Corporation"
+    },
+    {
+      "id": "thunderbird",
+      "name": "Mozilla Thunderbird",
+      "homepage": "https://www.thunderbird.net/",
+      "match": {
+        "display_name": "^Mozilla Thunderbird \\((?P<arch>x64|x86|AArch64) (?P<lang>[A-Za-z]{2,3}(?:-[A-Za-z]+)*)\\)$",
+        "publisher": "^Mozilla$"
+      },
+      "source": {
+        "type": "mozilla",
+        "product": "thunderbird",
+        "channel": "release",
+        "arches": ["x64", "x86"]
+      },
+      "installer": "exe",
+      "extra_args": [
+        "/S",
+        "/PreventRebootRequired=true",
+        "/DesktopShortcut=false",
+        "/StartMenuShortcut=false",
+        "/TaskbarShortcut=false",
+        "/PrivateBrowsingShortcut=false",
+        "/InstallDirectoryPath={install_dir}"
+      ],
+      "updaters": [
+        "\\Mozilla Maintenance Service\\",
+        "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
+        "\\Mozilla\\updates\\",
+        "\\Thunderbird\\updates\\"
+      ],
+      "signer": "Mozilla Corporation"
+    },
+    {
+      "id": "thunderbird-esr",
+      "name": "Mozilla Thunderbird ESR",
+      "homepage": "https://www.thunderbird.net/",
+      "match": {
+        "display_name": "^Mozilla Thunderbird ESR \\((?P<arch>x64|x86|AArch64) (?P<lang>[A-Za-z]{2,3}(?:-[A-Za-z]+)*)\\)$",
+        "publisher": "^Mozilla$"
+      },
+      "source": {
+        "type": "mozilla",
+        "product": "thunderbird",
+        "channel": "esr",
+        "arches": ["x64", "x86"]
+      },
+      "installer": "exe",
+      "extra_args": [
+        "/S",
+        "/PreventRebootRequired=true",
+        "/DesktopShortcut=false",
+        "/StartMenuShortcut=false",
+        "/TaskbarShortcut=false",
+        "/PrivateBrowsingShortcut=false",
+        "/InstallDirectoryPath={install_dir}"
+      ],
+      "updaters": [
+        "\\Mozilla Maintenance Service\\",
+        "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
+        "\\Mozilla\\updates\\",
+        "\\Thunderbird\\updates\\"
+      ],
+      "signer": "Mozilla Corporation"
+    },
+    {
+      "id": "chrome",
+      "name": "Google Chrome",
+      "homepage": "https://www.google.com/chrome/",
+      "match": { "display_name": "^Google Chrome$", "publisher": "^Google LLC$" },
+      "source": { "type": "chrome" },
+      "installer": "exe",
+      "extra_args": ["--do-not-launch-chrome", "--channel=stable"],
+      "scope_args": { "machine": ["--system-level"] },
+      "updaters": ["\\Google\\GoogleUpdater\\", "\\Google\\Update\\"],
+      "signer": "Google LLC"
+    },
+    {
+      "id": "vc-redist",
+      "name": "Microsoft Visual C++ v14 Redistributable",
+      "homepage": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+      "match": {
+        "display_name": "^Microsoft Visual C\\+\\+ (?:v14|20(?:15|17|19|22)(?:-20\\d\\d)?) Redistributable \\((?P<arch>x64|x86|(?i:arm64))\\) - 14\\.",
+        "publisher": "^Microsoft Corporation$"
+      },
+      "source": {
+        "type": "latest",
+        "urls": {
+          "x64": "https://aka.ms/vc14/vc_redist.x64.exe",
+          "x86": "https://aka.ms/vc14/vc_redist.x86.exe",
+          "arm64": "https://aka.ms/vc14/vc_redist.arm64.exe"
+        },
+        "download_prefix": "https://download.visualstudio.microsoft.com/download/pr/"
+      },
+      "installer": "burn",
+      "side_by_side": true,
+      "signer": "Microsoft Corporation"
+    },
+    {
+      "id": "dotnet-desktop",
+      "name": ".NET Desktop Runtime",
+      "homepage": "https://dotnet.microsoft.com/",
+      "match": {
+        "display_name": "^Microsoft Windows Desktop Runtime (?:- )?(?P<line>\\d+\\.\\d+)\\.\\d+ \\((?P<arch>x64|x86|arm64)\\)$",
+        "publisher": "^Microsoft Corporation$"
+      },
+      "source": { "type": "dotnet-desktop" },
+      "installer": "burn",
+      "side_by_side": true,
+      "signer": ".NET",
+      "signer_organization": "Microsoft Corporation"
     }
   ]
 }

@@ -15,6 +15,8 @@ export function scanText(p: ScanProgress | null): string {
 /** What the running install is doing right now. */
 export function applyText({ cancelling, dryRun, progress: p }: ApplyState): string {
   const name = p?.package;
+  // A download is broken off, and nothing is being installed yet.
+  if (p?.phase === "downloading") return t(cancelling ? "progress.cancelling" : "progress.preparing");
   if (cancelling) return name ? t("progress.finishing", { name }) : t("progress.stopping");
   if (p?.phase === "done") return t("progress.finishingUp");
   if (name) return t(dryRun ? "progress.simulatingName" : "progress.installingName", { name });

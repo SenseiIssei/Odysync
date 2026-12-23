@@ -35,6 +35,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   administrator rights none are kept or read at all.
 - Installers that run with administrator rights start in Windows' own directory
   instead of the one Odysync was started from.
+### Security
+- A downloaded installer stays locked from the end of its download until it has
+  run. Its checksum and its publisher's signature are checked after the download
+  and again right before it starts.
 
 ### Added
 - **Seven more programs are updated straight from their publisher:** Ollama,
@@ -71,6 +75,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of
   the plan without a word.
+- **Firefox, Thunderbird, Chrome, the Visual C++ runtime and the .NET Desktop
+  Runtime are updated straight from their publisher.** Firefox and Thunderbird
+  stay on their channel, normal or ESR, and .NET stays on its line. Chrome is
+  offered once a version has reached everybody. Not included: Chrome from the
+  MSI package, and Firefox or Thunderbird installed for one user only.
+- A program whose own updater is at work is left to it.
+
+### Changed
+- **Everything is downloaded before the first installer starts.** A connection
+  that breaks off costs one update and leaves the computer as it was. This holds
+  for programs that come directly from their publisher; package managers and
+  driver sources still download and install in one go.
+- The progress bar counts downloads as well, and the command line shows their
+  size. The restore point is made after the downloads, and only if there is
+  something to install.
+- Cancelling breaks off a running download at once. An installer that has
+  started is still finished.
+
+### Fixed
+- Downloads left behind by a run that was killed are removed by the next scan
+  instead of after a day; those of a run with administrator rights by the next
+  scan that has them too.
+- An installer that was stopped at its time limit counted as a success if the
+  new version was entered already. It may have been in the middle of its work,
+  so it is reported as failed now.
 
 ## [3.2.0] - 2026-12-22
 

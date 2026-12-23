@@ -106,7 +106,7 @@ export function ProgressAnnouncer() {
     const p = apply.progress;
     text = apply.cancelling
       ? t("progress.stopping")
-      : p?.package
+      : p?.package && p.phase !== "downloading"
         ? t("progress.sayInstalling", { name: p.package, n: p.current, total: p.total })
         : t("home.installing");
   } else if (scan.loading) {

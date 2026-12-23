@@ -17,13 +17,13 @@
 //! * **A hard size cap on downloads**, checked while streaming, so a hostile or
 //!   broken server cannot fill the disk.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tokio::io::AsyncWriteExt;
 
 use odysync_core::error::{Error, Result};
 
@@ -53,11 +53,11 @@ fn other(msg: impl Into<String>) -> Error {
 }
 
 /// How old an answer a scan may reuse without asking again.
-const SCAN_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+pub(super) const SCAN_MAX_AGE: Duration = Duration::from_secs(10 * 60);
 
 /// How old an answer may stand in for one that cannot be had at all. Older
 /// than this it says too little about what the publisher offers today.
-const STALE_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+pub(super) const STALE_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The proxy from the settings, for every client that is not given its own.
 static PROXY: RwLock<Option<String>> = RwLock::new(None);
@@ -129,13 +129,20 @@ fn cache_root() -> Result<PathBuf> {
 /// anyone from swapping *it*, but a program looks for its libraries next to
 /// itself first, and an unprivileged process could put a `version.dll` beside
 /// an installer that is about to run with administrator rights.
-pub struct DownloadDir(PathBuf);
+pub struct DownloadDir {
+    path: PathBuf,
+    /// Open for as long as the directory is in use. Windows then refuses to
+    /// rename it, which is how [`remove_leftovers`] tells it from one whose
+    /// process is gone.
+    #[cfg(windows)]
+    in_use: Option<std::fs::File>,
+}
 
 impl DownloadDir {
     pub fn new(label: &str) -> Result<Self> {
         #[cfg(windows)]
         if odysync_core::platform::is_elevated() {
-            return super::private_dir::create(label).map(Self);
+            return Self::hold(super::private_dir::create(label)?);
         }
 
         let root = cache_root()?.join("downloads");
@@ -147,40 +154,106 @@ impl DownloadDir {
         ));
         // Not `create_dir_all`: a directory that is already there is not ours.
         std::fs::create_dir(&dir)?;
-        Ok(Self(dir))
+        Self::hold(dir)
+    }
+
+    fn hold(path: PathBuf) -> Result<Self> {
+        Ok(Self {
+            #[cfg(windows)]
+            in_use: Some(hold_directory(&path)?),
+            path,
+        })
     }
 
     pub fn path(&self) -> &Path {
-        &self.0
+        &self.path
     }
 }
 
 impl Drop for DownloadDir {
     fn drop(&mut self) {
-        if let Err(e) = std::fs::remove_dir_all(&self.0) {
-            tracing::debug!(dir = %self.0.display(), error = %e, "download not removed yet");
+        #[cfg(windows)]
+        drop(self.in_use.take());
+        if let Err(e) = std::fs::remove_dir_all(&self.path) {
+            tracing::debug!(dir = %self.path.display(), error = %e, "download not removed yet");
         }
     }
 }
 
+/// Others may read and write in it, but not rename or delete it.
+#[cfg(windows)]
+fn hold_directory(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ_WRITE: u32 = 0x0000_0003;
+    const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ_WRITE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+        .open(path)
+}
+
+/// Remove the downloads of runs that were killed, wherever this process may.
+///
+/// Part of every scan, so that they do not stay until the next update.
+pub fn remove_abandoned() {
+    if let Ok(root) = cache_root() {
+        remove_leftovers(&root.join("downloads"), "");
+    }
+    #[cfg(windows)]
+    if odysync_core::platform::is_elevated() {
+        super::private_dir::remove_abandoned();
+    }
+}
+
+/// Between creating a directory and holding it lies a moment.
+#[cfg(windows)]
+const JUST_MADE: Duration = Duration::from_secs(60);
+
+#[cfg(windows)]
+const ABANDONED: &str = ".abandoned";
+
+/// Whether nobody uses `dir`, and what it is called now.
+#[cfg(windows)]
+fn take_over(dir: &Path, age: Duration) -> Option<PathBuf> {
+    if dir.extension().is_some_and(|e| *e == ABANDONED[1..]) {
+        return Some(dir.to_path_buf());
+    }
+    if age < JUST_MADE {
+        return None;
+    }
+    // Refused while a process holds the directory or a file in it.
+    let mut name = dir.file_name()?.to_os_string();
+    name.push(ABANDONED);
+    let new = dir.with_file_name(name);
+    std::fs::rename(dir, &new).ok().map(|()| new)
+}
+
+/// Elsewhere an open file stops nobody, so only its age tells.
+#[cfg(not(windows))]
+fn take_over(dir: &Path, age: Duration) -> Option<PathBuf> {
+    (age > STALE_MAX_AGE).then(|| dir.to_path_buf())
+}
+
 /// Remove what an interrupted update left behind: directories in `root` that
-/// start with `prefix` and have not been touched for a day.
+/// start with `prefix` and that no running process uses.
 pub(super) fn remove_leftovers(root: &Path, prefix: &str) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
     };
     for entry in entries.flatten() {
-        let old = entry
+        // A date in the future comes from a clock that was wrong.
+        let age = entry
             .metadata()
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| SystemTime::now().duration_since(t).ok())
-            .is_some_and(|age| age > STALE_MAX_AGE);
-        if old
-            && entry.file_name().to_string_lossy().starts_with(prefix)
+            .unwrap_or_default();
+        if entry.file_name().to_string_lossy().starts_with(prefix)
             && entry.file_type().is_ok_and(|t| t.is_dir())
+            && let Some(dir) = take_over(&entry.path(), age)
         {
-            let _ = std::fs::remove_dir_all(entry.path());
+            let _ = std::fs::remove_dir_all(dir);
         }
     }
 }
@@ -313,21 +386,174 @@ async fn fetch(client: &reqwest::Client, url: &str, cache_path: Option<PathBuf>)
     };
 
     // Written after a 304 as well, so that the answer counts as fresh again.
-    if let Some(path) = cache_path {
+    // A large one that only an install asks for is of no use to a scan.
+    if let Some(path) = cache_path
+        && (purpose == Purpose::Scan || body.len() < 256 * 1024)
+    {
         let entry = CachedResponse {
             etag,
             last_modified,
             body: body.clone(),
         };
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(text) = serde_json::to_string(&entry) {
-            let _ = std::fs::write(&path, text);
-        }
+        write_cached(&path, &entry);
     }
 
     Ok(body)
+}
+
+fn write_cached(path: &Path, entry: &CachedResponse) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string(entry) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+/// What [`remember`] stored under `key`, and how old it is.
+pub(super) fn remembered(key: &str) -> Option<(String, Duration)> {
+    let (stored, age) = read_cached(&cache_file_for(key).ok()?)?;
+    Some((stored.body, age))
+}
+
+/// Keep something worked out from an answer, beside the answers themselves.
+pub(super) fn remember(key: &str, body: String) {
+    if let Ok(path) = cache_file_for(key) {
+        let entry = CachedResponse {
+            etag: None,
+            last_modified: None,
+            body,
+        };
+        write_cached(&path, &entry);
+    }
+}
+
+/// Send `request`; an answer that is not a success is an error.
+async fn send(url: &str, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+    let response = request
+        .timeout(METADATA_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| other(format!("could not fetch {url}: {e}")))?;
+    if !response.status().is_success() {
+        return Err(other(format!("{url} answered {}", response.status())));
+    }
+    Ok(response)
+}
+
+/// The first line of the text at `url` that `pick` takes. Nothing but one line
+/// is kept in memory, and nothing on disk.
+pub(super) async fn find_line<T>(
+    client: &reqwest::Client,
+    url: &str,
+    pick: impl Fn(&str) -> Option<T>,
+) -> Result<Option<T>> {
+    let mut response = send(url, client.get(url)).await?;
+    let mut lines = Lines::default();
+    while let Some(piece) = response
+        .chunk()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?
+    {
+        if let Some(found) = lines.push(&piece, &pick) {
+            return Ok(Some(found));
+        }
+    }
+    Ok(lines.push(b"\n", &pick))
+}
+
+/// Puts lines together that arrive in pieces.
+#[derive(Default)]
+struct Lines {
+    rest: Vec<u8>,
+}
+
+impl Lines {
+    /// Longer than any line that is looked for; what follows is dropped.
+    const LONGEST: usize = 4096;
+
+    fn push<T>(&mut self, piece: &[u8], pick: &impl Fn(&str) -> Option<T>) -> Option<T> {
+        for part in piece.split_inclusive(|b| *b == b'\n') {
+            let room = Self::LONGEST.saturating_sub(self.rest.len());
+            self.rest.extend_from_slice(&part[..part.len().min(room)]);
+            if part.ends_with(b"\n") {
+                let found = std::str::from_utf8(&self.rest)
+                    .ok()
+                    .and_then(|line| pick(line.trim_end()));
+                self.rest.clear();
+                if found.is_some() {
+                    return found;
+                }
+            }
+        }
+        None
+    }
+}
+
+/// POST `question` and read the answer as JSON. Nothing is kept on disk.
+pub(super) async fn ask_json(
+    client: &reqwest::Client,
+    url: &str,
+    question: &serde_json::Value,
+) -> Result<serde_json::Value> {
+    let text = send(url, client.post(url).json(question))
+        .await?
+        .text()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?;
+    // Google puts this in front, so that no web page can run the answer.
+    let json = text.trim_start().trim_start_matches(")]}'");
+    serde_json::from_str(json).map_err(|e| other(format!("{url} did not return JSON: {e}")))
+}
+
+/// A piece of a file on a server.
+pub(super) struct Piece {
+    pub bytes: Vec<u8>,
+    /// Where the address led.
+    pub url: String,
+    /// Size of the whole file.
+    pub total: u64,
+}
+
+/// Read `len` bytes of the file at `url`, starting at `from`.
+///
+/// A server that sends the whole file instead is refused before it is read.
+pub(super) async fn read_range(
+    client: &reqwest::Client,
+    url: &str,
+    from: u64,
+    len: u64,
+) -> Result<Piece> {
+    let last = (from + len).saturating_sub(1);
+    let request = client
+        .get(url)
+        .header("Range", format!("bytes={from}-{last}"));
+    let mut response = send(url, request).await?;
+    let total = response
+        .headers()
+        .get("content-range")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.rsplit('/').next()?.parse().ok());
+    let (reqwest::StatusCode::PARTIAL_CONTENT, Some(total)) = (response.status(), total) else {
+        return Err(other(format!("{url} cannot be read in pieces")));
+    };
+    let final_url = response.url().to_string();
+    let mut bytes = Vec::new();
+    while let Some(piece) = response
+        .chunk()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?
+    {
+        if (bytes.len() + piece.len()) as u64 > len {
+            return Err(other(format!("{url} sent more than was asked for")));
+        }
+        bytes.extend_from_slice(&piece);
+    }
+    Ok(Piece {
+        bytes,
+        url: final_url,
+        total,
+    })
 }
 
 /// GET `url` and parse it as JSON, for listing what is available.
@@ -349,7 +575,8 @@ pub async fn get_json_for(
 ///
 /// `on_progress` receives `(bytes so far, total if known)`. The file is
 /// removed again if anything fails, so a half-written installer is never left
-/// where it could be mistaken for a finished one.
+/// where it could be mistaken for a finished one. Nobody else can write to it
+/// meanwhile. Dropping the future closes it, so that its directory can go.
 pub async fn download(
     client: &reqwest::Client,
     url: &str,
@@ -374,7 +601,17 @@ pub async fn download(
             return Err(other("the download is larger than Odysync accepts"));
         }
 
-        let mut file = tokio::fs::File::create(dest).await?;
+        // Written on the spot: a piece is a few kilobytes and goes to the
+        // system's cache. Handed to another thread, the file would stay open
+        // for a while after a cancelled download.
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            options.share_mode(1); // FILE_SHARE_READ
+        }
+        let mut file = options.open(dest)?;
         let mut hasher = Sha256::new();
         let mut written: u64 = 0;
         while let Some(chunk) = response
@@ -387,10 +624,9 @@ pub async fn download(
                 return Err(other("the download exceeded the size limit"));
             }
             hasher.update(&chunk);
-            file.write_all(&chunk).await?;
+            file.write_all(&chunk)?;
             on_progress(written, total);
         }
-        file.flush().await?;
         if let Some(total) = total
             && written != total
         {
@@ -403,7 +639,7 @@ pub async fn download(
     .await;
 
     if result.is_err() {
-        let _ = tokio::fs::remove_file(dest).await;
+        let _ = std::fs::remove_file(dest);
     }
     result
 }
@@ -498,6 +734,28 @@ mod tests {
     }
 
     #[test]
+    fn a_line_is_found_however_the_text_arrives() {
+        let text = "aa  one\r\nbb  two\ncc  three";
+        let pick = |line: &str| line.strip_suffix("  two").map(str::to_string);
+        for size in 1..text.len() {
+            let mut lines = Lines::default();
+            let found = text
+                .as_bytes()
+                .chunks(size)
+                .find_map(|piece| lines.push(piece, &pick));
+            assert_eq!(found.as_deref(), Some("bb"), "pieces of {size}");
+        }
+        // The last line has no end of its own.
+        let mut lines = Lines::default();
+        let last = |line: &str| line.ends_with("three").then_some(());
+        assert_eq!(lines.push(text.as_bytes(), &last), None);
+        assert_eq!(lines.push(b"\n", &last), Some(()));
+        // A line without end does not fill the memory.
+        lines.push(&[b'x'; 100_000], &last);
+        assert!(lines.rest.len() <= Lines::LONGEST);
+    }
+
+    #[test]
     fn a_stored_answer_knows_its_age() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("x.json");
@@ -540,14 +798,116 @@ mod tests {
     }
 
     #[test]
-    fn only_old_leftovers_with_the_prefix_are_removed() {
+    fn new_leftovers_and_those_of_others_stay() {
         let root = tempfile::tempdir().unwrap();
         for name in ["mine-new", "theirs"] {
             std::fs::create_dir(root.path().join(name)).unwrap();
         }
         remove_leftovers(root.path(), "mine-");
-        assert!(root.path().join("mine-new").exists(), "still in use");
+        assert!(root.path().join("mine-new").exists(), "just made");
         assert!(root.path().join("theirs").exists(), "not ours");
+    }
+
+    /// A run that was killed leaves a directory nobody holds.
+    #[cfg(windows)]
+    #[test]
+    fn a_download_in_use_stays_and_an_abandoned_one_goes() {
+        let root = tempfile::tempdir().unwrap();
+        let make = |name: &str| {
+            let dir = root.path().join(name);
+            std::fs::create_dir(&dir).unwrap();
+            std::fs::write(dir.join("installer.exe"), b"half").unwrap();
+            dir
+        };
+        let used = DownloadDir::hold(make("used")).unwrap();
+        // One of 3.2.0: only its file is open.
+        let older = make("older");
+        let open = std::fs::File::open(older.join("installer.exe")).unwrap();
+        let later = JUST_MADE * 2;
+        assert_eq!(take_over(used.path(), later), None);
+        assert_eq!(take_over(&older, later), None);
+        assert!(used.path().join("installer.exe").exists());
+
+        let gone = make("gone");
+        assert_eq!(take_over(&gone, Duration::ZERO), None, "just made");
+        let taken = take_over(&gone, later).expect("nobody uses it");
+        assert!(!gone.exists() && taken.exists());
+        // Even if removing it was interrupted once.
+        remove_leftovers(root.path(), "");
+        assert!(!taken.exists());
+        drop((open, used));
+        assert!(!root.path().join("used").exists());
+    }
+
+    /// Answers one request with `body`, announced as `length` bytes, and then
+    /// keeps the connection open if it is told to.
+    fn serve(body: Vec<u8>, length: usize, hang: bool) -> String {
+        use std::io::Read;
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/setup.exe", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut connection, _) = listener.accept().unwrap();
+            let _ = connection.read(&mut [0u8; 4096]);
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n");
+            let _ = connection.write_all(head.as_bytes());
+            let _ = connection.write_all(&body);
+            if hang {
+                // Until the other side gives up.
+                let _ = connection.read(&mut [0u8; 1]);
+            }
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_download_arrives_in_pieces_and_whole() {
+        let body: Vec<u8> = (0..3_000_000u32).map(|n| n as u8).collect();
+        let url = serve(body.clone(), body.len(), false);
+        let dir = DownloadDir::new("unit-whole").unwrap();
+        let file = dir.path().join("setup.exe");
+        let mut heard = Vec::new();
+        let sha = download(&reqwest::Client::new(), &url, &file, |now, all| {
+            heard.push((now, all));
+        })
+        .await
+        .unwrap();
+        assert_eq!(sha, hex::encode(Sha256::digest(&body)));
+        assert_eq!(std::fs::read(&file).unwrap(), body);
+        assert!(heard.len() > 10, "{} pieces", heard.len());
+        assert_eq!(heard.last(), Some(&(3_000_000, Some(3_000_000))));
+    }
+
+    #[tokio::test]
+    async fn a_download_that_ends_early_leaves_no_file() {
+        let url = serve(vec![1; 1000], 2000, false);
+        let dir = DownloadDir::new("unit-short").unwrap();
+        let file = dir.path().join("setup.exe");
+        let error = download(&reqwest::Client::new(), &url, &file, |_, _| {})
+            .await
+            .unwrap_err();
+        assert!(error.is_retryable(), "{error}");
+        assert!(!file.exists());
+    }
+
+    #[tokio::test]
+    async fn a_download_that_is_dropped_leaves_nothing() {
+        let url = serve(vec![1; 1000], 2000, true);
+        let dir = DownloadDir::new("unit-dropped").unwrap();
+        let place = dir.path().to_path_buf();
+        let file = place.join("setup.exe");
+        let client = reqwest::Client::new();
+        let some = tokio::sync::Notify::new();
+        {
+            let load = download(&client, &url, &file, |_, _| some.notify_one());
+            tokio::select! {
+                biased;
+                () = some.notified() => {}
+                r = load => panic!("it hangs: {r:?}"),
+            }
+        }
+        assert!(file.exists(), "it had begun");
+        drop(dir);
+        assert!(!place.exists());
     }
 
     #[test]

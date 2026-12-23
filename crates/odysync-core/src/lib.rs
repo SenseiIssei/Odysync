@@ -30,7 +30,7 @@ pub mod version_native;
 pub mod windows_update;
 
 pub use apply_lock::ApplyLock;
-pub use backend::{ApplyPhase, ApplyProgress, Backend};
+pub use backend::{ApplyPhase, ApplyProgress, Backend, OnBytes, Prepared};
 pub use cleanup::{CleanupCategory, CleanupFinding, CleanupOutcome, Reversibility};
 pub use config::Config;
 pub use error::{Error, Result};

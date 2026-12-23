@@ -79,7 +79,10 @@ jobs:
           if cmp -s out/odysync.exe out/odysync-wrong-signer.exe; then echo "both builds are the same"; exit 1; fi
 
       # Not here: Git, PowerShell 7 and Node.js are part of the runner image
-      # and in use by it; VS Code and Node.js do not come from GitHub releases.
+      # and in use by it; the script cannot find an earlier VS Code or Node.js.
+      # The browsers and runtimes are part of it as well. The script removes
+      # them first and fails if it cannot. They are too large for every pull
+      # request: Chrome alone is half a gigabyte, several times over.
       - name: Choose the apps
         id: apps
         shell: bash
@@ -90,6 +93,7 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             apps="$apps,"'"github-cli","telegram-desktop","obs-studio","audacity","handbrake","localsend","rustdesk","shotcut"'
             apps="$apps,"'"ollama","nextcloud","windirstat","cmake","greenshot","obsidian","dbeaver"'
+            apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then
             apps=$(jq -cn --arg only "$ONLY" '$only | [scan("[a-z0-9-]+")]')

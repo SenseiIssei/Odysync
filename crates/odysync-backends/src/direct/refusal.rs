@@ -23,6 +23,14 @@ pub fn running(name: &str, exe: Option<&Path>) -> Error {
     Error::Said(said.with("name", name))
 }
 
+/// The program's own updater is at work. Two of them would replace the same
+/// files at the same time.
+#[cfg(any(windows, test))]
+pub fn updating_itself(name: &str) -> Error {
+    let en = "{name} is updating itself right now; try again when it is done";
+    Error::Said(Said::new("apply.updatingItself", en).with("name", name))
+}
+
 pub fn not_installed(name: &str) -> Error {
     let en = "{name} is no longer installed where the scan found it";
     Error::Said(Said::new("apply.notInstalled", en).with("name", name))
@@ -67,6 +75,15 @@ mod tests {
             running("Rectangle", None),
             "apply.running",
             "Rectangle is running; close it and try again",
+        );
+    }
+
+    #[test]
+    fn a_program_that_updates_itself_is_left_to_it() {
+        check(
+            updating_itself("Google Chrome"),
+            "apply.updatingItself",
+            "Google Chrome is updating itself right now; try again when it is done",
         );
     }
 
