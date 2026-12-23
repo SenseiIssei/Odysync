@@ -388,14 +388,21 @@ enum DriverAction {
     /// Re-add a backup's driver packages and install them.
     ///
     /// Not a forced downgrade: Windows ranks driver packages, so a newer one
-    /// still in the store can keep winning. Needs administrator rights.
+    /// still in the store can keep winning. The result says which driver each
+    /// device uses afterwards. Needs administrator rights.
     Rollback {
         /// Backup id, as shown by `odysync drivers list`.
         #[arg(long = "to")]
         to: String,
+
+        /// Remove this newer driver, e.g. `oem60.inf`, so that the saved one
+        /// takes its place. A rollback names it when it won.
+        #[arg(long, value_name = "PACKAGE")]
+        remove_newer: Option<String>,
     },
 
-    /// Delete all but the newest backups.
+    /// Delete all but the newest backups you made. The ones Odysync makes
+    /// before a driver update are tidied up on their own.
     Prune {
         /// How many to keep.
         #[arg(long, default_value = "3")]
@@ -592,6 +599,22 @@ async fn run(cli: Cli) -> Result<u8> {
                 print!("{}", render::plan_table(&plan, &style, false));
             }
 
+            #[cfg(windows)]
+            if !cli.json {
+                let without_rights = plan
+                    .iter()
+                    .filter(|p| saves_the_driver_first(p.candidate.id.backend))
+                    .filter(|p| p.blocked_by == Some(odysync_core::SkipReason::RequiresElevation))
+                    .count();
+                if without_rights > 0 {
+                    println!(
+                        "\n{} {without_rights} driver update(s) left out. Without administrator \
+                         rights the current driver can neither be saved nor replaced.",
+                        style.bold("Note:"),
+                    );
+                }
+            }
+
             if actionable == 0 {
                 if cli.json {
                     // The same shape as after a run, so a script need not
@@ -618,9 +641,7 @@ async fn run(cli: Cli) -> Result<u8> {
             let driver_updates = plan
                 .iter()
                 .filter(|p| p.is_actionable())
-                .filter(|p| {
-                    p.candidate.id.backend == odysync_core::model::BackendKind::WindowsDrivers
-                })
+                .filter(|p| saves_the_driver_first(p.candidate.id.backend))
                 .count();
 
             // A driver update is the one routine change that can leave a
@@ -1365,64 +1386,87 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
     Ok(0)
 }
 
-/// Take a driver backup before applying, or say plainly that there is none.
+/// The sources that save the current driver and install nothing without that.
+#[cfg(windows)]
+fn saves_the_driver_first(source: odysync_core::model::BackendKind) -> bool {
+    use odysync_core::model::BackendKind::{NvidiaGpu, WindowsDrivers};
+    matches!(source, WindowsDrivers | NvidiaGpu)
+}
+
+/// Say what happens to the current drivers, and export all of them first if
+/// the settings ask for that.
 ///
-/// Backing up automatically is off by default because a full driver-store
-/// export is a copy of `DriverStore\FileRepository` — 4.7 GB on the machine
-/// this was measured on. Silently spending that, twice over, on the disk of
-/// the machine we are maintaining is not a good default. Silently *not* having
-/// a rollback is not acceptable either, so the user is told which of the two
-/// they are getting.
+/// The driver that is about to be replaced is saved either way: the backends do
+/// it themselves and install nothing when it fails. The full export is extra
+/// and off by default, because it is a copy of `DriverStore\FileRepository`,
+/// 4.7 GB on the machine this was measured on.
 #[cfg(windows)]
 async fn driver_backup_notice(config: &Config, driver_updates: usize, style: &Style) {
     use odysync_backends::driver_backup;
 
-    if config.driver_backup_before_apply {
-        println!(
-            "\nExporting the driver store before applying {driver_updates} driver update(s). \
-             This copies several gigabytes and takes a few minutes."
-        );
-        match driver_backup::create_backup(&format!(
-            "before applying {driver_updates} driver update(s)"
-        ))
-        .await
-        {
-            Ok(manifest) => {
-                println!(
-                    "Backed up {} package(s) as {}.",
-                    manifest.packages.len(),
-                    manifest.id
-                );
-                if let Err(e) = driver_backup::prune(config.driver_backup_keep as usize) {
-                    tracing::warn!(error = %e, "could not prune old driver backups");
-                }
-            }
-            // A failed backup must not silently become "no backup". It also
-            // must not block an update the user asked for; they are told and
-            // then asked to confirm, which is the next thing that happens.
-            Err(e) => eprintln!("warning: the driver backup failed: {e}"),
-        }
+    println!(
+        "\n{} {driver_updates} driver update(s). Each current driver is saved before it is \
+         replaced; if that fails, the new one is not installed.",
+        style.bold("Note:"),
+    );
+    if !config.driver_backup_before_apply {
         return;
     }
+    println!(
+        "Exporting all drivers as well. This copies several gigabytes and takes a few minutes."
+    );
+    let reason = format!("before applying {driver_updates} driver update(s)");
+    match driver_backup::create_backup(&reason).await {
+        Ok(manifest) => {
+            println!(
+                "Backed up {} package(s) as {}.",
+                manifest.packages.len(),
+                manifest.id
+            );
+            if let Err(e) = driver_backup::prune(config.driver_backup_keep as usize) {
+                tracing::warn!(error = %e, "could not prune old driver backups");
+            }
+        }
+        Err(e) => eprintln!("warning: the export of all drivers failed: {e}"),
+    }
+}
 
-    let existing = driver_backup::list_backups().unwrap_or_default();
-    // Only one that can be restored is a way back.
-    match existing.iter().find(|b| b.unprotected.is_none()) {
-        Some(latest) => println!(
-            "\n{} {} driver update(s). Most recent driver backup: {} ({}).",
-            style.bold("Note:"),
-            driver_updates,
-            latest.id,
-            latest.reason
+/// What a rollback did, device by device where that matters.
+#[cfg(windows)]
+fn print_restore(
+    report: &odysync_backends::driver_backup::RestoreReport,
+    backup: &str,
+    style: &Style,
+) {
+    let lines = [
+        ("Restored", &report.restored),
+        ("Already in use", &report.already_current),
+        ("Decided by the restart", &report.after_restart),
+        (
+            "In the driver store, used by no connected device",
+            &report.unused,
         ),
-        None => println!(
-            "\n{} applying {} driver update(s) with no driver backup on disk.\n  \
-             Take one first with `odysync drivers backup`, or set \
-             `driver-backup-before-apply` in the config to do it automatically.\n  \
-             Windows keeps its own single-step rollback in Device Manager either way.",
-            style.bold("Note:"),
-            driver_updates,
-        ),
+    ];
+    for (what, names) in lines {
+        if !names.is_empty() {
+            println!("{what}: {}", names.join(", "));
+        }
+    }
+    for failure in &report.failed {
+        eprintln!("Not restored: {failure}");
+    }
+    for kept in &report.kept {
+        println!("{} {}", style.bold("Not in use:"), kept.said());
+        if kept.removable() {
+            let newer = kept.in_use.as_deref().unwrap_or_default();
+            println!(
+                "  To remove the other driver and use the saved one:\n  \
+                 odysync drivers rollback --to {backup} --remove-newer {newer}"
+            );
+        }
+    }
+    if report.reboot_required {
+        println!("\n{}", style.bold("A restart is required to finish."));
     }
 }
 
@@ -1525,50 +1569,26 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
             Ok(0)
         }
 
-        DriverAction::Rollback { to } => {
+        DriverAction::Rollback { to, remove_newer } => {
             let _lock = odysync_core::ApplyLock::acquire()?;
-            let report = driver_backup::restore(&to).await?;
+            let report = match &remove_newer {
+                Some(newer) => driver_backup::remove_newer(&to, newer).await?,
+                None => driver_backup::restore(&to).await?,
+            };
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?);
-                return Ok(0);
+            } else {
+                print_restore(&report, &to, style);
             }
-
-            println!(
-                "Re-added {} package(s) onto a device; {} already current; {} failed.",
-                report.restored.len(),
-                report.already_current.len(),
-                report.failed.len()
-            );
-            for name in &report.already_current {
-                println!(
-                    "  {}",
-                    style.dim(&format!(
-                        "{name}: back in the driver store, but no device needed it"
-                    ))
-                );
-            }
-            for failure in &report.failed {
-                eprintln!("  {failure}");
-            }
-            if report.reboot_required {
-                println!("\n{}", style.bold("A restart is required to finish."));
-            }
-            // Said every time, because it is the part people get wrong: this
-            // puts the old package back, it does not remove the new one.
-            println!(
-                "\n{}",
-                style.dim(
-                    "Windows ranks driver packages. If a newer package is still in the \
-                     store it may keep being preferred; remove it from Device Manager to \
-                     force the older one."
-                )
-            );
             Ok(if report.is_success() { 0 } else { 1 })
         }
 
         DriverAction::Prune { keep } => {
             let removed = driver_backup::prune(keep)?;
-            println!("Removed {removed} old driver backup(s), keeping {keep}.");
+            println!(
+                "Removed {removed} old driver backup(s), keeping {keep}. \
+                 Backups made before an update are not counted."
+            );
             Ok(0)
         }
     }

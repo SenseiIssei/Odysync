@@ -62,6 +62,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   removed by itself, and what you remove can be undone. `odysync leftovers`
   lists them. On the cleanup page you pick what goes, and take it back right
   there.
+- **No driver is installed before the current one is saved.** This holds for
+  Windows Update and for NVIDIA, in the app and on the command line. Only the
+  driver of the device in question is copied, together with its extensions, into
+  the folder that only administrators can change. If the copy fails or the disk
+  is too full, nothing is installed. A driver that is part of Windows needs no
+  copy.
+- `odysync drivers rollback --remove-newer` removes a newer driver that won over
+  the saved one.
+- The app says before a driver update what is saved, and that firmware cannot be
+  taken back. After a restore it names the driver each device uses, and offers
+  to remove the other one as a step of its own that asks first.
 
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection
@@ -75,6 +86,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   there is something to install.
 - A drive Windows cannot tell apart is named and left alone. It was left out of
   the plan without a word.
+- Two saved drivers are kept per device, and one when all of them together take
+  more than 3 GB. Backups you made yourself are not touched by that.
+- Without administrator rights the app and `odysync apply` say that a driver can
+  neither be saved nor replaced.
 
 ### Fixed
 - Downloads left behind by a run that was killed are removed by the next scan
@@ -85,6 +100,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   so it is reported as failed now.
 - Started as administrator, the app listed updates as needing administrator
   rights all the same.
+- **Restoring a driver now says which driver the device uses.** Windows can stay
+  with the newer one, and that was reported as "already current". A driver that
+  only needs a restart was reported as failed.
 
 ## [3.2.2] - 2026-12-23
 

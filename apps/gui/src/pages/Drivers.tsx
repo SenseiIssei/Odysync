@@ -28,8 +28,9 @@ import {
 import { errorText, formatDate, formatList, formatSize, joinSentences, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
 import { GROUP_LABELS, hardwareGroupOf, isHardwareBackend } from "../hardware-backends";
-import type { ApplyResultDto, ComponentStatus, UpdateDto } from "../types";
+import type { ApplyResultDto, ComponentStatus, DriverRestoreDto, UpdateDto } from "../types";
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
+import { DriverNote } from "../components/DriverNote";
 import { FirmwareWarning } from "../components/FirmwareWarning";
 import { OutcomeIcon } from "../components/OutcomeIcon";
 import { sourceError } from "../scan-health";
@@ -120,7 +121,7 @@ export default function Drivers() {
       />
 
       {windows && !elevated && (
-        <InfoBar message={t("drivers.needsAdmin")} />
+        <InfoBar message={joinSentences([t("driverBackup.needsAdmin"), t("drivers.needsAdmin")])} />
       )}
 
       {scanFailed && !scan.loading && scan.health.state === "failed" && (
@@ -206,6 +207,7 @@ export default function Drivers() {
           ) : undefined
         }
       >
+        {!confirming && <DriverNote selected={selected} className="px-5 pb-4" />}
         {confirming && (
           <div className="px-5 pb-4">
             <ConfirmBar
@@ -462,10 +464,12 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirmRestore, setConfirmRestore] = useState<string | null>(null);
+  const [restored, setRestored] = useState<{ id: string; report: DriverRestoreDto } | null>(null);
 
-  const run = async (label: string, work: () => Promise<{ ok: boolean; text: string }>) => {
+  const run = async (label: string, work: () => Promise<{ ok: boolean; text: string } | null>) => {
     setBusy(label);
     setMessage(null);
+    setRestored(null);
     try {
       setMessage(await work());
       await driverBackups.reload();
@@ -492,18 +496,16 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
   const restore = (id: string) => {
     setConfirmRestore(null);
     void run(`restore:${id}`, async () => {
-      const r = await api.driverBackupRestore(id);
-      return {
-        ok: r.failed.length === 0,
-        text: joinSentences([
-          tn("driverBackup.restored", r.restored.length),
-          r.already_current.length > 0 ? tn("driverBackup.current", r.already_current.length) : "",
-          r.reboot_required ? t("word.sentence", { text: t("result.restart") }) : "",
-          r.failed.length > 0 ? t("driverBackup.notRestored", { names: formatList(r.failed) }) : "",
-        ]),
-      };
+      setRestored({ id, report: await api.driverBackupRestore(id) });
+      return null;
     });
   };
+
+  const removeOther = (id: string, pkg: string) =>
+    void run(`remove:${id}`, async () => {
+      setRestored({ id, report: await api.driverBackupRemoveNewer(id, pkg) });
+      return null;
+    });
 
   return (
     <Card
@@ -528,6 +530,16 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
           {message.ok ? <SuccessBar message={message.text} /> : <ErrorBar message={message.text} />}
         </div>
       )}
+      {restored && (
+        <div className="px-5 pb-4">
+          <RestoreOutcome
+            key={restored.id}
+            report={restored.report}
+            disabled={!elevated || busy !== null}
+            onRemove={(pkg) => removeOther(restored.id, pkg)}
+          />
+        </div>
+      )}
       {driverBackups.error && (
         <div className="px-5 pb-4">
           <ErrorBar message={t("driverBackup.failed", { error: driverBackups.error })} />
@@ -547,7 +559,7 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium text-fg">{formatDate(b.created_at)}</div>
                   <div className="text-sm text-muted">
-                    {tn("word.packages", b.package_count)} · {formatSize(b.size_bytes)} · {b.reason}
+                    {tn("word.packages", b.package_count)} · {formatSize(b.size_bytes)} · <bdi>{saidOr(b.said, b.reason)}</bdi>
                     {!b.complete && ` · ${t("driverBackup.incomplete")}`}
                   </div>
                   {b.not_restorable && (
@@ -558,7 +570,7 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
                   <Button
                     size="sm"
                     variant="ghost"
-                    busy={busy === `restore:${b.id}`}
+                    busy={busy === `restore:${b.id}` || busy === `remove:${b.id}`}
                     disabled={!elevated || busy !== null || confirmRestore === b.id}
                     title={elevated ? undefined : t("word.needsAdmin")}
                     aria-label={t("driverBackup.restoreOf", { when: formatDate(b.created_at) })}
@@ -572,7 +584,7 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
               {confirmRestore === b.id && (
                 <ConfirmBar
                   className="mt-3"
-                  message={t("driverBackup.ask")}
+                  message={joinSentences([t("driverBackup.ask"), t("firmware.noWayBack")])}
                   confirmLabel={t("driverBackup.confirm")}
                   onConfirm={() => restore(b.id)}
                   onCancel={() => setConfirmRestore(null)}
@@ -583,5 +595,65 @@ function DriverBackups({ elevated }: { elevated: boolean }) {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** Which driver the devices use after a restore, and the way on where another one won. */
+function RestoreOutcome({
+  report: r,
+  disabled,
+  onRemove,
+}: {
+  report: DriverRestoreDto;
+  disabled: boolean;
+  onRemove: (pkg: string) => void;
+}) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const others = [...new Set(r.kept.map((k) => k.removable))];
+  const text = joinSentences([
+    r.restored.length > 0 ? tn("driverBackup.restored", r.restored.length) : "",
+    r.already_current.length > 0 ? tn("driverBackup.current", r.already_current.length) : "",
+    r.after_restart.length > 0 ? t("driverBackup.afterRestart", { n: r.after_restart.length }) : "",
+    r.unused.length > 0 ? t("driverBackup.unused", { n: r.unused.length }) : "",
+    r.reboot_required ? t("word.sentence", { text: t("result.restart") }) : "",
+  ]);
+  const settled = r.restored.length + r.already_current.length > 0 && r.after_restart.length === 0;
+  return (
+    <div className="space-y-3">
+      {r.failed.length > 0 && (
+        <ErrorBar message={t("driverBackup.notRestored", { names: formatList(r.failed) })} />
+      )}
+      {others.map((pkg) => (
+        <div key={pkg ?? ""}>
+          <WarningBar
+            message={
+              <>
+                {r.kept
+                  .filter((k) => k.removable === pkg)
+                  .map((k, i) => (
+                    <span key={i} className="block">{said(k.said)}</span>
+                  ))}
+                {pkg === null && <span className="block">{t("driverBackup.cannotRemove")}</span>}
+                {pkg !== null && asking !== pkg && (
+                  <Button size="sm" className="mt-2" disabled={disabled} onClick={() => setAsking(pkg)}>
+                    {t("driverBackup.remove", { package: pkg })}
+                  </Button>
+                )}
+              </>
+            }
+          />
+          {pkg !== null && asking === pkg && (
+            <ConfirmBar
+              className="mt-3"
+              message={t("driverBackup.removeAsk", { package: pkg })}
+              confirmLabel={t("driverBackup.remove", { package: pkg })}
+              onConfirm={() => onRemove(pkg)}
+              onCancel={() => setAsking(null)}
+            />
+          )}
+        </div>
+      ))}
+      {text && (settled ? <SuccessBar message={text} /> : <InfoBar message={text} />)}
+    </div>
   );
 }
