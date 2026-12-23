@@ -31,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nowhere, and entries in the list of installed programs whose program and
   uninstaller are both missing. Only what is surely broken is shown, nothing is
   removed by itself, and what you remove can be undone. `odysync leftovers`
-  lists them.
+  lists them. On the cleanup page you pick what goes, and take it back right
+  there.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of

@@ -20,6 +20,7 @@ import {
   WarningBar,
 } from "../components/ui";
 import { DuplicateFiles, LargeFiles } from "../components/FileFinds";
+import { Leftovers } from "../components/Leftovers";
 import { errorText, formatRecent, formatSize, joinSentences } from "../format";
 import { t, tn, type Key } from "../i18n";
 import type {
@@ -318,6 +319,7 @@ export default function Maintenance() {
 
       <LargeFiles />
       <DuplicateFiles />
+      {windows && <Leftovers elevated={elevated} />}
       {windows && <DiskTools elevated={elevated} />}
     </>
   );

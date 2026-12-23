@@ -438,6 +438,32 @@ function undo(id: string) {
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
 }
 
+/** Take leftovers away and write each down, like the real one. `?warn` refuses the first. */
+function removeOrphans(ids: number[]) {
+  return ids.map((id, i) => {
+    const shortcut = orphans.shortcuts.find((s) => s.id === id);
+    const name = (shortcut ?? orphans.programs.find((p) => p.id === id))?.name;
+    if (name === undefined || (WARN && i === 0))
+      return {
+        id,
+        stays: says("orphan.stays", "This is no longer the way the search found it, so it stays. Search again."),
+      };
+    const said = shortcut
+      ? says("change.shortcutRemoved", "{name}: broken shortcut removed", { name })
+      : says("change.entryRemoved", "{name}: leftover entry in the list of programs removed", { name });
+    changes.unshift({
+      id: String(changes.length + 1),
+      at: new Date().toISOString(),
+      title: said.en,
+      said,
+      undoable: true,
+      undone: false,
+      changed_since: false,
+    });
+    return { id, stays: null };
+  });
+}
+
 const security: ScanReport = {
   scannedAt: at("2026-10-15T20:14:02Z"),
   sections: [
@@ -509,6 +535,7 @@ const orphans: OrphansDto = {
   shortcuts_seen: 184,
   programs_seen: 212,
   shortcuts: [
+    { id: 20, name: "Notes", path: "C:\\Users\\demo\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Notes.lnk", target: "C:\\Users\\demo\\AppData\\Local\\Programs\\Notes\\notes.exe", needs_admin: false },
     { id: 21, name: "Old Racer", path: "C:\\Users\\demo\\Desktop\\Old Racer.lnk", target: "C:\\Games\\Old Racer\\racer.exe", needs_admin: false },
     { id: 22, name: "Uninstall Old Racer", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Old Racer\\Uninstall Old Racer.lnk", target: "C:\\Games\\Old Racer\\uninstall.exe", needs_admin: true },
   ],
@@ -803,8 +830,8 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       await wait(500);
       return answer(orphans);
     case "remove_orphans": {
-      const { ids } = args as { ids: number[] };
-      return answer(ids.map((id) => ({ id, stays: null })));
+      await wait(300);
+      return answer(removeOrphans((args as { ids: number[] }).ids));
     }
     case "trash_files": {
       const { ids } = args as { ids: number[] };

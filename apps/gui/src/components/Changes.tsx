@@ -5,13 +5,21 @@ import { errorText, formatRecent } from "../format";
 import { t } from "../i18n";
 import { said } from "../i18n/backend";
 import { useOnDemand, useStore } from "../store-context";
+import type { ChangeDto } from "../types";
 import { Button, Card, ConfirmBar, ErrorBar } from "./ui";
 
 /** Enough to take back a mistake; the rest is one click away. */
 const SHOWN = 5;
 
 /** What the user changed through Odysync, newest first, each with its way back. */
-export function Changes({ onUndone }: { onUndone: () => Promise<void> }) {
+export function Changes({
+  only,
+  onUndone,
+}: {
+  /** Which of them belong to the page. */
+  only: (c: ChangeDto) => boolean;
+  onUndone?: () => Promise<void>;
+}) {
   const { changes } = useStore();
   useOnDemand(changes);
   const [all, setAll] = useState(false);
@@ -28,13 +36,14 @@ export function Changes({ onUndone }: { onUndone: () => Promise<void> }) {
     } catch (e) {
       setError(errorText(e));
     }
-    await Promise.allSettled([changes.reload(), onUndone()]);
+    await Promise.allSettled([changes.reload(), onUndone?.()]);
     setBusy(null);
   };
 
   const failed = error ?? (changes.error && t("changes.unreadable", { error: changes.error }));
-  if (changes.data.length === 0 && !failed) return null;
-  const rows = all ? changes.data : changes.data.slice(0, SHOWN);
+  const mine = changes.data.filter(only);
+  if (mine.length === 0 && !failed) return null;
+  const rows = all ? mine : mine.slice(0, SHOWN);
 
   return (
     <Card title={t("changes.title")} description={t("changes.hint")} padded={false}>
@@ -80,7 +89,7 @@ export function Changes({ onUndone }: { onUndone: () => Promise<void> }) {
           </li>
         ))}
       </ul>
-      {!all && changes.data.length > SHOWN && (
+      {!all && mine.length > SHOWN && (
         <div className="px-5 py-3 border-t border-line">
           <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
             {t("changes.older")}
