@@ -155,15 +155,15 @@ fn is_newer_entry(known: &InstalledApp, other: &InstalledApp) -> bool {
 
 /// The install of `entry` in `scope`, chosen the way a scan chooses it.
 fn find_install(
-    installed: Vec<InstalledApp>,
+    installed: &[InstalledApp],
     entry: &CatalogApp,
     scope: Scope,
     instance: Option<&str>,
 ) -> Option<InstalledApp> {
     installed
-        .into_iter()
-        .filter(|a| a.scope == scope)
-        .filter_map(|a| entry.recognise(a))
+        .iter()
+        .filter(|a| a.scope == scope && entry.matches(a))
+        .filter_map(|a| entry.recognise(a.clone()))
         .filter(|a| entry.instance(a).as_deref() == instance)
         .reduce(|known, app| {
             if is_newer_entry(&known, &app) {
@@ -489,7 +489,7 @@ impl Backend for DirectBackend {
         let Some(entry) = catalog.find(id).cloned() else {
             return Ok(None);
         };
-        let app = find_install(installed_apps().await, &entry, scope, instance);
+        let app = find_install(&installed_apps().await, &entry, scope, instance);
         Ok(app.and_then(|a| a.display_version))
     }
 }
@@ -503,14 +503,14 @@ pub async fn machine_candidates(asked: &[(String, String)]) -> Vec<Result<Update
     let installed = installed_apps().await;
     asked
         .iter()
-        .map(|(id, version)| machine_candidate(&catalog, installed.clone(), id, version))
+        .map(|(id, version)| machine_candidate(&catalog, &installed, id, version))
         .collect()
 }
 
 #[cfg(any(windows, test))]
 fn machine_candidate(
     catalog: &Catalog,
-    installed: Vec<InstalledApp>,
+    installed: &[InstalledApp],
     id: &str,
     version: &str,
 ) -> Result<UpdateCandidate> {
@@ -746,7 +746,7 @@ pub mod windows_apply {
             // Other updates were installed since, and somebody may have used
             // the computer: what was asked before the download is asked again.
             let instance = self.instance.as_deref();
-            let app = find_install(installed_apps().await, &self.entry, self.scope, instance)
+            let app = find_install(&installed_apps().await, &self.entry, self.scope, instance)
                 .ok_or_else(|| refusal::not_installed(&self.entry.name))?;
             if !sources::on_the_line(&self.entry, &app)? {
                 return Err(refusal::no_installer(&self.entry.name));
@@ -775,7 +775,7 @@ pub mod windows_apply {
             .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
 
         // The install as it is right now, not as the scan saw it.
-        let app = find_install(installed_apps().await, &entry, scope, instance)
+        let app = find_install(&installed_apps().await, &entry, scope, instance)
             .ok_or_else(|| refusal::not_installed(&entry.name))?;
         // Messages name the one of several that is meant.
         entry.name = entry.name_of(&app);
@@ -1121,16 +1121,16 @@ mod tests {
             assert!(candidate.id.is_valid(), "{id}");
             assert_eq!(candidate.id.alias.as_deref(), Some("dotnet-desktop"));
             let (scope, _, instance) = parse_native_id(id).unwrap();
-            let again = find_install(installed.clone(), entry, scope, instance).unwrap();
+            let again = find_install(&installed, entry, scope, instance).unwrap();
             assert_eq!(again.display_name, app.display_name);
             assert_eq!(again.arch, app.arch);
             // The helper with administrator rights finds the same one.
             let asked = id.strip_prefix(DIRECT_MACHINE_SCOPE).unwrap();
-            let there = machine_candidate(&catalog, installed.clone(), asked, "8.0.34").unwrap();
+            let there = machine_candidate(&catalog, &installed, asked, "8.0.34").unwrap();
             assert_eq!((&there.id, &there.name), (&candidate.id, &candidate.name));
             assert_eq!(there.installed.raw(), candidate.installed.raw());
         }
-        let ask = |id: &str| machine_candidate(&catalog, installed.clone(), id, "8.0.34");
+        let ask = |id: &str| machine_candidate(&catalog, &installed, id, "8.0.34");
         for wrong in [
             "dotnet-desktop",
             "dotnet-desktop:",
@@ -1242,7 +1242,7 @@ mod tests {
             assert_eq!(found.len(), 1);
             assert_eq!(found[0].0.display_version.as_deref(), Some("2.56.1"));
             let entry = catalog.find("git").unwrap();
-            let picked = find_install(list, entry, Scope::Machine, None).unwrap();
+            let picked = find_install(&list, entry, Scope::Machine, None).unwrap();
             assert_eq!(picked.install_dir, newer.install_dir);
         }
     }
