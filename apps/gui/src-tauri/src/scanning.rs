@@ -168,7 +168,7 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         return Ok(result);
     }
 
-    let config = state.config();
+    let config = crate::commands::config_with_rights(app, state);
     let (cancel, generation) = state.begin_scan();
     let mut window = ToWindow {
         app,

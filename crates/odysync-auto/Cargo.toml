@@ -22,7 +22,8 @@ anyhow.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+# `net`: the named pipe between the app and the helper.
+tokio = { workspace = true, features = ["net"] }
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
@@ -51,12 +52,20 @@ windows = { version = "0.101", features = [
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_System_Threading",
+    # `helper`: its pipe, who is at the other end, and how it is started.
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_RemoteDesktop",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(windows)'.build-dependencies]
 tauri-winres = "0.3"
 
 [dev-dependencies]
+async-trait.workspace = true
 tempfile = "3"
 
 [lints]

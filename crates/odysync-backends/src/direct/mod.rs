@@ -463,6 +463,30 @@ impl Backend for DirectBackend {
     }
 }
 
+/// What is installed for every user, for a caller that only knows catalog ids
+/// and the versions it wants: the helper with administrator rights. In the
+/// order asked for.
+#[cfg(windows)]
+pub async fn machine_candidates(asked: &[(String, String)]) -> Vec<Result<UpdateCandidate>> {
+    let catalog = Catalog::embedded();
+    let installed = installed_apps().await;
+    asked
+        .iter()
+        .map(|(id, version)| {
+            let entry = catalog
+                .find(id)
+                .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
+            let app = find_install(installed.clone(), entry, Scope::Machine)
+                .ok_or_else(|| refusal::not_installed(&entry.name))?;
+            let wanted = Release {
+                version: version.clone(),
+                ..unreadable_release()
+            };
+            Ok(candidate_for(&app, entry, &wanted))
+        })
+        .collect()
+}
+
 /// The OS's list of installed programs, read off the async runtime.
 async fn installed_apps() -> Vec<InstalledApp> {
     tokio::task::spawn_blocking(inventory::installed_apps)

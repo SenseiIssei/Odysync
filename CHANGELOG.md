@@ -12,6 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run. Its checksum and its publisher's signature are checked after the download
   and again right before it starts.
 
+### Added
+- **Programs installed for every user are updated without restarting Odysync as
+  administrator.** They can be picked like any other update. Windows asks once
+  for all of them, and a helper without a window installs them and ends. It
+  accepts only programs from the built-in catalogue, and checks version,
+  checksum and signer itself. It needs an Odysync installed in a folder that
+  only administrators can write to.
+
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection
   that breaks off costs one update and leaves the computer as it was. This holds
@@ -24,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   started is still finished.
 
 ### Fixed
+- Started as administrator, the app listed updates as needing administrator
+  rights all the same.
 - Downloads left behind by a run that was killed are removed by the next scan
   instead of after a day; those of a run with administrator rights by the next
   scan that has them too.

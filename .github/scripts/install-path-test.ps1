@@ -14,6 +14,10 @@ param(
     [string] $Odysync,
     # A build whose catalogue expects another signer. With it, step 2 runs.
     [string] $WrongSignerOdysync,
+    # Stops after step 1 and adds "<app>=<newest version>" to this file.
+    [string] $PreviousOnly,
+    # Only compares what is installed with this version.
+    [string] $Expect,
     [switch] $PlanOnly
 )
 
@@ -150,6 +154,11 @@ function Assert-Refused($result, [string] $status, [string] $pattern, [string] $
 
 # ----------------------------------------------------------------------------
 
+if ($Expect) {
+    Assert-Installed ([pscustomobject]@{ Text = $Expect; Version = ConvertTo-Version $Expect }) 'afterwards'
+    exit 0
+}
+
 $releases = @(Find-Releases)
 if ($releases.Count -eq 0) { throw "no stable release of $App found" }
 $sameLine = Get-Field $entry.source 'same_line'
@@ -181,6 +190,10 @@ $folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
 $null = New-Item -ItemType Directory -Force $folder
 Install-Release $previous $folder
 Assert-Installed $previous 'after installing the previous release'
+if ($PreviousOnly) {
+    Add-Content -Path $PreviousOnly -Value "$App=$($newest.Text)"
+    exit 0
+}
 
 # RustDesk leaves its service running, and Odysync does not replace a program
 # that runs. Its user has to stop it first, and so does this script.

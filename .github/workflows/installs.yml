@@ -13,11 +13,14 @@ on:
     branches: [main]
     paths:
       - "crates/odysync-backends/src/direct/**"
+      - "crates/odysync-auto/src/helper/**"
+      - "crates/odysync-auto/tests/helper.rs"
       - "crates/odysync-backends/src/guard.rs"
       - "crates/odysync-core/src/proc.rs"
       - "crates/odysync-core/src/runner.rs"
       - "crates/odysync-verify/**"
       - ".github/workflows/installs.yml"
+      - ".github/scripts/helper-test.ps1"
       - ".github/scripts/install-path-test.ps1"
   schedule:
     # After the weekly CI run.
@@ -105,9 +108,24 @@ jobs:
           -Odysync "$PWD\out\odysync.exe"
           -WrongSignerOdysync "$PWD\out\odysync-wrong-signer.exe"
 
+  helper:
+    name: several programs through the helper
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Previous releases, one batch, registry
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        # One of each kind of installer.
+        run: ./.github/scripts/helper-test.ps1 -Apps notepad-plus-plus, winmerge, keepassxc
+
   alert:
     name: report a failing weekly run
-    needs: [build, install]
+    needs: [build, install, helper]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
