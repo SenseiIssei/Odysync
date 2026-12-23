@@ -540,7 +540,8 @@ pub async fn powershell(script: &str, timeout: Duration) -> Result<Output> {
 /// [`run_installer`] for an installer that runs with administrator rights:
 /// nothing of the user's environment reaches it, and it unpacks into `temp`,
 /// which only administrators should be able to write to. See
-/// [`crate::clean_env`].
+/// [`crate::clean_env`]. It starts in Windows' own directory, not in the one
+/// this process happens to be in: programs look for files there as well.
 ///
 /// What it prints is dropped. Installers have windows, not output, and nobody
 /// has to wait for a pipe that the installed program keeps open.
@@ -551,8 +552,11 @@ pub async fn run_installer_isolated<S: AsRef<OsStr>>(
     timeout: Duration,
     temp: &std::path::Path,
 ) -> Result<Output> {
+    let system = system_directory()
+        .ok_or_else(|| Error::Config("Windows did not name its own directory".into()))?;
     let mut cmd = build(program, args);
     cmd.env_clear()
+        .current_dir(system)
         .envs(crate::clean_env::for_installer(temp)?)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -842,7 +846,10 @@ mod tests {
         let script = dir.path().join("setup.cmd");
         std::fs::write(
             &script,
-            format!("@set > \"{}\"\r\n@exit /b 7\r\n", seen.display()),
+            format!(
+                "@set > \"{0}\"\r\n@echo started in %CD%>> \"{0}\"\r\n@exit /b 7\r\n",
+                seen.display()
+            ),
         )
         .unwrap();
         // A process of its own carries the hostile variables: changing those of
@@ -880,6 +887,11 @@ mod tests {
             "{temp} not in\n{seen}"
         );
         assert!(seen.contains("systemroot="));
+        let start = format!("started in {}", system_directory().unwrap().display());
+        assert!(
+            seen.lines().any(|l| l.trim() == start.to_ascii_lowercase()),
+            "{start} not in\n{seen}"
+        );
     }
 
     #[cfg(windows)]

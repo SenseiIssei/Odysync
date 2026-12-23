@@ -11,6 +11,10 @@
 //! A file with a signature of its own is judged by that one alone. If it is
 //! broken, no catalog can make up for it.
 //!
+//! Windows also accepts root certificates that only the current user trusts.
+//! Those are no basis for software that is installed with administrator rights,
+//! so every chain has to be trusted by the computer as well.
+//!
 //! Whatever cannot be decided is [`SignatureStatus::Invalid`], never valid.
 //! That includes not being able to ask whether a certificate was revoked.
 
@@ -22,7 +26,7 @@ use std::ptr;
 
 use windows::Win32::Foundation::{
     CERT_E_CHAINING, CERT_E_EXPIRED, CERT_E_REVOCATION_FAILURE, CERT_E_REVOKED,
-    CERT_E_UNTRUSTEDROOT, CRYPT_E_REVOCATION_OFFLINE, CRYPT_E_REVOKED, HANDLE, HWND,
+    CERT_E_UNTRUSTEDROOT, CRYPT_E_REVOCATION_OFFLINE, CRYPT_E_REVOKED, FILETIME, HANDLE, HWND,
     TRUST_E_BAD_DIGEST, TRUST_E_EXPLICIT_DISTRUST, TRUST_E_NOSIGNATURE, TRUST_E_PROVIDER_UNKNOWN,
     TRUST_E_SUBJECT_FORM_UNKNOWN,
 };
@@ -32,17 +36,21 @@ use windows::Win32::Security::Cryptography::Catalog::{
     CryptCATAdminReleaseContext, CryptCATCatalogInfoFromContext,
 };
 use windows::Win32::Security::Cryptography::{
-    CERT_NAME_STR_REVERSE_FLAG, CERT_STRING_TYPE, CERT_X500_NAME_STR, CertNameToStrW,
-    X509_ASN_ENCODING,
+    CERT_CHAIN_PARA, CERT_CONTEXT, CERT_NAME_STR_REVERSE_FLAG, CERT_OPEN_STORE_FLAGS,
+    CERT_QUERY_ENCODING_TYPE, CERT_STORE_ADD_ALWAYS, CERT_STORE_PROV_MEMORY, CERT_STRING_TYPE,
+    CERT_USAGE_MATCH, CERT_X500_NAME_STR, CTL_USAGE, CertAddCertificateContextToStore,
+    CertCloseStore, CertFreeCertificateChain, CertGetCertificateChain, CertNameToStrW,
+    CertOpenStore, HCERTCHAINENGINE, USAGE_MATCH_TYPE_AND, X509_ASN_ENCODING,
+    szOID_PKIX_KP_CODE_SIGNING, szOID_PKIX_KP_TIMESTAMP_SIGNING,
 };
 use windows::Win32::Security::WinTrust::{
-    WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA, WINTRUST_DATA_0,
-    WINTRUST_DATA_UNION_CHOICE, WINTRUST_FILE_INFO, WTD_CHOICE_CATALOG, WTD_CHOICE_FILE,
-    WTD_DISABLE_MD2_MD4, WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT, WTD_REVOKE_WHOLECHAIN,
-    WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE, WTHelperGetProvSignerFromChain,
-    WTHelperProvDataFromStateData, WinVerifyTrust,
+    CRYPT_PROVIDER_SGNR, WINTRUST_ACTION_GENERIC_VERIFY_V2, WINTRUST_CATALOG_INFO, WINTRUST_DATA,
+    WINTRUST_DATA_0, WINTRUST_DATA_UNION_CHOICE, WINTRUST_FILE_INFO, WTD_CHOICE_CATALOG,
+    WTD_CHOICE_FILE, WTD_DISABLE_MD2_MD4, WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT,
+    WTD_REVOKE_WHOLECHAIN, WTD_STATEACTION_CLOSE, WTD_STATEACTION_VERIFY, WTD_UI_NONE,
+    WTHelperGetProvSignerFromChain, WTHelperProvDataFromStateData, WinVerifyTrust,
 };
-use windows::core::{GUID, HRESULT, PCWSTR, w};
+use windows::core::{GUID, HRESULT, PCSTR, PCWSTR, PSTR, w};
 
 use odysync_core::Said;
 
@@ -69,8 +77,8 @@ pub fn check(path: &Path) -> SignatureStatus {
         }
     };
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    match embedded(&file, &wide) {
-        SignatureStatus::Unsigned => from_catalog(&file, &wide),
+    match embedded(&file, &wide, accepted) {
+        SignatureStatus::Unsigned => from_catalog(&file, &wide, accepted),
         decided => decided,
     }
 }
@@ -86,7 +94,7 @@ fn no_catalogs(e: &windows::core::Error) -> SignatureStatus {
 }
 
 /// The signature inside the file.
-fn embedded(file: &File, path: &[u16]) -> SignatureStatus {
+fn embedded(file: &File, path: &[u16], judge: Judge) -> SignatureStatus {
     let mut info = WINTRUST_FILE_INFO {
         cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
         pcwszFilePath: PCWSTR(path.as_ptr()),
@@ -94,11 +102,11 @@ fn embedded(file: &File, path: &[u16]) -> SignatureStatus {
         ..Default::default()
     };
     // SAFETY: `info`, `path` and `file` outlive the call.
-    unsafe { ask(WTD_CHOICE_FILE, WINTRUST_DATA_0 { pFile: &mut info }) }
+    unsafe { ask(WTD_CHOICE_FILE, WINTRUST_DATA_0 { pFile: &mut info }, judge) }
 }
 
 /// A signature in one of Windows' own catalogs that covers this file's hash.
-fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
+fn from_catalog(file: &File, path: &[u16], judge: Judge) -> SignatureStatus {
     struct Admin(isize);
     impl Drop for Admin {
         fn drop(&mut self) {
@@ -173,6 +181,7 @@ fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
                         WINTRUST_DATA_0 {
                             pCatalog: &mut info,
                         },
+                        judge,
                     )
                 }
             }
@@ -197,7 +206,11 @@ fn from_catalog(file: &File, path: &[u16]) -> SignatureStatus {
 ///
 /// # Safety
 /// `subject` must be the variant `choice` names and point to live data.
-unsafe fn ask(choice: WINTRUST_DATA_UNION_CHOICE, subject: WINTRUST_DATA_0) -> SignatureStatus {
+unsafe fn ask(
+    choice: WINTRUST_DATA_UNION_CHOICE,
+    subject: WINTRUST_DATA_0,
+    judge: Judge,
+) -> SignatureStatus {
     let mut action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
     let mut data = WINTRUST_DATA {
         cbStruct: size_of::<WINTRUST_DATA>() as u32,
@@ -219,19 +232,159 @@ unsafe fn ask(choice: WINTRUST_DATA_UNION_CHOICE, subject: WINTRUST_DATA_0) -> S
         // Before anything else can overwrite it.
         let reason = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
         let status = if code == 0 {
-            match signer(data.hWVTStateData) {
-                Some(subject) => SignatureStatus::Valid { subject },
-                None => invalid(Said::new(
-                    "signature.noSigner",
-                    "the signature names no signer",
-                )),
-            }
+            judge(data.hWVTStateData)
         } else {
             refusal(HRESULT(code), HRESULT(reason))
         };
         data.dwStateAction = WTD_STATEACTION_CLOSE;
         WinVerifyTrust(nobody, &mut action, ptr::from_mut(&mut data).cast());
         status
+    }
+}
+
+/// What to make of a verification that Windows says succeeded.
+///
+/// # Safety
+/// The handle must be the state of that verification, not closed yet.
+type Judge = unsafe fn(HANDLE) -> SignatureStatus;
+
+/// The computer has to trust the signer too, and the signer has to have a name.
+///
+/// # Safety
+/// As for [`Judge`].
+unsafe fn accepted(state: HANDLE) -> SignatureStatus {
+    // SAFETY: passed on from the caller.
+    unsafe {
+        if trusted_by_computer(state) {
+            named(state)
+        } else {
+            refusal(CERT_E_UNTRUSTEDROOT, CERT_E_UNTRUSTEDROOT)
+        }
+    }
+}
+
+/// # Safety
+/// As for [`Judge`].
+unsafe fn named(state: HANDLE) -> SignatureStatus {
+    // SAFETY: passed on from the caller.
+    match unsafe { signer(state) } {
+        Some(subject) => SignatureStatus::Valid { subject },
+        None => invalid(Said::new(
+            "signature.noSigner",
+            "the signature names no signer",
+        )),
+    }
+}
+
+/// Whether the certificates behind a signature, and behind its timestamps,
+/// lead to roots this computer trusts for that purpose.
+///
+/// # Safety
+/// As for [`Judge`].
+unsafe fn trusted_by_computer(state: HANDLE) -> bool {
+    // SAFETY: each pointer is checked before it is followed, and all of them
+    // belong to `state`.
+    unsafe {
+        let provider = WTHelperProvDataFromStateData(state);
+        if provider.is_null() {
+            return false;
+        }
+        let Some(signer) = WTHelperGetProvSignerFromChain(provider, 0, false, 0).as_ref() else {
+            return false;
+        };
+        let stamps = match signer.csCounterSigners {
+            0 => &[][..],
+            _ if signer.pasCounterSigners.is_null() => return false,
+            n => std::slice::from_raw_parts(signer.pasCounterSigners, n as usize),
+        };
+        let trusted = |signer: &CRYPT_PROVIDER_SGNR, purpose| {
+            if signer.csCertChain == 0 || signer.pasCertChain.is_null() {
+                return false;
+            }
+            let chain =
+                std::slice::from_raw_parts(signer.pasCertChain, signer.csCertChain as usize);
+            let certificates: Vec<_> = chain.iter().map(|c| c.pCert).collect();
+            computer_trusts(&certificates, &signer.sftVerifyAsOf, purpose)
+        };
+        trusted(signer, szOID_PKIX_KP_CODE_SIGNING)
+            && stamps
+                .iter()
+                .all(|s| trusted(s, szOID_PKIX_KP_TIMESTAMP_SIGNING))
+    }
+}
+
+/// Build the chain of the first of `certificates` again, the way the computer
+/// itself would: with its own roots and none of the user's. Windows fetches a
+/// root it knows but has not stored yet, as it always does.
+///
+/// The others only help to find the way. Whether one was revoked has been
+/// answered before, by the question this one follows.
+///
+/// # Safety
+/// The certificates must be null or alive.
+unsafe fn computer_trusts(
+    certificates: &[*const CERT_CONTEXT],
+    at: &FILETIME,
+    purpose: PCSTR,
+) -> bool {
+    /// `HCCE_LOCAL_MACHINE`
+    const COMPUTER: usize = 1;
+
+    let Some(&first) = certificates.first() else {
+        return false;
+    };
+    if certificates.iter().any(|c| c.is_null()) {
+        return false;
+    }
+    // SAFETY: `first` is alive, every other pointer is to a live local, and
+    // what Windows allocates is released once.
+    unsafe {
+        let Ok(store) = CertOpenStore(
+            CERT_STORE_PROV_MEMORY,
+            CERT_QUERY_ENCODING_TYPE(0),
+            None,
+            CERT_OPEN_STORE_FLAGS(0),
+            None,
+        ) else {
+            return false;
+        };
+        let known = certificates.iter().all(|&c| {
+            CertAddCertificateContextToStore(Some(store), c, CERT_STORE_ADD_ALWAYS, None).is_ok()
+        });
+        let mut purposes = [PSTR(purpose.0.cast_mut())];
+        let wanted = CERT_CHAIN_PARA {
+            cbSize: size_of::<CERT_CHAIN_PARA>() as u32,
+            RequestedUsage: CERT_USAGE_MATCH {
+                dwType: USAGE_MATCH_TYPE_AND,
+                Usage: CTL_USAGE {
+                    cUsageIdentifier: 1,
+                    rgpszUsageIdentifier: purposes.as_mut_ptr(),
+                },
+            },
+            ..Default::default()
+        };
+        let mut chain = ptr::null_mut();
+        let built = known
+            && CertGetCertificateChain(
+                Some(HCERTCHAINENGINE(ptr::without_provenance_mut(COMPUTER))),
+                first,
+                Some(at),
+                Some(store),
+                &wanted,
+                0,
+                None,
+                &mut chain,
+            )
+            .is_ok();
+        let trusted = built
+            && chain
+                .as_ref()
+                .is_some_and(|c| c.TrustStatus.dwErrorStatus == 0);
+        if !chain.is_null() {
+            CertFreeCertificateChain(chain);
+        }
+        _ = CertCloseStore(Some(store), 0);
+        trusted
     }
 }
 
@@ -325,13 +478,111 @@ unsafe fn signer(state: HANDLE) -> Option<String> {
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    use windows::Win32::Security::Cryptography::{
+        CertCreateCertificateContext, CertFreeCertificateContext,
+    };
+    use windows::Win32::System::SystemInformation::GetSystemTimeAsFileTime;
 
     fn wide(path: &Path) -> Vec<u16> {
         path.as_os_str().encode_wide().chain([0]).collect()
     }
 
     fn own_signature(path: &Path) -> SignatureStatus {
-        embedded(&File::open(path).unwrap(), &wide(path))
+        embedded(&File::open(path).unwrap(), &wide(path), accepted)
+    }
+
+    /// The certificate `der`, as the only one of its chain, now.
+    fn computer_trusts_alone(der: &[u8]) -> bool {
+        // SAFETY: the context lives until it is freed.
+        unsafe {
+            let certificate = CertCreateCertificateContext(X509_ASN_ENCODING, der);
+            assert!(!certificate.is_null());
+            let now = GetSystemTimeAsFileTime();
+            let trusted = computer_trusts(&[certificate], &now, szOID_PKIX_KP_CODE_SIGNING);
+            _ = CertFreeCertificateContext(Some(certificate));
+            trusted
+        }
+    }
+
+    #[test]
+    fn a_root_the_computer_does_not_know_is_not_trusted() {
+        let der = include_bytes!("../tests/data/root-nobody-trusts.der");
+        assert!(!computer_trusts_alone(der));
+        // SAFETY: no pointer is followed.
+        unsafe {
+            let now = FILETIME::default();
+            assert!(!computer_trusts(&[], &now, szOID_PKIX_KP_CODE_SIGNING));
+            assert!(!computer_trusts(
+                &[ptr::null()],
+                &now,
+                szOID_PKIX_KP_CODE_SIGNING
+            ));
+        }
+    }
+
+    /// Every program Windows accepts here is accepted still: signed in the file
+    /// or in a catalog, with and without a timestamp, expired since or not.
+    /// `ODYSYNC_SIGNED` names more folders to look in.
+    #[test]
+    fn what_the_computer_trusts_keeps_its_signature() {
+        let more = std::env::var_os("ODYSYNC_SIGNED").unwrap_or_default();
+        let mut files = vec![signed_itself(), in_a_catalog(), system32("notepad.exe")];
+        let mut folders: Vec<_> = std::env::split_paths(&more).collect();
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+                let path = entry.path();
+                match entry.file_type() {
+                    Ok(t) if t.is_dir() => folders.push(path),
+                    Ok(t) if t.is_file() && path.extension().is_some_and(|e| e == "exe") => {
+                        files.push(path);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let mut lost = Vec::new();
+        let mut kept = 0;
+        for path in files {
+            let Ok(file) = File::open(&path) else {
+                continue;
+            };
+            let wide = wide(&path);
+            let ask = |judge: Judge| match embedded(&file, &wide, judge) {
+                SignatureStatus::Unsigned => from_catalog(&file, &wide, judge),
+                decided => decided,
+            };
+            if matches!(ask(named), SignatureStatus::Valid { .. }) {
+                match ask(accepted) {
+                    SignatureStatus::Valid { .. } => kept += 1,
+                    // The issuer can be out of reach the second time.
+                    SignatureStatus::Invalid { detail }
+                        if detail.id == "signature.revocationUnknown" => {}
+                    other => lost.push((path, other)),
+                }
+            }
+        }
+        println!("{kept} signatures kept");
+        assert!(kept >= 3);
+        assert!(lost.is_empty(), "{} lost: {lost:#?}", lost.len());
+    }
+
+    /// `.github/scripts/user-root-test.ps1` makes a certificate whose root only the user
+    /// trusts, and signs a program with it. For machines that are thrown away.
+    #[test]
+    #[ignore = "needs a changed certificate store"]
+    fn a_root_only_the_user_trusts_is_not_enough() {
+        let path = PathBuf::from(std::env::var_os("ODYSYNC_USER_SIGNED").unwrap());
+        let file = File::open(&path).unwrap();
+        // Or the refusal below would prove nothing.
+        let windows = embedded(&file, &wide(&path), named);
+        assert!(
+            matches!(windows, SignatureStatus::Valid { .. }),
+            "{windows:?}"
+        );
+        match check(&path) {
+            SignatureStatus::Invalid { detail } => assert_eq!(detail.id, "signature.untrusted"),
+            other => panic!("{other:?}"),
+        }
     }
 
     fn system32(name: &str) -> PathBuf {

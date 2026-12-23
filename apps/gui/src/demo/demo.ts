@@ -518,7 +518,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
 
   switch (command) {
     case "get_system_info":
-      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.0", config_error: null });
+      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.1", config_error: null });
     case "scan":
       return answer(await runScan());
     case "cancel_scan":
