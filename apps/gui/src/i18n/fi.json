@@ -771,7 +771,6 @@
   "rust.apply.timeLimit.other": "{tool} ei valmistunut {n} sekunnissa. Se pysäytettiin, eikä sitä käynnistetty uudelleen.",
   "rust.apply.noSpace": "Tila ei riitä asemassa {drive}: vapaana {free}, tarvitaan {needed}.",
   "rust.apply.noBackend": "Odysync ei pysty asentamaan tästä lähteestä: {source}.",
-  "rust.apply.retries": "Ei onnistunut useankaan yrityksen jälkeen.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync asentaa jo päivityksiä. Odota, että se valmistuu.",
   "rust.apply.notInstalled": "{name} ei ole enää asennettuna siellä, mistä tarkistus sen löysi.",

@@ -35,6 +35,13 @@ pub fn create(label: &str) -> Result<PathBuf> {
     create_in(&root, label)
 }
 
+/// Remove what a killed run left there.
+pub fn remove_abandoned() {
+    if let Ok(root) = program_data() {
+        super::http::remove_leftovers(&root, PREFIX);
+    }
+}
+
 /// ProgramData as Windows knows it. Not `%ProgramData%`: an elevated process
 /// inherits the environment of the user who started it, and that user's
 /// programs can point the variable at a folder of their own.

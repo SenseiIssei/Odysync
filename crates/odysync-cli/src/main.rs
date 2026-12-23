@@ -1661,14 +1661,32 @@ impl Progress {
 
 impl odysync_core::ProgressEmitter for Progress {
     fn emit_progress(&self, event: odysync_core::ProgressEvent) {
-        if event.phase != "done" {
-            self.line(&format!(
-                "[{}/{}] {}",
-                (event.current + 1).min(event.total),
-                event.total,
-                event.package
-            ));
+        self.line(&apply_line(&event));
+    }
+}
+
+/// `[2/5] Git`, and before that `Downloading Git (12.3 of 71.0 MB)`.
+fn apply_line(event: &odysync_core::ProgressEvent) -> String {
+    let mb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0);
+    let package = &event.package;
+    match (event.phase.as_str(), event.bytes, event.total_bytes) {
+        ("done", ..) => String::new(),
+        ("downloading", Some(now), Some(all)) => {
+            format!(
+                "Downloading {package} ({:.1} of {:.1} MB)",
+                mb(now),
+                mb(all)
+            )
         }
+        ("downloading", Some(now), None) => {
+            format!("Downloading {package} ({:.1} MB)", mb(now))
+        }
+        ("downloading", ..) => format!("Downloading {package}"),
+        _ => format!(
+            "[{}/{}] {package}",
+            (event.current + 1).min(event.total),
+            event.total
+        ),
     }
 }
 
@@ -1847,6 +1865,33 @@ mod tests {
             "Checked 1 of 4 sources, waiting for b, c ..."
         );
         assert_eq!(scan_line(3, 3, &[]), "Checked 3 of 3 sources");
+    }
+
+    #[test]
+    fn a_download_shows_its_size() {
+        let line = |phase: &str, bytes, total_bytes| {
+            apply_line(&odysync_core::ProgressEvent {
+                package: "Git".into(),
+                current: 1,
+                total: 5,
+                phase: phase.into(),
+                percent: None,
+                bytes,
+                total_bytes,
+            })
+        };
+        let mb = 1024 * 1024;
+        assert_eq!(
+            line("downloading", Some(mb), Some(71 * mb)),
+            "Downloading Git (1.0 of 71.0 MB)"
+        );
+        assert_eq!(
+            line("downloading", Some(mb), None),
+            "Downloading Git (1.0 MB)"
+        );
+        assert_eq!(line("downloading", None, None), "Downloading Git");
+        assert_eq!(line("installing", None, None), "[2/5] Git");
+        assert_eq!(line("done", None, None), "");
     }
     use odysync_core::model::{BackendKind, PackageId};
     use odysync_core::version::Version;

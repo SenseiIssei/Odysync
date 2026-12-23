@@ -21,6 +21,11 @@
 //!    to or replace it until the installer has finished. This closes the gap
 //!    in which an unprivileged process could swap a verified installer for
 //!    another one just before Odysync runs it elevated.
+//!
+//!    Everything is downloaded before the first installer starts, so a file can
+//!    wait for a long time. It stays locked for all of it, and 4 and 5 are done
+//!    twice: after the download, so that a bad one is out early, and right
+//!    before the start.
 //! 4. **SHA-256**, whenever the source publishes one (GitHub does for every
 //!    release asset, VS Code and Node.js do too).
 //! 5. **The publisher's signature.** Valid, *and* issued to the signer the
@@ -49,7 +54,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use odysync_core::backend::Backend;
+use odysync_core::backend::{Backend, OnBytes, Prepared};
 use odysync_core::error::{Error, Result};
 use odysync_core::model::{
     BackendKind, DIRECT_MACHINE_SCOPE, DIRECT_USER_SCOPE, InstalledPackage, PackageId,
@@ -346,6 +351,8 @@ impl Backend for DirectBackend {
 
     async fn scan(&self) -> Result<Vec<UpdateCandidate>> {
         let client = self.client(Duration::from_secs(60))?;
+        // Beside the scan; nothing waits for it.
+        tokio::task::spawn_blocking(http::remove_abandoned);
 
         #[cfg(target_os = "macos")]
         let mac = macos::imp::scan(&client).await;
@@ -405,24 +412,39 @@ impl Backend for DirectBackend {
             .collect())
     }
 
-    async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
+    fn prepares(&self) -> bool {
+        cfg!(any(windows, target_os = "macos"))
+    }
+
+    async fn prepare(
+        &self,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Box<dyn Prepared>> {
         #[cfg(windows)]
         {
-            windows_apply::apply(self, candidate).await
+            let loaded = windows_apply::load(self, candidate, on_bytes).await?;
+            Ok(Box::new(loaded))
         }
         #[cfg(target_os = "macos")]
         {
             candidate.id.validate()?;
             let client = self.client(Duration::from_secs(60 * 60))?;
-            macos::imp::apply(candidate, &client).await
+            let loaded = macos::imp::load(candidate, &client, on_bytes).await?;
+            Ok(Box::new(loaded))
         }
         #[cfg(not(any(windows, target_os = "macos")))]
         {
+            let _ = on_bytes;
             Err(Error::unavailable(
                 "direct",
                 format!("{} cannot be installed on this platform", candidate.name),
             ))
         }
+    }
+
+    async fn apply(&self, candidate: &UpdateCandidate) -> Result<()> {
+        self.prepare(candidate, &|_, _| {}).await?.install().await
     }
 
     async fn installed_version(&self, candidate: &UpdateCandidate) -> Result<Option<String>> {
@@ -452,7 +474,7 @@ async fn installed_apps() -> Vec<InstalledApp> {
 pub mod windows_apply {
     use odysync_core::Said;
     use std::os::windows::fs::OpenOptionsExt;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use sha2::{Digest, Sha256};
 
@@ -506,15 +528,34 @@ pub mod windows_apply {
         expected_signer: &str,
         name: &str,
     ) -> Result<std::fs::File> {
-        let lock = std::fs::OpenOptions::new()
+        let lock = lock(file)?;
+        verify(&lock, file, expected_digest, expected_signer, name).await?;
+        Ok(lock)
+    }
+
+    fn lock(file: &Path) -> std::io::Result<std::fs::File> {
+        std::fs::OpenOptions::new()
             .read(true)
             .share_mode(FILE_SHARE_READ)
-            .open(file)?;
+            .open(file)
+    }
+
+    /// Check `file`, which `lock` holds.
+    async fn verify(
+        lock: &std::fs::File,
+        file: &Path,
+        expected_digest: Option<ExpectedDigest<'_>>,
+        expected_signer: &str,
+        name: &str,
+    ) -> Result<()> {
         let reader = lock.try_clone()?;
         let (sha256, sha512) =
             tokio::task::spawn_blocking(move || -> std::io::Result<(String, String)> {
-                use std::io::Read;
-                let mut reader = std::io::BufReader::with_capacity(1 << 20, reader);
+                use std::io::{Read, Seek};
+                let mut reader = reader;
+                // The position is shared with the lock, and moved by whoever
+                // read it last.
+                reader.rewind()?;
                 let mut h256 = Sha256::new();
                 let mut h512 = sha2::Sha512::new();
                 let mut buf = vec![0u8; 1 << 20];
@@ -566,7 +607,7 @@ pub mod windows_apply {
                     ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
-                Ok(lock)
+                Ok(())
             }
             odysync_verify::SignatureStatus::Unsigned => {
                 let en = "the installer is not signed";
@@ -583,7 +624,74 @@ pub mod windows_apply {
         }
     }
 
-    pub(super) async fn apply(backend: &DirectBackend, candidate: &UpdateCandidate) -> Result<()> {
+    /// An installer that is downloaded, checked and locked.
+    pub(super) struct Loaded {
+        // Before the directory: a locked file cannot be deleted.
+        lock: std::fs::File,
+        dir: http::DownloadDir,
+        file: PathBuf,
+        /// Of the bytes as they came from the publisher.
+        pub(super) sha256: String,
+        candidate: UpdateCandidate,
+        entry: CatalogApp,
+        scope: Scope,
+    }
+
+    impl Loaded {
+        #[cfg(test)]
+        pub(super) fn for_test(dir: http::DownloadDir, file: &Path, signer: &str) -> Self {
+            let mut entry = Catalog::embedded().find("git").unwrap().clone();
+            entry.signer = signer.into();
+            Self {
+                lock: lock(file).unwrap(),
+                dir,
+                file: file.to_path_buf(),
+                sha256: hex::encode(Sha256::digest(std::fs::read(file).unwrap())),
+                candidate: UpdateCandidate {
+                    id: PackageId::new(BackendKind::Direct, "user:git"),
+                    name: "Git".into(),
+                    installed: Version::parse("1.0"),
+                    available: Version::parse("1.1"),
+                    size_bytes: None,
+                    expected_sha256: None,
+                },
+                entry,
+                scope: Scope::User,
+            }
+        }
+
+        pub(super) async fn check(&self) -> Result<()> {
+            verify(
+                &self.lock,
+                &self.file,
+                Some(ExpectedDigest::Sha256(&self.sha256)),
+                &self.entry.signer,
+                &self.entry.name,
+            )
+            .await
+        }
+    }
+
+    #[async_trait]
+    impl Prepared for Loaded {
+        async fn install(self: Box<Self>) -> Result<()> {
+            // Other updates were installed since, and somebody may have used
+            // the computer: what was asked before the download is asked again.
+            let app = find_install(installed_apps().await, &self.entry, self.scope)
+                .ok_or_else(|| refusal::not_installed(&self.entry.name))?;
+            guard::still_older(&self.candidate, app.display_version.as_deref())?;
+            self.check().await?;
+            refuse_if_running(&self.entry, &app).await?;
+            run(&self, &app).await
+        }
+    }
+
+    /// Download the installer of `candidate` and check it.
+    pub(super) async fn load(
+        backend: &DirectBackend,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Loaded> {
         candidate.id.validate()?;
         let (scope, id) = parse_native_id(&candidate.id.native).ok_or_else(|| {
             Error::invalid_package_id(&candidate.id.native, "not a direct package id")
@@ -595,10 +703,7 @@ pub mod windows_apply {
             .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
 
         // The install as it is right now, not as the scan saw it.
-        let installed = tokio::task::spawn_blocking(inventory::installed_apps)
-            .await
-            .unwrap_or_default();
-        let app = find_install(installed, &entry, scope)
+        let app = find_install(installed_apps().await, &entry, scope)
             .ok_or_else(|| refusal::not_installed(&entry.name))?;
 
         // 1. Exactly the version that was approved.
@@ -630,14 +735,25 @@ pub mod windows_apply {
             .path()
             .join(http::file_name_for(&release.url, "installer.bin"));
 
-        download_verify_install(
-            &client_for_download(backend)?,
-            &entry,
-            &app,
-            &release,
-            &file,
-        )
-        .await
+        // 2. HTTPS from the publisher: enforced by the resolver (URL shape)
+        //    and the client (no redirect to plain HTTP).
+        tracing::info!(app = %entry.id, url = %release.url, "downloading installer");
+        let client = backend.client(Duration::from_secs(60 * 60))?;
+        let sha256 = http::download(&client, &release.url, &file, on_bytes).await?;
+
+        // 3-5. Lock, re-hash, check the hash and the publisher's signature.
+        let expected = release.sha256.as_deref().unwrap_or(&sha256);
+        let expected = Some(ExpectedDigest::Sha256(expected));
+        let lock = lock_and_verify(&file, expected, &entry.signer, &entry.name).await?;
+        Ok(Loaded {
+            lock,
+            dir,
+            file,
+            sha256,
+            candidate: candidate.clone(),
+            entry,
+            scope,
+        })
     }
 
     async fn refuse_if_running(entry: &CatalogApp, app: &InstalledApp) -> Result<()> {
@@ -653,42 +769,18 @@ pub mod windows_apply {
         }
     }
 
-    fn client_for_download(backend: &DirectBackend) -> Result<reqwest::Client> {
-        backend.client(Duration::from_secs(60 * 60))
-    }
-
-    async fn download_verify_install(
-        client: &reqwest::Client,
-        entry: &CatalogApp,
-        app: &InstalledApp,
-        release: &Release,
-        file: &Path,
-    ) -> Result<()> {
-        // 2. HTTPS from the publisher: enforced by the resolver (URL shape)
-        //    and the client (no redirect to plain HTTP).
-        tracing::info!(app = %entry.id, url = %release.url, "downloading installer");
-        http::download(client, &release.url, file, |_, _| {}).await?;
-
-        // 3–5. Lock, re-hash, check the hash and the publisher's signature.
-        let lock = lock_and_verify(
-            file,
-            release.sha256.as_deref().map(ExpectedDigest::Sha256),
-            &entry.signer,
-            &entry.name,
-        )
-        .await?;
-
-        // The download took a while; the program may have been started since.
-        refuse_if_running(entry, app).await?;
-
-        let file_arg = file.to_string_lossy().to_string();
+    /// `loaded` keeps the file locked until the installer has ended.
+    async fn run(loaded: &Loaded, app: &InstalledApp) -> Result<()> {
+        let entry = &loaded.entry;
+        let file_arg = loaded.file.to_string_lossy().to_string();
         let (program, args) = entry.install_command(app.scope, file_arg);
 
-        tracing::info!(app = %entry.id, version = %release.version, "running installer");
-        let dir = file.parent().unwrap_or(file);
-        let out = run_installer(&program, &args, dir, INSTALL_TIMEOUT).await;
-        drop(lock);
-        let out = out?;
+        tracing::info!(
+            app = %entry.id,
+            version = %loaded.candidate.available,
+            "running installer"
+        );
+        let out = run_installer(&program, &args, loaded.dir.path(), INSTALL_TIMEOUT).await?;
 
         // 0 is success; 3010 and 1641 are Windows Installer's "succeeded,
         // restart required/initiated". The runner asks the OS whether a
@@ -714,7 +806,7 @@ pub mod windows_apply {
 
 #[cfg(all(test, windows))]
 mod verify_tests {
-    use super::windows_apply::{ExpectedDigest, lock_and_verify};
+    use super::windows_apply::{ExpectedDigest, Loaded, lock_and_verify};
     use std::path::PathBuf;
 
     /// A Microsoft-signed file every Windows machine has, copied somewhere
@@ -757,6 +849,31 @@ mod verify_tests {
         assert!(std::fs::remove_file(&file).is_err());
         drop(lock);
         assert!(std::fs::remove_file(&file).is_ok());
+    }
+
+    /// Between the download and its turn, however long that takes.
+    #[test]
+    fn a_waiting_installer_cannot_be_exchanged_and_is_checked_again() {
+        let (_source, signed) = signed_copy("waiting");
+        let dir = crate::direct::http::DownloadDir::new("unit-waiting").unwrap();
+        let file = dir.path().join("installer.exe");
+        std::fs::copy(&signed, &file).unwrap();
+        let mut loaded = Loaded::for_test(dir, &file, "Microsoft Windows");
+
+        let place = file.parent().unwrap().to_path_buf();
+        assert!(std::fs::write(&file, b"swapped").is_err());
+        assert!(std::fs::rename(&file, place.join("other.exe")).is_err());
+        assert!(std::fs::rename(&place, place.with_extension("moved")).is_err());
+        // Twice: the second time must read from the start again.
+        for _ in 0..2 {
+            rt().block_on(loaded.check()).expect("still the same file");
+        }
+        loaded.sha256 = "0".repeat(64);
+        let err = rt().block_on(loaded.check()).expect_err("not what came");
+        assert_eq!(err.said().id, "signature.checksum");
+
+        drop(loaded);
+        assert!(!place.exists(), "an update that was not installed is gone");
     }
 
     #[test]

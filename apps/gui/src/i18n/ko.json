@@ -712,7 +712,6 @@
   "rust.apply.timeLimit.other": "{tool} 작업이 {n}초가 지나도 끝나지 않았습니다. 작업을 중지했으며 다시 시작하지 않았습니다.",
   "rust.apply.noSpace": "{drive} 드라이브의 공간이 부족합니다: {free} 사용 가능, {needed} 필요.",
   "rust.apply.noBackend": "Odysync에는 이 출처에서 설치할 방법이 없습니다: {source}.",
-  "rust.apply.retries": "여러 번 시도했지만 실패했습니다.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync가 이미 업데이트를 설치하고 있습니다. 끝날 때까지 기다리세요.",
   "rust.apply.notInstalled": "{name} 프로그램이 확인할 때 찾은 위치에 더 이상 설치되어 있지 않습니다.",

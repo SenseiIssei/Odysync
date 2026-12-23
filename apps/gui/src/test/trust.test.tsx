@@ -261,6 +261,21 @@ describe("installing", () => {
     expect(screen.queryByRole("button", { name: "Take care of it" })).toBeNull();
     expect(api.apply).toHaveBeenCalledTimes(1);
 
+    // While it is downloaded nothing is said to be installed.
+    act(() =>
+      emitLocal("apply-progress", {
+        package: "Editor",
+        current: 0,
+        total: 1,
+        phase: "downloading",
+        percent: 25,
+        bytes: 1,
+        total_bytes: 2,
+      }),
+    );
+    expect(screen.getAllByText("Preparing the installation…").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Installing Editor")).toBeNull();
+
     act(() =>
       emitLocal("apply-progress", {
         package: "Editor",

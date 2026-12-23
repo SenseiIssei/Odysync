@@ -771,7 +771,6 @@
   "rust.apply.timeLimit.other": "{tool} {n} másodperc alatt nem fejeződött be. Le lett állítva, és nem indult újra.",
   "rust.apply.noSpace": "Nincs elég hely ezen a meghajtón: {drive}. Szabad: {free}, szükséges: {needed}.",
   "rust.apply.noBackend": "Az Odysync ebből a forrásból nem tud telepíteni: {source}.",
-  "rust.apply.retries": "Több próbálkozás után sem sikerült.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Az Odysync már telepít frissítéseket. Várja meg, amíg befejeződik.",
   "rust.apply.notInstalled": "{name} már nincs telepítve ott, ahol az ellenőrzés megtalálta.",

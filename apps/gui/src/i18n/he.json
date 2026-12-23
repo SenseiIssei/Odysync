@@ -830,7 +830,6 @@
   "rust.apply.timeLimit.other": "הכלי {tool} לא סיים אחרי {n} שניות. הוא נעצר ולא הופעל שוב.",
   "rust.apply.noSpace": "אין מספיק מקום ב-{drive}: פנויים {free}, נדרשים {needed}.",
   "rust.apply.noBackend": "Odysync לא יכול להתקין מהמקור {source}.",
-  "rust.apply.retries": "זה לא הצליח, גם אחרי כמה ניסיונות.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync כבר מתקין עדכונים. המתינו עד שזה יסתיים.",
   "rust.apply.notInstalled": "התוכנה {name} כבר לא מותקנת במקום שבו הבדיקה מצאה אותה.",

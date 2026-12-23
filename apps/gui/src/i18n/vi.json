@@ -712,7 +712,6 @@
   "rust.apply.timeLimit.other": "{tool} chưa xong sau {n} giây. Công cụ này đã bị dừng và không được chạy lại.",
   "rust.apply.noSpace": "Không đủ dung lượng trên {drive}: còn trống {free}, cần {needed}.",
   "rust.apply.noBackend": "Odysync không có cách nào để cài đặt từ nguồn {source}.",
-  "rust.apply.retries": "Không thành công, dù đã thử nhiều lần.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync đang cài đặt bản cập nhật rồi. Hãy chờ đến khi xong.",
   "rust.apply.notInstalled": "{name} không còn được cài đặt ở nơi đã tìm thấy khi kiểm tra.",

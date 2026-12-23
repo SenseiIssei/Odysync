@@ -712,7 +712,6 @@
   "rust.apply.timeLimit.other": "{tool} belum selesai setelah {n} detik. Prosesnya dihentikan dan tidak dimulai lagi.",
   "rust.apply.noSpace": "Ruang di {drive} tidak cukup: {free} kosong, {needed} diperlukan.",
   "rust.apply.noBackend": "Odysync tidak bisa menginstal dari sumber {source}.",
-  "rust.apply.retries": "Tidak berhasil, bahkan setelah beberapa kali percobaan.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync masih menginstal pembaruan. Tunggu sampai selesai.",
   "rust.apply.notInstalled": "{name} tidak lagi terinstal di tempat yang ditemukan saat pemeriksaan.",

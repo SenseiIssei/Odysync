@@ -889,7 +889,6 @@
   "rust.apply.timeLimit.other": "Program {tool} nie zakończył pracy w ciągu {n} sekundy. Został zatrzymany i nie uruchomiono go ponownie.",
   "rust.apply.noSpace": "Za mało miejsca na dysku {drive}: wolne {free}, potrzeba {needed}.",
   "rust.apply.noBackend": "Odysync nie potrafi instalować ze źródła {source}.",
-  "rust.apply.retries": "Nie udało się, nawet po kilku próbach.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync już instaluje aktualizacje. Poczekaj, aż skończy.",
   "rust.apply.notInstalled": "Program {name} nie jest już zainstalowany tam, gdzie znaleziono go podczas sprawdzania.",

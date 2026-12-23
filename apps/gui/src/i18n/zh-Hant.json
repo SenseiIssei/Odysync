@@ -712,7 +712,6 @@
   "rust.apply.timeLimit.other": "{tool} 在 {n} 秒後仍未完成，已將其停止，且沒有再次啟動。",
   "rust.apply.noSpace": "{drive} 空間不足：可用 {free}，需要 {needed}。",
   "rust.apply.noBackend": "Odysync 無法安裝來自 {source} 的更新。",
-  "rust.apply.retries": "嘗試多次後仍未成功。",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync 已經在安裝更新。請等候安裝完成。",
   "rust.apply.notInstalled": "{name} 已不在檢查時找到的安裝位置。",

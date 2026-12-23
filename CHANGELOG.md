@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- A downloaded installer stays locked from the end of its download until it has
+  run. Its checksum and its publisher's signature are checked after the download
+  and again right before it starts.
+
+### Changed
+- **Everything is downloaded before the first installer starts.** A connection
+  that breaks off costs one update and leaves the computer as it was. This holds
+  for programs that come directly from their publisher; package managers and
+  driver sources still download and install in one go.
+- The progress bar counts downloads as well, and the command line shows their
+  size. The restore point is made after the downloads, and only if there is
+  something to install.
+- Cancelling breaks off a running download at once. An installer that has
+  started is still finished.
+
+### Fixed
+- Downloads left behind by a run that was killed are removed by the next scan
+  instead of after a day; those of a run with administrator rights by the next
+  scan that has them too.
+
 ## [3.2.0] - 2026-12-22
 
 ### Security

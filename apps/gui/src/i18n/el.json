@@ -771,7 +771,6 @@
   "rust.apply.timeLimit.other": "Το «{tool}» δεν τελείωσε μετά από {n} δευτερόλεπτα. Διακόπηκε και δεν ξεκίνησε ξανά.",
   "rust.apply.noSpace": "Δεν υπάρχει αρκετός χώρος στη μονάδα {drive}: ελεύθερα {free}, απαιτούνται {needed}.",
   "rust.apply.noBackend": "Το Odysync δεν μπορεί να κάνει εγκατάσταση από την πηγή «{source}».",
-  "rust.apply.retries": "Δεν πέτυχε, ούτε μετά από αρκετές προσπάθειες.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Το Odysync εγκαθιστά ήδη ενημερώσεις. Περιμένετε μέχρι να ολοκληρωθεί.",
   "rust.apply.notInstalled": "Το «{name}» δεν είναι πια εγκατεστημένο εκεί όπου το βρήκε ο έλεγχος.",

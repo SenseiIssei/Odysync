@@ -889,7 +889,6 @@
   "rust.apply.timeLimit.other": "{tool}: робота не завершилася за {n} секунди. Програму зупинено, повторно вона не запускалася.",
   "rust.apply.noSpace": "Недостатньо місця на диску {drive}: вільно {free}, потрібно {needed}.",
   "rust.apply.noBackend": "Odysync не вміє встановлювати з джерела {source}.",
-  "rust.apply.retries": "Не вдалося навіть після кількох спроб.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync уже встановлює оновлення. Дочекайтеся завершення.",
   "rust.apply.notInstalled": "Програми {name} більше немає там, де її знайшла перевірка.",

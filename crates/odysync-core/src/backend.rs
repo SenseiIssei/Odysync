@@ -8,7 +8,7 @@
 
 use async_trait::async_trait;
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::model::{BackendKind, InstalledPackage, UpdateCandidate};
 
 /// Progress phase reported during `apply_with_progress`.
@@ -30,6 +30,21 @@ pub struct ApplyProgress {
     pub message: String,
     /// Current phase of the update process.
     pub phase: ApplyPhase,
+}
+
+/// What a download calls as it grows: bytes so far, and all of them if known.
+pub type OnBytes<'a> = &'a (dyn Fn(u64, Option<u64>) + Send + Sync);
+
+/// An update that is downloaded and checked, and changes nothing yet.
+///
+/// Dropping it removes the download.
+#[async_trait]
+pub trait Prepared: Send {
+    /// Install it. Same contract as [`Backend::apply`].
+    ///
+    /// Time has passed since the download, so whatever may have changed is
+    /// checked again right before anything is started.
+    async fn install(self: Box<Self>) -> Result<()>;
 }
 
 /// A source of software updates.
@@ -71,6 +86,26 @@ pub trait Backend: Send + Sync {
     /// backends, for example).
     async fn list_installed(&self) -> Result<Vec<InstalledPackage>> {
         Ok(Vec::new())
+    }
+
+    /// Whether [`prepare`](Backend::prepare) can download without installing.
+    ///
+    /// Such sources load everything before the first installer of a run
+    /// starts. The others do both in [`apply`](Backend::apply).
+    fn prepares(&self) -> bool {
+        false
+    }
+
+    /// Download and check `candidate` without changing anything installed.
+    async fn prepare(
+        &self,
+        candidate: &UpdateCandidate,
+        _on_bytes: OnBytes<'_>,
+    ) -> Result<Box<dyn Prepared>> {
+        Err(Error::unavailable(
+            self.kind().id(),
+            format!("{} cannot be downloaded in advance", candidate.name),
+        ))
     }
 
     /// Install exactly `candidate.available` for `candidate`.

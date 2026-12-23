@@ -771,7 +771,6 @@
   "rust.apply.timeLimit.other": "{tool} var ikke færdig efter {n} sekunder. Det blev stoppet og ikke startet igen.",
   "rust.apply.noSpace": "Ikke nok plads på {drive}: {free} ledig, {needed} kræves.",
   "rust.apply.noBackend": "Odysync kan ikke installere fra kilden {source}.",
-  "rust.apply.retries": "Det lykkedes ikke, selv efter flere forsøg.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync er allerede ved at installere opdateringer. Vent, til det er færdigt.",
   "rust.apply.notInstalled": "{name} er ikke længere installeret der, hvor tjekket fandt det.",

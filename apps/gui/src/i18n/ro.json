@@ -830,7 +830,6 @@
   "rust.apply.timeLimit.other": "{tool} nu a terminat după {n} de secunde. A fost oprit și nu a mai fost pornit din nou.",
   "rust.apply.noSpace": "Spațiu insuficient pe {drive}: {free} liberi, {needed} necesari.",
   "rust.apply.noBackend": "Odysync nu poate instala nimic din sursa {source}.",
-  "rust.apply.retries": "Nu a reușit nici după mai multe încercări.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync instalează deja actualizări. Așteptați să se încheie.",
   "rust.apply.notInstalled": "{name} nu mai este instalat acolo unde l-a găsit verificarea.",

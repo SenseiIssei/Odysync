@@ -830,7 +830,6 @@
   "rust.apply.timeLimit.other": "{tool} no terminó después de {n} segundos. Se detuvo y no se volvió a iniciar.",
   "rust.apply.noSpace": "No hay suficiente espacio en {drive}: {free} libres, se necesitan {needed}.",
   "rust.apply.noBackend": "Odysync no puede instalar nada desde la fuente {source}.",
-  "rust.apply.retries": "No funcionó, ni siquiera después de varios intentos.",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync ya está instalando actualizaciones. Espera a que termine.",
   "rust.apply.notInstalled": "{name} ya no figura como instalado donde lo encontró la comprobación.",

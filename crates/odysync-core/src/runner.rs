@@ -5,13 +5,18 @@
 //! particular returns success for no-ops and for partially applied installs.
 //! So every apply is followed by reading the installed version back, and an
 //! update that did not converge is reported as a failure.
+//!
+//! It works in two passes. First everything is downloaded that its source can
+//! download separately, then the installers run. A connection that breaks off
+//! costs an update, not a half-updated computer.
 
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
 
-use crate::backend::Backend;
-use crate::error::Error;
+use crate::backend::{Backend, Prepared};
+use crate::error::{Error, Result};
 use crate::history::UpdateHistory;
 use crate::model::{ApplyOutcome, BackendKind, PlannedUpdate, SkipReason};
 use crate::report::RunReport;
@@ -20,6 +25,77 @@ use crate::said::Said;
 
 /// Default number of retries when no explicit value is configured.
 pub const DEFAULT_MAX_RETRIES: u32 = 2;
+
+/// Often enough for a bar that moves, seldom enough to cost nothing.
+const BYTES_EVERY: Duration = Duration::from_millis(250);
+
+/// What the first pass leaves for the second.
+enum Step {
+    /// Nothing more to do. `record`: it was tried, so it belongs in the history.
+    Settled {
+        outcome: ApplyOutcome,
+        why: Option<Said>,
+        record: bool,
+    },
+    /// The source downloads and installs in one go.
+    Apply,
+    Install(Box<dyn Prepared>),
+}
+
+impl Step {
+    fn skipped(reason: SkipReason) -> Self {
+        Self::Settled {
+            outcome: ApplyOutcome::Skipped { reason },
+            why: None,
+            record: false,
+        }
+    }
+
+    fn failed(why: Said) -> Self {
+        Self::Settled {
+            outcome: ApplyOutcome::Failed {
+                detail: why.en.clone(),
+            },
+            why: Some(why),
+            record: false,
+        }
+    }
+}
+
+/// How far a run is. A download and an installation count the same, so the
+/// bar never moves backwards.
+struct Bar<'e> {
+    emitter: Option<&'e dyn ProgressEmitter>,
+    /// Updates, and how many of them are finished.
+    total: usize,
+    finished: usize,
+    steps: usize,
+    steps_done: usize,
+}
+
+impl Bar<'_> {
+    fn emit(&self, package: &str, phase: &str, bytes: Option<(u64, Option<u64>)>) {
+        let Some(emitter) = self.emitter else { return };
+        let part = match bytes {
+            Some((now, Some(all))) if all > 0 => (now as f64 / all as f64).min(1.0),
+            _ => 0.0,
+        };
+        let percent = if self.steps == 0 {
+            100.0
+        } else {
+            (self.steps_done as f64 + part) / self.steps as f64 * 100.0
+        };
+        emitter.emit_progress(ProgressEvent {
+            package: package.to_string(),
+            current: self.finished,
+            total: self.total,
+            phase: phase.to_string(),
+            percent: Some(percent.round() as u8),
+            bytes: bytes.map(|b| b.0),
+            total_bytes: bytes.and_then(|b| b.1),
+        });
+    }
+}
 
 /// Applies planned updates using the supplied backends.
 pub struct Runner<'a> {
@@ -46,24 +122,29 @@ impl<'a> Runner<'a> {
     /// Stop early once `flag` is set.
     ///
     /// The package being installed is finished: interrupting an installer is
-    /// how machines break. Everything after it is reported as skipped.
+    /// how machines break. A download is broken off. Everything after it is
+    /// reported as skipped.
     pub fn with_cancel(mut self, flag: Arc<AtomicBool>) -> Self {
         self.cancel = Some(flag);
         self
     }
 
-    /// Ask `go_on` before each package and stop like
+    /// Ask `go_on` before each download and each installation, and stop like
     /// [`with_cancel`](Self::with_cancel) once it says no.
     pub fn with_gate(mut self, go_on: &'a (dyn Fn() -> bool + Sync)) -> Self {
         self.gate = Some(go_on);
         self
     }
 
-    fn cancelled(&self) -> bool {
+    /// Somebody pressed cancel.
+    fn flagged(&self) -> bool {
         self.cancel
             .as_ref()
             .is_some_and(|c| c.load(Ordering::Relaxed))
-            || self.gate.is_some_and(|go_on| !go_on())
+    }
+
+    fn cancelled(&self) -> bool {
+        self.flagged() || self.gate.is_some_and(|go_on| !go_on())
     }
 
     /// Enable persistent update history recording.
@@ -112,8 +193,28 @@ impl<'a> Runner<'a> {
         emitter: Option<&dyn ProgressEmitter>,
     ) {
         let has_actionable = plan.iter().any(|p| p.is_actionable());
+        let total = plan.iter().filter(|p| p.is_actionable()).count();
+        let downloads = plan
+            .iter()
+            .filter(|p| p.is_actionable() && self.prepares(p))
+            .count();
+        let mut bar = Bar {
+            emitter,
+            total,
+            finished: 0,
+            steps: total + downloads,
+            steps_done: 0,
+        };
 
-        if restore_point && !self.dry_run && has_actionable {
+        let mut steps = Vec::with_capacity(plan.len());
+        for planned in plan {
+            steps.push(self.first_pass(planned, &mut bar).await);
+        }
+
+        // After the downloads: nothing was changed before, and if none of them
+        // worked there is nothing to go back to.
+        let installs = steps.iter().any(|s| !matches!(s, Step::Settled { .. }));
+        if restore_point && installs {
             match RestorePointGuard::new("Odysync").await {
                 Ok(guard) if guard.created() => {
                     tracing::info!("system restore point created before apply batch");
@@ -127,132 +228,41 @@ impl<'a> Runner<'a> {
             }
         }
 
-        let total = plan.iter().filter(|p| p.is_actionable()).count();
-        let mut current = 0usize;
-
-        let emit =
-            |emitter: Option<&dyn ProgressEmitter>, package: &str, done: usize, phase: &str| {
-                if let Some(e) = emitter {
-                    let percent = if total == 0 {
-                        Some(100)
-                    } else {
-                        Some(((done as f64 / total as f64) * 100.0).round() as u8)
-                    };
-                    e.emit_progress(ProgressEvent {
-                        package: package.to_string(),
-                        current: done,
-                        total,
-                        phase: phase.to_string(),
-                        percent,
-                    });
-                }
-            };
-
-        for planned in plan {
+        for (planned, step) in plan.iter().zip(steps) {
             let candidate = &planned.candidate;
+            let (outcome, why, record) = self.second_pass(planned, step, &bar).await;
 
-            if let Some(reason) = &planned.blocked_by {
-                report.push(
-                    candidate.id.clone(),
-                    candidate.name.clone(),
-                    ApplyOutcome::Skipped {
-                        reason: reason.clone(),
-                    },
-                );
-                continue;
-            }
-
-            if self.cancelled() {
-                report.push(
-                    candidate.id.clone(),
-                    candidate.name.clone(),
-                    ApplyOutcome::Skipped {
-                        reason: SkipReason::Cancelled,
-                    },
-                );
-                continue;
-            }
-
-            let Some(backend) = self.backends.get(&candidate.id.backend) else {
-                let detail = format!("no backend registered for {}", candidate.id.backend);
-                let why =
-                    Said::new("apply.noBackend", &detail).with("source", candidate.id.backend.id());
-                report.push_with(
-                    candidate.id.clone(),
-                    candidate.name.clone(),
-                    ApplyOutcome::Failed { detail },
-                    Some(why),
-                );
-                continue;
-            };
-
-            if self.dry_run {
-                report.push(
-                    candidate.id.clone(),
-                    candidate.name.clone(),
-                    ApplyOutcome::Updated {
-                        from: candidate.installed.raw().to_string(),
-                        to: candidate.available.raw().to_string(),
-                    },
-                );
-                continue;
-            }
-
-            // Checked before each one: the previous update may have used it up.
-            if let Some(short) = crate::health::not_enough_space(candidate.size_bytes) {
-                let detail = format!("not started: {short}");
-                let why = Said {
-                    en: detail.clone(),
-                    ..short
-                };
-                report.push_with(
-                    candidate.id.clone(),
-                    candidate.name.clone(),
-                    ApplyOutcome::Failed { detail },
-                    Some(why),
-                );
-                current += 1;
-                continue;
-            }
-
-            tracing::info!(
-                package = %candidate.id,
-                from = %candidate.installed,
-                to = %candidate.available,
-                "applying update"
-            );
-
-            // `current` = items finished so far, so the bar reflects real
-            // progress. The previous code emitted `current + 1` before doing
-            // the work, so the last item showed 100% while it was still
-            // installing and no "done" event ever followed.
-            emit(emitter, &candidate.name, current, "installing");
-
-            let (outcome, why) = self.apply_with_retry(*backend, planned).await;
-
-            if !outcome.is_success() {
-                tracing::warn!(package = %candidate.id, ?outcome, "update did not succeed");
-            }
-
-            if let Some(history) = &mut self.history {
-                history.record(
-                    &candidate.id,
-                    &candidate.name,
-                    candidate.installed.raw(),
-                    candidate.available.raw(),
-                    &outcome,
-                );
-                // After every package, not once at the end: a run that is
-                // interrupted half-way must still leave a record of the half
-                // that happened.
-                if let Err(e) = history.save() {
-                    tracing::warn!(error = %e, "failed to save update history");
+            if record {
+                if !outcome.is_success() {
+                    tracing::warn!(package = %candidate.id, ?outcome, "update did not succeed");
+                }
+                if let Some(history) = &mut self.history {
+                    history.record(
+                        &candidate.id,
+                        &candidate.name,
+                        candidate.installed.raw(),
+                        candidate.available.raw(),
+                        &outcome,
+                    );
+                    // After every package, not once at the end: a run that is
+                    // interrupted half-way must still leave a record of the
+                    // half that happened.
+                    if let Err(e) = history.save() {
+                        tracing::warn!(error = %e, "failed to save update history");
+                    }
                 }
             }
 
             report.push_with(candidate.id.clone(), candidate.name.clone(), outcome, why);
-            current += 1;
-            emit(emitter, &candidate.name, current, "installing");
+            if planned.is_actionable() {
+                // Finished ones only, so that the last one does not show 100%
+                // while it is still installing.
+                bar.finished += 1;
+                bar.steps_done += 1;
+                if record {
+                    bar.emit(&candidate.name, "installing", None);
+                }
+            }
         }
 
         // Ask the OS whether it now wants a restart, rather than trusting a
@@ -269,74 +279,235 @@ impl<'a> Runner<'a> {
 
         // A terminal event so the UI can settle on "done" rather than being
         // left at whatever the last per-item update happened to be.
-        emit(emitter, "", current, "done");
+        bar.emit("", "done", None);
 
         report.finish();
     }
 
-    /// Apply an update, retrying what failed before anything was changed.
-    ///
-    /// Retries up to `self.max_retries` times with exponential backoff
-    /// (1s, 2s, 4s, ...) when [`Error::is_retryable`] says so. A program that
-    /// ran into its time limit is never started again; whether it got there
-    /// after all is read back from the machine.
-    async fn apply_with_retry(
+    fn prepares(&self, planned: &PlannedUpdate) -> bool {
+        !self.dry_run
+            && self
+                .backends
+                .get(&planned.candidate.id.backend)
+                .is_some_and(|b| b.prepares())
+    }
+
+    /// Settle what will not be installed, and download the rest if its source
+    /// can do that separately.
+    async fn first_pass(&self, planned: &PlannedUpdate, bar: &mut Bar<'_>) -> Step {
+        let candidate = &planned.candidate;
+        if let Some(reason) = &planned.blocked_by {
+            return Step::skipped(reason.clone());
+        }
+        let Some(backend) = self.backends.get(&candidate.id.backend) else {
+            let detail = format!("no backend registered for {}", candidate.id.backend);
+            let why = Said::new("apply.noBackend", &detail);
+            return Step::failed(why.with("source", candidate.id.backend.id()));
+        };
+        if self.dry_run {
+            if self.cancelled() {
+                return Step::skipped(SkipReason::Cancelled);
+            }
+            return Step::Settled {
+                outcome: ApplyOutcome::Updated {
+                    from: candidate.installed.raw().to_string(),
+                    to: candidate.available.raw().to_string(),
+                },
+                why: None,
+                record: false,
+            };
+        }
+        if !backend.prepares() {
+            return Step::Apply;
+        }
+        let step = if self.cancelled() {
+            Step::skipped(SkipReason::Cancelled)
+        } else if let Some(why) = no_space(candidate.size_bytes) {
+            Step::failed(why)
+        } else {
+            self.download(*backend, planned, bar).await
+        };
+        bar.steps_done += 1;
+        step
+    }
+
+    async fn download(
         &self,
         backend: &dyn Backend,
         planned: &PlannedUpdate,
-    ) -> (ApplyOutcome, Option<Said>) {
-        let max_retries = self.max_retries;
+        bar: &Bar<'_>,
+    ) -> Step {
         let candidate = &planned.candidate;
+        tracing::info!(package = %candidate.id, to = %candidate.available, "downloading update");
+        bar.emit(&candidate.name, "downloading", None);
 
-        for attempt in 0..=max_retries {
-            match backend.apply(candidate).await {
-                Ok(()) => return (self.confirm(backend, planned).await, None),
-                Err(e @ Error::CommandTimeout { .. }) => {
-                    tracing::warn!(
-                        package = %candidate.id,
-                        error = %e,
-                        "time limit reached; checking what is installed"
-                    );
-                    return match self.confirm(backend, planned).await {
-                        done @ ApplyOutcome::Updated { .. } => (done, None),
-                        _ => {
-                            let detail =
-                                format!("{}; it was stopped and not started again", e.sanitize());
-                            let why = Said {
-                                id: "apply.timeLimit".into(),
-                                en: detail.clone(),
-                                ..e.said()
-                            };
-                            (ApplyOutcome::Failed { detail }, Some(why))
-                        }
-                    };
-                }
-                Err(e) => {
-                    if e.is_retryable() && attempt < max_retries {
-                        // Cap the shift so a large configured retry count
-                        // cannot overflow into a multi-hour sleep.
-                        let delay = std::time::Duration::from_secs(1u64 << attempt.min(6));
-                        tracing::warn!(
-                            package = %candidate.id,
-                            attempt = attempt + 1,
-                            max_retries,
-                            delay_secs = delay.as_secs(),
-                            error = %e.sanitize(),
-                            "retrying transient error"
-                        );
-                        tokio::time::sleep(delay).await;
-                        continue;
+        // Woken by the download itself, so nobody has to look at the flag at
+        // intervals.
+        let stop = tokio::sync::Notify::new();
+        let last = std::sync::Mutex::new(None::<Instant>);
+        let on_bytes = |now: u64, all: Option<u64>| {
+            if self.flagged() {
+                stop.notify_one();
+                return;
+            }
+            let mut last = last.lock().unwrap_or_else(|e| e.into_inner());
+            if last.is_none_or(|t| t.elapsed() >= BYTES_EVERY) || Some(now) == all {
+                *last = Some(Instant::now());
+                bar.emit(&candidate.name, "downloading", Some((now, all)));
+            }
+        };
+
+        let mut attempt = 0;
+        loop {
+            let result = tokio::select! {
+                biased;
+                () = stop.notified() => return Step::skipped(SkipReason::Cancelled),
+                result = backend.prepare(candidate, &on_bytes) => result,
+            };
+            match result {
+                Ok(prepared) => return Step::Install(prepared),
+                // The next attempt would only be broken off again.
+                Err(_) if self.flagged() => return Step::skipped(SkipReason::Cancelled),
+                Err(e) => match self.retry_after(&e, attempt, planned) {
+                    Some(delay) => tokio::time::sleep(delay).await,
+                    None => {
+                        return Step::Settled {
+                            outcome: ApplyOutcome::Failed {
+                                detail: e.sanitize(),
+                            },
+                            why: Some(e.said()),
+                            record: true,
+                        };
                     }
-                    let detail = e.sanitize();
-                    return (ApplyOutcome::Failed { detail }, Some(e.said()));
+                },
+            }
+            attempt += 1;
+        }
+    }
+
+    /// Install what is left. The flag says whether it was tried at all.
+    async fn second_pass(
+        &self,
+        planned: &PlannedUpdate,
+        step: Step,
+        bar: &Bar<'_>,
+    ) -> (ApplyOutcome, Option<Said>, bool) {
+        let candidate = &planned.candidate;
+        let (prepared, size) = match step {
+            Step::Settled {
+                outcome,
+                why,
+                record,
+            } => return (outcome, why, record),
+            Step::Apply => (None, candidate.size_bytes),
+            // One of the three parts it needs is the file, and that is there.
+            Step::Install(p) => (Some(p), candidate.size_bytes.map(|s| s - s / 3)),
+        };
+        if self.cancelled() {
+            let reason = SkipReason::Cancelled;
+            return (ApplyOutcome::Skipped { reason }, None, false);
+        }
+        // Checked before each one: the previous update may have used it up.
+        if let Some(why) = no_space(size) {
+            let detail = why.en.clone();
+            return (ApplyOutcome::Failed { detail }, Some(why), false);
+        }
+        // Always there: the first pass settles what has no source.
+        let Some(backend) = self.backends.get(&candidate.id.backend) else {
+            let reason = SkipReason::Cancelled;
+            return (ApplyOutcome::Skipped { reason }, None, false);
+        };
+
+        tracing::info!(
+            package = %candidate.id,
+            from = %candidate.installed,
+            to = %candidate.available,
+            "applying update"
+        );
+        bar.emit(&candidate.name, "installing", None);
+        let result = match prepared {
+            // Not repeated: what can fail for a moment is the download.
+            Some(prepared) => prepared.install().await,
+            None => self.apply_with_retry(*backend, planned).await,
+        };
+        let (outcome, why) = self.settle(*backend, planned, result).await;
+        (outcome, why, true)
+    }
+
+    /// Apply an update, retrying what failed before anything was changed.
+    async fn apply_with_retry(&self, backend: &dyn Backend, planned: &PlannedUpdate) -> Result<()> {
+        let mut attempt = 0;
+        loop {
+            let error = match backend.apply(&planned.candidate).await {
+                Ok(()) => return Ok(()),
+                Err(e) => e,
+            };
+            match self.retry_after(&error, attempt, planned) {
+                Some(delay) => tokio::time::sleep(delay).await,
+                None => return Err(error),
+            }
+            attempt += 1;
+        }
+    }
+
+    /// How long to wait before trying again, if at all.
+    ///
+    /// Up to `self.max_retries` times with exponential backoff (1s, 2s, 4s,
+    /// ...) when [`Error::is_retryable`] says so.
+    fn retry_after(&self, e: &Error, attempt: u32, planned: &PlannedUpdate) -> Option<Duration> {
+        if !e.is_retryable() || attempt >= self.max_retries {
+            return None;
+        }
+        // Cap the shift so a large configured retry count cannot overflow into
+        // a multi-hour sleep.
+        let delay = Duration::from_secs(1u64 << attempt.min(6));
+        tracing::warn!(
+            package = %planned.candidate.id,
+            attempt = attempt + 1,
+            max_retries = self.max_retries,
+            delay_secs = delay.as_secs(),
+            error = %e.sanitize(),
+            "retrying transient error"
+        );
+        Some(delay)
+    }
+
+    /// What came of it. A program that ran into its time limit is never
+    /// started again; whether it got there after all is read back from the
+    /// machine.
+    async fn settle(
+        &self,
+        backend: &dyn Backend,
+        planned: &PlannedUpdate,
+        result: Result<()>,
+    ) -> (ApplyOutcome, Option<Said>) {
+        match result {
+            Ok(()) => (self.confirm(backend, planned).await, None),
+            Err(e @ Error::CommandTimeout { .. }) => {
+                tracing::warn!(
+                    package = %planned.candidate.id,
+                    error = %e,
+                    "time limit reached; checking what is installed"
+                );
+                match self.confirm(backend, planned).await {
+                    done @ ApplyOutcome::Updated { .. } => (done, None),
+                    _ => {
+                        let detail =
+                            format!("{}; it was stopped and not started again", e.sanitize());
+                        let why = Said {
+                            id: "apply.timeLimit".into(),
+                            en: detail.clone(),
+                            ..e.said()
+                        };
+                        (ApplyOutcome::Failed { detail }, Some(why))
+                    }
                 }
             }
+            Err(e) => {
+                let detail = e.sanitize();
+                (ApplyOutcome::Failed { detail }, Some(e.said()))
+            }
         }
-
-        // Unreachable: the loop always returns.
-        let detail = "exhausted retries".to_string();
-        let why = Said::new("apply.retries", &detail);
-        (ApplyOutcome::Failed { detail }, Some(why))
     }
 
     /// Read the installed version back and check it matches what we asked for.
@@ -387,14 +558,27 @@ impl<'a> Runner<'a> {
     }
 }
 
+fn no_space(size: Option<u64>) -> Option<Said> {
+    crate::health::not_enough_space(size).map(|short| Said {
+        en: format!("not started: {short}"),
+        ..short
+    })
+}
+
 /// A progress event emitted during apply, suitable for serialization to the frontend.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ProgressEvent {
     pub package: String,
+    /// Updates that are finished, of `total`.
     pub current: usize,
     pub total: usize,
+    /// "downloading", "installing", and "done" once at the end.
     pub phase: String,
+    /// Of the whole run, downloads included.
     pub percent: Option<u8>,
+    /// Of the download that is running.
+    pub bytes: Option<u64>,
+    pub total_bytes: Option<u64>,
 }
 
 /// Trait for emitting progress events to the frontend.
@@ -407,7 +591,6 @@ pub trait ProgressEmitter: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::error::Result;
     use crate::model::{PackageId, UpdateCandidate};
     use crate::version::Version;
     use std::sync::atomic::AtomicUsize;
@@ -463,6 +646,179 @@ mod tests {
         async fn installed_version(&self, _: &UpdateCandidate) -> Result<Option<String>> {
             Ok(Some(self.installed.to_string()))
         }
+    }
+
+    /// Downloads and installs separately, and writes down what happens when.
+    #[derive(Default)]
+    struct TwoSteps {
+        log: Arc<std::sync::Mutex<Vec<String>>>,
+        /// This download fails for good.
+        broken: &'static str,
+        /// This one fails once, then works.
+        flaky: &'static str,
+        /// Set in the middle of the first download.
+        cancel: Option<Arc<AtomicBool>>,
+    }
+
+    struct Loaded(Arc<std::sync::Mutex<Vec<String>>>, String);
+
+    #[async_trait::async_trait]
+    impl Prepared for Loaded {
+        async fn install(self: Box<Self>) -> Result<()> {
+            self.0.lock().unwrap().push(format!("install {}", self.1));
+            Ok(())
+        }
+    }
+
+    impl Drop for Loaded {
+        fn drop(&mut self) {
+            self.0.lock().unwrap().push(format!("remove {}", self.1));
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Backend for TwoSteps {
+        fn kind(&self) -> BackendKind {
+            BackendKind::Direct
+        }
+        fn display_name(&self) -> &str {
+            "two steps"
+        }
+        async fn is_available(&self) -> bool {
+            true
+        }
+        async fn scan(&self) -> Result<Vec<UpdateCandidate>> {
+            Ok(Vec::new())
+        }
+        fn prepares(&self) -> bool {
+            true
+        }
+        async fn prepare(
+            &self,
+            c: &UpdateCandidate,
+            on_bytes: crate::backend::OnBytes<'_>,
+        ) -> Result<Box<dyn Prepared>> {
+            let load = format!("load {}", c.name);
+            let again = self.log.lock().unwrap().contains(&load);
+            self.log.lock().unwrap().push(load);
+            on_bytes(50, Some(100));
+            if let Some(flag) = &self.cancel {
+                flag.store(true, Ordering::Relaxed);
+                on_bytes(60, Some(100));
+                // A connection that hangs from here on.
+                std::future::pending::<()>().await;
+            }
+            if c.name == self.broken {
+                return Err(Error::Said(Said::new("signature.checksum", "Broken.")));
+            }
+            if c.name == self.flaky && !again {
+                return Err(Error::Transient {
+                    backend: "direct".into(),
+                    detail: "reset".into(),
+                    attempt: 0,
+                });
+            }
+            on_bytes(100, Some(100));
+            Ok(Box::new(Loaded(Arc::clone(&self.log), c.name.clone())))
+        }
+        async fn apply(&self, _: &UpdateCandidate) -> Result<()> {
+            panic!("it is downloaded first")
+        }
+        async fn installed_version(&self, _: &UpdateCandidate) -> Result<Option<String>> {
+            Ok(Some("1.1".into()))
+        }
+    }
+
+    #[derive(Default)]
+    struct Heard(std::sync::Mutex<Vec<ProgressEvent>>);
+
+    impl ProgressEmitter for Heard {
+        fn emit_progress(&self, event: ProgressEvent) {
+            self.0.lock().unwrap().push(event);
+        }
+    }
+
+    /// The point of it all.
+    #[tokio::test]
+    async fn no_installer_starts_before_the_last_download() {
+        let source = TwoSteps {
+            broken: "b",
+            flaky: "c",
+            ..Default::default()
+        };
+        let heard = Heard::default();
+        let plan = ["a", "b", "c"].map(planned);
+        let mut report = RunReport::new();
+        Runner::new([&source as &dyn Backend], false)
+            .run_with_progress(&plan, &mut report, false, Some(&heard))
+            .await;
+
+        assert_eq!(
+            *source.log.lock().unwrap(),
+            [
+                "load a",
+                "load b",
+                "load c",
+                "load c",
+                "install a",
+                "remove a",
+                "install c",
+                "remove c"
+            ]
+        );
+        // One broken download costs one update, and the order stays.
+        assert_eq!((report.updated(), report.failed()), (2, 1));
+        assert_eq!(report.entries[1].name, "b");
+        assert_eq!(report.entries[1].said().unwrap().id, "signature.checksum");
+
+        let events = heard.0.lock().unwrap();
+        let percents: Vec<_> = events.iter().filter_map(|e| e.percent).collect();
+        assert!(percents.is_sorted_by(|a, b| a <= b), "{percents:?}");
+        assert_eq!(percents.last(), Some(&100));
+        let first = events.iter().find(|e| e.bytes.is_some()).unwrap();
+        assert_eq!((first.bytes, first.total_bytes), (Some(50), Some(100)));
+        assert_eq!(
+            (first.phase.as_str(), first.percent),
+            ("downloading", Some(8))
+        );
+        let install = events.iter().position(|e| e.phase == "installing").unwrap();
+        assert!(events[install..].iter().all(|e| e.phase != "downloading"));
+    }
+
+    #[tokio::test]
+    async fn a_download_is_broken_off_when_somebody_cancels() {
+        let flag = Arc::new(AtomicBool::new(false));
+        let source = TwoSteps {
+            cancel: Some(Arc::clone(&flag)),
+            ..Default::default()
+        };
+        let mut report = RunReport::new();
+        let plan = ["a", "b"].map(planned);
+        let mut runner = Runner::new([&source as &dyn Backend], false).with_cancel(flag);
+        let run = runner.run(&plan, &mut report, false);
+        tokio::time::timeout(Duration::from_secs(10), run)
+            .await
+            .expect("it does not wait for a connection that hangs");
+        assert_eq!(*source.log.lock().unwrap(), ["load a"]);
+        assert_eq!(report.entries.len(), 2);
+        for entry in &report.entries {
+            assert_eq!(entry.said().unwrap().id, "reason.cancelled");
+        }
+    }
+
+    /// Somebody comes back after the downloads: they go, nothing is installed.
+    #[tokio::test]
+    async fn a_gate_that_closes_after_the_downloads_leaves_nothing_behind() {
+        let source = TwoSteps::default();
+        let go_on = || source.log.lock().unwrap().len() < 2;
+        let mut report = RunReport::new();
+        Runner::new([&source as &dyn Backend], false)
+            .with_gate(&go_on)
+            .run(&["a", "b"].map(planned), &mut report, false)
+            .await;
+        let log = source.log.lock().unwrap();
+        assert_eq!(*log, ["load a", "load b", "remove a", "remove b"]);
+        assert_eq!(report.updated(), 0);
     }
 
     fn planned(name: &str) -> PlannedUpdate {

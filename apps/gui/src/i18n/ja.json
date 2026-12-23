@@ -712,7 +712,6 @@
   "rust.apply.timeLimit.other": "{tool}は{n}秒たっても終わらなかったため、停止しました。再実行はしていません。",
   "rust.apply.noSpace": "{drive}の空き容量が足りません：空き{free}、必要{needed}。",
   "rust.apply.noBackend": "Odysyncには、入手元{source}からインストールする手段がありません。",
-  "rust.apply.retries": "何度か試しましたが、うまくいきませんでした。",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysyncがすでに更新をインストールしています。終わるまでお待ちください。",
   "rust.apply.notInstalled": "{name}は、チェックで見つかった場所にはもうインストールされていません。",

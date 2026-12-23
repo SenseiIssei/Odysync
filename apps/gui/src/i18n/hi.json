@@ -771,7 +771,6 @@
   "rust.apply.timeLimit.other": "{tool} का काम {n} सेकंड बाद भी पूरा नहीं हुआ। उसे रोक दिया गया और दोबारा शुरू नहीं किया गया।",
   "rust.apply.noSpace": "{drive} पर जगह कम है: {free} ख़ाली है, {needed} चाहिए।",
   "rust.apply.noBackend": "Odysync सोर्स {source} से इंस्टॉल नहीं कर सकता।",
-  "rust.apply.retries": "कई कोशिशों के बाद भी यह नहीं हो पाया।",
   "rust.apply.failed": "{detail}",
   "rust.apply.otherRun": "Odysync पहले से अपडेट इंस्टॉल कर रहा है। उसके पूरा होने तक रुकें।",
   "rust.apply.notInstalled": "{name} अब उस जगह इंस्टॉल नहीं है जहाँ जाँच में मिला था।",
