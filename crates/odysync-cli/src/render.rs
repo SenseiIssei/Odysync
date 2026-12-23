@@ -282,6 +282,11 @@ pub fn health(report: &odysync_backends::device_health::HealthReport, style: &St
             style.dim(&facts.join(" · "))
         );
         let _ = writeln!(out, "        {}", d.summary);
+        if let Some(worse) = &d.worse {
+            let since = worse.since.to_string();
+            let day = since.get(..10).unwrap_or(&since);
+            let _ = writeln!(out, "        Since {day}: {}", worse.said);
+        }
     }
 
     if let Some(b) = &report.battery {

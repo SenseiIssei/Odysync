@@ -701,6 +701,12 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         { drive: "C:", media_type: "SSD", operation: "Retrim" },
         { drive: "D:", media_type: "SSD", operation: "Retrim" },
       ]);
+    case "disk_optimization_schedule":
+      return answer({
+        state: "good",
+        said: says("disk.schedule.on", "Windows optimizes the drives by itself, about once a week."),
+        last_run: new Date(Date.now() - 2 * 24 * 3600_000).toISOString(),
+      });
     case "components_status":
       return answer(components);
     case "component_install":

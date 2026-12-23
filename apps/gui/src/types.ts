@@ -199,6 +199,18 @@ export interface DiskHealthDto {
   temperature_c: number | null;
   wear_percent: number | null;
   power_on_hours: number | null;
+  /** Earlier readings, the latest last: one a week and one at every change. */
+  history?: DiskReadingDto[];
+  /** Set while the disk is worse off than it was before. */
+  worse?: { since: string; said: Said } | null;
+}
+
+export interface DiskReadingDto {
+  at: string;
+  /** The disk's own verdict, whatever its wear and temperature. */
+  reported: HealthState;
+  /** Null when it was read without administrator rights. */
+  wear_percent: number | null;
 }
 
 export interface BatteryHealthDto {
@@ -554,7 +566,18 @@ export interface DriverRestoreDto {
 export interface VolumeOptimization {
   drive: string;
   media_type: string;
+  /** "Retrim", "Defrag", or "None" for a drive that is left alone. */
   operation: string;
+  /** Why it is left alone. */
+  said?: Said | null;
+}
+
+/** Whether Windows optimizes the drives by itself. */
+export interface DriveScheduleDto {
+  state: HealthState;
+  said: Said;
+  /** When it last started, whatever came of it. */
+  last_run: string | null;
 }
 
 /**

@@ -313,9 +313,18 @@ pub async fn disk_optimization_plan()
 }
 
 #[tauri::command]
-pub async fn disk_optimization_run() -> Result<Vec<String>, String> {
+pub async fn disk_optimization_run() -> Result<Vec<Said>, String> {
     let plan = odysync_backends::cleanup::plan_disk_optimization()
         .await
         .map_err(|e| e.to_string())?;
     Ok(odysync_backends::cleanup::run_disk_optimization(&plan).await)
+}
+
+/// Whether Windows optimizes the drives by itself; `None` on other systems.
+#[tauri::command]
+pub async fn disk_optimization_schedule()
+-> Result<Option<odysync_backends::disk_schedule::DriveSchedule>, Said> {
+    odysync_backends::disk_schedule::drive_schedule()
+        .await
+        .map_err(|e| e.said())
 }

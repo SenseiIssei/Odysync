@@ -1264,7 +1264,10 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
     } else {
         println!("{}", style.bold("Disk optimisation plan\n"));
         for v in &plan {
-            println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation);
+            match &v.said {
+                Some(said) => println!("  {said}"),
+                None => println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation),
+            }
         }
         // The media type decides the operation and there is no override:
         // defragmenting an SSD spends its erase cycles for no benefit.
@@ -1279,6 +1282,11 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
 
     if !apply {
         if !json && !plan.is_empty() {
+            match odysync_backends::disk_schedule::drive_schedule().await {
+                Ok(Some(schedule)) => println!("\n{}", schedule.said),
+                Ok(None) => {}
+                Err(e) => tracing::warn!("the schedule of Windows could not be read: {e}"),
+            }
             println!("{}", style.dim("Add --apply to run it."));
         }
         return Ok(0);

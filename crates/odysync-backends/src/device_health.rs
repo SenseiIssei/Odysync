@@ -17,10 +17,12 @@
 //! than an optimistic "good".
 
 use odysync_core::said::Said;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+use crate::disk_history::{Reading, Worse};
 
 /// How worried to be.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum HealthState {
     Good,
@@ -52,6 +54,10 @@ impl HealthState {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct DiskHealth {
+    /// Tells it apart from the others, now and next time. Often a serial
+    /// number, so it is not passed on.
+    #[serde(skip)]
+    pub(crate) key: String,
     pub name: String,
     /// "NVMe SSD", "SSD", "Hard disk" or "Disk".
     pub kind: String,
@@ -65,6 +71,10 @@ pub struct DiskHealth {
     /// Share of the rated write endurance used up, 0–100+.
     pub wear_percent: Option<u32>,
     pub power_on_hours: Option<u64>,
+    /// Earlier readings, the latest last.
+    pub history: Vec<Reading>,
+    /// Set while the disk is worse off than it was before.
+    pub worse: Option<Worse>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -125,6 +135,12 @@ impl HealthReport {
 /// there is worth mentioning, not alarming about.
 const DISK_HOT_C: u32 = 70;
 
+/// From this share of the rated write endurance on, the wear is worth a word.
+pub(crate) const WEAR_HIGH: u32 = 80;
+
+/// The endurance the maker promised is used up.
+pub(crate) const WEAR_END: u32 = 100;
+
 /// Judge a disk from what is known about it. `reported_failure` is the
 /// device's own verdict (SMART failed, Windows "Unhealthy"); `reported_warning`
 /// a softer one (Windows "Warning", reallocated sectors).
@@ -145,7 +161,7 @@ fn judge_disk(
         );
     }
     if let Some(w) = wear_percent
-        && w >= 100
+        && w >= WEAR_END
     {
         return (
             HealthState::Bad,
@@ -165,7 +181,7 @@ fn judge_disk(
         );
     }
     if let Some(w) = wear_percent
-        && w >= 80
+        && w >= WEAR_HIGH
     {
         return (
             HealthState::Warning,
@@ -244,6 +260,21 @@ fn percent(full: u64, design: u64) -> Option<u32> {
     Some(((full as f64 / design as f64) * 100.0).round().min(100.0) as u32)
 }
 
+/// What stays the same about a disk: the number the system knows it by, or
+/// else its model and size.
+fn disk_key(id: Option<String>, name: &str, size: u64) -> String {
+    id.map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+        .unwrap_or_else(|| format!("{name}|{size}"))
+}
+
+/// The state of the disks and the battery, and how the disks were before.
+pub async fn report() -> HealthReport {
+    let mut report = read_hardware().await;
+    crate::disk_history::follow(&mut report.disks);
+    report
+}
+
 fn disk_kind(ssd: Option<bool>, nvme: bool) -> String {
     match (nvme, ssd) {
         (true, _) => "NVMe SSD".into(),
@@ -285,6 +316,7 @@ $out = foreach ($d in Get-PhysicalDisk) {
   $r = $d | Get-StorageReliabilityCounter
   [pscustomobject]@{
     Name         = [string]$d.FriendlyName
+    UniqueId     = [string]$d.UniqueId
     MediaType    = [string]$d.MediaType
     BusType      = [string]$d.BusType
     Size         = [uint64]$d.Size
@@ -318,6 +350,7 @@ ConvertTo-Json -Compress -InputObject ([pscustomobject]@{
 #[cfg_attr(not(windows), allow(dead_code))]
 struct WindowsDisk {
     name: Option<String>,
+    unique_id: Option<String>,
     media_type: Option<String>,
     bus_type: Option<String>,
     size: Option<u64>,
@@ -348,16 +381,21 @@ fn parse_windows_disks(json: &str) -> Vec<DiskHealth> {
                 r.wear,
                 temperature,
             );
+            let name = r.name.unwrap_or_else(|| "Disk".into());
+            let size_bytes = r.size.unwrap_or(0);
             DiskHealth {
-                name: r.name.unwrap_or_else(|| "Disk".into()),
+                key: disk_key(r.unique_id, &name, size_bytes),
+                name,
                 kind: disk_kind(ssd, nvme),
-                size_bytes: r.size.unwrap_or(0),
+                size_bytes,
                 state,
                 summary: said.en.clone(),
                 said,
                 temperature_c: temperature,
                 wear_percent: r.wear,
                 power_on_hours: r.power_on_hours,
+                history: Vec::new(),
+                worse: None,
             }
         })
         .collect()
@@ -389,7 +427,7 @@ fn parse_windows_battery(json: &str) -> Option<BatteryHealth> {
 }
 
 #[cfg(windows)]
-pub async fn report() -> HealthReport {
+async fn read_hardware() -> HealthReport {
     use odysync_core::proc;
     use std::time::Duration;
 
@@ -455,18 +493,23 @@ fn parse_diskutil_info(plist_xml: &[u8]) -> Option<DiskHealth> {
     let nvme = text("BusProtocol").as_deref() == Some("PCI-Express")
         || text("BusProtocol").as_deref() == Some("Apple Fabric");
     let (state, said) = judge_disk(smart == "Failing", false, smart == "Verified", None, None);
+    let name = text("MediaName")
+        .or_else(|| text("DeviceIdentifier"))
+        .unwrap_or_else(|| "Disk".into());
+    let size_bytes = number("TotalSize").or_else(|| number("Size")).unwrap_or(0);
     Some(DiskHealth {
-        name: text("MediaName")
-            .or_else(|| text("DeviceIdentifier"))
-            .unwrap_or_else(|| "Disk".into()),
+        key: disk_key(None, &name, size_bytes),
+        name,
         kind: disk_kind(flag("SolidState"), nvme),
-        size_bytes: number("TotalSize").or_else(|| number("Size")).unwrap_or(0),
+        size_bytes,
         state,
         summary: said.en.clone(),
         said,
         temperature_c: None,
         wear_percent: None,
         power_on_hours: None,
+        history: Vec::new(),
+        worse: None,
     })
 }
 
@@ -486,7 +529,7 @@ fn parse_apple_smart_battery(plist_xml: &[u8]) -> Option<BatteryHealth> {
 }
 
 #[cfg(target_os = "macos")]
-pub async fn report() -> HealthReport {
+async fn read_hardware() -> HealthReport {
     use odysync_core::proc;
     use std::time::Duration;
 
@@ -606,7 +649,7 @@ fn read_linux_battery(dir: &std::path::Path) -> Option<BatteryHealth> {
 }
 
 #[cfg(target_os = "linux")]
-pub async fn report() -> HealthReport {
+async fn read_hardware() -> HealthReport {
     use odysync_core::proc;
     use std::path::Path;
     use std::time::Duration;
@@ -667,16 +710,24 @@ pub async fn report() -> HealthReport {
             }
         });
 
+        let id = ["wwid", "device/wwid", "device/serial"]
+            .into_iter()
+            .find_map(read);
+        let name = model.unwrap_or(name);
+        let size_bytes = sectors * 512;
         disks.push(DiskHealth {
-            name: model.unwrap_or_else(|| name.clone()),
+            key: disk_key(id, &name, size_bytes),
+            name,
             kind: disk_kind(ssd, nvme),
-            size_bytes: sectors * 512,
+            size_bytes,
             state,
             summary: said.en.clone(),
             said,
             temperature_c,
             wear_percent,
             power_on_hours,
+            history: Vec::new(),
+            worse: None,
         });
     }
     if unreadable {
@@ -703,7 +754,7 @@ pub async fn report() -> HealthReport {
 }
 
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
-pub async fn report() -> HealthReport {
+async fn read_hardware() -> HealthReport {
     let why = Said::new(
         "health.note.platform",
         "Hardware health is not available on this platform.",
@@ -934,6 +985,9 @@ mod tests {
     #[test]
     fn overall_is_the_worst_part() {
         let disk = |state| DiskHealth {
+            key: "k".into(),
+            history: Vec::new(),
+            worse: None,
             name: "d".into(),
             kind: "SSD".into(),
             size_bytes: 1,

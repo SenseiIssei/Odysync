@@ -15,6 +15,8 @@ pub mod device_health;
 pub mod devices;
 pub mod diagnostics;
 pub mod direct;
+pub mod disk_history;
+pub mod disk_schedule;
 pub mod dnf;
 #[cfg(windows)]
 pub mod driver_backup;

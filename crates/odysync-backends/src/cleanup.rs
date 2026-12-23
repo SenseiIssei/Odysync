@@ -1161,8 +1161,31 @@ pub struct VolumeOptimization {
     pub drive: String,
     /// `SSD`, `HDD` or whatever Windows reported.
     pub media_type: String,
-    /// The operation appropriate to the media: `Retrim` or `Defrag`.
+    /// The operation appropriate to the media: `Retrim`, `Defrag`, or `None`
+    /// for a drive that is left alone.
     pub operation: String,
+    /// Why it is left alone.
+    pub said: Option<Said>,
+}
+
+impl VolumeOptimization {
+    #[cfg_attr(not(windows), allow(dead_code))]
+    fn of(drive: String, media_type: String) -> Self {
+        let operation = operation_for(&media_type);
+        Self {
+            said: operation.is_none().then(|| {
+                Said::new(
+                    "disk.unknownType",
+                    "Windows does not say whether {drive} is an SSD or a hard disk, so it is \
+                     left alone.",
+                )
+                .with("drive", drive.as_str())
+            }),
+            operation: operation.unwrap_or("None").to_string(),
+            drive,
+            media_type,
+        }
+    }
 }
 
 /// What to do with a drive of this type, or `None` to leave it alone.
@@ -1216,21 +1239,7 @@ $out | ConvertTo-Json -Compress
 
     Ok(rows
         .into_iter()
-        .filter_map(|r| {
-            let Some(operation) = operation_for(&r.media_type) else {
-                tracing::info!(
-                    drive = r.drive,
-                    media_type = r.media_type,
-                    "drive type unknown, not optimised"
-                );
-                return None;
-            };
-            Some(VolumeOptimization {
-                drive: r.drive,
-                media_type: r.media_type,
-                operation: operation.to_string(),
-            })
-        })
+        .map(|r| VolumeOptimization::of(r.drive, r.media_type))
         .collect())
 }
 
@@ -1245,11 +1254,14 @@ pub async fn plan_disk_optimization() -> Result<Vec<VolumeOptimization>> {
 /// `-Defrag` for spinning rust; the caller does not get to pick, because
 /// defragmenting an SSD writes the whole drive for no benefit.
 #[cfg(windows)]
-pub async fn run_disk_optimization(plan: &[VolumeOptimization]) -> Vec<String> {
+pub async fn run_disk_optimization(plan: &[VolumeOptimization]) -> Vec<Said> {
     let mut lines = Vec::new();
 
     if !odysync_core::platform::is_elevated() {
-        return vec!["disk optimisation needs administrator rights".into()];
+        return vec![Said::new(
+            "cleanup.skip.admin",
+            "This needs administrator rights.",
+        )];
     }
 
     for volume in plan {
@@ -1260,37 +1272,29 @@ pub async fn run_disk_optimization(plan: &[VolumeOptimization]) -> Vec<String> {
         // character taken from Windows' own output, so it cannot carry a
         // quote or a statement separator.
         if !letter.is_ascii_alphabetic() {
-            lines.push(format!("{}: not a drive letter, skipped", volume.drive));
             continue;
         }
 
-        let flag = match operation_for(&volume.media_type) {
-            Some("Retrim") => "-ReTrim",
-            Some("Defrag") => "-Defrag",
+        let (flag, what) = match operation_for(&volume.media_type) {
+            Some("Retrim") => ("-ReTrim", "TRIM"),
+            Some("Defrag") => ("-Defrag", "Defrag"),
             _ => {
-                lines.push(format!("{}: drive type unknown, skipped", volume.drive));
+                lines.extend(volume.said.clone());
                 continue;
             }
         };
         let script = format!("Optimize-Volume -DriveLetter {letter} {flag} -Verbose");
 
-        match odysync_core::proc::powershell(&script, Duration::from_secs(4 * 60 * 60)).await {
-            Ok(out) if out.success() => {
-                lines.push(format!("{} {}: done", volume.drive, volume.operation))
-            }
-            Ok(out) => lines.push(format!(
-                "{} {}: exited with code {}",
-                volume.drive, volume.operation, out.code
-            )),
-            Err(e) => lines.push(format!("{} {}: {e}", volume.drive, volume.operation)),
-        }
+        let ran = odysync_core::proc::powershell(&script, Duration::from_secs(4 * 60 * 60)).await;
+        let tool = format!("{} {what}", volume.drive);
+        lines.extend(crate::maintenance::step(&tool, &ran, |_| None));
     }
 
     lines
 }
 
 #[cfg(not(windows))]
-pub async fn run_disk_optimization(_plan: &[VolumeOptimization]) -> Vec<String> {
+pub async fn run_disk_optimization(_plan: &[VolumeOptimization]) -> Vec<Said> {
     Vec::new()
 }
 
@@ -1737,6 +1741,15 @@ mod tests {
         assert_eq!(operation_for("HDD"), Some("Defrag"));
         for unknown in ["Unspecified", "SCM", "", "0"] {
             assert_eq!(operation_for(unknown), None, "{unknown}");
+            // It is named, not left out.
+            let volume = VolumeOptimization::of("E:".into(), unknown.into());
+            assert_eq!(volume.operation, "None");
+            assert_eq!(volume.said.unwrap().args["drive"], "E:");
         }
+        assert!(
+            VolumeOptimization::of("C:".into(), "SSD".into())
+                .said
+                .is_none()
+        );
     }
 }

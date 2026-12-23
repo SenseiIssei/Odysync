@@ -138,6 +138,7 @@ pub fn run() {
             tools::driver_backup_prune,
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
+            tools::disk_optimization_schedule,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Odysync GUI")

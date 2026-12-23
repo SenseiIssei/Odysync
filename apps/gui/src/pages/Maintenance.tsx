@@ -492,7 +492,7 @@ function DiskTools({ elevated }: { elevated: boolean }) {
             <div className="text-sm font-medium">{t("repair.drives")}</div>
             <p className="text-sm text-muted">
               {plan
-                ? plan.map((v) => labelled(`${v.drive} ${v.media_type}`, v.operation === "Retrim" ? "TRIM" : t("repair.defragment"))).join(" · ")
+                ? plan.map((v) => v.said ? said(v.said) : labelled(`${v.drive} ${v.media_type}`, v.operation === "Retrim" ? "TRIM" : t("repair.defragment"))).join(" · ")
                 : t("repair.drivesHint")}
             </p>
           </div>
@@ -504,7 +504,7 @@ function DiskTools({ elevated }: { elevated: boolean }) {
               title={elevated ? undefined : t("word.needsAdmin")}
               onClick={() =>
                 void run(t("repair.drives"), async () =>
-                  (await api.diskOptimizationRun()).join("\n"),
+                  (await api.diskOptimizationRun()).map(said).join("\n"),
                 )
               }
             >

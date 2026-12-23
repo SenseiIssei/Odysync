@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Disks that get worse are noticed.** Odysync keeps up to 24 readings of each
+  disk, one a week and one at every change, and says since when a disk reports
+  problems it did not report before, or has used up most of its write endurance.
+- `odysync optimize-disk` says whether Windows optimizes the drives by itself,
+  and whether that schedule is switched off or has not run for a month.
+
+### Changed
+- A drive Windows cannot tell apart is named and left alone. It was left out of
+  the plan without a word.
+
 ## [3.2.0] - 2026-12-22
 
 ### Security

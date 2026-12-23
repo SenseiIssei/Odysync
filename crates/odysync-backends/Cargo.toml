@@ -62,6 +62,11 @@ windows = { version = "0.101", features = [
     # `startup_items::measure`: memory per program, and the time of sign-in.
     "Win32_System_ProcessStatus",
     "Win32_System_RemoteDesktop",
+    # `disk_schedule`: whether Windows optimizes the drives by itself.
+    "Win32_System_TaskScheduler",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_Time",
 ] }
 
 [dev-dependencies]

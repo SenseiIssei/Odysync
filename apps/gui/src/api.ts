@@ -35,6 +35,8 @@ import type {
   DriverBackupDto,
   DriverRestoreDto,
   VolumeOptimization,
+  DriveScheduleDto,
+  Said,
 } from "./types";
 
 /**
@@ -348,8 +350,13 @@ export async function diskOptimizationPlan(): Promise<VolumeOptimization[]> {
   return invoke<VolumeOptimization[]>("disk_optimization_plan");
 }
 
-export async function diskOptimizationRun(): Promise<string[]> {
-  return invoke<string[]>("disk_optimization_run");
+export async function diskOptimizationRun(): Promise<Said[]> {
+  return invoke<Said[]>("disk_optimization_run");
+}
+
+/** Null where the system has no such schedule. */
+export async function diskOptimizationSchedule(): Promise<DriveScheduleDto | null> {
+  return invoke<DriveScheduleDto | null>("disk_optimization_schedule");
 }
 
 // ── Drivers and runtimes ─────────────────────────────────────────────────────
