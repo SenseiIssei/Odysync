@@ -114,6 +114,18 @@ function Invoke-Program([string] $file, [string[]] $arguments, [int] $minutes = 
     $process.ExitCode
 }
 
+# What runs from the programs in `$names`, and what started it.
+function Show-Running([string] $when) {
+    $all = @(Get-CimInstance Win32_Process)
+    $own = @($all | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) -in $names })
+    Write-Host "running ${when}: $($own.Count)"
+    foreach ($process in $own) {
+        $parent = $all | Where-Object { $_.ProcessId -eq $process.ParentProcessId } | Select-Object -First 1
+        $by = if ($parent) { $parent.Name } else { 'a program that has ended' }
+        Write-Host "  $($process.ProcessId) since $($process.CreationDate.ToString('HH:mm:ss')), started by ${by}: $($process.CommandLine)"
+    }
+}
+
 function Install-Release($release, [string] $folder) {
     $file = Join-Path $folder $release.Asset.name
     Invoke-WebRequest -Uri $release.Asset.browser_download_url -OutFile $file -UseBasicParsing -TimeoutSec 600
@@ -203,8 +215,15 @@ if ($runs.ContainsKey($App)) {
     Assert-Refused (Invoke-Apply $Odysync) 'failed' $pattern 'a running program'
     Assert-Installed $previous 'after the refused running program'
     Get-Service -Name "$App*" | Stop-Service -Force
-    foreach ($name in $names) { Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force }
-    Start-Sleep -Seconds 3
+    Show-Running 'before closing it'
+    # Until it stays closed: some start themselves again.
+    foreach ($attempt in 1..6) {
+        foreach ($name in $names) { Get-Process -Name $name -ErrorAction SilentlyContinue | Stop-Process -Force }
+        Start-Sleep -Seconds 5
+        Show-Running "after closing it $attempt time(s)"
+        if (-not (Get-Process -Name $names -ErrorAction SilentlyContinue)) { break }
+    }
+    if (Get-Process -Name $names -ErrorAction SilentlyContinue) { throw "$App cannot be closed" }
 }
 
 if ($WrongSignerOdysync) {
