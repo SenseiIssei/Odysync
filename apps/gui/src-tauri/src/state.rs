@@ -1,6 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use odysync_auto::helper::call::Cancel;
 use odysync_backends::ProbedBackend;
 use odysync_backends::scan::ScanCancel;
 use odysync_core::config::Config;
@@ -27,7 +28,7 @@ pub struct AppState {
     /// Set while updates are being installed.
     applying: AtomicBool,
     /// Asks the running install to stop after the current package.
-    cancel_apply: Arc<AtomicBool>,
+    cancel_apply: Cancel,
     /// The scan in progress, so that it can be stopped.
     scan: Mutex<Option<ScanCancel>>,
     /// Counts installs that changed the machine. A scan that started before
@@ -131,7 +132,7 @@ impl AppState {
             scan_cache: Mutex::new(ScanCache::new()),
             backends: tokio::sync::Mutex::new(None),
             applying: AtomicBool::new(false),
-            cancel_apply: Arc::new(AtomicBool::new(false)),
+            cancel_apply: Cancel::default(),
             scan: Mutex::new(None),
             generation: std::sync::atomic::AtomicU64::new(0),
             background_scan: AtomicBool::new(false),
@@ -167,17 +168,17 @@ impl AppState {
         if self.applying.swap(true, Ordering::AcqRel) {
             return Err(APPLY_RUNNING.to_string());
         }
-        self.cancel_apply.store(false, Ordering::Relaxed);
+        self.cancel_apply.reset();
         Ok(ApplyClaim(self))
     }
 
-    /// The flag the running install watches.
-    pub fn cancel_flag(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.cancel_apply)
+    /// What the running install watches.
+    pub fn apply_cancel(&self) -> &Cancel {
+        &self.cancel_apply
     }
 
     pub fn cancel_apply(&self) {
-        self.cancel_apply.store(true, Ordering::Relaxed);
+        self.cancel_apply.press();
     }
 
     /// Register a scan that is about to start.
@@ -352,9 +353,9 @@ mod tests {
         let state = state();
         state.cancel_apply();
         let _claim = state.claim_apply().expect("free");
-        assert!(!state.cancel_flag().load(Ordering::Relaxed));
+        assert!(!state.apply_cancel().is_pressed());
         state.cancel_apply();
-        assert!(state.cancel_flag().load(Ordering::Relaxed));
+        assert!(state.apply_cancel().is_pressed());
     }
 
     /// A scan that was already running when something was installed would

@@ -14,7 +14,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{PackageId, PlannedUpdate, SkipReason, UpdateCandidate};
+use crate::model::{BackendKind, PackageId, PlannedUpdate, SkipReason, UpdateCandidate};
 use crate::version::Version;
 
 /// User-tunable safety settings.
@@ -35,6 +35,11 @@ pub struct Policy {
     /// Whether the running process currently has admin/root rights.
     #[serde(skip)]
     pub elevated: bool,
+    /// Whether programs installed for every user can be updated all the same,
+    /// because somebody is there to answer Windows' question for them. Only
+    /// for [`BackendKind::Direct`](crate::model::BackendKind::Direct).
+    #[serde(skip)]
+    pub asks_for_rights: bool,
 }
 
 impl Default for Policy {
@@ -45,6 +50,7 @@ impl Default for Policy {
             exclude: Vec::new(),
             holds: Vec::new(),
             elevated: false,
+            asks_for_rights: false,
         }
     }
 }
@@ -144,7 +150,8 @@ impl Policy {
         if candidate.id.backend.forbids_elevation() && self.elevated {
             return Some(SkipReason::RequiresUnelevated);
         }
-        if candidate.requires_elevation() && !self.elevated {
+        let by_helper = self.asks_for_rights && candidate.id.backend == BackendKind::Direct;
+        if candidate.requires_elevation() && !self.elevated && !by_helper {
             return Some(SkipReason::RequiresElevation);
         }
 
@@ -193,7 +200,6 @@ impl Policy {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::BackendKind;
 
     fn candidate(installed: &str, available: &str) -> UpdateCandidate {
         UpdateCandidate {
@@ -501,6 +507,20 @@ mod tests {
             p.evaluate(&candidate("Unknown", "bad")),
             Some(SkipReason::Excluded)
         );
+    }
+
+    #[test]
+    fn only_direct_updates_can_be_left_to_the_helper() {
+        let asks = Policy {
+            asks_for_rights: true,
+            ..policy()
+        };
+        let mut c = candidate("1.0", "1.1");
+        c.id = PackageId::new(BackendKind::Direct, "machine:git");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::RequiresElevation));
+        assert_eq!(asks.evaluate(&c), None);
+        c.id = PackageId::new(BackendKind::WindowsUpdate, "x");
+        assert_eq!(asks.evaluate(&c), Some(SkipReason::RequiresElevation));
     }
 
     #[test]

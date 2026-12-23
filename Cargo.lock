@@ -2577,6 +2577,7 @@ name = "odysync-auto"
 version = "3.2.2"
 dependencies = [
  "anyhow",
+ "async-trait",
  "jiff",
  "odysync-backends",
  "odysync-core",

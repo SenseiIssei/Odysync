@@ -24,22 +24,52 @@ use crate::error::Result;
 /// The computer's variables, the user's folders as Windows knows them, and
 /// `temp` for everything temporary.
 pub fn for_installer(temp: &Path) -> Result<Vec<(OsString, OsString)>> {
+    let mut variables = without_the_users()?;
+    set(&mut variables, "TEMP", temp.as_os_str());
+    set(&mut variables, "TMP", temp.as_os_str());
+    Ok(variables)
+}
+
+/// Replace the variables of this process by the same ones, with the
+/// computer's own directory for temporary files.
+///
+/// # Safety
+/// No other thread may be running: this changes what all of them read.
+pub unsafe fn enter() -> Result<()> {
+    let variables = without_the_users()?;
+    let old: Vec<_> = std::env::vars_os().map(|(name, _)| name).collect();
+    // SAFETY: as promised by the caller.
+    unsafe {
+        for name in old {
+            // `=C:` and its like are the shell's notes, no variables.
+            if !name.as_encoded_bytes().starts_with(b"=") {
+                std::env::remove_var(name);
+            }
+        }
+        for (name, value) in variables {
+            std::env::set_var(name, value);
+        }
+    }
+    Ok(())
+}
+
+fn set(variables: &mut Vec<(OsString, OsString)>, name: &str, value: &OsStr) {
+    variables.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
+    variables.push((name.into(), value.into()));
+}
+
+/// The computer's variables and the user's folders as Windows knows them.
+fn without_the_users() -> Result<Vec<(OsString, OsString)>> {
     let mut variables = of_the_computer()?;
-    let mut set = |name: &str, value: &OsStr| {
-        variables.retain(|(n, _)| !n.eq_ignore_ascii_case(name));
-        variables.push((name.into(), value.into()));
-    };
     for (name, id) in [
         ("USERPROFILE", &FOLDERID_Profile),
         ("APPDATA", &FOLDERID_RoamingAppData),
         ("LOCALAPPDATA", &FOLDERID_LocalAppData),
     ] {
         if let Some(folder) = known_folder(id) {
-            set(name, folder.as_os_str());
+            set(&mut variables, name, folder.as_os_str());
         }
     }
-    set("TEMP", temp.as_os_str());
-    set("TMP", temp.as_os_str());
     Ok(variables)
 }
 
@@ -82,6 +112,38 @@ fn known_folder(id: &GUID) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In a process of its own, with one thread that matters.
+    #[test]
+    fn a_process_can_leave_the_users_variables_behind() {
+        const MARK: &str = "ODYSYNC_TEST_ENTER";
+        if std::env::var_os(MARK).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "clean_env::tests::a_process_can_leave_the_users_variables_behind",
+                ])
+                .env(MARK, "1")
+                .env("PATH", r"C:\odysync-planted")
+                .env("HTTPS_PROXY", "http://127.0.0.1:9")
+                .stdout(std::process::Stdio::null())
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        // SAFETY: the only test of this process, and the thread that waits
+        // for it reads no variables.
+        unsafe { enter() }.unwrap();
+        for gone in [MARK, "HTTPS_PROXY"] {
+            assert_eq!(std::env::var_os(gone), None, "{gone}");
+        }
+        let get = |name: &str| std::env::var(name).unwrap().to_ascii_lowercase();
+        assert!(!get("PATH").contains("planted"));
+        let temp = Path::new(&get("SystemRoot")).join("temp");
+        assert_eq!(Path::new(&get("TEMP")), temp);
+        assert!(Path::new(&get("LOCALAPPDATA")).is_dir());
+    }
 
     #[test]
     fn it_has_what_installers_need_and_the_given_temp() {

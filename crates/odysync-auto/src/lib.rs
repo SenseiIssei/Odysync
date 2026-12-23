@@ -5,6 +5,7 @@
 //! the background. `odysync care` plans the same way, see [`care`].
 
 pub mod care;
+pub mod helper;
 pub mod moment;
 pub mod notify;
 pub mod run;

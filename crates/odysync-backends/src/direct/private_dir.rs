@@ -32,15 +32,21 @@ pub(crate) const ADMINS_ONLY: &str = "O:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)";
 /// Create a fresh directory for `label` under ProgramData.
 pub fn create(label: &str) -> Result<PathBuf> {
     let root = known_folder(&FOLDERID_ProgramData)?;
-    super::http::remove_leftovers(&root, PREFIX);
+    remove_leftovers(&root);
     create_in(&root, label)
 }
 
 /// Remove what a killed run left there.
 pub fn remove_abandoned() {
     if let Ok(root) = known_folder(&FOLDERID_ProgramData) {
-        super::http::remove_leftovers(&root, PREFIX);
+        remove_leftovers(&root);
     }
+}
+
+/// Everybody can make directories in ProgramData. Those others made are theirs.
+fn remove_leftovers(root: &Path) {
+    let ours = odysync_core::protected::owned_by_administrators;
+    super::http::remove_leftovers(root, PREFIX, ours);
 }
 
 /// A folder as Windows knows it. Not `%ProgramData%` and the like: an elevated
@@ -134,7 +140,9 @@ mod tests {
 
     #[test]
     fn only_administrators_can_write_to_it() {
-        use odysync_core::protected::{ANY_CHANGE, only_administrators_have};
+        use odysync_core::protected::{
+            ANY_CHANGE, only_administrators_have, owned_by_administrators,
+        };
         let root = tempfile::tempdir().unwrap();
         if odysync_core::platform::is_elevated() {
             // CI runs elevated: there the access list itself can be read.
@@ -143,10 +151,12 @@ mod tests {
             assert!(acl.starts_with("D:P"), "nothing is inherited: {acl}");
             assert_eq!(acl.matches("(A;").count(), 2, "{acl}");
             assert!(acl.contains(";;;BA)") && acl.contains(";;;SY)"), "{acl}");
+            assert!(owned_by_administrators(&dir));
             assert!(only_administrators_have(&dir, ANY_CHANGE));
         } else {
             // Nobody else can make one that looks like it.
             assert!(create_in(root.path(), "git-2.56.1").is_err());
+            assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
             // This is the attack: an ordinary process of the same user puts a
             // library next to the installer.
             let dir = root.path().join("not-owned");

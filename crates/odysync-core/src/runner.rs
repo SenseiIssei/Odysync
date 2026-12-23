@@ -554,7 +554,8 @@ impl<'a> Runner<'a> {
     }
 }
 
-fn no_space(size: Option<u64>) -> Option<Said> {
+/// Why an update of this size is not started, if the drive is too full for it.
+pub fn no_space(size: Option<u64>) -> Option<Said> {
     crate::health::not_enough_space(size).map(|short| Said {
         en: format!("not started: {short}"),
         ..short
@@ -562,7 +563,7 @@ fn no_space(size: Option<u64>) -> Option<Said> {
 }
 
 /// A progress event emitted during apply, suitable for serialization to the frontend.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ProgressEvent {
     pub package: String,
     /// Updates that are finished, of `total`.

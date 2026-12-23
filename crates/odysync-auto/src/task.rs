@@ -451,6 +451,8 @@ fn own_dir() -> Result<std::path::PathBuf> {
         .ok_or_else(|| Error::Config("this program is in no directory".into()))
 }
 
+pub(crate) use windows_tasks::me;
+
 /// The real task scheduler, asked directly: no process, no temporary file.
 mod windows_tasks {
     use super::{Error, Result, Scheduler, Task, io};
