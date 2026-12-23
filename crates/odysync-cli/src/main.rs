@@ -302,6 +302,30 @@ enum Command {
         min_mb: u64,
     },
 
+    /// List shortcuts that lead nowhere and entries of programs that are gone.
+    /// Reports only; removes nothing.
+    #[cfg(windows)]
+    Leftovers,
+
+    /// List files with the same content. Reports only; deletes nothing.
+    Duplicates {
+        /// Where to look. Your home folder when left out.
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+
+        /// Ignore files smaller than this many megabytes.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
+        min_mb: u64,
+
+        /// How many groups to list.
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+
+        /// Stop reading after this many minutes.
+        #[arg(long, default_value_t = 30)]
+        minutes: u64,
+    },
+
     /// Report how each volume should be optimised, and optionally do it.
     #[cfg(windows)]
     OptimizeDisk {
@@ -1082,6 +1106,48 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         #[cfg(windows)]
+        Command::Leftovers => {
+            let (orphans, _) = tokio::task::spawn_blocking(odysync_backends::orphans::find).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&orphans)?);
+            } else {
+                print!("{}", render::leftovers(&orphans, &style));
+            }
+            Ok(0)
+        }
+
+        Command::Duplicates {
+            folder,
+            min_mb,
+            limit,
+            minutes,
+        } => {
+            use odysync_backends::files;
+            let Some(folder) = folder.or_else(files::home) else {
+                anyhow::bail!("your home folder was not found; name one with --folder");
+            };
+            if !folder.is_dir() {
+                anyhow::bail!("{} is not a folder", folder.display());
+            }
+            let mut report = tokio::task::spawn_blocking(move || {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                let budget = std::time::Duration::from_secs(minutes.saturating_mul(60));
+                let until = files::Until::stopped(&stop).or_after(budget);
+                let min_bytes = min_mb.saturating_mul(1024 * 1024);
+                files::find_duplicates(&folder, min_bytes, until, &mut |_, _| {}).0
+            })
+            .await?;
+            report.truncated |= report.groups.len() > limit;
+            report.groups.truncate(limit);
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::duplicates(&report, &style));
+            }
+            Ok(0)
+        }
+
+        #[cfg(windows)]
         Command::OptimizeDisk { apply } => run_optimize_disk(apply, cli.json, &style).await,
     }
 }
@@ -1264,7 +1330,10 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
     } else {
         println!("{}", style.bold("Disk optimisation plan\n"));
         for v in &plan {
-            println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation);
+            match &v.said {
+                Some(said) => println!("  {said}"),
+                None => println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation),
+            }
         }
         // The media type decides the operation and there is no override:
         // defragmenting an SSD spends its erase cycles for no benefit.
@@ -1279,6 +1348,11 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
 
     if !apply {
         if !json && !plan.is_empty() {
+            match odysync_backends::disk_schedule::drive_schedule().await {
+                Ok(Some(schedule)) => println!("\n{}", schedule.said),
+                Ok(None) => {}
+                Err(e) => tracing::warn!("the schedule of Windows could not be read: {e}"),
+            }
             println!("{}", style.dim("Add --apply to run it."));
         }
         return Ok(0);

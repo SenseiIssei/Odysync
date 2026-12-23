@@ -41,6 +41,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
   Community. Who signs each installer was read from the real files, and the
   record of it is kept with the catalog.
+### Added
+- **Disks that get worse are noticed.** Odysync keeps up to 24 readings of each
+  disk, one a week and one at every change, and says since when a disk reports
+  problems it did not report before, or has used up most of its write endurance.
+- `odysync optimize-disk` says whether Windows optimizes the drives by itself,
+  and whether that schedule is switched off or has not run for a month.
+- **Duplicate files.** Odysync finds files with the same content in your home
+  folder, leaving out programs, projects under version control and files that
+  are only in the cloud. `odysync duplicates` lists them.
+- **Large and duplicate files can go to the Recycle Bin**, only those you pick.
+  Each one is compared again right before it is moved, one copy always stays,
+  and a file the Recycle Bin would not take is left alone instead of deleted.
+  This is for Windows; elsewhere the files are listed.
+- The cleanup page shows large and duplicate files. Nothing is picked
+  beforehand, the last copy of a file cannot be picked, the button says how much
+  goes to the Recycle Bin, and a file that stays says why.
+- The app shows how disks do: the hardware page says since when a disk is worse and
+  draws its earlier readings, with a gap where a value could not be read, and
+  the cleanup page says whether Windows optimizes the drives, when it last did,
+  and which drives are left alone and why.
+- **Leftovers of programs that are gone** (Windows): shortcuts that lead
+  nowhere, and entries in the list of installed programs whose program and
+  uninstaller are both missing. Only what is surely broken is shown, nothing is
+  removed by itself, and what you remove can be undone. `odysync leftovers`
+  lists them. On the cleanup page you pick what goes, and take it back right
+  there.
+
+### Changed
+- A drive Windows cannot tell apart is named and left alone. It was left out of
+  the plan without a word.
 
 ## [3.2.0] - 2026-12-22
 

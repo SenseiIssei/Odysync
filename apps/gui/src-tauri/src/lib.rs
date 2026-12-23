@@ -2,6 +2,7 @@ mod automation;
 mod background;
 mod care_state;
 mod commands;
+mod file_finds;
 mod scanning;
 mod state;
 mod texts;
@@ -40,6 +41,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(state::AppState::new())
+        .manage(file_finds::FileFinds::default())
         .setup(|app| {
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
@@ -125,7 +127,12 @@ pub fn run() {
             commands::is_system_protection_enabled,
             tools::cleanup_scan,
             tools::cleanup_run,
-            tools::large_files,
+            file_finds::large_files,
+            file_finds::duplicate_files,
+            file_finds::stop_files,
+            file_finds::trash_files,
+            file_finds::find_orphans,
+            file_finds::remove_orphans,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
@@ -138,6 +145,7 @@ pub fn run() {
             tools::driver_backup_prune,
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
+            tools::disk_optimization_schedule,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Odysync GUI")

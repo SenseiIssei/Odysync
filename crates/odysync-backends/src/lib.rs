@@ -17,12 +17,17 @@ pub mod device_health;
 pub mod devices;
 pub mod diagnostics;
 pub mod direct;
+pub mod disk_history;
+pub mod disk_schedule;
 pub mod dnf;
 #[cfg(windows)]
 pub mod driver_backup;
+pub mod files;
 pub mod flatpak;
 pub mod fwupd;
 // NVIDIA's driver; the adapters it belongs to come from WMI.
+#[cfg(windows)]
+mod com;
 #[cfg(windows)]
 pub mod gpu;
 mod guard;
@@ -34,6 +39,7 @@ pub mod mac_software_update;
 pub mod maintenance;
 pub mod nix;
 pub mod offline;
+pub mod orphans;
 pub mod pacman;
 pub mod scan;
 pub mod scan_cache;

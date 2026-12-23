@@ -1,4 +1,4 @@
-//! Commands for the maintenance tools: cleanup, large files, runtime
+//! Commands for the maintenance tools: cleanup, runtime
 //! components, device problems, driver backups and disk optimisation.
 //!
 //! Each one is a thin shell over `odysync-backends`, which is where the safety
@@ -102,19 +102,6 @@ pub async fn cleanup_run(
             skipped_said: o.skipped_said,
         })
         .collect())
-}
-
-#[tauri::command]
-pub async fn large_files(
-    limit: usize,
-    min_mb: u64,
-) -> Result<odysync_backends::cleanup::LargeFileReport, String> {
-    Ok(odysync_backends::cleanup::largest_files(
-        limit.clamp(1, 500),
-        min_mb.saturating_mul(1024 * 1024),
-        std::time::Duration::from_secs(120),
-    )
-    .await)
 }
 
 /// Show a file in the platform's file manager.
@@ -317,9 +304,18 @@ pub async fn disk_optimization_plan()
 }
 
 #[tauri::command]
-pub async fn disk_optimization_run() -> Result<Vec<String>, String> {
+pub async fn disk_optimization_run() -> Result<Vec<Said>, String> {
     let plan = odysync_backends::cleanup::plan_disk_optimization()
         .await
         .map_err(|e| e.to_string())?;
     Ok(odysync_backends::cleanup::run_disk_optimization(&plan).await)
+}
+
+/// Whether Windows optimizes the drives by itself; `None` on other systems.
+#[tauri::command]
+pub async fn disk_optimization_schedule()
+-> Result<Option<odysync_backends::disk_schedule::DriveSchedule>, Said> {
+    odysync_backends::disk_schedule::drive_schedule()
+        .await
+        .map_err(|e| e.said())
 }

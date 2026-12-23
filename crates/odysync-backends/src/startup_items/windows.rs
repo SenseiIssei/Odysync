@@ -13,6 +13,8 @@ use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_6
 use winreg::types::FromRegValue;
 use winreg::{RegKey, RegValue};
 
+use crate::orphans;
+
 use super::{Place, StartupItem, StartupSource, bad_name, gone, other_system, refused};
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -42,7 +44,7 @@ pub(super) fn here() -> Result<Machine> {
     })
 }
 
-fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
+pub(crate) fn known_folder(id: &windows::core::GUID) -> Option<PathBuf> {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{KF_FLAG_DEFAULT, SHGetKnownFolderPath};
     // SAFETY: the returned string is ours, read once and then freed.
@@ -109,11 +111,11 @@ fn flag_for(before: Option<&[u8]>, enable: bool) -> Vec<u8> {
 }
 
 /// A name that stays inside the folder it is joined to.
-fn is_plain_file_name(name: &str) -> bool {
+pub(crate) fn is_plain_file_name(name: &str) -> bool {
     !name.contains([':', '/', '\\']) && Path::new(name).file_name() == Some(name.as_ref())
 }
 
-fn missing_is_none<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> {
+pub(crate) fn missing_is_none<T>(result: std::io::Result<T>) -> std::io::Result<Option<T>> {
     match result {
         Ok(value) => Ok(Some(value)),
         Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
@@ -388,6 +390,9 @@ impl Place for Machine {
                     && folder.join(to).exists()
                     && !folder.join(from).exists())
             }
+            Step::Shortcut { .. } | Step::UninstallEntry { .. } => {
+                orphans::place().is_as_left(step)
+            }
             _ => Err(other_system()),
         }
     }
@@ -402,6 +407,7 @@ impl Place for Machine {
                 ..
             } => self.set_flag(*machine, *list, name, after.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, from, to),
+            Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().make(step),
             _ => Err(other_system()),
         }
     }
@@ -416,6 +422,7 @@ impl Place for Machine {
                 ..
             } => self.set_flag(*machine, *list, name, before.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, to, from),
+            Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().unmake(step),
             _ => Err(other_system()),
         }
     }
@@ -425,6 +432,7 @@ impl Place for Machine {
             Step::StartupFlag { machine, .. } | Step::StartupRename { machine, .. } => {
                 self.elevated || !machine
             }
+            Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().allows(step),
             _ => false,
         }
     }
@@ -433,7 +441,7 @@ impl Place for Machine {
 // ── What an entry starts ────────────────────────────────────────────────────
 
 /// Fill in `%NAME%`. A name that is not set stays as it is, like in Windows.
-fn expand(text: &str) -> String {
+pub(crate) fn expand(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some((before, after)) = rest.split_once('%') {

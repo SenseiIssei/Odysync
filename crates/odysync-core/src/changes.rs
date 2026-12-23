@@ -34,6 +34,38 @@ pub enum StartupList {
     Folder,
 }
 
+/// The folders shortcuts are removed from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShortcutPlace {
+    Desktop,
+    /// The desktop of all users.
+    PublicDesktop,
+    StartMenu,
+    /// The Start menu of all users.
+    CommonStartMenu,
+}
+
+/// The lists of installed programs Windows keeps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UninstallList {
+    User,
+    Machine,
+    /// 32-bit programs on a 64-bit Windows.
+    Machine32,
+}
+
+/// A value in the registry, exactly as it was.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RegistryValue {
+    pub name: String,
+    /// The number Windows has for its type.
+    pub kind: u32,
+    /// The bytes, in hex.
+    pub data: String,
+}
+
 /// One thing that was changed, with the state before and after.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -61,6 +93,21 @@ pub enum Step {
     },
     /// A macOS LaunchAgent was switched.
     LaunchAgent { label: String, enabled: bool },
+    /// A shortcut was removed.
+    Shortcut {
+        place: ShortcutPlace,
+        /// Below that folder.
+        path: String,
+        /// The whole file, in hex.
+        content: String,
+    },
+    /// An entry was removed from the list of installed programs.
+    UninstallEntry {
+        list: UninstallList,
+        /// The key directly below the list.
+        name: String,
+        values: Vec<RegistryValue>,
+    },
 }
 
 /// One change as the user made it.

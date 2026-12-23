@@ -10,7 +10,8 @@ import {
   PageHeader,
   ResourceView,
 } from "../components/ui";
-import { formatCelsius, formatPercent, formatSize } from "../format";
+import { DiskHistory } from "../components/DiskHistory";
+import { formatCelsius, formatDay, formatPercent, formatSize, joinSentences } from "../format";
 import { t, tn, type Key } from "../i18n";
 import { said, saidOr } from "../i18n/backend";
 import type { HealthReportDto, HealthState } from "../types";
@@ -189,6 +190,12 @@ function HealthCard({ report }: { report: HealthReportDto }) {
                 </div>
               )}
               {d.state !== "good" && <p className="text-sm text-muted mt-1.5 ps-7"><bdi>{saidOr(d.said, d.summary)}</bdi></p>}
+              {d.worse && (
+                <p className="text-sm text-warning mt-1 ps-7">
+                  {joinSentences([said(d.worse.said), t("health.since", { date: formatDay(d.worse.since) })])}
+                </p>
+              )}
+              <DiskHistory disk={d} />
             </li>
           );
         })}

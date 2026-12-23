@@ -68,6 +68,16 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test -p odysync-backends --lib -- --ignored a_real_task_can_be_created_found_and_removed
 
+      # Puts one file into the real Recycle Bin. The same rule applies.
+      - name: Recycle Bin test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test -p odysync-backends --lib -- --ignored the_real_bin_takes_a_copy
+
+      # Removes and restores entries below a registry key of its own.
+      - name: Leftover entry test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test -p odysync-backends --lib -- --ignored a_real_entry_goes_and_comes_back
+
       - name: Build release (CLI only)
         run: cargo build --release -p odysync-cli
 

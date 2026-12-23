@@ -30,11 +30,18 @@ import type {
   CleanupItemDto,
   CleanupResultDto,
   LargeFileReport,
+  DuplicateReport,
+  FileListName,
+  MovedFileDto,
+  OrphansDto,
+  RemovedOrphanDto,
   ComponentStatus,
   DeviceProblem,
   DriverBackupDto,
   DriverRestoreDto,
   VolumeOptimization,
+  DriveScheduleDto,
+  Said,
 } from "./types";
 
 /**
@@ -334,6 +341,40 @@ export async function largeFiles(limit: number, minMb: number): Promise<LargeFil
   return invoke<LargeFileReport>("large_files", { limit, minMb });
 }
 
+/**
+ * Files with the same content. Reads a lot, so it can take minutes; progress
+ * comes as `duplicates-progress` events (`DuplicatesProgressEvent`).
+ */
+export async function duplicateFiles(): Promise<DuplicateReport> {
+  return invoke<DuplicateReport>("duplicate_files");
+}
+
+/** Stop the search or the move that is going on for a list. */
+export async function stopFiles(list: FileListName): Promise<void> {
+  return invoke<void>("stop_files", { list });
+}
+
+/**
+ * Move the ticked files to the Recycle Bin. Only ids of the last search count;
+ * each file is checked again first, and one copy of each group always stays.
+ */
+export async function trashFiles(list: FileListName, ids: number[]): Promise<MovedFileDto[]> {
+  return invoke<MovedFileDto[]>("trash_files", { list, ids });
+}
+
+/** Broken shortcuts, and list entries of programs that are gone. Only looks. */
+export async function findOrphans(): Promise<OrphansDto> {
+  return invoke<OrphansDto>("find_orphans");
+}
+
+/**
+ * Remove the ticked ones. Only ids of the last search count. Each becomes an
+ * entry in `listChanges` of its own and can be undone there.
+ */
+export async function removeOrphans(ids: number[]): Promise<RemovedOrphanDto[]> {
+  return invoke<RemovedOrphanDto[]>("remove_orphans", { ids });
+}
+
 /** Show a file in Explorer, Finder or the Linux file manager. */
 export async function revealPath(path: string): Promise<void> {
   return invoke<void>("reveal_path", { path });
@@ -348,8 +389,13 @@ export async function diskOptimizationPlan(): Promise<VolumeOptimization[]> {
   return invoke<VolumeOptimization[]>("disk_optimization_plan");
 }
 
-export async function diskOptimizationRun(): Promise<string[]> {
-  return invoke<string[]>("disk_optimization_run");
+export async function diskOptimizationRun(): Promise<Said[]> {
+  return invoke<Said[]>("disk_optimization_run");
+}
+
+/** Null where the system has no such schedule. */
+export async function diskOptimizationSchedule(): Promise<DriveScheduleDto | null> {
+  return invoke<DriveScheduleDto | null>("disk_optimization_schedule");
 }
 
 // ── Drivers and runtimes ─────────────────────────────────────────────────────

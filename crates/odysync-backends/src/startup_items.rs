@@ -287,7 +287,7 @@ fn bad_name(name: &str) -> Error {
 }
 
 /// The change log came from a computer with another system.
-fn other_system() -> Error {
+pub(crate) fn other_system() -> Error {
     refused(
         "change.otherSystem",
         "This change was made on another operating system.",
@@ -295,7 +295,7 @@ fn other_system() -> Error {
 }
 
 /// A machine, or in a test a stand-in for one, on which steps can be made.
-trait Place {
+pub(crate) trait Place {
     /// Does it look the way `step` left it?
     fn is_as_left(&self, step: &Step) -> Result<bool>;
     fn make(&self, step: &Step) -> Result<()>;
@@ -305,7 +305,12 @@ trait Place {
 }
 
 /// Write down what is about to happen, then do it. All of it or nothing.
-fn carry_out(log: &ChangeLog, place: &dyn Place, said: Said, steps: Vec<Step>) -> Result<()> {
+pub(crate) fn carry_out(
+    log: &ChangeLog,
+    place: &dyn Place,
+    said: Said,
+    steps: Vec<Step>,
+) -> Result<()> {
     if steps.is_empty() {
         return Ok(());
     }
@@ -331,7 +336,7 @@ fn carry_out(log: &ChangeLog, place: &dyn Place, said: Said, steps: Vec<Step>) -
 
 /// Put one change back. `anyway` also when somebody else has changed the same
 /// thing since.
-fn put_back(log: &ChangeLog, place: &dyn Place, id: &str, anyway: bool) -> Result<()> {
+pub(crate) fn put_back(log: &ChangeLog, place: &dyn Place, id: &str, anyway: bool) -> Result<()> {
     let change = log.find(id)?;
     if change.undone {
         return Err(refused("change.alreadyUndone", "This is already undone."));
@@ -455,6 +460,9 @@ pub async fn undo_change(id: &str, anyway: bool) -> Result<()> {
 #[cfg(windows)]
 #[path = "startup_items/windows.rs"]
 mod imp;
+
+#[cfg(windows)]
+pub(crate) use imp::{expand, is_plain_file_name, known_folder, missing_is_none};
 
 #[cfg(all(unix, not(target_os = "macos")))]
 #[path = "startup_items/xdg.rs"]

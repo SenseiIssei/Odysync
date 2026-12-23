@@ -182,7 +182,7 @@ impl Maintenance for SystemHealth {
 /// How one repair tool ended. `detail` is what it printed about a failure, in
 /// its own wording; without that, its code has to do.
 #[cfg_attr(not(windows), allow(dead_code))]
-fn step(
+pub(crate) fn step(
     tool: &str,
     result: &Result<proc::Output>,
     detail: impl Fn(&proc::Output) -> Option<String>,

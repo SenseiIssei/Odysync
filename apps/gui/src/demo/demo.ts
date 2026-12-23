@@ -20,13 +20,16 @@ import type {
   ComponentStatus,
   Config,
   DeviceProblem,
+  DiskReadingDto,
   DriverBackupDto,
   HardwareInfoDto,
   HealthReportDto,
   HistoryEntryDto,
   HoldRequest,
   InstalledPackageDto,
+  DuplicateReport,
   LargeFileReport,
+  OrphansDto,
   Said,
   ScanProgressEvent,
   ScanReport,
@@ -101,11 +104,24 @@ let applyRunning = false;
 let applyCancelled = false;
 let scanCancelled = false;
 
+/** `?warn` shows what the demo otherwise has no reason to: things going wrong. */
+const WARN = new URLSearchParams(window.location.search).has("warn");
+
 /** A sentence the way the Rust side sends it, its English complete. */
 function says(id: string, en: string, args: Said["args"] = {}): Said {
   return { id, args, en: en.replace(/\{(\w+)\}/g, (_, name: string) => String(args[name])) };
 }
 const NEEDS_ADMIN = says("reason.admin", "requires administrator privileges");
+
+const weeksAgo = (weeks: number) => new Date(Date.now() - weeks * 7 * 24 * 3600_000).toISOString();
+
+/** One reading a week, the latest today; the last few of them with a problem. */
+const readings = (wear: (number | null)[], problems = 0): DiskReadingDto[] =>
+  wear.map((wear_percent, i) => ({
+    at: weeksAgo(wear.length - 1 - i),
+    reported: i >= wear.length - problems ? "warning" : "good",
+    wear_percent,
+  }));
 
 const health: HealthReportDto = {
   disks: [
@@ -119,6 +135,7 @@ const health: HealthReportDto = {
       temperature_c: 41,
       wear_percent: 3,
       power_on_hours: 4211,
+      history: readings([1, 1, null, 2, 2, 2, null, 3, 3]),
     },
     {
       name: "WD_BLACK SN850X 4TB",
@@ -130,6 +147,23 @@ const health: HealthReportDto = {
       temperature_c: 46,
       wear_percent: 9,
       power_on_hours: 9873,
+      history: readings([7, 7, 8, 8, 8, 9]),
+    },
+    {
+      name: "Crucial MX500 1TB",
+      kind: "SATA SSD",
+      size_bytes: 1000 * GB,
+      state: "warning",
+      summary: "The disk reports first problems. Keep a current backup.",
+      said: says("disk.warning", "The disk reports first problems. Keep a current backup."),
+      temperature_c: 38,
+      wear_percent: 71,
+      power_on_hours: 31_240,
+      history: readings([62, 63, 64, null, null, 66, 67, 68, 69, 70, 71], 3),
+      worse: {
+        since: weeksAgo(2),
+        said: says("disk.worse.reported", "The disk reports problems it did not report before."),
+      },
     },
   ],
   battery: null,
@@ -404,6 +438,32 @@ function undo(id: string) {
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
 }
 
+/** Take leftovers away and write each down, like the real one. `?warn` refuses the first. */
+function removeOrphans(ids: number[]) {
+  return ids.map((id, i) => {
+    const shortcut = orphans.shortcuts.find((s) => s.id === id);
+    const name = (shortcut ?? orphans.programs.find((p) => p.id === id))?.name;
+    if (name === undefined || (WARN && i === 0))
+      return {
+        id,
+        stays: says("orphan.stays", "This is no longer the way the search found it, so it stays. Search again."),
+      };
+    const said = shortcut
+      ? says("change.shortcutRemoved", "{name}: broken shortcut removed", { name })
+      : says("change.entryRemoved", "{name}: leftover entry in the list of programs removed", { name });
+    changes.unshift({
+      id: String(changes.length + 1),
+      at: new Date().toISOString(),
+      title: said.en,
+      said,
+      undoable: true,
+      undone: false,
+      changed_since: false,
+    });
+    return { id, stays: null };
+  });
+}
+
 const security: ScanReport = {
   scannedAt: at("2026-10-15T20:14:02Z"),
   sections: [
@@ -418,14 +478,69 @@ const security: ScanReport = {
   ],
 };
 
+const programFile = says(
+  "trash.refused.program",
+  "The file belongs to a program. Free the space in that program.",
+);
 const largeFiles: LargeFileReport = {
   scanned: 861_591,
   truncated: false,
+  can_trash: true,
   files: [
-    { path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB) },
-    { path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB) },
-    { path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB) },
-    { path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB) },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB), modified: null, stays: programFile },
+    { id: 1, path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB), modified: "2026-09-30T19:12:00Z", stays: null },
+    { id: 2, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB), modified: "2026-05-02T08:30:00Z", stays: null },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB), modified: null, stays: programFile },
+  ],
+};
+
+/** `?warn` adds enough of them to scroll through. */
+const manyDuplicates: DuplicateReport["groups"] = Array.from({ length: WARN ? 300 : 0 }, (_, i) => ({
+  bytes: (400 - i) * 1024 * 1024,
+  files: [0, 1].map((copy) => ({
+    id: 100 + i * 2 + copy,
+    path: `C:\\Users\\demo\\${copy ? "Desktop\\Backup" : "Pictures"}\\Clip ${i + 1}.mp4`,
+    modified: "2026-03-14T10:00:00Z",
+  })),
+}));
+
+/** Counts up with every stop, so that what is under way sees it. */
+let filesStopped = 0;
+
+const duplicateFiles: DuplicateReport = {
+  scanned: 4_212,
+  truncated: false,
+  can_trash: true,
+  spare_bytes: Math.round(7.4 * GB),
+  groups: [
+    {
+      bytes: Math.round(5.8 * GB),
+      files: [
+        { id: 11, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-02T08:30:00Z" },
+        { id: 12, path: "C:\\Users\\demo\\Documents\\Images\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-04T17:05:00Z" },
+      ],
+    },
+    {
+      bytes: Math.round(0.8 * GB),
+      files: [
+        { id: 13, path: "C:\\Users\\demo\\Pictures\\2025\\Summer.mp4", modified: "2025-08-11T10:00:00Z" },
+        { id: 14, path: "C:\\Users\\demo\\Desktop\\Summer.mp4", modified: "2025-08-19T10:00:00Z" },
+        { id: 15, path: "C:\\Users\\demo\\Downloads\\Summer (1).mp4", modified: "2025-09-01T10:00:00Z" },
+      ],
+    },
+  ],
+};
+
+const orphans: OrphansDto = {
+  shortcuts_seen: 184,
+  programs_seen: 212,
+  shortcuts: [
+    { id: 20, name: "Notes", path: "C:\\Users\\demo\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Notes.lnk", target: "C:\\Users\\demo\\AppData\\Local\\Programs\\Notes\\notes.exe", needs_admin: false },
+    { id: 21, name: "Old Racer", path: "C:\\Users\\demo\\Desktop\\Old Racer.lnk", target: "C:\\Games\\Old Racer\\racer.exe", needs_admin: false },
+    { id: 22, name: "Uninstall Old Racer", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Old Racer\\Uninstall Old Racer.lnk", target: "C:\\Games\\Old Racer\\uninstall.exe", needs_admin: true },
+  ],
+  programs: [
+    { id: 23, name: "Old Racer", version: "1.4", publisher: "Demo Games", folder: "C:\\Games\\Old Racer", needs_admin: false },
   ],
 };
 
@@ -518,7 +633,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
 
   switch (command) {
     case "get_system_info":
-      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.2", config_error: null });
+      return answer({ os: "Windows", platform: "windows", elevated: WARN, version: "3.2.2", config_error: null });
     case "scan":
       return answer(await runScan());
     case "cancel_scan":
@@ -688,6 +803,58 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "large_files":
       await wait(600);
       return answer(largeFiles);
+    case "duplicate_files": {
+      const total = 14 * GB;
+      const before = filesStopped;
+      for (const part of [0, 0.3, 0.7, 1]) {
+        if (filesStopped !== before)
+          return answer({
+            ...duplicateFiles,
+            truncated: true,
+            groups: duplicateFiles.groups.slice(0, 1),
+            spare_bytes: duplicateFiles.groups[0].bytes,
+          });
+        emitLocal("duplicates-progress", { done: part * total, total });
+        await wait(400);
+      }
+      return answer({
+        ...duplicateFiles,
+        groups: [...duplicateFiles.groups, ...manyDuplicates],
+        spare_bytes: manyDuplicates.reduce((sum, g) => sum + g.bytes, duplicateFiles.spare_bytes),
+      });
+    }
+    case "stop_files":
+      filesStopped++;
+      return answer(null);
+    case "find_orphans":
+      await wait(500);
+      return answer(orphans);
+    case "remove_orphans": {
+      await wait(300);
+      return answer(removeOrphans((args as { ids: number[] }).ids));
+    }
+    case "trash_files": {
+      const { ids } = args as { ids: number[] };
+      const before = filesStopped;
+      const sizes = new Map<number | null, number>([
+        ...largeFiles.files.map((f) => [f.id, f.bytes] as const),
+        ...[...duplicateFiles.groups, ...manyDuplicates].flatMap((g) =>
+          g.files.map((f) => [f.id, g.bytes] as const),
+        ),
+      ]);
+      const moved = [];
+      for (const [i, id] of ids.entries()) {
+        await wait(500);
+        const stays =
+          filesStopped !== before
+            ? says("trash.stopped", "Stopped before this file was moved.")
+            : WARN && i === 0
+              ? says("trash.refused.inUse", "A program is using the file, so it stays.")
+              : null;
+        moved.push({ id, bytes: sizes.get(id) ?? 0, stays });
+      }
+      return answer(moved);
+    }
     case "run_maintenance":
       await wait(900);
       return answer({
@@ -699,8 +866,27 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "disk_optimization_plan":
       return answer([
         { drive: "C:", media_type: "SSD", operation: "Retrim" },
-        { drive: "D:", media_type: "SSD", operation: "Retrim" },
+        { drive: "D:", media_type: "HDD", operation: "Defrag" },
+        {
+          drive: "E:",
+          media_type: "Unspecified",
+          operation: "None",
+          said: says("disk.unknownType", "Windows does not say whether {drive} is an SSD or a hard disk, so it is left alone.", { drive: "E:" }),
+        },
       ]);
+    case "disk_optimization_schedule":
+      if (WARN) {
+        return answer({
+          state: "warning",
+          said: says("disk.schedule.late", "Windows is set to optimize the drives by itself, but has not done it for more than a month."),
+          last_run: weeksAgo(7),
+        });
+      }
+      return answer({
+        state: "good",
+        said: says("disk.schedule.on", "Windows optimizes the drives by itself, about once a week."),
+        last_run: new Date(Date.now() - 2 * 24 * 3600_000).toISOString(),
+      });
     case "components_status":
       return answer(components);
     case "component_install":
