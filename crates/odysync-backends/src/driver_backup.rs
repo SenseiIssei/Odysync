@@ -24,15 +24,33 @@
 //! Restore re-adds the saved packages to the driver store and asks Windows to
 //! install them on matching devices. It is not a forced downgrade: Windows
 //! ranks driver packages, and if the newer package is still in the store it may
-//! keep winning. Removing the newer package is a separate, destructive step and
-//! is deliberately not automatic — see [`restore`].
+//! keep winning. [`restore`] looks at the devices afterwards and says which
+//! driver won. Removing the newer package is a separate, destructive step,
+//! [`remove_newer`], and never happens on its own.
+//!
+//! ## Two kinds of backup
+//!
+//! The ones a person asks for, usually of everything, and the ones [`before`]
+//! makes of the driver that is about to be replaced. Each kind is cleaned up by
+//! its own rule, so a run of updates never pushes out a backup somebody made.
 //!
 //! ## Where backups lie
 //!
 //! Restoring installs drivers with administrator rights, so it only takes them
-//! from a folder that nobody else can change. Making a backup therefore needs
-//! those rights too. Up to 3.2 backups went to the user's folder. They are
-//! still listed and never deleted, but not restored from.
+//! from a folder that nobody else can change. Making a backup, of either kind,
+//! therefore needs those rights too. Up to 3.2 backups went to the user's
+//! folder. They are still listed and never deleted, but not restored from, and
+//! they do not count as the backup an update needs.
+
+mod before;
+mod in_use;
+#[cfg(all(test, windows))]
+mod on_a_real_device;
+mod restore;
+
+pub use before::{Protected, install_once_saved, save_chosen, save_for};
+pub use in_use::{Device, connected, known};
+pub use restore::{KeptDriver, RestoreReport, remove_newer, restore};
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -41,8 +59,8 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
 use odysync_core::error::Error;
-use odysync_core::proc;
-use odysync_core::said::Said;
+use odysync_core::{Said, proc};
+use sha2::{Digest, Sha256};
 
 /// Enumerating the store is a local registry walk; exporting copies files.
 const ENUM_TIMEOUT: Duration = Duration::from_secs(120);
@@ -55,6 +73,13 @@ const RESTORE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// Name of the manifest written into each backup directory.
 const MANIFEST_FILENAME: &str = "odysync-driver-backup.json";
+
+/// How many drivers to keep per device, of those saved before an update.
+const KEEP_PER_DEVICE: usize = 2;
+
+/// Above this total, only the newest backup of each device is kept. One NVIDIA
+/// display driver alone was measured at 2.9 GB.
+const KEEP_BYTES: u64 = 3 * 1024 * 1024 * 1024;
 
 /// `ERROR_NO_MORE_ITEMS`, which `pnputil /add-driver /install` returns when the
 /// package was added but **no device needed it** — every matching device
@@ -82,8 +107,16 @@ pub struct DriverPackage {
     pub original_name: String,
 }
 
-/// One package as it was saved into a backup.
+/// A device a saved package was in use on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SavedDevice {
+    /// The device instance id.
+    pub id: String,
+    pub name: String,
+}
+
+/// One package as it was saved into a backup.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackedUpPackage {
     pub published_name: String,
     pub original_name: String,
@@ -91,6 +124,14 @@ pub struct BackedUpPackage {
     pub directory: String,
     pub file_count: usize,
     pub size_bytes: u64,
+    #[serde(default)]
+    pub version: Option<String>,
+    /// Extends the driver of its devices rather than being it.
+    #[serde(default)]
+    pub extension: bool,
+    /// Empty in backups from before 3.3 and for a driver no device used.
+    #[serde(default)]
+    pub devices: Vec<SavedDevice>,
 }
 
 /// The record written alongside a backup's files.
@@ -101,6 +142,12 @@ pub struct BackupManifest {
     pub created_at: String,
     /// Why the backup was taken, e.g. `"before applying 3 driver updates"`.
     pub reason: String,
+    /// The reason in a form that can be translated, if Odysync gave it.
+    #[serde(default)]
+    pub said: Option<Said>,
+    /// Made by Odysync before it installed a driver, not by a person.
+    #[serde(default)]
+    pub automatic: bool,
     pub packages: Vec<BackedUpPackage>,
     /// Packages that could not be exported, with the reason.
     ///
@@ -125,8 +172,9 @@ fn unprotected(dir: &Path) -> Said {
     .with("path", dir.display().to_string())
 }
 
-fn needs_admin() -> Said {
-    Said::new("cleanup.skip.admin", "This needs administrator rights.")
+fn needs_admin() -> anyhow::Error {
+    let en = "Changing the driver store and its backups needs administrator rights.";
+    Error::Said(Said::new("driverBackup.needsAdmin", en)).into()
 }
 
 impl BackupManifest {
@@ -142,31 +190,6 @@ impl BackupManifest {
 
     pub fn total_size_bytes(&self) -> u64 {
         self.packages.iter().map(|p| p.size_bytes).sum()
-    }
-}
-
-/// What a restore actually managed to do.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct RestoreReport {
-    /// Packages that were re-added and installed onto a device.
-    pub restored: Vec<String>,
-    /// Packages that were re-added, but which no device needed.
-    ///
-    /// Separate from both success and failure because it is genuinely a third
-    /// outcome: the package is back in the driver store, and Windows decided
-    /// the driver already on the device was at least as good. Folding it into
-    /// `failed` misreports a working restore; folding it into `restored`
-    /// claims a device changed when none did.
-    pub already_current: Vec<String>,
-    pub failed: Vec<String>,
-    /// Windows asked for a restart to finish installing at least one package.
-    pub reboot_required: bool,
-}
-
-impl RestoreReport {
-    /// Whether every package was dealt with, one way or the other.
-    pub fn is_success(&self) -> bool {
-        self.failed.is_empty()
     }
 }
 
@@ -286,7 +309,7 @@ fn writable_root() -> Result<PathBuf> {
     {
         use crate::admin_folder::{Readers, open};
         if !odysync_core::platform::is_elevated() {
-            return Err(Error::Said(needs_admin()).into());
+            return Err(needs_admin());
         }
         Ok(open("Drivers", Readers::Everybody)?)
     }
@@ -362,64 +385,31 @@ pub async fn create_backup(reason: &str) -> Result<BackupManifest> {
 /// [`create_backup`] over a caller-supplied package list.
 pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Result<BackupManifest> {
     let root = writable_root()?;
-    let id = backup_id_for(jiff::Timestamp::now());
-    let dir = safe_backup_path(&root, &id)?;
-    std::fs::create_dir_all(&dir)?;
+    let (id, dir) = new_backup_dir(&root)?;
+    // Only for the report of a later restore, so not knowing is no reason to
+    // go without a backup.
+    let devices = in_use::known().await.unwrap_or_default();
 
     let mut saved = Vec::new();
     let mut failures = Vec::new();
-
     for package in packages {
-        // The published name is `oem<n>.inf` and nothing else — `is_published_name`
-        // enforced that — so it cannot escape the backup directory.
-        let target = dir.join(&package.published_name);
-        if let Err(e) = std::fs::create_dir_all(&target) {
-            failures.push(format!("{}: {e}", package.published_name));
-            continue;
-        }
-
-        let result = proc::run(
-            "pnputil",
-            &[
-                "/export-driver",
-                &package.published_name,
-                &target.display().to_string(),
-            ],
-            EXPORT_TIMEOUT,
-        )
-        .await;
-
-        match result {
-            Ok(out) if out.success() => {
-                let (file_count, size_bytes) = measure_dir(&target);
-                // An export that reports success but wrote nothing is a failed
-                // export wearing a zero exit code. Counting the files is the
-                // only way to tell, and a backup entry that restores nothing is
-                // worse than an honest failure.
-                if file_count == 0 {
-                    failures.push(format!("{} exported no files", package.published_name));
-                    let _ = std::fs::remove_dir_all(&target);
-                    continue;
-                }
-                saved.push(BackedUpPackage {
-                    published_name: package.published_name.clone(),
-                    original_name: package.original_name.clone(),
-                    directory: package.published_name.clone(),
-                    file_count,
-                    size_bytes,
-                });
+        match export(package, &dir).await {
+            Ok(mut done) => {
+                let name = Some(&package.published_name);
+                let main = devices.iter().find(|d| d.driver.as_ref() == name);
+                done.version = main.and_then(|d| d.version.clone());
+                done.devices = devices
+                    .iter()
+                    .filter(|d| d.packages().any(|p| p == package.published_name))
+                    .map(|d| SavedDevice {
+                        id: d.instance_id.clone(),
+                        name: d.name.clone(),
+                    })
+                    .collect();
+                done.extension = main.is_none() && !done.devices.is_empty();
+                saved.push(done);
             }
-            Ok(out) => {
-                failures.push(format!(
-                    "{} failed with exit code {}",
-                    package.published_name, out.code
-                ));
-                let _ = std::fs::remove_dir_all(&target);
-            }
-            Err(e) => {
-                failures.push(format!("{}: {e}", package.published_name));
-                let _ = std::fs::remove_dir_all(&target);
-            }
+            Err(why) => failures.push(format!("{}: {why}", package.published_name)),
         }
     }
 
@@ -427,15 +417,19 @@ pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Resul
         id: id.clone(),
         created_at: jiff::Timestamp::now().to_string(),
         reason: reason.to_string(),
+        said: None,
+        automatic: false,
         packages: saved,
         failures,
         unprotected: None,
     };
 
-    std::fs::write(
-        dir.join(MANIFEST_FILENAME),
-        serde_json::to_string_pretty(&manifest)?,
-    )?;
+    write_manifest(&dir, &manifest)?;
+    if let Err(e) = check_protected(&dir) {
+        // Better now than when it is needed.
+        let _ = std::fs::remove_dir_all(&dir);
+        return Err(e);
+    }
 
     tracing::info!(
         id = %manifest.id,
@@ -444,16 +438,121 @@ pub async fn create_backup_of(reason: &str, packages: &[DriverPackage]) -> Resul
         size = manifest.total_size_bytes(),
         "driver backup written"
     );
-    if !is_protected(&dir) {
-        // Better now than when it is needed.
-        let _ = std::fs::remove_dir_all(&dir);
-        anyhow::bail!(
-            "the backup in {} could be changed by other programs, so it cannot be restored",
-            dir.display()
-        );
-    }
 
     Ok(manifest)
+}
+
+/// A fresh directory for a backup, and its id.
+fn new_backup_dir(root: &Path) -> Result<(String, PathBuf)> {
+    let time = backup_id_for(jiff::Timestamp::now());
+    // Two drivers in one second are possible, two backups in one folder not.
+    for n in 1..100 {
+        let id = match n {
+            1 => time.clone(),
+            n => format!("{time}-{n:02}"),
+        };
+        let dir = safe_backup_path(root, &id)?;
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return Ok((id, dir)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.into()),
+        }
+    }
+    anyhow::bail!("too many driver backups at {time}")
+}
+
+fn write_manifest(dir: &Path, manifest: &BackupManifest) -> Result<()> {
+    let text = serde_json::to_string_pretty(manifest)?;
+    Ok(std::fs::write(dir.join(MANIFEST_FILENAME), text)?)
+}
+
+fn check_protected(dir: &Path) -> Result<()> {
+    if is_protected(dir) {
+        return Ok(());
+    }
+    anyhow::bail!(
+        "the backup in {} could be changed by other programs, so it cannot be restored",
+        dir.display()
+    )
+}
+
+/// Backup `id` and the folder it lies in, if it may be restored from.
+///
+/// The only way to a backup whose drivers are installed or take the place of
+/// others. The folder is checked before anything in it is read.
+fn open_restorable(id: &str) -> Result<(PathBuf, BackupManifest)> {
+    let dir = restorable(&backup_root()?, old_root().as_deref(), id)?;
+    let text = std::fs::read_to_string(dir.join(MANIFEST_FILENAME))
+        .map_err(|e| anyhow::anyhow!("no driver backup {id:?}: {e}"))?;
+    Ok((dir, serde_json::from_str(&text)?))
+}
+
+/// The directory of backup `id`, if it may be restored from.
+fn restorable(root: &Path, old: Option<&Path>, id: &str) -> Result<PathBuf> {
+    let dir = safe_backup_path(root, id)?;
+    if dir.is_dir() {
+        if !is_protected(&dir) {
+            return Err(Error::Said(unprotected(&dir)).into());
+        }
+        return Ok(dir);
+    }
+    if let Some(old) = old {
+        let dir = safe_backup_path(old, id)?;
+        if dir.is_dir() {
+            return Err(Error::Said(unprotected(&dir)).into());
+        }
+    }
+    anyhow::bail!("no driver backup {id:?}")
+}
+
+/// Export one package into a folder of its own below `backup`. Leaves nothing
+/// behind when it fails.
+async fn export(package: &DriverPackage, backup: &Path) -> Result<BackedUpPackage, String> {
+    // The published name is `oem<n>.inf` and nothing else — `is_published_name`
+    // enforced that — so it cannot escape the backup directory.
+    let target = backup.join(&package.published_name);
+    std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
+    let to = target.display().to_string();
+    let args = ["/export-driver", &package.published_name, &to];
+    let why = match proc::run("pnputil", &args, EXPORT_TIMEOUT).await {
+        Ok(out) if out.success() => {
+            let (file_count, size_bytes) = measure_dir(&target);
+            // An export that reports success but wrote nothing is a failed
+            // export wearing a zero exit code. Counting the files is the only
+            // way to tell, and a backup entry that restores nothing is worse
+            // than an honest failure.
+            if file_count > 0 {
+                return Ok(BackedUpPackage {
+                    published_name: package.published_name.clone(),
+                    original_name: package.original_name.clone(),
+                    directory: package.published_name.clone(),
+                    file_count,
+                    size_bytes,
+                    ..BackedUpPackage::default()
+                });
+            }
+            "exported no files".to_string()
+        }
+        Ok(out) => format!("failed with exit code {}", out.code),
+        Err(e) => e.to_string(),
+    };
+    let _ = std::fs::remove_dir_all(&target);
+    Err(why)
+}
+
+/// What tells one driver package from another: the content of its INF.
+fn hash_file(path: &Path) -> Option<String> {
+    std::fs::read(path).ok().map(|bytes| hash_bytes(&bytes))
+}
+
+fn hash_bytes(bytes: &[u8]) -> String {
+    hex::encode(Sha256::digest(bytes))
+}
+
+/// [`hash_file`] of the INF in a backup.
+fn saved_inf_hash(backup: &Path, package: &BackedUpPackage) -> Option<String> {
+    let dir = safe_backup_path(backup, &package.directory).ok()?;
+    hash_file(&safe_backup_path(&dir, &package.original_name).ok()?)
 }
 
 /// File count and total size under `dir`, recursively. Never fails.
@@ -504,13 +603,11 @@ pub fn list_backups() -> Result<Vec<BackupManifest>> {
             }
         }
     }
-
-    // Ids are `%Y-%m-%dT%H-%M-%SZ`, which sorts lexicographically by time.
     out.sort_by(|a, b| b.id.cmp(&a.id));
     Ok(out)
 }
 
-/// The backups in `root`, in any order. None if it is not there.
+/// The backups in `root`, newest first. None if it is not there.
 fn backups_in(root: &Path) -> Result<Vec<BackupManifest>> {
     let mut out = Vec::new();
     let entries = match std::fs::read_dir(root) {
@@ -520,13 +617,18 @@ fn backups_in(root: &Path) -> Result<Vec<BackupManifest>> {
     };
 
     for entry in entries.flatten() {
+        let Ok(name) = entry.file_name().into_string() else {
+            continue;
+        };
         if !entry.path().is_dir() {
             continue;
         }
         let manifest_path = entry.path().join(MANIFEST_FILENAME);
         match std::fs::read_to_string(&manifest_path) {
             Ok(text) => match serde_json::from_str::<BackupManifest>(&text) {
-                Ok(m) => out.push(m),
+                // The folder it was found in names it, not the file: the id is
+                // what a restore or a removal is given.
+                Ok(m) => out.push(BackupManifest { id: name, ..m }),
                 Err(e) => tracing::warn!(path = %manifest_path.display(), error = %e,
                     "skipping a driver backup with an unreadable manifest"),
             },
@@ -534,137 +636,105 @@ fn backups_in(root: &Path) -> Result<Vec<BackupManifest>> {
                 "skipping a driver backup with no manifest"),
         }
     }
+    // Ids are `%Y-%m-%dT%H-%M-%SZ`, which sorts lexicographically by time.
+    out.sort_by(|a, b| b.id.cmp(&a.id));
     Ok(out)
 }
 
-/// The directory of backup `id`, if it may be restored from.
-fn restorable(root: &Path, old: Option<&Path>, id: &str) -> Result<PathBuf> {
-    let dir = safe_backup_path(root, id)?;
-    if dir.is_dir() {
-        if !is_protected(&dir) {
-            return Err(Error::Said(unprotected(&dir)).into());
-        }
-        return Ok(dir);
-    }
-    if let Some(old) = old {
-        let dir = safe_backup_path(old, id)?;
-        if dir.is_dir() {
-            return Err(Error::Said(unprotected(&dir)).into());
-        }
-    }
-    anyhow::bail!("no driver backup {id:?}")
-}
-
-/// Re-add the packages from backup `id` and install them on matching devices.
+/// Delete all but the `keep` newest backups that a person made. Returns how
+/// many were removed.
 ///
-/// **This is not a forced downgrade.** `pnputil /add-driver /install` puts the
-/// saved package back into the store and asks Windows to install it where it
-/// applies, but Windows ranks driver packages, and a newer package still in the
-/// store can keep winning. When that happens the newer package has to be
-/// deleted, which is destructive and is left to the user through Device
-/// Manager rather than done automatically here — deleting the wrong driver
-/// package is exactly the failure this module exists to protect against.
-///
-/// Requires elevation: adding to the driver store is an administrator
-/// operation. A backup that others could have changed is refused.
-pub async fn restore(id: &str) -> Result<RestoreReport> {
-    let dir = restorable(&backup_root()?, old_root().as_deref(), id)?;
-
-    let text = std::fs::read_to_string(dir.join(MANIFEST_FILENAME))
-        .map_err(|e| anyhow::anyhow!("no driver backup {id:?}: {e}"))?;
-    let manifest: BackupManifest = serde_json::from_str(&text)?;
-
-    if !odysync_core::platform::is_elevated() {
-        return Err(Error::Said(needs_admin()).into());
-    }
-
-    let mut report = RestoreReport::default();
-
-    for package in &manifest.packages {
-        // `directory` came out of a JSON file on disk, so it is untrusted for
-        // the same reason the offline cache's filenames are.
-        let package_dir = match safe_backup_path(&dir, &package.directory) {
-            Ok(p) => p,
-            Err(e) => {
-                report
-                    .failed
-                    .push(format!("{}: {e}", package.published_name));
-                continue;
-            }
-        };
-
-        let inf_glob = package_dir.join("*.inf");
-        let result = proc::run(
-            "pnputil",
-            &[
-                "/add-driver",
-                &inf_glob.display().to_string(),
-                "/subdirs",
-                "/install",
-            ],
-            RESTORE_TIMEOUT,
-        )
-        .await;
-
-        match result {
-            Ok(out) if out.success() => report.restored.push(package.published_name.clone()),
-            // Added to the store, but no device wanted it. A third outcome,
-            // not a failure — see ERROR_NO_MORE_ITEMS.
-            Ok(out) if out.code == ERROR_NO_MORE_ITEMS => {
-                report.already_current.push(package.published_name.clone())
-            }
-            Ok(out) => report.failed.push(format!(
-                "{} failed with exit code {}",
-                package.published_name, out.code
-            )),
-            Err(e) => report
-                .failed
-                .push(format!("{}: {e}", package.published_name)),
-        }
-    }
-
-    // Ask the OS rather than parsing pnputil's localised "a restart is
-    // required" line.
-    report.reboot_required = odysync_core::platform::reboot_pending();
-
-    tracing::info!(
-        id,
-        restored = report.restored.len(),
-        already_current = report.already_current.len(),
-        failed = report.failed.len(),
-        "driver restore finished"
-    );
-
-    Ok(report)
-}
-
-/// Delete all but the `keep` newest backups. Returns how many were removed.
-///
-/// A full driver-store export runs to hundreds of megabytes, so keeping every
-/// one would quietly fill the disk of the machine we are meant to be looking
-/// after. Backups in the user's folder are neither counted nor removed.
+/// A full driver-store export runs to gigabytes, so keeping every one would
+/// quietly fill the disk of the machine we are meant to be looking after. The
+/// ones made before an update have a rule of their own, see [`superseded`].
+/// Backups in the user's folder are neither counted nor removed.
 pub fn prune(keep: usize) -> Result<usize> {
     let root = backup_root()?;
-    if !odysync_core::platform::is_elevated() && backups_in(&root)?.len() > keep {
-        return Err(Error::Said(needs_admin()).into());
+    let elevated = odysync_core::platform::is_elevated();
+    if !elevated && !beyond(&backups_in(&root)?, keep).is_empty() {
+        return Err(needs_admin());
     }
     prune_in(&root, keep)
 }
 
 fn prune_in(root: &Path, keep: usize) -> Result<usize> {
-    let mut backups = backups_in(root)?;
-    backups.sort_by(|a, b| b.id.cmp(&a.id));
+    let backups = backups_in(root)?;
+    Ok(remove(root, beyond(&backups, keep).into_iter()))
+}
 
+/// The ids of a person's own backups after the `keep` newest.
+fn beyond(newest_first: &[BackupManifest], keep: usize) -> Vec<&str> {
+    newest_first
+        .iter()
+        .filter(|b| !b.automatic)
+        .skip(keep)
+        .map(|b| b.id.as_str())
+        .collect()
+}
+
+fn remove<'a>(root: &Path, ids: impl Iterator<Item = &'a str>) -> usize {
     let mut removed = 0;
-    for manifest in backups.into_iter().skip(keep) {
-        let dir = safe_backup_path(root, &manifest.id)?;
-        match std::fs::remove_dir_all(&dir) {
+    for id in ids {
+        let gone = safe_backup_path(root, id).and_then(|dir| Ok(std::fs::remove_dir_all(dir)?));
+        match gone {
             Ok(()) => removed += 1,
-            Err(e) => tracing::warn!(id = %manifest.id, error = %e,
-                "could not remove an old driver backup"),
+            Err(e) => tracing::warn!(id, error = %e, "could not remove an old driver backup"),
         }
     }
-    Ok(removed)
+    removed
+}
+
+/// Which automatic backups are no longer needed. `newest_first` as from
+/// [`list_backups`].
+///
+/// Two per device, and only one as soon as all of them together are over
+/// `limit`. The newest of a device is never given up for space: it is the one
+/// that gets the machine back.
+fn superseded(newest_first: &[BackupManifest], limit: u64) -> Vec<&str> {
+    let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    let mut ranked: Vec<(usize, &BackupManifest)> = Vec::new();
+    for backup in newest_first.iter().filter(|b| b.automatic) {
+        let mut devices: Vec<&str> = backup
+            .packages
+            .iter()
+            .flat_map(|p| p.devices.iter().map(|d| d.id.as_str()))
+            .collect();
+        devices.sort_unstable();
+        devices.dedup();
+        // 0 for the newest of at least one device.
+        let rank = devices.iter().map(|d| seen.get(d).copied().unwrap_or(0));
+        ranked.push((rank.min().unwrap_or(usize::MAX), backup));
+        for device in devices {
+            *seen.entry(device).or_default() += 1;
+        }
+    }
+    let size = |of: &dyn Fn(usize) -> bool| -> u64 {
+        let kept = ranked.iter().filter(|(rank, _)| of(*rank));
+        kept.map(|(_, b)| b.total_size_bytes()).sum()
+    };
+    let mut total = size(&|rank| rank == 0);
+    ranked
+        .iter()
+        .filter(|(rank, backup)| {
+            if *rank == 0 {
+                return false;
+            }
+            let more = backup.total_size_bytes();
+            let keep = *rank < KEEP_PER_DEVICE && total.saturating_add(more) <= limit;
+            if keep {
+                total += more;
+            }
+            !keep
+        })
+        .map(|(_, backup)| backup.id.as_str())
+        .collect()
+}
+
+/// Remove what [`superseded`] names. Failing to is no reason to stop anything.
+fn remove_superseded(root: &Path) {
+    if let Ok(backups) = backups_in(root) {
+        remove(root, superseded(&backups, KEEP_BYTES).into_iter());
+    }
 }
 
 #[cfg(test)]
@@ -828,30 +898,6 @@ mod tests {
         assert_eq!(ids[2], "2025-12-31T23-59-59Z");
     }
 
-    /// Found by a real elevated restore, which reported
-    /// "Re-added 0 package(s); 1 failed" for an operation that had done
-    /// exactly what it should: the package went back into the store and no
-    /// device needed it, because the driver already installed was current.
-    #[test]
-    fn a_package_no_device_needed_is_not_a_failure() {
-        let mut report = RestoreReport::default();
-        report.already_current.push("oem23.inf".into());
-
-        assert!(report.is_success(), "259 must not read as a failed restore");
-        assert!(report.failed.is_empty());
-        // Nor may it be claimed as a device that changed.
-        assert!(report.restored.is_empty());
-    }
-
-    #[test]
-    fn a_genuine_failure_still_fails() {
-        let mut report = RestoreReport::default();
-        report
-            .failed
-            .push("oem9.inf failed with exit code 5".into());
-        assert!(!report.is_success());
-    }
-
     #[test]
     fn the_no_more_items_code_is_the_documented_one() {
         // ERROR_NO_MORE_ITEMS. Named rather than inlined so the next person
@@ -865,6 +911,8 @@ mod tests {
             id: "x".into(),
             created_at: "x".into(),
             reason: "test".into(),
+            said: None,
+            automatic: false,
             packages: Vec::new(),
             failures: Vec::new(),
             unprotected: None,
@@ -880,12 +928,15 @@ mod tests {
             id: "2026-07-27T14-05-33Z".into(),
             created_at: "2026-07-27T14:05:33Z".into(),
             reason: "before applying 3 driver updates".into(),
+            said: None,
+            automatic: false,
             packages: vec![BackedUpPackage {
                 published_name: "oem23.inf".into(),
                 original_name: "amdacpbus.inf".into(),
                 directory: "oem23.inf".into(),
                 file_count: 10,
                 size_bytes: 4096,
+                ..BackedUpPackage::default()
             }],
             failures: vec!["oem9.inf: denied".into()],
             unprotected: None,
@@ -898,13 +949,84 @@ mod tests {
         assert!(!back.is_complete());
     }
 
+    /// Backups are what somebody needs on a bad day, also after an update.
+    #[test]
+    fn a_manifest_from_an_older_version_is_still_read() {
+        let old = r#"{"id":"2026-07-27T14-05-33Z","created_at":"x","reason":"manual","packages":[
+            {"published_name":"oem1.inf","original_name":"a.inf","directory":"oem1.inf",
+             "file_count":1,"size_bytes":5}],"failures":[]}"#;
+        let read: BackupManifest = serde_json::from_str(old).unwrap();
+        assert!(!read.automatic, "a person made it");
+        assert!(read.packages[0].devices.is_empty());
+    }
+
+    fn backup(id: &str, automatic: bool, size_bytes: u64, devices: &[&str]) -> BackupManifest {
+        BackupManifest {
+            id: id.into(),
+            created_at: String::new(),
+            reason: String::new(),
+            said: None,
+            automatic,
+            packages: vec![BackedUpPackage {
+                size_bytes,
+                devices: devices
+                    .iter()
+                    .map(|d| SavedDevice {
+                        id: d.to_string(),
+                        name: String::new(),
+                    })
+                    .collect(),
+                ..BackedUpPackage::default()
+            }],
+            failures: Vec::new(),
+            unprotected: None,
+        }
+    }
+
+    #[test]
+    fn two_backups_per_device_are_kept_and_a_persons_own_never_counted() {
+        let all = [
+            backup("6", true, 1, &["gpu"]),
+            backup("5", false, 1, &["gpu", "net"]),
+            backup("4", true, 1, &["gpu"]),
+            backup("3", true, 1, &["gpu"]),
+            backup("2", true, 1, &["net"]),
+            backup("1", true, 1, &["gpu"]),
+        ];
+        assert_eq!(superseded(&all, 100), ["3", "1"]);
+    }
+
+    #[test]
+    fn the_limit_takes_older_backups_but_never_the_last_one_of_a_device() {
+        let all = [
+            backup("4", true, 90, &["gpu"]),
+            backup("3", true, 90, &["gpu"]),
+            backup("2", true, 20, &["net"]),
+            backup("1", true, 5, &["net"]),
+        ];
+        assert_eq!(superseded(&all, 100), ["3", "1"]);
+        assert_eq!(superseded(&all, 120), ["3"]);
+    }
+
+    #[test]
+    fn two_backups_in_one_second_do_not_share_a_folder() {
+        let root = tempfile::tempdir().unwrap();
+        let (first, _) = new_backup_dir(root.path()).unwrap();
+        let (second, dir) = new_backup_dir(root.path()).unwrap();
+        assert_ne!(first, second);
+        assert!(second > first, "the later one sorts as the newer one");
+        assert!(dir.is_dir());
+    }
+
     /// A backup as it lies on disk.
     #[cfg(windows)]
-    fn backup(root: &Path, id: &str) -> PathBuf {
+    fn on_disk(root: &Path, id: &str) -> PathBuf {
         let manifest = BackupManifest {
             id: id.into(),
             created_at: "2026-12-01T10:00:00Z".into(),
             reason: "test".into(),
+            said: None,
+            automatic: false,
             packages: Vec::new(),
             failures: Vec::new(),
             unprotected: None,
@@ -928,7 +1050,7 @@ mod tests {
     #[test]
     fn a_backup_in_the_users_folder_is_kept_but_not_restored() {
         let (new, old) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let dir = backup(old.path(), "2026-12-01T10-00-00Z");
+        let dir = on_disk(old.path(), "2026-12-01T10-00-00Z");
 
         let why = refusal(restorable(
             new.path(),
@@ -956,7 +1078,7 @@ mod tests {
             return;
         }
         let root = tempfile::tempdir().unwrap();
-        backup(root.path(), "2026-12-01T10-00-00Z");
+        on_disk(root.path(), "2026-12-01T10-00-00Z");
         let why = refusal(restorable(root.path(), None, "2026-12-01T10-00-00Z"));
         assert_eq!(why.id, "driverBackup.unprotected");
     }
@@ -975,7 +1097,7 @@ mod tests {
     fn pruning_keeps_the_newest() {
         let root = tempfile::tempdir().unwrap();
         for day in 1..=4 {
-            backup(root.path(), &format!("2026-12-0{day}T10-00-00Z"));
+            on_disk(root.path(), &format!("2026-12-0{day}T10-00-00Z"));
         }
         assert_eq!(prune_in(root.path(), 2).unwrap(), 2);
         let mut left: Vec<_> = backups_in(root.path()).unwrap();
@@ -994,7 +1116,7 @@ mod tests {
         // Refused before anything is exported.
         let e = create_backup_of("test", &[]).await.unwrap_err();
         assert!(
-            matches!(e.downcast::<Error>(), Ok(Error::Said(s)) if s.id == "cleanup.skip.admin")
+            matches!(e.downcast::<Error>(), Ok(Error::Said(s)) if s.id == "driverBackup.needsAdmin")
         );
     }
 }

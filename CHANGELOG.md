@@ -32,6 +32,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   checksum and signer itself. It uses none of the user's environment variables
   and needs an Odysync installed in a folder that only administrators can
   change.
+- **No driver is installed before the current one is saved.** This holds for
+  Windows Update and for NVIDIA, in the app and on the command line. Only the
+  driver of the device in question is copied, together with its extensions, into
+  the folder that only administrators can change. If the copy fails or the disk
+  is too full, nothing is installed. A driver that is part of Windows needs no
+  copy.
+- `odysync drivers rollback --remove-newer` removes a newer driver that won over
+  the saved one.
 
 ### Changed
 - **Everything is downloaded before the first installer starts.** A connection
@@ -43,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   something to install.
 - Cancelling breaks off a running download at once. An installer that has
   started is still finished.
+- Two saved drivers are kept per device, and one when all of them together take
+  more than 3 GB. Backups you made yourself are not touched by that.
+- Without administrator rights the app and `odysync apply` say that a driver can
+  neither be saved nor replaced.
 
 ### Fixed
 - Started as administrator, the app listed updates as needing administrator
@@ -50,6 +62,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Downloads left behind by a run that was killed are removed by the next scan
   instead of after a day; those of a run with administrator rights by the next
   scan that has them too.
+- **Restoring a driver now says which driver the device uses.** Windows can stay
+  with the newer one, and that was reported as "already current". A driver that
+  only needs a restart was reported as failed.
 
 ## [3.2.0] - 2026-12-22
 

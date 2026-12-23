@@ -17,6 +17,7 @@
 //! * **Never a clean install.** The installer runs with `-s -noreboot`, which
 //!   upgrades in place and keeps the user's NVIDIA settings; `-clean` would
 //!   reset them and is deliberately not used.
+//! * **Only once the current driver is saved**, see [`crate::driver_backup`].
 
 use std::time::Duration;
 
@@ -25,6 +26,11 @@ use odysync_core::backend::Backend;
 use odysync_core::error::{Error, Result};
 use odysync_core::model::{BackendKind, PackageId, UpdateCandidate};
 use odysync_core::version::Version;
+
+#[cfg(windows)]
+use crate::driver_backup;
+#[cfg(any(windows, test))]
+use crate::driver_backup::Device;
 
 use super::{GpuAdapter, GpuVendor, enumerate_display_adapters};
 
@@ -168,6 +174,18 @@ fn os_build() -> String {
         .unwrap_or_else(|_| "26100".into())
 }
 
+/// Everything on NVIDIA hardware: its setup also replaces the drivers for sound
+/// over HDMI and for the USB port of some cards. Only what is plugged in: a card
+/// that was taken out years ago is still known, with gigabytes of driver.
+#[cfg(any(windows, test))]
+fn nvidia_devices(devices: Vec<Device>) -> Vec<Device> {
+    let is_nvidia = |id: &String| id.to_ascii_uppercase().contains("VEN_10DE");
+    devices
+        .into_iter()
+        .filter(|d| d.connected && d.ids.iter().any(is_nvidia))
+        .collect()
+}
+
 async fn nvidia_adapters() -> Vec<GpuAdapter> {
     let mut adapters: Vec<GpuAdapter> = enumerate_display_adapters()
         .await
@@ -296,13 +314,18 @@ impl Backend for NvidiaGpuBackend {
                 .await?;
 
                 let path = file.to_string_lossy().to_string();
-                let out = crate::direct::windows_apply::run_installer(
-                    &path,
-                    &["-s", "-noreboot", "-noeula", "-nofinish", "-nosplash"],
-                    &[],
-                    dir.path(),
-                    INSTALL_TIMEOUT,
-                )
+                let update = format!("{} {}", driver.name, driver.version);
+                // The drivers NVIDIA's setup is about to replace.
+                let save = driver_backup::save_chosen(&update, nvidia_devices);
+                let out = driver_backup::install_once_saved(save, |_| {
+                    crate::direct::windows_apply::run_installer(
+                        &path,
+                        &["-s", "-noreboot", "-noeula", "-nofinish", "-nosplash"],
+                        &[],
+                        dir.path(),
+                        INSTALL_TIMEOUT,
+                    )
+                })
                 .await;
                 drop(lock);
                 let out = out?;
@@ -354,6 +377,27 @@ impl Backend for NvidiaGpuBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sound_over_hdmi_is_saved_with_the_display_driver_and_nothing_else_is() {
+        let device = |id: &str| Device {
+            ids: vec![id.into()],
+            connected: true,
+            ..Device::default()
+        };
+        let taken_out = Device {
+            connected: false,
+            ..device(r"PCI\VEN_10DE&DEV_1180")
+        };
+        let found = nvidia_devices(vec![
+            taken_out,
+            device(r"PCI\VEN_10DE&DEV_2704"),
+            device(r"HDAUDIO\FUNC_01&VEN_10de&DEV_00A4"),
+            device(r"HDAUDIO\FUNC_01&VEN_10EC&DEV_0897"),
+            device(r"PCI\VEN_1002&DEV_13C0"),
+        ]);
+        assert_eq!(found.len(), 2);
+    }
 
     #[test]
     fn windows_driver_versions_convert_to_nvidia_numbering() {
