@@ -70,7 +70,7 @@ export function ApplyProgressView() {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <span className="text-sm text-fg min-w-0 truncate">{applyText(apply)}</span>
+        <span className="text-sm text-fg min-w-0 break-words tabular-nums">{applyText(apply)}</span>
         <span className="flex items-center gap-3">
           {p && p.total > 0 && (
             <span className="text-sm text-muted flex-shrink-0 tabular-nums">
@@ -104,11 +104,16 @@ export function ProgressAnnouncer() {
   let text = "";
   if (apply.running) {
     const p = apply.progress;
-    text = apply.cancelling
-      ? t("progress.stopping")
-      : p?.package
+    if (p?.phase === "downloading") {
+      // Without the bytes, which change several times a second.
+      text = apply.cancelling ? t("progress.cancelling") : t("progress.downloading", { name: p.package });
+    } else if (apply.cancelling) {
+      text = t("progress.stopping");
+    } else {
+      text = p?.package
         ? t("progress.sayInstalling", { name: p.package, n: p.current, total: p.total })
         : t("home.installing");
+    }
   } else if (scan.loading) {
     const p = scan.progress;
     const quarter = p && p.total > 0 ? Math.floor((p.done / p.total) * 4) * 25 : 0;

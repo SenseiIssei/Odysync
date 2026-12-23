@@ -2,6 +2,7 @@ mod automation;
 mod background;
 mod care_state;
 mod commands;
+mod file_finds;
 mod scanning;
 mod state;
 mod texts;
@@ -15,17 +16,18 @@ use tracing_subscriber::prelude::*;
 
 pub fn run() {
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync");
-    let file_writer = if let Some(d) = &dirs {
-        let log_dir = d.data_dir().join("logs");
-        std::fs::create_dir_all(&log_dir).ok();
-        Some(tracing_appender::rolling::never(&log_dir, "odysync.log"))
-    } else {
-        None
-    };
+    let file_writer = dirs.and_then(|d| {
+        let log = d.data_dir().join("logs").join("odysync.log");
+        let mut as_log = std::fs::OpenOptions::new();
+        as_log.append(true).create(true);
+        odysync_core::files::open(&log, &mut as_log)
+            .inspect_err(|e| eprintln!("nothing is logged: {e}"))
+            .ok()
+    });
 
     let file_layer = file_writer.map(|w| {
         tracing_subscriber::fmt::layer()
-            .with_writer(w)
+            .with_writer(std::sync::Mutex::new(w))
             .with_ansi(false)
     });
 
@@ -40,6 +42,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_notification::init())
         .manage(state::AppState::new())
+        .manage(file_finds::FileFinds::default())
         .setup(|app| {
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
@@ -125,7 +128,12 @@ pub fn run() {
             commands::is_system_protection_enabled,
             tools::cleanup_scan,
             tools::cleanup_run,
-            tools::large_files,
+            file_finds::large_files,
+            file_finds::duplicate_files,
+            file_finds::stop_files,
+            file_finds::trash_files,
+            file_finds::find_orphans,
+            file_finds::remove_orphans,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
@@ -135,9 +143,11 @@ pub fn run() {
             tools::driver_backups,
             tools::driver_backup_create,
             tools::driver_backup_restore,
+            tools::driver_backup_remove_newer,
             tools::driver_backup_prune,
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
+            tools::disk_optimization_schedule,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Odysync GUI")

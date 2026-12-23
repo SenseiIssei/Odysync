@@ -88,6 +88,77 @@ pub fn large_files(report: &odysync_backends::cleanup::LargeFileReport, style: &
     out
 }
 
+/// `odysync leftovers`.
+#[cfg(windows)]
+pub fn leftovers(found: &odysync_backends::orphans::Orphans, style: &Style) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Shortcuts that lead nowhere\n\n");
+    for s in &found.shortcuts {
+        let _ = writeln!(
+            out,
+            "  {}\n    leads to {}",
+            s.path.display(),
+            s.target.display()
+        );
+    }
+    if found.shortcuts.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    out.push_str(&style.bold("\nEntries of programs that are gone\n\n"));
+    for p in &found.programs {
+        let _ = writeln!(out, "  {}\n    was in {}", p.name, p.folder.display());
+    }
+    if found.programs.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} shortcuts and {} entries looked at. Nothing was removed.",
+            found.shortcuts_seen, found.programs_seen
+        ))
+    );
+    out
+}
+
+/// `odysync duplicates`.
+pub fn duplicates(report: &odysync_backends::files::DuplicateReport, style: &Style) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Files with the same content\n\n");
+    if report.groups.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    for group in &report.groups {
+        let _ = writeln!(
+            out,
+            "  {} copies of {}",
+            group.files.len(),
+            human_bytes(group.bytes)
+        );
+        for file in &group.files {
+            let _ = writeln!(out, "    {}", file.path.display());
+        }
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} files looked at, {} could be freed.{} Nothing was deleted.",
+            report.scanned,
+            human_bytes(report.spare_bytes),
+            if report.truncated {
+                " There may be more."
+            } else {
+                ""
+            }
+        ))
+    );
+    out
+}
+
 pub struct Style {
     colour: bool,
 }
@@ -282,6 +353,11 @@ pub fn health(report: &odysync_backends::device_health::HealthReport, style: &St
             style.dim(&facts.join(" · "))
         );
         let _ = writeln!(out, "        {}", d.summary);
+        if let Some(worse) = &d.worse {
+            let since = worse.since.to_string();
+            let day = since.get(..10).unwrap_or(&since);
+            let _ = writeln!(out, "        Since {day}: {}", worse.said);
+        }
     }
 
     if let Some(b) = &report.battery {

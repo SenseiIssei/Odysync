@@ -50,10 +50,13 @@ export interface ApplyProgress {
   package: string;
   current: number;
   total: number;
-  /** "installing" while working, "done" at the end. */
+  /** "downloading", then "installing", and "done" once at the end. */
   phase: string;
-  /** 0 to 100, computed from the completed count. */
+  /** 0 to 100 of the whole run, downloads included. */
   percent: number | null;
+  /** Of the download that is running, `total_bytes` if the server says it. */
+  bytes?: number | null;
+  total_bytes?: number | null;
 }
 
 export interface ScanResult {
@@ -199,6 +202,18 @@ export interface DiskHealthDto {
   temperature_c: number | null;
   wear_percent: number | null;
   power_on_hours: number | null;
+  /** Earlier readings, the latest last: one a week and one at every change. */
+  history?: DiskReadingDto[];
+  /** Set while the disk is worse off than it was before. */
+  worse?: { since: string; said: Said } | null;
+}
+
+export interface DiskReadingDto {
+  at: string;
+  /** The disk's own verdict, whatever its wear and temperature. */
+  reported: HealthState;
+  /** Null when it was read without administrator rights. */
+  wear_percent: number | null;
 }
 
 export interface BatteryHealthDto {
@@ -501,14 +516,99 @@ export interface CleanupResultDto {
 }
 
 export interface LargeFileDto {
+  /** What to pick it by; null when it cannot be moved. */
+  id: number | null;
   path: string;
   bytes: number;
+  modified: string | null;
+  /** Why it cannot be moved. */
+  stays: Said | null;
 }
 
 export interface LargeFileReport {
   files: LargeFileDto[];
   scanned: number;
   truncated: boolean;
+  /** Whether this system has a Recycle Bin Odysync can use. */
+  can_trash: boolean;
+}
+
+/** The two lists files can be picked from. */
+export type FileListName = "large" | "duplicates";
+
+export interface DuplicateFileDto {
+  id: number;
+  path: string;
+  modified: string | null;
+}
+
+export interface DuplicateGroupDto {
+  /** The size of each copy. */
+  bytes: number;
+  /** Oldest first. */
+  files: DuplicateFileDto[];
+}
+
+export interface DuplicateReport {
+  /** What would free most first. */
+  groups: DuplicateGroupDto[];
+  /** Freed when one copy of each stays. */
+  spare_bytes: number;
+  scanned: number;
+  /** It ended early or found more than it lists. */
+  truncated: boolean;
+  can_trash: boolean;
+}
+
+/** Bytes read so far, from the `duplicates-progress` event. */
+export interface DuplicatesProgressEvent {
+  done: number;
+  total: number;
+}
+
+/** A shortcut whose target is surely gone. */
+export interface BrokenShortcutDto {
+  id: number;
+  name: string;
+  /** Where the shortcut is. */
+  path: string;
+  target: string;
+  /** For all users: removing it needs administrator rights. */
+  needs_admin: boolean;
+}
+
+/** An entry in the list of installed programs whose program is gone. */
+export interface LeftoverEntryDto {
+  id: number;
+  name: string;
+  version: string | null;
+  publisher: string | null;
+  /** Where the program was. */
+  folder: string;
+  needs_admin: boolean;
+}
+
+export interface OrphansDto {
+  shortcuts: BrokenShortcutDto[];
+  programs: LeftoverEntryDto[];
+  /** How many were looked at. */
+  shortcuts_seen: number;
+  programs_seen: number;
+}
+
+/** What became of one that was picked. */
+export interface RemovedOrphanDto {
+  id: number;
+  /** Why it is still there; null once it is gone. */
+  stays: Said | null;
+}
+
+/** What became of one picked file. */
+export interface MovedFileDto {
+  id: number;
+  bytes: number;
+  /** Why it was left where it is; null once it is in the Recycle Bin. */
+  stays: Said | null;
 }
 
 export type ComponentState = "missing" | "installed" | "outdated" | "out-of-support";
@@ -539,6 +639,10 @@ export interface DriverBackupDto {
   id: string;
   created_at: string;
   reason: string;
+  /** `reason`, translatable, if Odysync gave it. */
+  said?: Said | null;
+  /** Made before a driver update, not by the user. */
+  automatic?: boolean;
   package_count: number;
   size_bytes: number;
   complete: boolean;
@@ -546,17 +650,41 @@ export interface DriverBackupDto {
   not_restorable?: Said | null;
 }
 
+/** What came of a restore, read from the devices afterwards. */
 export interface DriverRestoreDto {
+  /** A device uses it now and did not before. */
   restored: string[];
   already_current: string[];
   failed: string[];
+  /** The saved driver is back, but the device stays with another one. */
+  kept: KeptDriverDto[];
+  /** Back as well, and no connected device uses it. */
+  unused: string[];
+  after_restart: string[];
   reboot_required: boolean;
+}
+
+export interface KeptDriverDto {
+  said: Said;
+  /** For `driverBackupRemoveNewer`; null when it cannot be removed. */
+  removable: string | null;
 }
 
 export interface VolumeOptimization {
   drive: string;
   media_type: string;
+  /** "Retrim", "Defrag", or "None" for a drive that is left alone. */
   operation: string;
+  /** Why it is left alone. */
+  said?: Said | null;
+}
+
+/** Whether Windows optimizes the drives by itself. */
+export interface DriveScheduleDto {
+  state: HealthState;
+  said: Said;
+  /** When it last started, whatever came of it. */
+  last_run: string | null;
 }
 
 /**

@@ -26,9 +26,6 @@ impl ApplyLock {
 
     /// [`acquire`](Self::acquire) on a given file.
     pub fn acquire_at(path: &Path) -> Result<Self> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let mut create = File::options();
         create.create(true).truncate(false).read(true).write(true);
         #[cfg(unix)]
@@ -38,12 +35,14 @@ impl ApplyLock {
             // put there: the directory is shared.
             create.mode(0o644).custom_flags(libc::O_NOFOLLOW);
         }
-        let file = match create.open(path) {
+        let file = match crate::files::open(path, &mut create) {
             Ok(file) => file,
             // Somebody else's, from a run as root or as another user. A lock
             // needs no more than reading.
-            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => File::open(path)?,
-            Err(e) => return Err(e.into()),
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                File::open(path)?
+            }
+            Err(e) => return Err(e),
         };
         match file.try_lock() {
             Ok(()) => Ok(Self { _file: file }),
@@ -59,15 +58,13 @@ impl ApplyLock {
 /// One place for every user of the machine: an elevated run and an ordinary
 /// one can belong to different accounts.
 fn default_path() -> Result<PathBuf> {
-    if cfg!(windows) {
-        std::env::var_os("ProgramData")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .map(|p| p.join("Odysync").join("apply.lock"))
-            .ok_or_else(|| Error::Config("ProgramData is not set".into()))
-    } else {
-        Ok(PathBuf::from("/tmp/odysync-apply.lock"))
-    }
+    // Not `%ProgramData%`, which can say something else for each process.
+    #[cfg(windows)]
+    return crate::clean_env::known_folder(&windows::Win32::UI::Shell::FOLDERID_ProgramData)
+        .map(|p| p.join("Odysync").join("apply.lock"))
+        .ok_or_else(|| Error::Config("Windows names no ProgramData folder".into()));
+    #[cfg(not(windows))]
+    Ok(PathBuf::from("/tmp/odysync-apply.lock"))
 }
 
 #[cfg(test)]

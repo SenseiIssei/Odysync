@@ -20,13 +20,17 @@ import type {
   ComponentStatus,
   Config,
   DeviceProblem,
+  DiskReadingDto,
   DriverBackupDto,
+  DriverRestoreDto,
   HardwareInfoDto,
   HealthReportDto,
   HistoryEntryDto,
   HoldRequest,
   InstalledPackageDto,
+  DuplicateReport,
   LargeFileReport,
+  OrphansDto,
   Said,
   ScanProgressEvent,
   ScanReport,
@@ -101,11 +105,24 @@ let applyRunning = false;
 let applyCancelled = false;
 let scanCancelled = false;
 
+/** `?warn` shows what the demo otherwise has no reason to: things going wrong. */
+const WARN = new URLSearchParams(window.location.search).has("warn");
+
 /** A sentence the way the Rust side sends it, its English complete. */
 function says(id: string, en: string, args: Said["args"] = {}): Said {
   return { id, args, en: en.replace(/\{(\w+)\}/g, (_, name: string) => String(args[name])) };
 }
 const NEEDS_ADMIN = says("reason.admin", "requires administrator privileges");
+
+const weeksAgo = (weeks: number) => new Date(Date.now() - weeks * 7 * 24 * 3600_000).toISOString();
+
+/** One reading a week, the latest today; the last few of them with a problem. */
+const readings = (wear: (number | null)[], problems = 0): DiskReadingDto[] =>
+  wear.map((wear_percent, i) => ({
+    at: weeksAgo(wear.length - 1 - i),
+    reported: i >= wear.length - problems ? "warning" : "good",
+    wear_percent,
+  }));
 
 const health: HealthReportDto = {
   disks: [
@@ -119,6 +136,7 @@ const health: HealthReportDto = {
       temperature_c: 41,
       wear_percent: 3,
       power_on_hours: 4211,
+      history: readings([1, 1, null, 2, 2, 2, null, 3, 3]),
     },
     {
       name: "WD_BLACK SN850X 4TB",
@@ -130,6 +148,23 @@ const health: HealthReportDto = {
       temperature_c: 46,
       wear_percent: 9,
       power_on_hours: 9873,
+      history: readings([7, 7, 8, 8, 8, 9]),
+    },
+    {
+      name: "Crucial MX500 1TB",
+      kind: "SATA SSD",
+      size_bytes: 1000 * GB,
+      state: "warning",
+      summary: "The disk reports first problems. Keep a current backup.",
+      said: says("disk.warning", "The disk reports first problems. Keep a current backup."),
+      temperature_c: 38,
+      wear_percent: 71,
+      power_on_hours: 31_240,
+      history: readings([62, 63, 64, null, null, 66, 67, 68, 69, 70, 71], 3),
+      worse: {
+        since: weeksAgo(2),
+        said: says("disk.worse.reported", "The disk reports problems it did not report before."),
+      },
     },
   ],
   battery: null,
@@ -191,6 +226,23 @@ const scan: ScanResult = {
   ],
   total: 12,
   failed_backends: [],
+};
+
+if (WARN) {
+  backends.push(b("dell-firmware", "Dell firmware", true, true, false, "verified by Dell"));
+  scan.skipped = scan.skipped.filter((s) => s.backend !== "nvidia-gpu");
+  scan.actionable.push(
+    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", installed: "616.92", available: "617.42", size_bytes: 890 * MB },
+    { backend: "windows-drivers", id: "realtek-audio", name: "Realtek Audio Driver", installed: "6.0.9990.1", available: "6.0.9998.1", size_bytes: 64 * MB },
+    { backend: "windows-drivers", id: "intel-wifi", name: "Intel Wi-Fi Driver", installed: "24.0.1.2", available: "24.10.0.4", size_bytes: 41 * MB },
+    { backend: "dell-firmware", id: "bios", name: "Dell System BIOS", installed: "1.14.0", available: "1.16.2", size_bytes: 22 * MB },
+  );
+}
+
+/** Why a driver update is refused in the `?warn` demo. */
+const REFUSED: Record<string, Said> = {
+  "geforce-driver": says("driverBackup.noSpace", "{name} was not installed: saving the current driver needs 2970 MB, and only 1229 MB are free", { name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", needed: Math.round(2.9 * GB), free: Math.round(1.2 * GB) }),
+  "intel-wifi": says("driverBackup.deviceUnknown", "{name} was not installed: the device it is for was not found, so its current driver could not be saved", { name: "Intel Wi-Fi Driver" }),
 };
 
 const config: Config = {
@@ -297,8 +349,24 @@ const devices: DeviceProblem[] = [
 ];
 
 const driverBackups: DriverBackupDto[] = [
-  { id: "2026-10-12T19-04-11Z", created_at: at("2026-10-12T19:04:11Z"), reason: "before applying 2 driver updates", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
+  { id: "2026-10-14T18-20-02Z", created_at: at("2026-10-14T18:20:02Z"), reason: "before installing Realtek Audio Driver", said: says("driverBackup.before", "before installing {name}", { name: "Realtek Audio Driver" }), automatic: true, package_count: 2, size_bytes: 64 * MB, complete: true },
+  { id: "2026-10-12T19-04-11Z", created_at: at("2026-10-12T19:04:11Z"), reason: "taken from the Odysync app", package_count: 214, size_bytes: Math.round(4.6 * GB), complete: true },
 ];
+
+const restoredDriver: DriverRestoreDto = {
+  restored: ["oem12.inf"],
+  already_current: ["oem31.inf"],
+  failed: [],
+  kept: [],
+  unused: [],
+  after_restart: [],
+  reboot_required: false,
+};
+
+const keptDriver = (device: string, version: string, removable: string | null) => ({
+  said: says("driverBackup.kept", "{device} still uses the other driver (version {version}); the saved one is back in the driver store", { device, version }),
+  removable,
+});
 
 const history: HistoryEntryDto[] = [
   { timestamp: at("2026-10-14T18:21:03Z"), package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "" },
@@ -404,6 +472,32 @@ function undo(id: string) {
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
 }
 
+/** Take leftovers away and write each down, like the real one. `?warn` refuses the first. */
+function removeOrphans(ids: number[]) {
+  return ids.map((id, i) => {
+    const shortcut = orphans.shortcuts.find((s) => s.id === id);
+    const name = (shortcut ?? orphans.programs.find((p) => p.id === id))?.name;
+    if (name === undefined || (WARN && i === 0))
+      return {
+        id,
+        stays: says("orphan.stays", "This is no longer the way the search found it, so it stays. Search again."),
+      };
+    const said = shortcut
+      ? says("change.shortcutRemoved", "{name}: broken shortcut removed", { name })
+      : says("change.entryRemoved", "{name}: leftover entry in the list of programs removed", { name });
+    changes.unshift({
+      id: String(changes.length + 1),
+      at: new Date().toISOString(),
+      title: said.en,
+      said,
+      undoable: true,
+      undone: false,
+      changed_since: false,
+    });
+    return { id, stays: null };
+  });
+}
+
 const security: ScanReport = {
   scannedAt: at("2026-10-15T20:14:02Z"),
   sections: [
@@ -418,14 +512,69 @@ const security: ScanReport = {
   ],
 };
 
+const programFile = says(
+  "trash.refused.program",
+  "The file belongs to a program. Free the space in that program.",
+);
 const largeFiles: LargeFileReport = {
   scanned: 861_591,
   truncated: false,
+  can_trash: true,
   files: [
-    { path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB) },
-    { path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB) },
-    { path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB) },
-    { path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB) },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\Docker\\wsl\\disk\\docker_data.vhdx", bytes: Math.round(32.6 * GB), modified: null, stays: programFile },
+    { id: 1, path: "C:\\Users\\demo\\Videos\\Captures\\Recording 2026-09-30.mp4", bytes: Math.round(6.2 * GB), modified: "2026-09-30T19:12:00Z", stays: null },
+    { id: 2, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", bytes: Math.round(5.8 * GB), modified: "2026-05-02T08:30:00Z", stays: null },
+    { id: null, path: "C:\\Users\\demo\\AppData\\Local\\pip\\cache\\http-v2\\d\\3\\c\\e\\5\\d3ce5426f3.body", bytes: Math.round(2.9 * GB), modified: null, stays: programFile },
+  ],
+};
+
+/** `?warn` adds enough of them to scroll through. */
+const manyDuplicates: DuplicateReport["groups"] = Array.from({ length: WARN ? 300 : 0 }, (_, i) => ({
+  bytes: (400 - i) * 1024 * 1024,
+  files: [0, 1].map((copy) => ({
+    id: 100 + i * 2 + copy,
+    path: `C:\\Users\\demo\\${copy ? "Desktop\\Backup" : "Pictures"}\\Clip ${i + 1}.mp4`,
+    modified: "2026-03-14T10:00:00Z",
+  })),
+}));
+
+/** Counts up with every stop, so that what is under way sees it. */
+let filesStopped = 0;
+
+const duplicateFiles: DuplicateReport = {
+  scanned: 4_212,
+  truncated: false,
+  can_trash: true,
+  spare_bytes: Math.round(7.4 * GB),
+  groups: [
+    {
+      bytes: Math.round(5.8 * GB),
+      files: [
+        { id: 11, path: "C:\\Users\\demo\\Downloads\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-02T08:30:00Z" },
+        { id: 12, path: "C:\\Users\\demo\\Documents\\Images\\ubuntu-26.04-desktop-amd64.iso", modified: "2026-05-04T17:05:00Z" },
+      ],
+    },
+    {
+      bytes: Math.round(0.8 * GB),
+      files: [
+        { id: 13, path: "C:\\Users\\demo\\Pictures\\2025\\Summer.mp4", modified: "2025-08-11T10:00:00Z" },
+        { id: 14, path: "C:\\Users\\demo\\Desktop\\Summer.mp4", modified: "2025-08-19T10:00:00Z" },
+        { id: 15, path: "C:\\Users\\demo\\Downloads\\Summer (1).mp4", modified: "2025-09-01T10:00:00Z" },
+      ],
+    },
+  ],
+};
+
+const orphans: OrphansDto = {
+  shortcuts_seen: 184,
+  programs_seen: 212,
+  shortcuts: [
+    { id: 20, name: "Notes", path: "C:\\Users\\demo\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Notes.lnk", target: "C:\\Users\\demo\\AppData\\Local\\Programs\\Notes\\notes.exe", needs_admin: false },
+    { id: 21, name: "Old Racer", path: "C:\\Users\\demo\\Desktop\\Old Racer.lnk", target: "C:\\Games\\Old Racer\\racer.exe", needs_admin: false },
+    { id: 22, name: "Uninstall Old Racer", path: "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Old Racer\\Uninstall Old Racer.lnk", target: "C:\\Games\\Old Racer\\uninstall.exe", needs_admin: true },
+  ],
+  programs: [
+    { id: 23, name: "Old Racer", version: "1.4", publisher: "Demo Games", folder: "C:\\Games\\Old Racer", needs_admin: false },
   ],
 };
 
@@ -476,15 +625,30 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
   applyRunning = true;
   applyCancelled = false;
   const entries: ApplyResultDto["entries"] = [];
-  const progress = (name: string, phase: string) =>
+  // Half of the bar is the downloads, as far as there are any.
+  let downloaded = request?.dry_run ? updates.length : 0;
+  const progress = (name: string, phase: string, bytes?: number, total_bytes?: number | null) =>
     emitLocal("apply-progress", {
       package: name,
       current: entries.length,
       total: updates.length,
       phase,
-      percent: updates.length > 0 ? Math.round((entries.length / updates.length) * 100) : 100,
+      percent:
+        phase === "done" ? 100 : Math.round(((downloaded + entries.length) / (2 * updates.length)) * 100),
+      bytes: bytes ?? null,
+      total_bytes: total_bytes ?? null,
     });
   try {
+    for (const [i, u] of updates.entries()) {
+      if (request?.dry_run || applyCancelled) break;
+      // Not every server says how much there is to come.
+      const size = (38 + 47 * i) * MB;
+      for (let part = 0; part <= 8 && !applyCancelled; part++) {
+        downloaded = i + part / 8;
+        progress(u.name, "downloading", (size * part) / 8, i === 1 ? null : size);
+        await wait(1600 / updates.length / 8);
+      }
+    }
     for (const u of updates) {
       if (applyCancelled) {
         entries.push({ name: u.name, status: "skipped", detail: "cancelled", said: says("reason.cancelled", "cancelled") });
@@ -492,6 +656,10 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
       }
       progress(u.name, "installing");
       await wait(1600 / updates.length);
+      if (!request?.dry_run && Object.hasOwn(REFUSED, u.id)) {
+        entries.push({ name: u.name, status: "failed", detail: REFUSED[u.id].en, said: REFUSED[u.id] });
+        continue;
+      }
       if (!request?.dry_run) applied.add(`${u.backend}:${u.id}`);
       entries.push({ name: u.name, status: "updated", detail: "" });
     }
@@ -501,9 +669,10 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
   }
   if (!request?.dry_run) emitLocal("apply-finished", null);
   const skipped = entries.filter((e) => e.status === "skipped").length;
+  const failed = entries.filter((e) => e.status === "failed").length;
   return {
-    updated: entries.length - skipped,
-    failed: 0,
+    updated: entries.length - skipped - failed,
+    failed,
     skipped,
     reboot_required: false,
     exit_code: 0,
@@ -518,7 +687,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
 
   switch (command) {
     case "get_system_info":
-      return answer({ os: "Windows", platform: "windows", elevated: false, version: "3.2.2", config_error: null });
+      return answer({ os: "Windows", platform: "windows", elevated: WARN, version: "3.3.0", config_error: null });
     case "scan":
       return answer(await runScan());
     case "cancel_scan":
@@ -688,6 +857,58 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "large_files":
       await wait(600);
       return answer(largeFiles);
+    case "duplicate_files": {
+      const total = 14 * GB;
+      const before = filesStopped;
+      for (const part of [0, 0.3, 0.7, 1]) {
+        if (filesStopped !== before)
+          return answer({
+            ...duplicateFiles,
+            truncated: true,
+            groups: duplicateFiles.groups.slice(0, 1),
+            spare_bytes: duplicateFiles.groups[0].bytes,
+          });
+        emitLocal("duplicates-progress", { done: part * total, total });
+        await wait(400);
+      }
+      return answer({
+        ...duplicateFiles,
+        groups: [...duplicateFiles.groups, ...manyDuplicates],
+        spare_bytes: manyDuplicates.reduce((sum, g) => sum + g.bytes, duplicateFiles.spare_bytes),
+      });
+    }
+    case "stop_files":
+      filesStopped++;
+      return answer(null);
+    case "find_orphans":
+      await wait(500);
+      return answer(orphans);
+    case "remove_orphans": {
+      await wait(300);
+      return answer(removeOrphans((args as { ids: number[] }).ids));
+    }
+    case "trash_files": {
+      const { ids } = args as { ids: number[] };
+      const before = filesStopped;
+      const sizes = new Map<number | null, number>([
+        ...largeFiles.files.map((f) => [f.id, f.bytes] as const),
+        ...[...duplicateFiles.groups, ...manyDuplicates].flatMap((g) =>
+          g.files.map((f) => [f.id, g.bytes] as const),
+        ),
+      ]);
+      const moved = [];
+      for (const [i, id] of ids.entries()) {
+        await wait(500);
+        const stays =
+          filesStopped !== before
+            ? says("trash.stopped", "Stopped before this file was moved.")
+            : WARN && i === 0
+              ? says("trash.refused.inUse", "A program is using the file, so it stays.")
+              : null;
+        moved.push({ id, bytes: sizes.get(id) ?? 0, stays });
+      }
+      return answer(moved);
+    }
     case "run_maintenance":
       await wait(900);
       return answer({
@@ -699,8 +920,27 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "disk_optimization_plan":
       return answer([
         { drive: "C:", media_type: "SSD", operation: "Retrim" },
-        { drive: "D:", media_type: "SSD", operation: "Retrim" },
+        { drive: "D:", media_type: "HDD", operation: "Defrag" },
+        {
+          drive: "E:",
+          media_type: "Unspecified",
+          operation: "None",
+          said: says("disk.unknownType", "Windows does not say whether {drive} is an SSD or a hard disk, so it is left alone.", { drive: "E:" }),
+        },
       ]);
+    case "disk_optimization_schedule":
+      if (WARN) {
+        return answer({
+          state: "warning",
+          said: says("disk.schedule.late", "Windows is set to optimize the drives by itself, but has not done it for more than a month."),
+          last_run: weeksAgo(7),
+        });
+      }
+      return answer({
+        state: "good",
+        said: says("disk.schedule.on", "Windows optimizes the drives by itself, about once a week."),
+        last_run: new Date(Date.now() - 2 * 24 * 3600_000).toISOString(),
+      });
     case "components_status":
       return answer(components);
     case "component_install":
@@ -709,6 +949,28 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(devices);
     case "driver_backups":
       return answer(driverBackups);
+    case "driver_backup_restore":
+      await wait(900);
+      return answer(
+        WARN
+          ? {
+              ...restoredDriver,
+              restored: [],
+              already_current: [],
+              kept: [
+                keptDriver("Realtek High Definition Audio", "6.0.9998.1", "oem60.inf"),
+                keptDriver("Intel(R) Wi-Fi 7 BE200", "24.10.0.4", null),
+              ],
+              unused: ["oem44.inf"],
+            }
+          : restoredDriver,
+      );
+    case "driver_backup_remove_newer":
+      await wait(900);
+      if (args?.package !== "oem60.inf") {
+        throw says("driverBackup.notRemoved", "{package} was not removed: the saved driver is not ready to take its place", { package: String(args?.package) });
+      }
+      return answer(restoredDriver);
     default:
       throw new Error(`"${command}" is not available in the browser demo`);
   }

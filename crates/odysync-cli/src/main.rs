@@ -302,6 +302,30 @@ enum Command {
         min_mb: u64,
     },
 
+    /// List shortcuts that lead nowhere and entries of programs that are gone.
+    /// Reports only; removes nothing.
+    #[cfg(windows)]
+    Leftovers,
+
+    /// List files with the same content. Reports only; deletes nothing.
+    Duplicates {
+        /// Where to look. Your home folder when left out.
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+
+        /// Ignore files smaller than this many megabytes.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u64).range(1..))]
+        min_mb: u64,
+
+        /// How many groups to list.
+        #[arg(long, default_value_t = 25)]
+        limit: usize,
+
+        /// Stop reading after this many minutes.
+        #[arg(long, default_value_t = 30)]
+        minutes: u64,
+    },
+
     /// Report how each volume should be optimised, and optionally do it.
     #[cfg(windows)]
     OptimizeDisk {
@@ -364,14 +388,21 @@ enum DriverAction {
     /// Re-add a backup's driver packages and install them.
     ///
     /// Not a forced downgrade: Windows ranks driver packages, so a newer one
-    /// still in the store can keep winning. Needs administrator rights.
+    /// still in the store can keep winning. The result says which driver each
+    /// device uses afterwards. Needs administrator rights.
     Rollback {
         /// Backup id, as shown by `odysync drivers list`.
         #[arg(long = "to")]
         to: String,
+
+        /// Remove this newer driver, e.g. `oem60.inf`, so that the saved one
+        /// takes its place. A rollback names it when it won.
+        #[arg(long, value_name = "PACKAGE")]
+        remove_newer: Option<String>,
     },
 
-    /// Delete all but the newest backups.
+    /// Delete all but the newest backups you made. The ones Odysync makes
+    /// before a driver update are tidied up on their own.
     Prune {
         /// How many to keep.
         #[arg(long, default_value = "3")]
@@ -568,6 +599,22 @@ async fn run(cli: Cli) -> Result<u8> {
                 print!("{}", render::plan_table(&plan, &style, false));
             }
 
+            #[cfg(windows)]
+            if !cli.json {
+                let without_rights = plan
+                    .iter()
+                    .filter(|p| saves_the_driver_first(p.candidate.id.backend))
+                    .filter(|p| p.blocked_by == Some(odysync_core::SkipReason::RequiresElevation))
+                    .count();
+                if without_rights > 0 {
+                    println!(
+                        "\n{} {without_rights} driver update(s) left out. Without administrator \
+                         rights the current driver can neither be saved nor replaced.",
+                        style.bold("Note:"),
+                    );
+                }
+            }
+
             if actionable == 0 {
                 if cli.json {
                     // The same shape as after a run, so a script need not
@@ -594,9 +641,7 @@ async fn run(cli: Cli) -> Result<u8> {
             let driver_updates = plan
                 .iter()
                 .filter(|p| p.is_actionable())
-                .filter(|p| {
-                    p.candidate.id.backend == odysync_core::model::BackendKind::WindowsDrivers
-                })
+                .filter(|p| saves_the_driver_first(p.candidate.id.backend))
                 .count();
 
             // A driver update is the one routine change that can leave a
@@ -629,7 +674,7 @@ async fn run(cli: Cli) -> Result<u8> {
                     ReportFormat::Json => serde_json::to_string_pretty(&report)?,
                     ReportFormat::Text => report.to_text(),
                 };
-                std::fs::write(&path, text)
+                odysync_core::files::write_named(&path, text.as_bytes())
                     .with_context(|| format!("writing report to {}", path.display()))?;
             }
 
@@ -1082,6 +1127,48 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         #[cfg(windows)]
+        Command::Leftovers => {
+            let (orphans, _) = tokio::task::spawn_blocking(odysync_backends::orphans::find).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&orphans)?);
+            } else {
+                print!("{}", render::leftovers(&orphans, &style));
+            }
+            Ok(0)
+        }
+
+        Command::Duplicates {
+            folder,
+            min_mb,
+            limit,
+            minutes,
+        } => {
+            use odysync_backends::files;
+            let Some(folder) = folder.or_else(files::home) else {
+                anyhow::bail!("your home folder was not found; name one with --folder");
+            };
+            if !folder.is_dir() {
+                anyhow::bail!("{} is not a folder", folder.display());
+            }
+            let mut report = tokio::task::spawn_blocking(move || {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                let budget = std::time::Duration::from_secs(minutes.saturating_mul(60));
+                let until = files::Until::stopped(&stop).or_after(budget);
+                let min_bytes = min_mb.saturating_mul(1024 * 1024);
+                files::find_duplicates(&folder, min_bytes, until, &mut |_, _| {}).0
+            })
+            .await?;
+            report.truncated |= report.groups.len() > limit;
+            report.groups.truncate(limit);
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::duplicates(&report, &style));
+            }
+            Ok(0)
+        }
+
+        #[cfg(windows)]
         Command::OptimizeDisk { apply } => run_optimize_disk(apply, cli.json, &style).await,
     }
 }
@@ -1264,7 +1351,10 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
     } else {
         println!("{}", style.bold("Disk optimisation plan\n"));
         for v in &plan {
-            println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation);
+            match &v.said {
+                Some(said) => println!("  {said}"),
+                None => println!("  {:<6} {:<10} {}", v.drive, v.media_type, v.operation),
+            }
         }
         // The media type decides the operation and there is no override:
         // defragmenting an SSD spends its erase cycles for no benefit.
@@ -1279,6 +1369,11 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
 
     if !apply {
         if !json && !plan.is_empty() {
+            match odysync_backends::disk_schedule::drive_schedule().await {
+                Ok(Some(schedule)) => println!("\n{}", schedule.said),
+                Ok(None) => {}
+                Err(e) => tracing::warn!("the schedule of Windows could not be read: {e}"),
+            }
             println!("{}", style.dim("Add --apply to run it."));
         }
         return Ok(0);
@@ -1291,64 +1386,87 @@ async fn run_optimize_disk(apply: bool, json: bool, style: &Style) -> Result<u8>
     Ok(0)
 }
 
-/// Take a driver backup before applying, or say plainly that there is none.
+/// The sources that save the current driver and install nothing without that.
+#[cfg(windows)]
+fn saves_the_driver_first(source: odysync_core::model::BackendKind) -> bool {
+    use odysync_core::model::BackendKind::{NvidiaGpu, WindowsDrivers};
+    matches!(source, WindowsDrivers | NvidiaGpu)
+}
+
+/// Say what happens to the current drivers, and export all of them first if
+/// the settings ask for that.
 ///
-/// Backing up automatically is off by default because a full driver-store
-/// export is a copy of `DriverStore\FileRepository` — 4.7 GB on the machine
-/// this was measured on. Silently spending that, twice over, on the disk of
-/// the machine we are maintaining is not a good default. Silently *not* having
-/// a rollback is not acceptable either, so the user is told which of the two
-/// they are getting.
+/// The driver that is about to be replaced is saved either way: the backends do
+/// it themselves and install nothing when it fails. The full export is extra
+/// and off by default, because it is a copy of `DriverStore\FileRepository`,
+/// 4.7 GB on the machine this was measured on.
 #[cfg(windows)]
 async fn driver_backup_notice(config: &Config, driver_updates: usize, style: &Style) {
     use odysync_backends::driver_backup;
 
-    if config.driver_backup_before_apply {
-        println!(
-            "\nExporting the driver store before applying {driver_updates} driver update(s). \
-             This copies several gigabytes and takes a few minutes."
-        );
-        match driver_backup::create_backup(&format!(
-            "before applying {driver_updates} driver update(s)"
-        ))
-        .await
-        {
-            Ok(manifest) => {
-                println!(
-                    "Backed up {} package(s) as {}.",
-                    manifest.packages.len(),
-                    manifest.id
-                );
-                if let Err(e) = driver_backup::prune(config.driver_backup_keep as usize) {
-                    tracing::warn!(error = %e, "could not prune old driver backups");
-                }
-            }
-            // A failed backup must not silently become "no backup". It also
-            // must not block an update the user asked for; they are told and
-            // then asked to confirm, which is the next thing that happens.
-            Err(e) => eprintln!("warning: the driver backup failed: {e}"),
-        }
+    println!(
+        "\n{} {driver_updates} driver update(s). Each current driver is saved before it is \
+         replaced; if that fails, the new one is not installed.",
+        style.bold("Note:"),
+    );
+    if !config.driver_backup_before_apply {
         return;
     }
+    println!(
+        "Exporting all drivers as well. This copies several gigabytes and takes a few minutes."
+    );
+    let reason = format!("before applying {driver_updates} driver update(s)");
+    match driver_backup::create_backup(&reason).await {
+        Ok(manifest) => {
+            println!(
+                "Backed up {} package(s) as {}.",
+                manifest.packages.len(),
+                manifest.id
+            );
+            if let Err(e) = driver_backup::prune(config.driver_backup_keep as usize) {
+                tracing::warn!(error = %e, "could not prune old driver backups");
+            }
+        }
+        Err(e) => eprintln!("warning: the export of all drivers failed: {e}"),
+    }
+}
 
-    let existing = driver_backup::list_backups().unwrap_or_default();
-    // Only one that can be restored is a way back.
-    match existing.iter().find(|b| b.unprotected.is_none()) {
-        Some(latest) => println!(
-            "\n{} {} driver update(s). Most recent driver backup: {} ({}).",
-            style.bold("Note:"),
-            driver_updates,
-            latest.id,
-            latest.reason
+/// What a rollback did, device by device where that matters.
+#[cfg(windows)]
+fn print_restore(
+    report: &odysync_backends::driver_backup::RestoreReport,
+    backup: &str,
+    style: &Style,
+) {
+    let lines = [
+        ("Restored", &report.restored),
+        ("Already in use", &report.already_current),
+        ("Decided by the restart", &report.after_restart),
+        (
+            "In the driver store, used by no connected device",
+            &report.unused,
         ),
-        None => println!(
-            "\n{} applying {} driver update(s) with no driver backup on disk.\n  \
-             Take one first with `odysync drivers backup`, or set \
-             `driver-backup-before-apply` in the config to do it automatically.\n  \
-             Windows keeps its own single-step rollback in Device Manager either way.",
-            style.bold("Note:"),
-            driver_updates,
-        ),
+    ];
+    for (what, names) in lines {
+        if !names.is_empty() {
+            println!("{what}: {}", names.join(", "));
+        }
+    }
+    for failure in &report.failed {
+        eprintln!("Not restored: {failure}");
+    }
+    for kept in &report.kept {
+        println!("{} {}", style.bold("Not in use:"), kept.said());
+        if kept.removable() {
+            let newer = kept.in_use.as_deref().unwrap_or_default();
+            println!(
+                "  To remove the other driver and use the saved one:\n  \
+                 odysync drivers rollback --to {backup} --remove-newer {newer}"
+            );
+        }
+    }
+    if report.reboot_required {
+        println!("\n{}", style.bold("A restart is required to finish."));
     }
 }
 
@@ -1451,50 +1569,26 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
             Ok(0)
         }
 
-        DriverAction::Rollback { to } => {
+        DriverAction::Rollback { to, remove_newer } => {
             let _lock = odysync_core::ApplyLock::acquire()?;
-            let report = driver_backup::restore(&to).await?;
+            let report = match &remove_newer {
+                Some(newer) => driver_backup::remove_newer(&to, newer).await?,
+                None => driver_backup::restore(&to).await?,
+            };
             if json {
                 println!("{}", serde_json::to_string_pretty(&report)?);
-                return Ok(0);
+            } else {
+                print_restore(&report, &to, style);
             }
-
-            println!(
-                "Re-added {} package(s) onto a device; {} already current; {} failed.",
-                report.restored.len(),
-                report.already_current.len(),
-                report.failed.len()
-            );
-            for name in &report.already_current {
-                println!(
-                    "  {}",
-                    style.dim(&format!(
-                        "{name}: back in the driver store, but no device needed it"
-                    ))
-                );
-            }
-            for failure in &report.failed {
-                eprintln!("  {failure}");
-            }
-            if report.reboot_required {
-                println!("\n{}", style.bold("A restart is required to finish."));
-            }
-            // Said every time, because it is the part people get wrong: this
-            // puts the old package back, it does not remove the new one.
-            println!(
-                "\n{}",
-                style.dim(
-                    "Windows ranks driver packages. If a newer package is still in the \
-                     store it may keep being preferred; remove it from Device Manager to \
-                     force the older one."
-                )
-            );
             Ok(if report.is_success() { 0 } else { 1 })
         }
 
         DriverAction::Prune { keep } => {
             let removed = driver_backup::prune(keep)?;
-            println!("Removed {removed} old driver backup(s), keeping {keep}.");
+            println!(
+                "Removed {removed} old driver backup(s), keeping {keep}. \
+                 Backups made before an update are not counted."
+            );
             Ok(0)
         }
     }
@@ -1665,14 +1759,32 @@ impl Progress {
 
 impl odysync_core::ProgressEmitter for Progress {
     fn emit_progress(&self, event: odysync_core::ProgressEvent) {
-        if event.phase != "done" {
-            self.line(&format!(
-                "[{}/{}] {}",
-                (event.current + 1).min(event.total),
-                event.total,
-                event.package
-            ));
+        self.line(&apply_line(&event));
+    }
+}
+
+/// `[2/5] Git`, and before that `Downloading Git (12.3 of 71.0 MB)`.
+fn apply_line(event: &odysync_core::ProgressEvent) -> String {
+    let mb = |bytes: u64| bytes as f64 / (1024.0 * 1024.0);
+    let package = &event.package;
+    match (event.phase.as_str(), event.bytes, event.total_bytes) {
+        ("done", ..) => String::new(),
+        ("downloading", Some(now), Some(all)) => {
+            format!(
+                "Downloading {package} ({:.1} of {:.1} MB)",
+                mb(now),
+                mb(all)
+            )
         }
+        ("downloading", Some(now), None) => {
+            format!("Downloading {package} ({:.1} MB)", mb(now))
+        }
+        ("downloading", ..) => format!("Downloading {package}"),
+        _ => format!(
+            "[{}/{}] {package}",
+            (event.current + 1).min(event.total),
+            event.total
+        ),
     }
 }
 
@@ -1851,6 +1963,33 @@ mod tests {
             "Checked 1 of 4 sources, waiting for b, c ..."
         );
         assert_eq!(scan_line(3, 3, &[]), "Checked 3 of 3 sources");
+    }
+
+    #[test]
+    fn a_download_shows_its_size() {
+        let line = |phase: &str, bytes, total_bytes| {
+            apply_line(&odysync_core::ProgressEvent {
+                package: "Git".into(),
+                current: 1,
+                total: 5,
+                phase: phase.into(),
+                percent: None,
+                bytes,
+                total_bytes,
+            })
+        };
+        let mb = 1024 * 1024;
+        assert_eq!(
+            line("downloading", Some(mb), Some(71 * mb)),
+            "Downloading Git (1.0 of 71.0 MB)"
+        );
+        assert_eq!(
+            line("downloading", Some(mb), None),
+            "Downloading Git (1.0 MB)"
+        );
+        assert_eq!(line("downloading", None, None), "Downloading Git");
+        assert_eq!(line("installing", None, None), "[2/5] Git");
+        assert_eq!(line("done", None, None), "");
     }
     use odysync_core::model::{BackendKind, PackageId};
     use odysync_core::version::Version;

@@ -5,12 +5,52 @@
 //! stolen certificate or a cheap one bought under another name. What makes a
 //! signature mean something here is that it is **the expected publisher's**,
 //! so the check is: valid, *and* the subject's common name or organisation is
-//! exactly the one the catalog names.
+//! exactly the one the catalog names. An entry whose signer has a name as
+//! general as `.NET` pins the organisation too: see [`Signer`].
 //!
 //! Exact means exact. `CN="GitHub, Inc."` must not be satisfied by
 //! `CN=GitHub, Inc. Evil`, and the comma inside the quoted value must not be
 //! read as the end of the attribute — which is why this parses the
 //! distinguished name rather than searching it with `contains`.
+
+use std::fmt;
+
+/// Who has to have signed a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Signer<'a> {
+    /// The subject's common name or organisation.
+    pub name: &'a str,
+    /// Its organisation as well, for a name that anybody could call
+    /// themselves. Microsoft signs .NET as plain `CN=.NET`.
+    pub organization: Option<&'a str>,
+}
+
+impl<'a> From<&'a str> for Signer<'a> {
+    fn from(name: &'a str) -> Self {
+        Self {
+            name,
+            organization: None,
+        }
+    }
+}
+
+impl fmt::Display for Signer<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name)?;
+        match self.organization {
+            Some(organization) => write!(f, " ({organization})"),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Signer<'_> {
+    /// Whether `subject` is this signer.
+    pub fn matches(&self, subject: &str) -> bool {
+        signer_matches(subject, self.name)
+            && self.organization.is_none_or(|o| names(subject, &["O"], o))
+    }
+}
 
 /// The `(attribute, value)` pairs of an X.500 subject such as
 /// `CN="GitHub, Inc.", O="GitHub, Inc.", L=San Francisco, C=US`.
@@ -89,14 +129,19 @@ pub fn parse_subject(subject: &str) -> Vec<(String, String)> {
 /// True when the subject's CN or O equals `expected`, ignoring ASCII case and
 /// surrounding whitespace. Nothing else in the subject is considered: L, S and
 /// C describe where a company is registered, not who it is.
-pub fn signer_matches(subject: &str, expected: &str) -> bool {
+fn signer_matches(subject: &str, expected: &str) -> bool {
+    names(subject, &["CN", "O"], expected)
+}
+
+/// Whether one of these attributes of `subject` is exactly `expected`.
+fn names(subject: &str, attributes: &[&str], expected: &str) -> bool {
     let expected = expected.trim();
     if expected.is_empty() {
         return false;
     }
     parse_subject(subject)
         .iter()
-        .filter(|(k, _)| k == "CN" || k == "O")
+        .filter(|(k, _)| attributes.contains(&k.as_str()))
         .any(|(_, v)| v.eq_ignore_ascii_case(expected))
 }
 
@@ -192,6 +237,37 @@ mod tests {
             "CN=Someone, O=Someone, L=Redmond",
             "Redmond"
         ));
+    }
+
+    /// Anybody can found a company and have a certificate issued for ".NET".
+    #[test]
+    fn a_general_name_needs_its_organisation_as_well() {
+        let dotnet = Signer {
+            name: ".NET",
+            organization: Some("Microsoft Corporation"),
+        };
+        let real = "CN=.NET, O=Microsoft Corporation, L=Redmond, S=Washington, C=US";
+        assert!(dotnet.matches(real));
+        for other in [
+            "CN=.NET, O=Somebody Else, L=Redmond, S=Washington, C=US",
+            "CN=.NET, O=Not Microsoft Corporation, C=US",
+            r#"CN=.NET, O="Microsoft Corporation, Inc.", C=US"#,
+            "CN=.NET, OU=Microsoft Corporation, O=Somebody Else, C=US",
+            "CN=.NET, L=Microsoft Corporation, C=US",
+            "CN=.NET",
+            "CN=Somebody Else, O=.NET, C=US",
+            "CN=Another Product, O=Microsoft Corporation, C=US",
+        ] {
+            assert!(!dotnet.matches(other), "{other}");
+        }
+        // The name alone would let the first of them through.
+        assert!(Signer::from(".NET").matches("CN=.NET, O=Somebody Else, C=US"));
+        let nobody = Signer {
+            organization: Some(""),
+            ..dotnet
+        };
+        assert!(!nobody.matches(real));
+        assert_eq!(dotnet.to_string(), ".NET (Microsoft Corporation)");
     }
 
     #[test]

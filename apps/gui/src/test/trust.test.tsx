@@ -261,6 +261,24 @@ describe("installing", () => {
     expect(screen.queryByRole("button", { name: "Take care of it" })).toBeNull();
     expect(api.apply).toHaveBeenCalledTimes(1);
 
+    // While it is downloaded nothing is said to be installed.
+    act(() =>
+      emitLocal("apply-progress", {
+        package: "Editor",
+        current: 0,
+        total: 1,
+        phase: "downloading",
+        percent: 25,
+        bytes: 12 * 1024 * 1024,
+        total_bytes: 80 * 1024 * 1024,
+      }),
+    );
+    expect(screen.getAllByText("Downloading Editor: 12.0 MB of 80.0 MB").length).toBe(2);
+    expect(screen.getByRole("heading", { level: 1, name: "Downloading updates…" })).toBeTruthy();
+    // The bar on Home moves with the download, before anything is installed.
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.queryByText("Installing Editor")).toBeNull();
+
     act(() =>
       emitLocal("apply-progress", {
         package: "Editor",

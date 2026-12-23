@@ -136,7 +136,7 @@ fn arch_of_executable(path: &Path) -> Option<&'static str> {
 }
 
 /// The executable path at the start of a command line or icon reference.
-fn executable_path(raw: &str) -> Option<String> {
+pub(crate) fn executable_path(raw: &str) -> Option<String> {
     let raw = raw.trim();
     if let Some(rest) = raw.strip_prefix('"') {
         return rest.split('"').next().map(str::to_string);
@@ -222,6 +222,8 @@ pub fn installed_apps() -> Vec<InstalledApp> {
                 Technology::Msi
             } else if key_name.to_ascii_lowercase().ends_with("_is1") {
                 Technology::Inno
+            } else if s("BundleCachePath").is_some() {
+                Technology::Burn
             } else {
                 Technology::Other
             };
@@ -247,6 +249,7 @@ pub fn installed_apps() -> Vec<InstalledApp> {
                 arch,
                 technology,
                 install_dir,
+                uninstall: s("UninstallString"),
             });
         }
     }
@@ -364,6 +367,15 @@ pub fn running_named<'a>(suffixes: &[String], running: &'a [PathBuf]) -> Option<
     })
 }
 
+/// The first running executable whose path contains one of `parts`: the
+/// updater a program brings along, which lives in a folder of its own.
+pub fn running_through<'a>(parts: &[String], running: &'a [PathBuf]) -> Option<&'a PathBuf> {
+    running.iter().find(|exe| {
+        let exe = exe.to_string_lossy().to_ascii_lowercase();
+        parts.iter().any(|p| exe.contains(&p.to_ascii_lowercase()))
+    })
+}
+
 /// The first running executable inside `dir`, if any.
 pub fn running_inside<'a>(dir: &Path, running: &'a [PathBuf]) -> Option<&'a PathBuf> {
     running
@@ -387,6 +399,18 @@ mod tests {
         assert_eq!(hit("gh.exe"), None, "a longer name is another program");
         assert_eq!(hit("notgh.exe"), Some(running[2].clone()));
         assert_eq!(running_named(&[], &running), None);
+    }
+
+    #[test]
+    fn the_updater_of_a_program_is_found_whatever_its_version() {
+        let running = vec![
+            PathBuf::from(r"C:\Program Files\Google\Play Games Services\1\Service.exe"),
+            PathBuf::from(r"C:\Program Files (x86)\Google\GoogleUpdater\160.0.8193.0\updater.exe"),
+        ];
+        let own = vec![r"\google\googleupdater\".to_string()];
+        assert_eq!(running_through(&own, &running), Some(&running[1]));
+        assert_eq!(running_through(&own, &running[..1]), None);
+        assert_eq!(running_through(&[], &running), None);
     }
 
     #[cfg(windows)]

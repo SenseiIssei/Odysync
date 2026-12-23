@@ -76,7 +76,7 @@ impl UpdateHistory {
                 Ok(entries) => entries,
                 Err(e) => {
                     let aside = path.with_extension("json.corrupt");
-                    let kept = std::fs::rename(&path, &aside).is_ok();
+                    let kept = crate::files::rename(&path, &aside, true).is_ok();
                     tracing::warn!(error = %e, kept, "update history could not be read");
                     Vec::new()
                 }
@@ -118,15 +118,9 @@ impl UpdateHistory {
     }
 
     /// Persist the history to disk.
-    pub fn save(&self) -> std::io::Result<()> {
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
+    pub fn save(&self) -> crate::Result<()> {
         let json = serde_json::to_string_pretty(&self.entries)?;
-        // Write-then-rename, so an interrupted save cannot truncate it.
-        let tmp = self.path.with_extension("json.tmp");
-        std::fs::write(&tmp, json)?;
-        std::fs::rename(&tmp, &self.path)
+        crate::files::replace(&self.path, json.as_bytes())
     }
 
     /// Return all history entries, most recent last.

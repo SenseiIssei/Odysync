@@ -34,6 +34,8 @@ windows = { version = "0.101", features = [
     "Win32_Security",
     # `protected`: who owns a file and who may change it.
     "Win32_Security_Authorization",
+    # `files`: where an open file really lies, and moving just that one.
+    "Win32_Storage_FileSystem",
     "Win32_System_Threading",
     # `proc::ProcessTree`: stop everything a timed-out program started.
     "Win32_System_JobObjects",

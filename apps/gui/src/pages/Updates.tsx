@@ -24,6 +24,7 @@ import {
   WarningBar,
 } from "../components/ui";
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
+import { DriverNote } from "../components/DriverNote";
 import { FirmwareWarning } from "../components/FirmwareWarning";
 import { OutcomeIcon } from "../components/OutcomeIcon";
 import { errorText, formatDate, formatSize, labelled } from "../format";
@@ -306,6 +307,9 @@ export default function Updates() {
               </Button>
             </div>
           </div>
+          {!confirming && !dryRun && (
+            <DriverNote selected={selected} className="px-5 py-3 border-b border-line" />
+          )}
           {confirming && (
             <div className="px-5 py-4 border-b border-line">
               <ConfirmBar

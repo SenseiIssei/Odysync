@@ -1,4 +1,4 @@
-//! Commands for the maintenance tools: cleanup, large files, runtime
+//! Commands for the maintenance tools: cleanup, runtime
 //! components, device problems, driver backups and disk optimisation.
 //!
 //! Each one is a thin shell over `odysync-backends`, which is where the safety
@@ -104,19 +104,6 @@ pub async fn cleanup_run(
         .collect())
 }
 
-#[tauri::command]
-pub async fn large_files(
-    limit: usize,
-    min_mb: u64,
-) -> Result<odysync_backends::cleanup::LargeFileReport, String> {
-    Ok(odysync_backends::cleanup::largest_files(
-        limit.clamp(1, 500),
-        min_mb.saturating_mul(1024 * 1024),
-        std::time::Duration::from_secs(120),
-    )
-    .await)
-}
-
 /// Show a file in the platform's file manager.
 ///
 /// Only an existing file is accepted, and it is passed as a single argument
@@ -187,16 +174,63 @@ pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DevicePr
     Ok(odysync_backends::devices::problems().await)
 }
 
+#[cfg(windows)]
+impl From<odysync_backends::driver_backup::BackupManifest> for DriverBackupDto {
+    fn from(m: odysync_backends::driver_backup::BackupManifest) -> Self {
+        Self {
+            package_count: m.packages.len(),
+            size_bytes: m.total_size_bytes(),
+            complete: m.is_complete(),
+            not_restorable: m.not_restorable(),
+            id: m.id,
+            created_at: m.created_at,
+            reason: m.reason,
+            said: m.said,
+            automatic: m.automatic,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct DriverBackupDto {
     pub id: String,
     pub created_at: String,
     pub reason: String,
+    /// The reason in a form that can be translated, if Odysync gave it.
+    pub said: Option<Said>,
+    /// Made before a driver update, not by the user.
+    pub automatic: bool,
     pub package_count: usize,
     pub size_bytes: u64,
     pub complete: bool,
     /// Why it cannot be restored from, if it cannot.
     pub not_restorable: Option<Said>,
+}
+
+/// Why a command did nothing: one of the codes the window knows, or a
+/// sentence it can translate.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Refused {
+    Code(String),
+    #[cfg(windows)]
+    Said(Said),
+}
+
+impl From<String> for Refused {
+    fn from(code: String) -> Self {
+        Self::Code(code)
+    }
+}
+
+impl Refused {
+    #[cfg(windows)]
+    fn from_error(e: &(dyn std::error::Error + 'static)) -> Self {
+        match e.downcast_ref::<odysync_core::error::Error>() {
+            Some(e) => Self::Said(e.said()),
+            None => Self::Code(e.to_string()),
+        }
+    }
 }
 
 #[tauri::command]
@@ -207,18 +241,7 @@ pub async fn driver_backups() -> Result<Vec<DriverBackupDto>, String> {
             .await
             .map_err(|e| e.to_string())?
             .map_err(|e| e.to_string())?;
-        Ok(list
-            .into_iter()
-            .map(|m| DriverBackupDto {
-                package_count: m.packages.len(),
-                size_bytes: m.total_size_bytes(),
-                complete: m.is_complete(),
-                not_restorable: m.not_restorable(),
-                id: m.id,
-                created_at: m.created_at,
-                reason: m.reason,
-            })
-            .collect())
+        Ok(list.into_iter().map(DriverBackupDto::from).collect())
     }
     #[cfg(not(windows))]
     {
@@ -227,7 +250,7 @@ pub async fn driver_backups() -> Result<Vec<DriverBackupDto>, String> {
 }
 
 #[tauri::command]
-pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, String> {
+pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Refused> {
     #[cfg(windows)]
     {
         let reason = if reason.trim().is_empty() {
@@ -237,21 +260,13 @@ pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Str
         };
         let m = odysync_backends::driver_backup::create_backup(&reason)
             .await
-            .map_err(|e| e.to_string())?;
-        Ok(DriverBackupDto {
-            package_count: m.packages.len(),
-            size_bytes: m.total_size_bytes(),
-            complete: m.is_complete(),
-            not_restorable: m.not_restorable(),
-            id: m.id,
-            created_at: m.created_at,
-            reason: m.reason,
-        })
+            .map_err(|e| Refused::from_error(&*e))?;
+        Ok(m.into())
     }
     #[cfg(not(windows))]
     {
         let _ = reason;
-        Err("driver backups are a Windows feature".into())
+        Err(Refused::Code("driver backups are a Windows feature".into()))
     }
 }
 
@@ -260,35 +275,85 @@ pub struct DriverRestoreDto {
     pub restored: Vec<String>,
     pub already_current: Vec<String>,
     pub failed: Vec<String>,
+    pub kept: Vec<KeptDriverDto>,
+    pub unused: Vec<String>,
+    pub after_restart: Vec<String>,
     pub reboot_required: bool,
+}
+
+/// A device that stays with another driver than the saved one.
+#[derive(Debug, Clone, Serialize)]
+pub struct KeptDriverDto {
+    pub said: Said,
+    /// What to pass to `driver_backup_remove_newer`. `None`: it cannot be
+    /// removed.
+    pub removable: Option<String>,
+}
+
+#[cfg(windows)]
+impl From<odysync_backends::driver_backup::RestoreReport> for DriverRestoreDto {
+    fn from(r: odysync_backends::driver_backup::RestoreReport) -> Self {
+        Self {
+            restored: r.restored,
+            already_current: r.already_current,
+            failed: r.failed,
+            kept: r
+                .kept
+                .iter()
+                .map(|k| KeptDriverDto {
+                    said: k.said(),
+                    removable: k.in_use.clone().filter(|_| k.removable()),
+                })
+                .collect(),
+            unused: r.unused,
+            after_restart: r.after_restart,
+            reboot_required: r.reboot_required,
+        }
+    }
 }
 
 #[tauri::command]
 pub async fn driver_backup_restore(
     id: String,
     state: tauri::State<'_, crate::state::AppState>,
-) -> Result<DriverRestoreDto, String> {
+) -> Result<DriverRestoreDto, Refused> {
     let _claim = state.claim_apply()?;
     #[cfg(windows)]
     {
         let _lock = crate::state::apply_lock()?;
-        if !odysync_core::platform::is_elevated() {
-            return Err("restoring drivers needs administrator rights — use Run as admin".into());
-        }
-        let r = odysync_backends::driver_backup::restore(&id)
+        odysync_backends::driver_backup::restore(&id)
             .await
-            .map_err(|e| e.to_string())?;
-        Ok(DriverRestoreDto {
-            restored: r.restored,
-            already_current: r.already_current,
-            failed: r.failed,
-            reboot_required: r.reboot_required,
-        })
+            .map(DriverRestoreDto::from)
+            .map_err(|e| Refused::from_error(&*e))
     }
     #[cfg(not(windows))]
     {
         let _ = id;
-        Err("driver backups are a Windows feature".into())
+        Err(Refused::Code("driver backups are a Windows feature".into()))
+    }
+}
+
+/// The second step after a restore in which another driver won: remove that
+/// one. The window asks first.
+#[tauri::command]
+pub async fn driver_backup_remove_newer(
+    id: String,
+    package: String,
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<DriverRestoreDto, Refused> {
+    let _claim = state.claim_apply()?;
+    #[cfg(windows)]
+    {
+        let _lock = crate::state::apply_lock()?;
+        odysync_backends::driver_backup::remove_newer(&id, &package)
+            .await
+            .map(DriverRestoreDto::from)
+            .map_err(|e| Refused::from_error(&*e))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (id, package);
+        Err(Refused::Code("driver backups are a Windows feature".into()))
     }
 }
 
@@ -317,9 +382,18 @@ pub async fn disk_optimization_plan()
 }
 
 #[tauri::command]
-pub async fn disk_optimization_run() -> Result<Vec<String>, String> {
+pub async fn disk_optimization_run() -> Result<Vec<Said>, String> {
     let plan = odysync_backends::cleanup::plan_disk_optimization()
         .await
         .map_err(|e| e.to_string())?;
     Ok(odysync_backends::cleanup::run_disk_optimization(&plan).await)
+}
+
+/// Whether Windows optimizes the drives by itself; `None` on other systems.
+#[tauri::command]
+pub async fn disk_optimization_schedule()
+-> Result<Option<odysync_backends::disk_schedule::DriveSchedule>, Said> {
+    odysync_backends::disk_schedule::drive_schedule()
+        .await
+        .map_err(|e| e.said())
 }

@@ -65,7 +65,7 @@ Every installer Odysync downloads must carry a valid code signature *from the pu
 <td width="50%" valign="top">
 
 ### ↩️ Never downgrade, never guess
-A failed update stays failed; an unreadable version is a reason to skip, not to install. On Windows a restore point is taken first, and a driver backup is one setting away.
+A failed update stays failed; an unreadable version is a reason to skip, not to install. On Windows a restore point is taken first, and a driver from Windows Update or NVIDIA is installed only once the current one is saved.
 
 </td>
 <td width="50%" valign="top">
@@ -90,12 +90,13 @@ Each source names who verified what it installs (*verified by Odysync*, *by the 
 | **Language ecosystems**: pip, npm, cargo and Go tools; PowerShell modules on Windows | ✅ | ✅ | ✅ |
 | **OS updates**: Windows Update (security, quality, Defender), `softwareupdate` | ✅ | ✅ | via package manager |
 | **Drivers**: Windows Update drivers, NVIDIA straight from NVIDIA, `fwupd` firmware | ✅ | firmware | ✅ `fwupd` |
-| **Driver backup and restore**: export the driver store, roll back after a bad update | ✅ | no | no |
+| **Driver backup and restore**: the current driver is saved before every driver update; export the driver store, roll back | ✅ | no | no |
 | **Runtimes**: Visual C++, DirectX, .NET patches, from Microsoft's own installers | ✅ | no | no |
 | **Device problems**: Device Manager error codes explained in plain words | ✅ | no | no |
 | **Cleanup**: temp files, caches, trash, GPU shader caches, recent-files list; measure first, ask before anything permanent | ✅ | ✅ | ✅ |
 | **Caches program by program**, never while the program is open: browsers, and on Windows Discord, Steam, VS Code, npm and more | ✅ | browsers | browsers |
-| **Large files**: the biggest files in your home folder, report only | ✅ | ✅ | ✅ |
+| **Large and duplicate files** in your home folder; on Windows the ones you pick go to the Recycle Bin | ✅ | list only | list only |
+| **Leftovers of programs that are gone**: broken shortcuts and entries, removed only when you pick them, with undo | ✅ | no | no |
 | **Startup programs**: turn them off and take the change back | ✅ | ✅ LaunchAgents | ✅ XDG autostart |
 | **Security audit**: persistence, tampering, network exposure, hardening, Microsoft Defender | ✅ | no | no |
 | **Restore points, disk optimisation, system file repair** | ✅ | no | no |
@@ -223,6 +224,8 @@ odysync scan --backend direct        # ask one source only (naming an opt-in sou
 odysync clean                        # measure reclaimable space; deletes nothing
 odysync clean --apply                # remove the safe-by-default categories
 odysync large-files --min-mb 500     # the biggest files in your home folder
+odysync duplicates                   # files with the same content; deletes nothing
+odysync leftovers                    # broken shortcuts and entries of programs that are gone (Windows)
 
 odysync drivers backup               # export the driver store (Windows, as administrator)
 odysync components                   # Visual C++, DirectX and .NET status (Windows)

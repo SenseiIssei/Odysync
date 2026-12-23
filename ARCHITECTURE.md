@@ -62,6 +62,8 @@ backend cannot reach into a front-end, and `core` cannot reach into a backend.
 | Room on the disk | `core::health`, `core::runner` | Checked before every install |
 | Windows' own tools are Windows' own | `core::proc` | Full path from `GetSystemDirectoryW`, not from `PATH` |
 | Nothing planted next to an elevated installer | `backends::direct::private_dir` | A fresh directory with an administrators-only access list |
+| Files of the user are written where their path says | `core::files` | With administrator rights Windows is asked where the opened file lies |
+| The helper with administrator rights cannot be told what to run | `auto::helper` | A request names catalog ids and versions, and has no field for a path, an address or a command. The helper does every check itself, talks only to a program from its own folder, and ends with the batch or with the app |
 | Unattended runs leave drivers alone | `core::model::in_unattended_care` | Used by `care`, `apply --unattended`, the daemon and schedules |
 | Stable channel only | `core::policy` | `stable_only` rejects alpha/beta/rc/nightly |
 | Store apps never run elevated | `core::model`, `core::policy` | `forbids_elevation()` is a hard block |

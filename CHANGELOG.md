@@ -7,6 +7,105 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-23
+
+### Security
+- A downloaded installer stays locked from the end of its download until it has
+  run. Its checksum and its publisher's signature are checked after the download
+  and again right before it starts.
+- Directories for elevated downloads belong to the administrators, and cleaning
+  up leaves alone what somebody else made there.
+- **With administrator rights Odysync only writes in the user's folders where
+  the path really says so.** Settings, history, the list of changes, stored scan
+  results, the log, reports and diagnostics bundles are not written through a
+  folder that leads to another place, and the message says which one it is. The
+  same goes for switching startup files and removing shortcuts. All of these
+  files stay where they are and are read as before.
+- With administrator rights the offline installers stay as they are, and no
+  files are moved to the Recycle Bin. Both work when Odysync is started
+  normally.
+
+### Added
+- **Firefox, Thunderbird, Chrome, the Visual C++ runtime and the .NET Desktop
+  Runtime are updated straight from their publisher.** Firefox and Thunderbird
+  stay on their channel, normal or ESR, and .NET stays on its line. Chrome is
+  offered once a version has reached everybody. Not included: Chrome from the
+  MSI package, and Firefox or Thunderbird installed for one user only.
+- A program whose own updater is at work is left to it.
+- **Programs installed for every user are updated without restarting Odysync as
+  administrator.** They can be picked like any other update. Windows asks once
+  for all of them, and a helper without a window installs them and ends. It
+  accepts only programs from the built-in catalogue, and checks version,
+  checksum and signer itself. It uses none of the user's environment variables
+  and needs an Odysync installed in a folder that only administrators can
+  change.
+- **Disks that get worse are noticed.** Odysync keeps up to 24 readings of each
+  disk, one a week and one at every change, and says since when a disk reports
+  problems it did not report before, or has used up most of its write endurance.
+- `odysync optimize-disk` says whether Windows optimizes the drives by itself,
+  and whether that schedule is switched off or has not run for a month.
+- **Duplicate files.** Odysync finds files with the same content in your home
+  folder, leaving out programs, projects under version control and files that
+  are only in the cloud. `odysync duplicates` lists them.
+- **Large and duplicate files can go to the Recycle Bin**, only those you pick.
+  Each one is compared again right before it is moved, one copy always stays,
+  and a file the Recycle Bin would not take is left alone instead of deleted.
+  This is for Windows; elsewhere the files are listed.
+- The cleanup page shows large and duplicate files. Nothing is picked
+  beforehand, the last copy of a file cannot be picked, the button says how much
+  goes to the Recycle Bin, and a file that stays says why.
+- The app shows how disks do: the hardware page says since when a disk is worse and
+  draws its earlier readings, with a gap where a value could not be read, and
+  the cleanup page says whether Windows optimizes the drives, when it last did,
+  and which drives are left alone and why.
+- **Leftovers of programs that are gone** (Windows): shortcuts that lead
+  nowhere, and entries in the list of installed programs whose program and
+  uninstaller are both missing. Only what is surely broken is shown, nothing is
+  removed by itself, and what you remove can be undone. `odysync leftovers`
+  lists them. On the cleanup page you pick what goes, and take it back right
+  there.
+- **No driver is installed before the current one is saved.** This holds for
+  Windows Update and for NVIDIA, in the app and on the command line. Only the
+  driver of the device in question is copied, together with its extensions, into
+  the folder that only administrators can change. If the copy fails or the disk
+  is too full, nothing is installed. A driver that is part of Windows needs no
+  copy.
+- `odysync drivers rollback --remove-newer` removes a newer driver that won over
+  the saved one.
+- The app says before a driver update what is saved, and that firmware cannot be
+  taken back. After a restore it names the driver each device uses, and offers
+  to remove the other one as a step of its own that asks first.
+
+### Changed
+- **Everything is downloaded before the first installer starts.** A connection
+  that breaks off costs one update and leaves the computer as it was. This holds
+  for programs that come directly from their publisher; package managers and
+  driver sources still download and install in one go.
+- Cancelling breaks off a running download at once. An installer that has
+  started is still finished.
+- The progress bar counts downloads as well, and the app and the command line
+  show their size. The restore point is made after the downloads, and only if
+  there is something to install.
+- A drive Windows cannot tell apart is named and left alone. It was left out of
+  the plan without a word.
+- Two saved drivers are kept per device, and one when all of them together take
+  more than 3 GB. Backups you made yourself are not touched by that.
+- Without administrator rights the app and `odysync apply` say that a driver can
+  neither be saved nor replaced.
+
+### Fixed
+- Downloads left behind by a run that was killed are removed by the next scan
+  instead of after a day; those of a run with administrator rights by the next
+  scan that has them too.
+- An installer that was stopped at its time limit counted as a success if the
+  new version was entered already. It may have been in the middle of its work,
+  so it is reported as failed now.
+- Started as administrator, the app listed updates as needing administrator
+  rights all the same.
+- **Restoring a driver now says which driver the device uses.** Windows can stay
+  with the newer one, and that was reported as "already current". A driver that
+  only needs a restart was reported as failed.
+
 ## [3.2.2] - 2026-12-23
 
 ### Security

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Power, RefreshCw } from "lucide-react";
 import * as api from "../api";
 import { Changes } from "../components/Changes";
+import { isRemoval } from "../removals";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -181,7 +182,7 @@ export default function Startup() {
         )}
       </Card>
 
-      <Changes onUndone={startup.reload} />
+      <Changes only={(c) => !isRemoval(c)} onUndone={startup.reload} />
     </>
   );
 }

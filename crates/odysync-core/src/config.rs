@@ -60,6 +60,9 @@ pub struct Config {
     pub backend_timeout_secs: u32,
     /// Export the whole driver store before applying driver updates (Windows).
     ///
+    /// The driver an update replaces is always saved, whatever this says. This
+    /// adds all the others.
+    ///
     /// **Off by default, and the reason is a measurement rather than a
     /// preference.** A full export is a copy of
     /// `C:\Windows\System32\DriverStore\FileRepository`, which was 4.7 GB
@@ -69,12 +72,9 @@ pub struct Config {
     /// well over ten gigabytes on the disk of the machine the tool is supposed
     /// to be looking after.
     ///
-    /// Windows already keeps the immediately previous driver for its own
-    /// Device Manager rollback, so the marginal value of an automatic full
-    /// export is smaller than its cost. `odysync drivers backup` takes one on
-    /// demand, and the apply path says so when none exists.
+    /// `odysync drivers backup` takes one on demand.
     pub driver_backup_before_apply: bool,
-    /// How many driver backups to keep when pruning.
+    /// How many of these full backups to keep when pruning.
     pub driver_backup_keep: u32,
     /// The language to speak, as a tag such as `de` or `pt-BR`. `None` follows
     /// the system. It lives here and not in the window, so that notifications,
@@ -218,15 +218,8 @@ impl Config {
 
     /// Write config to `path`, creating parent directories as needed.
     pub fn save(&self, path: &Path) -> Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
         let text = serde_json::to_string_pretty(self)?;
-        // Write-then-rename so an interrupted save cannot truncate the config.
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
+        crate::files::replace(path, text.as_bytes())
     }
 
     /// Choose the language, or follow the system with `None`. Refuses what

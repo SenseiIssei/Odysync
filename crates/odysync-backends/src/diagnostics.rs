@@ -26,8 +26,8 @@ pub async fn create_diagnostics(
     config: &Config,
     report: Option<&RunReport>,
 ) -> Result<()> {
-    let file = std::fs::File::create(out_path)?;
-    let mut zip = zip::ZipWriter::new(file);
+    let new = odysync_core::files::NewFile::create(out_path)?;
+    let mut zip = zip::ZipWriter::new(new.file());
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
@@ -104,7 +104,7 @@ pub async fn create_diagnostics(
 
     zip.finish()
         .map_err(|e| odysync_core::error::Error::Io(std::io::Error::other(e.to_string())))?;
-    Ok(())
+    new.finish()
 }
 
 #[cfg(test)]

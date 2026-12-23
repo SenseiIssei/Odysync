@@ -5,21 +5,15 @@
 //! Windows is asked where the opened file really lies, and from then on only
 //! that open file is used and no path.
 
-use std::ffi::OsString;
 use std::fs::File;
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::OpenOptionsExt;
-use std::os::windows::io::AsRawHandle;
 use std::path::{Path, PathBuf};
 
-use windows::Win32::Foundation::{GENERIC_READ, HANDLE};
-use windows::Win32::Storage::FileSystem::{
-    DELETE, FILE_DISPOSITION_INFO, FILE_FLAG_OPEN_REPARSE_POINT, FILE_NAME_NORMALIZED,
-    FILE_RENAME_INFO, FileDispositionInfo, FileRenameInfo, GetFinalPathNameByHandleW,
-    SetFileInformationByHandle,
-};
+use windows::Win32::Foundation::GENERIC_READ;
+use windows::Win32::Storage::FileSystem::{DELETE, FILE_FLAG_OPEN_REPARSE_POINT};
 
 use odysync_core::error::{Error, Result};
+use odysync_core::files::{lies_at, move_open, remove_open};
 
 /// A file, held open.
 pub struct Held {
@@ -44,81 +38,22 @@ pub fn hold(path: &Path) -> Result<Held> {
     Ok(Held { file, path })
 }
 
-fn lies_at(file: &File) -> Result<PathBuf> {
-    let mut buffer = vec![0u16; 32 * 1024];
-    // SAFETY: the handle is open for as long as `file` lives, and the buffer
-    // is passed with its length.
-    let length = unsafe {
-        GetFinalPathNameByHandleW(
-            HANDLE(file.as_raw_handle()),
-            &mut buffer,
-            FILE_NAME_NORMALIZED,
-        )
-    } as usize;
-    if length == 0 || length > buffer.len() {
-        return Err(std::io::Error::last_os_error().into());
-    }
-    let full = OsString::from_wide(&buffer[..length]);
-    let text = full.to_string_lossy();
-    // `\\?\UNC\...` keeps its prefix and is inside no folder that is allowed.
-    Ok(match text.strip_prefix(r"\\?\") {
-        Some(plain) if plain.as_bytes().get(1) == Some(&b':') => plain.into(),
-        _ => full.into(),
-    })
-}
-
 impl Held {
     /// Move the file to `dest`, which must not exist. Returns whether a rename
     /// was enough; otherwise it was copied and then removed.
     pub fn move_to(mut self, dest: &Path) -> Result<bool> {
-        if self.rename(dest).is_ok() {
+        if move_open(&self.file, dest, false).is_ok() {
             return Ok(true);
         }
         // Another drive.
         let mut copy = File::create_new(dest)?;
         std::io::copy(&mut self.file, &mut copy)?;
-        let gone = FILE_DISPOSITION_INFO {
-            DeleteFile: true.into(),
-        };
-        // SAFETY: `gone` is what this kind of information consists of.
-        let removed = unsafe {
-            SetFileInformationByHandle(
-                HANDLE(self.file.as_raw_handle()),
-                FileDispositionInfo,
-                (&raw const gone).cast(),
-                size_of_val(&gone) as u32,
-            )
-        };
-        if let Err(e) = removed {
+        if let Err(e) = remove_open(&self.file) {
             drop(copy);
             let _ = std::fs::remove_file(dest);
-            return Err(std::io::Error::from(e).into());
+            return Err(e.into());
         }
         Ok(false)
-    }
-
-    fn rename(&self, dest: &Path) -> windows::core::Result<()> {
-        let name: Vec<u16> = dest.as_os_str().encode_wide().collect();
-        let bytes = size_of::<FILE_RENAME_INFO>() + size_of_val(name.as_slice());
-        // Of `u64`, so that the structure is aligned.
-        let mut buffer = vec![0u64; bytes.div_ceil(8)];
-        let info = buffer.as_mut_ptr().cast::<FILE_RENAME_INFO>();
-        // SAFETY: the buffer is zeroed, aligned, and large enough for the
-        // structure with the name and a zero behind it.
-        unsafe {
-            (*info).FileNameLength = size_of_val(name.as_slice()) as u32;
-            std::ptr::copy_nonoverlapping(
-                name.as_ptr(),
-                (&raw mut (*info).FileName).cast::<u16>(),
-                name.len(),
-            );
-            SetFileInformationByHandle(
-                HANDLE(self.file.as_raw_handle()),
-                FileRenameInfo,
-                info.cast_const().cast(),
-                bytes as u32,
-            )
-        }
     }
 }
 

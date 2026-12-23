@@ -61,6 +61,10 @@ export function formatDate(value: string | number): string {
   return d.toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** The day alone. */
+export const formatDay = (value: string | number): string =>
+  new Date(value).toLocaleDateString(getLocale(), { dateStyle: "medium" });
+
 /** "winget: no answer", a name and what there is to say about it. */
 export const labelled = (label: string, text: string): string => t("word.labelled", { label, text });
 

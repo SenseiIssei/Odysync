@@ -16,6 +16,7 @@ const WRITTEN: Record<string, (value: number) => string> = {
   free: (value) => formatSize(value),
   needed: (value) => formatSize(value),
   percent: (value) => formatPercent(value / 100),
+  before: (value) => formatPercent(value / 100),
   celsius: (value) => formatCelsius(value),
   // A name, not a number: no thousands separator.
   code: String,

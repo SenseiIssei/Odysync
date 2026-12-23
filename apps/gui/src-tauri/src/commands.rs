@@ -4,6 +4,8 @@ use odysync_core::Said;
 use odysync_core::config::Config;
 use odysync_core::history::HistoryOutcome;
 use odysync_core::maintenance::MaintenanceKind;
+#[cfg(windows)]
+use odysync_core::model::PlannedUpdate;
 use odysync_core::model::{ApplyOutcome, BackendKind, PackageId, UpdateCandidate};
 // Every `proc::powershell` call site is inside a `cfg(windows)` block, so on
 // other platforms this import is unused — which `-D warnings` rejects.
@@ -413,8 +415,7 @@ pub async fn apply(
         "starting apply"
     );
 
-    let mut config = state.config();
-    config.policy.elevated = odysync_core::platform::is_elevated();
+    let config = config_with_rights(&app, &state);
 
     // Act on cached scan results so the versions applied are exactly the ones
     // the user saw and approved.
@@ -462,20 +463,54 @@ pub async fn apply(
         .collect();
 
     let plan = config.policy.plan(candidates_to_apply);
+    let emitter = TauriProgressEmitter { app: app.clone() };
+    let mut report = RunReport::new();
+    // Record what happened so the History page has something to show.
+    #[cfg_attr(
+        not(windows),
+        expect(unused_mut, reason = "only the helper adds to it here")
+    )]
+    let mut history = (!request.dry_run).then(odysync_core::history::UpdateHistory::load);
+
+    // Programs for every user first: Windows asks once for all of them, while
+    // somebody is still looking.
+    #[cfg(windows)]
+    let (plan, before) = if request.dry_run || config.policy.elevated {
+        (plan, 0)
+    } else {
+        apply_with_helper(
+            &app,
+            plan,
+            request.restore_point,
+            state.apply_cancel(),
+            &emitter,
+            &mut report,
+            history.as_mut(),
+        )
+        .await
+    };
+    #[cfg(not(windows))]
+    let before = 0;
+    let part = plan.iter().filter(|p| p.is_actionable()).count();
+    let emitter = odysync_auto::helper::call::Part {
+        to: &emitter,
+        before,
+        part,
+        all: before + part,
+    };
 
     let mut runner = Runner::new(backends, request.dry_run)
         .with_max_retries(config.max_retries)
-        .with_cancel(state.cancel_flag());
-    if !request.dry_run {
-        // Record what happened so the History page has something to show.
-        runner = runner.with_history(odysync_core::history::UpdateHistory::load());
+        .with_cancel(state.apply_cancel().flag());
+    if let Some(history) = history {
+        runner = runner.with_history(history);
     }
 
-    let emitter = TauriProgressEmitter { app: app.clone() };
-    let mut report = RunReport::new();
+    let restart = report.reboot_required;
     runner
         .run_with_progress(&plan, &mut report, request.restore_point, Some(&emitter))
         .await;
+    report.reboot_required |= restart;
 
     let entries: Vec<ApplyEntryDto> = report
         .entries
@@ -515,6 +550,79 @@ pub async fn apply(
     }
 
     Ok(result)
+}
+
+/// The settings, and what this process may do. Programs installed for every
+/// user can be updated without administrator rights here: somebody is there to
+/// answer Windows' question, see [`odysync_auto::helper`].
+pub(crate) fn config_with_rights(app: &AppHandle, state: &AppState) -> Config {
+    let mut config = state.config();
+    config.policy.elevated = odysync_core::platform::is_elevated();
+    config.policy.asks_for_rights = !config.policy.elevated && helper_program(app).is_some();
+    config
+}
+
+/// The program that can become the helper. `None` where another program could
+/// have replaced it, for example in a build that runs from anywhere.
+fn helper_program(app: &AppHandle) -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        bundled_cli(app)
+            .and_then(|cli| crate::automation::quiet_program(&cli))
+            .filter(|program| !odysync_auto::helper::windows::replaceable(program))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = app;
+        None
+    }
+}
+
+/// Have the helper do its part of `plan`. Returns the rest, and how many
+/// updates are done with.
+#[cfg(windows)]
+async fn apply_with_helper(
+    app: &AppHandle,
+    plan: Vec<PlannedUpdate>,
+    restore_point: bool,
+    cancel: &odysync_auto::helper::call::Cancel,
+    emitter: &TauriProgressEmitter,
+    report: &mut RunReport,
+    history: Option<&mut odysync_core::history::UpdateHistory>,
+) -> (Vec<PlannedUpdate>, usize) {
+    use odysync_auto::helper::{call, windows};
+
+    let (theirs, rest): (Vec<_>, Vec<_>) = plan
+        .into_iter()
+        .partition(|p| p.is_actionable() && call::is_for_helper(&p.candidate));
+    if theirs.is_empty() {
+        return (rest, 0);
+    }
+    let candidates: Vec<UpdateCandidate> = theirs.into_iter().map(|p| p.candidate).collect();
+    let part = call::Part {
+        to: emitter,
+        before: 0,
+        part: candidates.len(),
+        all: candidates.len() + rest.iter().filter(|p| p.is_actionable()).count(),
+    };
+    let program = helper_program(app);
+    let connect = || async move {
+        match program {
+            Some(program) => windows::start(&program).await,
+            None => Err(call::NotStarted::Failed("its program is missing".into())),
+        }
+    };
+    call::update(
+        &candidates,
+        restore_point,
+        cancel,
+        Some(&part),
+        connect,
+        report,
+        history,
+    )
+    .await;
+    (rest, candidates.len())
 }
 
 #[tauri::command]

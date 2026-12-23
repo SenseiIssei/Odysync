@@ -56,6 +56,8 @@ pub struct WuaUpdate {
     pub browse_only: bool,
     /// Offered as a driver (`Type='Driver'`), not as software.
     pub is_driver: bool,
+    /// For a driver: the hardware ids of the devices it is for.
+    pub hardware_ids: Vec<String>,
     pub class: UpdateClass,
 }
 
@@ -344,12 +346,13 @@ fn still_working() -> Error {
 mod imp {
     use super::*;
 
+    use crate::driver_backup;
     use windows::Win32::System::Com::{
         CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize,
     };
     use windows::Win32::System::UpdateAgent::{
-        IUpdate, IUpdate2, IUpdate3, IUpdateCollection, IUpdateSession, UpdateCollection,
-        UpdateSession, utDriver,
+        IUpdate, IUpdate2, IUpdate3, IUpdateCollection, IUpdateSession, IWindowsDriverUpdate,
+        IWindowsDriverUpdate4, UpdateCollection, UpdateSession, utDriver,
     };
     use windows::core::{BSTR, Interface};
 
@@ -430,6 +433,32 @@ mod imp {
             .map_err(|e| wua_err("could not create IUpdateSession", e))
     }
 
+    /// The devices a driver is for. One update can serve several, and only
+    /// newer interfaces list more than the first.
+    fn hardware_ids(update: &IUpdate) -> Vec<String> {
+        let mut ids = Vec::new();
+        let mut add = |id: windows::core::Result<BSTR>| {
+            let id = id.map(|id| id.display().to_string()).unwrap_or_default();
+            if !id.is_empty() && !ids.contains(&id) {
+                ids.push(id);
+            }
+        };
+        if let Ok(driver) = update.cast::<IWindowsDriverUpdate>() {
+            // SAFETY: property reads on a live interface, here and below.
+            add(unsafe { driver.DriverHardwareID() });
+        }
+        if let Ok(entries) = update
+            .cast::<IWindowsDriverUpdate4>()
+            .and_then(|driver| unsafe { driver.WindowsDriverUpdateEntries() })
+        {
+            for i in 0..unsafe { entries.Count() }.unwrap_or(0) {
+                add(unsafe { entries.get_Item(i) }
+                    .and_then(|entry| unsafe { entry.DriverHardwareID() }));
+            }
+        }
+        ids
+    }
+
     /// Read every field we care about off one `IUpdate`.
     fn read_update(update: &IUpdate) -> Result<WuaUpdate> {
         let title = unsafe { update.Title() }
@@ -504,6 +533,11 @@ mod imp {
             size_bytes: None,
             reboot_pending,
             browse_only,
+            hardware_ids: if is_driver {
+                hardware_ids(update)
+            } else {
+                Vec::new()
+            },
             is_driver,
         })
     }
@@ -589,6 +623,9 @@ mod imp {
     /// `key` is [`WuaUpdate::key`]. The update is re-searched rather than held
     /// across the call: COM interfaces are not `Send`, and an offering can be
     /// superseded between scan and apply — in which case refusing is correct.
+    ///
+    /// A driver is installed only once the one it replaces is saved. Windows'
+    /// own word for what the update is decides that, not the caller.
     pub async fn install(criteria: &'static str, key: String) -> Result<InstallOutcome> {
         if INSTALLING.swap(true, Ordering::AcqRel) {
             return Err(still_working());
@@ -601,6 +638,7 @@ mod imp {
             }
         }
         let done = Done;
+        let runtime = tokio::runtime::Handle::current();
 
         let result = with_com("install", INSTALL_TIMEOUT, move || {
             let _done = done;
@@ -615,17 +653,18 @@ mod imp {
             let count = unsafe { updates.Count() }
                 .map_err(|e| wua_err("could not count the search results", e))?;
 
-            let mut found: Option<IUpdate> = None;
+            let mut found: Option<(IUpdate, WuaUpdate)> = None;
             for i in 0..count {
                 let update = unsafe { updates.get_Item(i) }
                     .map_err(|e| wua_err(&format!("could not read search result {i}"), e))?;
-                if read_update(&update)?.key() == key {
-                    found = Some(update);
+                let read = read_update(&update)?;
+                if read.key() == key {
+                    found = Some((update, read));
                     break;
                 }
             }
 
-            let Some(update) = found else {
+            let Some((update, about)) = found else {
                 return Err(Error::Verification {
                     package: key.clone(),
                     detail: "the update was offered during the scan but Windows no longer \
@@ -681,8 +720,19 @@ mod imp {
             // agent's own applicability and compatibility checks, which is how
             // a driver ends up installed against hardware it does not match.
 
-            let install = unsafe { installer.Install() }
-                .map_err(|e| wua_err("the install could not be started", e))?;
+            // SAFETY: a call on a live interface, on the thread it belongs to.
+            let start = || {
+                unsafe { installer.Install() }
+                    .map_err(|e| wua_err("the install could not be started", e))
+            };
+            let install = if about.is_driver {
+                let save = driver_backup::save_for(&about.title, &about.hardware_ids);
+                runtime.block_on(driver_backup::install_once_saved(save, |_| async {
+                    start()
+                }))?
+            } else {
+                start()?
+            };
 
             let code = unsafe { install.ResultCode() }.map(|c| c.0).unwrap_or(0);
             if !operation_succeeded(code) {
@@ -791,6 +841,7 @@ mod tests {
             reboot_pending,
             browse_only: false,
             is_driver: false,
+            hardware_ids: Vec::new(),
             class: UpdateClass::Security,
         }
     }
@@ -878,6 +929,7 @@ mod tests {
             reboot_pending: false,
             browse_only: false,
             is_driver: false,
+            hardware_ids: Vec::new(),
             class: UpdateClass::Quality,
         }
     }
@@ -1010,6 +1062,7 @@ mod tests {
             reboot_pending: false,
             browse_only: false,
             is_driver,
+            hardware_ids: Vec::new(),
             class: UpdateClass::Quality,
         };
         let all = SearchResult {
@@ -1019,5 +1072,37 @@ mod tests {
         let ids = |r: SearchResult| r.updates.into_iter().map(|u| u.id).collect::<Vec<_>>();
         assert_eq!(ids(all.clone().only(CRITERIA_SOFTWARE)), ["patch"]);
         assert_eq!(ids(all.only(CRITERIA_DRIVER)), ["driver"]);
+    }
+
+    /// Reads what Windows found last time, and installs nothing. A driver whose
+    /// device is not recognised could never be installed.
+    #[cfg(windows)]
+    #[tokio::test]
+    #[ignore = "depends on what Windows offers this machine"]
+    async fn the_devices_of_offered_drivers_are_found() {
+        use crate::driver_backup::known;
+
+        let offered = search_with(CRITERIA_DRIVER, false).await.unwrap().updates;
+        let devices = known().await.unwrap();
+        println!(
+            "{} drivers offered, {} devices",
+            offered.len(),
+            devices.len()
+        );
+        for update in offered {
+            let own = devices
+                .iter()
+                .filter(|d| {
+                    let ids = &update.hardware_ids;
+                    ids.iter()
+                        .any(|id| d.ids.iter().any(|own| own.eq_ignore_ascii_case(id)))
+                })
+                .count();
+            println!(
+                "{own} device(s): {} {:?}",
+                update.title, update.hardware_ids
+            );
+            assert!(own > 0, "{}", update.title);
+        }
     }
 }

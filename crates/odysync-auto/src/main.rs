@@ -7,12 +7,14 @@
 
 use std::process::ExitCode;
 
+#[cfg(windows)]
+use odysync_auto::helper::windows as helper;
 use odysync_auto::moment::End;
 use odysync_auto::notify;
 use odysync_auto::run::{Options, run};
 
 const USAGE: &str = "usage: odysync-background [--now] [--silent] [--dry-run] [--dir <directory>] \
-                     | --after-restart | --remove-tasks";
+                     | --after-restart | --remove-tasks | helper <name>";
 
 fn main() -> ExitCode {
     // The uninstaller, before it deletes this program.
@@ -26,6 +28,14 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         };
+    }
+    // The app, through Windows' question for administrator rights.
+    #[cfg(windows)]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|a| a == helper::COMMAND)
+    {
+        return helper::main(std::env::args_os().skip(1));
     }
     // Windows, at the first sign-in after a run that needed a restart.
     if std::env::args_os().skip(1).eq(["--after-restart"]) {

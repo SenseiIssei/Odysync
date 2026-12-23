@@ -44,6 +44,8 @@ rustls-platform-verifier = "0.7"
 winreg = "0.56"
 # The winget table is laid out in terminal columns.
 unicode-width = "0.2"
+# What `windows::core::implement` expands to names this crate.
+windows-core = "0.101"
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_Com",
@@ -66,6 +68,11 @@ windows = { version = "0.101", features = [
     # `startup_items::measure`: memory per program, and the time of sign-in.
     "Win32_System_ProcessStatus",
     "Win32_System_RemoteDesktop",
+    # `disk_schedule`: whether Windows optimizes the drives by itself.
+    "Win32_System_TaskScheduler",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_Time",
 ] }
 
 [dev-dependencies]
