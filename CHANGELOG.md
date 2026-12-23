@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Each one is compared again right before it is moved, one copy always stays,
   and a file the Recycle Bin would not take is left alone instead of deleted.
   This is for Windows; elsewhere the files are listed.
+- The app shows both: the hardware page says since when a disk is worse and
+  draws its earlier readings, with a gap where a value could not be read, and
+  the cleanup page says whether Windows optimizes the drives, when it last did,
+  and which drives are left alone and why.
 
 ### Changed
 - A drive Windows cannot tell apart is named and left alone. It was left out of

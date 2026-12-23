@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Brush,
   FileSearch,
@@ -21,12 +21,13 @@ import {
   SuccessBar,
   WarningBar,
 } from "../components/ui";
-import { errorText, formatSize, joinSentences, labelled } from "../format";
+import { errorText, formatRecent, formatSize, joinSentences } from "../format";
 import { t, tn, type Key } from "../i18n";
 import type {
   CleanupItemDto,
   CleanupPartDto,
   CleanupResultDto,
+  DriveScheduleDto,
   LargeFileReport,
   VolumeOptimization,
 } from "../types";
@@ -462,9 +463,19 @@ function LargeFiles() {
 
 function DiskTools({ elevated }: { elevated: boolean }) {
   const [plan, setPlan] = useState<VolumeOptimization[] | null>(null);
+  const [schedule, setSchedule] = useState<DriveScheduleDto | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [output, setOutput] = useState<{ title: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    // Without an answer the row says what it said before there was one.
+    api.diskOptimizationSchedule().then((s) => live && setSchedule(s), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const run = async (label: string, work: () => Promise<string>) => {
     setBusy(label);
@@ -486,51 +497,75 @@ function DiskTools({ elevated }: { elevated: boolean }) {
       padded={false}
     >
       <ul className="divide-y divide-line border-t border-line">
-        <li className="flex items-center gap-4 px-5 py-3.5">
-          <HardDrive className="w-4 h-4 text-faint flex-shrink-0" />
-          <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">{t("repair.drives")}</div>
-            <p className="text-sm text-muted">
-              {plan
-                ? plan.map((v) => v.said ? said(v.said) : labelled(`${v.drive} ${v.media_type}`, v.operation === "Retrim" ? "TRIM" : t("repair.defragment"))).join(" · ")
-                : t("repair.drivesHint")}
-            </p>
+        <li className="px-5 py-3.5">
+          <div className="flex items-center gap-4">
+            <HardDrive className="w-4 h-4 text-faint flex-shrink-0" />
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-medium">{t("repair.drives")}</div>
+              <p className={`text-sm ${schedule?.state === "warning" ? "text-warning" : "text-muted"}`}>
+                {schedule ? said(schedule.said) : t("repair.drivesHint")}
+              </p>
+              {schedule?.last_run && (
+                <p className="text-sm text-faint">
+                  {t("repair.lastRun", { date: formatRecent(schedule.last_run) })}
+                </p>
+              )}
+            </div>
+            {plan ? (
+              <Button
+                size="sm"
+                disabled={!elevated || busy !== null || plan.every((v) => v.operation === "None")}
+                busy={busy === t("repair.drives")}
+                title={elevated ? undefined : t("word.needsAdmin")}
+                onClick={() =>
+                  void run(t("repair.drives"), async () =>
+                    (await api.diskOptimizationRun()).map(said).join("\n"),
+                  )
+                }
+              >
+                {t("repair.optimise")}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="ghost"
+                busy={busy === "plan"}
+                onClick={() =>
+                  void (async () => {
+                    setBusy("plan");
+                    setError(null);
+                    try {
+                      setPlan(await api.diskOptimizationPlan());
+                    } catch (e) {
+                      setError(errorText(e));
+                    } finally {
+                      setBusy(null);
+                    }
+                  })()
+                }
+              >
+                {t("repair.check")}
+              </Button>
+            )}
           </div>
-          {plan ? (
-            <Button
-              size="sm"
-              disabled={!elevated || busy !== null}
-              busy={busy === t("repair.drives")}
-              title={elevated ? undefined : t("word.needsAdmin")}
-              onClick={() =>
-                void run(t("repair.drives"), async () =>
-                  (await api.diskOptimizationRun()).map(said).join("\n"),
-                )
-              }
-            >
-              {t("repair.optimise")}
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="ghost"
-              busy={busy === "plan"}
-              onClick={() =>
-                void (async () => {
-                  setBusy("plan");
-                  setError(null);
-                  try {
-                    setPlan(await api.diskOptimizationPlan());
-                  } catch (e) {
-                    setError(errorText(e));
-                  } finally {
-                    setBusy(null);
-                  }
-                })()
-              }
-            >
-              {t("repair.check")}
-            </Button>
+          {plan && plan.length > 0 && (
+            <ul className="ms-8 mt-3 space-y-1.5 text-sm">
+              {plan.map((v) => (
+                <li key={v.drive}>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <bdi className="font-medium text-fg">{v.drive}</bdi>
+                    {v.said ? (
+                      <Badge>{t("repair.leftAlone")}</Badge>
+                    ) : (
+                      <span className="text-muted">
+                        <bdi>{v.media_type}</bdi> · {v.operation === "Retrim" ? "TRIM" : t("repair.defragment")}
+                      </span>
+                    )}
+                  </span>
+                  {v.said && <span className="block text-muted">{said(v.said)}</span>}
+                </li>
+              ))}
+            </ul>
           )}
         </li>
         <li className="flex items-center gap-4 px-5 py-3.5">
