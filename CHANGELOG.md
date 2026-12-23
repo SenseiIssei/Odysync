@@ -10,11 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.2.1] - 2026-12-23
 
 ### Security
-- A signature only counts when it leads to a certificate the computer trusts,
-  not one that is trusted by a single user account.
-- With administrator rights, Odysync no longer keeps downloaded answers in the
-  user's profile.
-- Installers start in a folder other programs cannot write to.
+- **An installer's signature has to be trusted by the computer**, not only by
+  the current user's certificate settings. The same goes for its timestamp.
+- Installing no longer writes the publisher's answers to disk, and with
+  administrator rights none are kept or read at all.
+- Installers that run with administrator rights start in Windows' own directory
+  instead of the one Odysync was started from.
 
 ### Added
 - **Seven more programs are updated straight from their publisher:** Ollama,
