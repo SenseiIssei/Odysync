@@ -5,6 +5,8 @@
 #                link stays where it is;
 #   drivers      a driver is saved, restored, and refused once others can
 #                change the backup or if it lies in the user's folder;
+#   settings     nothing is written through a folder of the user that leads
+#                elsewhere;
 #   cleanup      the user's folders stay, the computer's are cleaned.
 #
 # This changes certificates, drivers and the registry and deletes files, so it
@@ -12,7 +14,7 @@
 
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('connections', 'quarantine', 'drivers', 'cleanup')]
+    [ValidateSet('connections', 'quarantine', 'drivers', 'settings', 'cleanup')]
     [string] $Part
 )
 
@@ -220,6 +222,55 @@ function Test-Drivers {
     Assert (@(Get-ChildItem $old -Recurse -File).Count -eq $before) 'and leaves the old one whole'
 }
 
+# Runners have user account control switched off, and then there is nothing to
+# keep apart. Odysync only reads the setting. Hands back what it was.
+function Set-AccountControl($value) {
+    $policies = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
+    $was = (Get-ItemProperty $policies).EnableLUA
+    if ($null -ne $value) { Set-ItemProperty $policies -Name EnableLUA -Value $value -Type DWord }
+    $was
+}
+
+function Test-Settings {
+    $folder = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
+    $kept = "$folder-kept"
+    $elsewhere = Join-Path $env:ProgramData 'odysync-elsewhere'
+    $file = Join-Path $elsewhere 'config.json'
+    $was = Set-AccountControl 1
+    try {
+        $done = Invoke-Odysync 'hold', 'Odysync.First'
+        Assert ($done.Code -eq 0) 'settings are saved where they belong'
+        Assert (@(Get-ChildItem $folder -Filter '*.tmp').Count -eq 0) 'and nothing is left beside them'
+
+        Copy-Item -LiteralPath $folder -Destination $elsewhere -Recurse
+        Rename-Item -LiteralPath $folder -NewName (Split-Path $kept -Leaf)
+        $null = New-Item -ItemType Junction -Path $folder -Target $elsewhere
+        $before = [IO.File]::ReadAllText($file)
+        $names = @(Get-ChildItem $elsewhere).Count
+
+        $refused = Invoke-Odysync 'hold', 'Odysync.Second'
+        Assert ($refused.Code -ne 0 -and $refused.Err.Contains('leads to another place')) `
+            'they are not saved through a folder that leads elsewhere'
+        $refused = Invoke-Odysync 'diagnostics', '--out', (Join-Path $folder 'bundle.zip')
+        Assert ($refused.Code -ne 0 -and $refused.Err.Contains('leads to another place')) 'nor is the bundle'
+        Assert ([IO.File]::ReadAllText($file) -eq $before) 'the file there is as it was'
+        Assert (@(Get-ChildItem $elsewhere).Count -eq $names) 'and it is alone there'
+
+        # What makes the difference is the setting, not a mistake in the path.
+        $null = Set-AccountControl 0
+        $done = Invoke-Odysync 'hold', 'Odysync.Second'
+        Assert ($done.Code -eq 0 -and [IO.File]::ReadAllText($file).Contains('Odysync.Second')) `
+            'without user account control they are'
+    }
+    finally {
+        $null = Set-AccountControl $was
+        if (Test-Path -LiteralPath $kept) {
+            if (Test-Path -LiteralPath $folder) { [IO.Directory]::Delete($folder) }
+            Rename-Item -LiteralPath $kept -NewName (Split-Path $folder -Leaf)
+        }
+    }
+}
+
 # Files the cleanup would take, two days old.
 function New-Marker([string] $path) {
     $null = New-Item -ItemType Directory -Force (Split-Path $path)
@@ -240,15 +291,11 @@ function Test-Cleanup {
     $temp = New-Marker (Join-Path $env:TEMP 'odysync-marker.txt')
     $computers = New-Marker (Join-Path $env:SystemRoot 'Temp\odysync-marker.txt')
 
-    $policies = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-    $was = (Get-ItemProperty $policies).EnableLUA
     # A waiting restart keeps the temporary folders as they are.
     Remove-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' `
         -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+    $was = Set-AccountControl 1
     try {
-        # Runners have user account control switched off, and then there is
-        # nothing to keep apart. Odysync only reads the setting.
-        Set-ItemProperty $policies -Name EnableLUA -Value 1 -Type DWord
         $kinds = 'crash-dumps,shader-cache,thumbnail-cache,recent-items'
         $done = Invoke-Odysync 'clean', '--apply', '--yes', '--only', "temp-files,$kinds"
         Assert ($done.Code -eq 0) 'the cleanup ran'
@@ -258,13 +305,13 @@ function Test-Cleanup {
 
         # The markers are such that they would go. Without the user's
         # temporary folder, which the runner itself uses.
-        Set-ItemProperty $policies -Name EnableLUA -Value 0 -Type DWord
+        $null = Set-AccountControl 0
         $done = Invoke-Odysync 'clean', '--apply', '--yes', '--only', $kinds
         Assert ($done.Code -eq 0) 'the second cleanup ran'
         foreach ($file in $own) { Assert (-not (Test-Path -LiteralPath $file)) "$file is gone now" }
     }
     finally {
-        if ($null -ne $was) { Set-ItemProperty $policies -Name EnableLUA -Value $was -Type DWord }
+        $null = Set-AccountControl $was
         Remove-Item -LiteralPath $temp -ErrorAction SilentlyContinue
     }
 }
@@ -273,5 +320,6 @@ switch ($Part) {
     'connections' { Test-Connections }
     'quarantine' { Invoke-Test 'security::remediate::tests::a_file_is_quarantined_with_administrator_rights' }
     'drivers' { Test-Drivers }
+    'settings' { Test-Settings }
     'cleanup' { Test-Cleanup }
 }

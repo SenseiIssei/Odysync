@@ -866,6 +866,8 @@
   "rust.cleanup.note.restart": "Windows odottaa uudelleenkäynnistystä ja voi vielä tarvita näitä tiedostoja.",
   "rust.cleanup.note.link": "Kansio, joka vain osoittaa toiseen paikkaan, jätetään rauhaan.",
   "rust.cleanup.note.ownFolders": "Omiin kansioihisi ei kosketa, kun Odysync toimii järjestelmänvalvojan oikeuksilla. Käynnistä se tavallisesti, jos haluat siivota ne.",
+  "rust.files.leadsElsewhere": "{path} johtaa muualle, joten Odysync ei muuta sitä järjestelmänvalvojan oikeuksilla. Käynnistä se tätä varten tavallisesti.",
+  "rust.offline.notWithAdmin": "Offline-asennusohjelmat ovat omissa kansioissasi, eikä niihin kosketa, kun Odysync toimii järjestelmänvalvojan oikeuksilla. Käynnistä se tavallisesti, jos haluat muuttaa niitä.",
   "rust.driverBackup.unprotected": "Tämä varmuuskopio on kansiossa {path}, jossa muut ohjelmat voisivat muuttaa sitä. Siksi Odysync ei asenna ohjaimia siitä. Se säilytetään, ja voit yhä valita kansion ohjaimelle Laitehallinnassa.",
   "rust.cleanup.note.unreadable.one": "{n} kansiota ei voitu lukea ilman järjestelmänvalvojan oikeuksia.",
   "rust.cleanup.note.unreadable.other": "{n} kansiota ei voitu lukea ilman järjestelmänvalvojan oikeuksia.",

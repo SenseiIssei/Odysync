@@ -13,12 +13,14 @@
 //! a free path or registry key.
 
 use std::fs::File;
+use std::io::BufWriter;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
+use crate::files;
 use crate::said::Said;
 
 /// Older entries go when there are more.
@@ -195,25 +197,21 @@ impl ChangeLog {
     /// Read, change and write under a lock: the app and a terminal are two
     /// processes, and the slower one would drop the other's entry.
     fn edit<T>(&self, change: impl FnOnce(&mut Vec<Change>) -> T) -> Result<T> {
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let lock = File::options()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(self.path.with_extension("lock"))?;
+        let mut as_lock = File::options();
+        as_lock.create(true).truncate(false).write(true);
+        let lock = files::open(&self.path.with_extension("lock"), &mut as_lock)?;
         lock.lock()?;
 
         let mut entries = read(&self.path)?;
         let result = change(&mut entries);
-        let written = self.path.with_extension("json.tmp");
-        let mut file = File::create(&written)?;
+        let new = files::NewFile::create(&self.path)?;
+        let mut file = BufWriter::new(new.file());
         serde_json::to_writer_pretty(&mut file, &entries)?;
         // On the disk, not only on its way there.
-        file.sync_all()?;
-        drop(file);
-        std::fs::rename(&written, &self.path)?;
+        file.into_inner()
+            .map_err(std::io::IntoInnerError::into_error)?
+            .sync_all()?;
+        new.finish()?;
         Ok(result)
     }
 }

@@ -360,7 +360,7 @@ impl Machine {
             let said = Said::new("startup.exists", "{name} already exists.");
             return Err(Error::Said(said.with("name", to)));
         }
-        Ok(std::fs::rename(folder.join(from), folder.join(to))?)
+        odysync_core::files::rename(&folder.join(from), &folder.join(to), false)
     }
 }
 

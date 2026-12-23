@@ -10,6 +10,7 @@ pub mod clean_env;
 pub mod cleanup;
 pub mod config;
 pub mod error;
+pub mod files;
 pub mod health;
 pub mod history;
 pub mod language;

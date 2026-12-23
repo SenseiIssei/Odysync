@@ -165,12 +165,11 @@ fn read<T: DeserializeOwned + Default>(path: &Path) -> io::Result<T> {
 
 /// Written next to it and renamed, so a reader never sees half a file.
 fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let new = path.with_extension("json.tmp");
-    std::fs::write(&new, serde_json::to_vec(value)?)?;
-    std::fs::rename(&new, path)
+    let bytes = serde_json::to_vec(value)?;
+    odysync_core::files::replace(path, &bytes).map_err(|e| match e {
+        odysync_core::Error::Io(e) => e,
+        other => io::Error::other(other),
+    })
 }
 
 #[cfg(test)]

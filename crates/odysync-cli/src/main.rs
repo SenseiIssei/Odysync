@@ -653,7 +653,7 @@ async fn run(cli: Cli) -> Result<u8> {
                     ReportFormat::Json => serde_json::to_string_pretty(&report)?,
                     ReportFormat::Text => report.to_text(),
                 };
-                std::fs::write(&path, text)
+                odysync_core::files::write_named(&path, text.as_bytes())
                     .with_context(|| format!("writing report to {}", path.display()))?;
             }
 

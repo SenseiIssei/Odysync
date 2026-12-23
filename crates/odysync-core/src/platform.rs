@@ -52,6 +52,39 @@ unsafe extern "C" {
     fn libc_geteuid() -> u32;
 }
 
+/// Whether this process may do what the programs of its user may not.
+///
+/// Those can change the user's folders, so with such rights what lies there is
+/// not to be trusted. Where user account control is switched off, all of them
+/// can do what this process can, and there is nothing to keep apart.
+#[cfg(windows)]
+pub fn has_rights_the_user_lacks() -> bool {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD, RegGetValueW};
+    use windows::core::w;
+
+    let mut on = 1u32;
+    let mut size = size_of::<u32>() as u32;
+    // SAFETY: terminated strings, and a number of ours with its size. What
+    // cannot be read stays "on".
+    let _ = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!(r"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"),
+            w!("EnableLUA"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut on).cast()),
+            Some(&mut size),
+        )
+    };
+    on != 0 && is_elevated()
+}
+
+#[cfg(not(windows))]
+pub fn has_rights_the_user_lacks() -> bool {
+    is_elevated()
+}
+
 /// Whether Windows is waiting on a restart to finish servicing itself.
 ///
 /// `RunReport::reboot_required` was plumbed to the CLI renderer and to three

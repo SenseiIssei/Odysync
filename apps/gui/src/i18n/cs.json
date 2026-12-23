@@ -990,6 +990,8 @@
   "rust.cleanup.note.restart": "Windows čeká na restart a tyto soubory může ještě potřebovat.",
   "rust.cleanup.note.link": "Složka, která jen odkazuje na jiné místo, zůstane beze změny.",
   "rust.cleanup.note.ownFolders": "Dokud Odysync běží s oprávněním správce, zůstanou vaše vlastní složky beze změny. Pokud je chcete vyčistit, spusťte ho normálně.",
+  "rust.files.leadsElsewhere": "{path} vede na jiné místo, proto tam Odysync s oprávněním správce nic nemění. Spusťte ho k tomu normálně.",
+  "rust.offline.notWithAdmin": "Offline instalátory leží ve vašich vlastních složkách a zůstanou beze změny, dokud Odysync běží s oprávněním správce. Pokud je chcete změnit, spusťte ho normálně.",
   "rust.driverBackup.unprotected": "Tato záloha je v {path}, kde by ji mohly změnit jiné programy. Odysync z ní proto ovladače neinstaluje. Záloha zůstane zachována a ve Správci zařízení můžete tuto složku pro ovladač dál vybrat.",
   "rust.cleanup.note.unreadable.one": "{n} složku se bez oprávnění správce nepodařilo přečíst.",
   "rust.cleanup.note.unreadable.few": "{n} složky se bez oprávnění správce nepodařilo přečíst.",

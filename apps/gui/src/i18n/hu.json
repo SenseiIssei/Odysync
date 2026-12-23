@@ -866,6 +866,8 @@
   "rust.cleanup.note.restart": "A Windows újraindításra vár, és még szüksége lehet ezekre a fájlokra.",
   "rust.cleanup.note.link": "A csak máshová mutató mappa érintetlen marad.",
   "rust.cleanup.note.ownFolders": "A saját mappái érintetlenek maradnak, amíg az Odysync rendszergazdai joggal fut. A takarításukhoz indítsa el a szokásos módon.",
+  "rust.files.leadsElsewhere": "{path} máshová vezet, ezért az Odysync rendszergazdai joggal nem módosítja. Ehhez indítsa el a szokásos módon.",
+  "rust.offline.notWithAdmin": "Az offline telepítők a saját mappáiban vannak, és érintetlenek maradnak, amíg az Odysync rendszergazdai joggal fut. A módosításukhoz indítsa el a szokásos módon.",
   "rust.driverBackup.unprotected": "Ez a biztonsági mentés itt van: {path}. Ott más programok módosíthatják, ezért az Odysync nem telepít belőle illesztőprogramokat. A mentés megmarad, és az Eszközkezelőben továbbra is kiválaszthatja ezt a mappát egy illesztőprogramhoz.",
   "rust.cleanup.note.unreadable.one": "{n} mappa rendszergazdai jog nélkül nem olvasható.",
   "rust.cleanup.note.unreadable.other": "{n} mappa rendszergazdai jog nélkül nem olvasható.",

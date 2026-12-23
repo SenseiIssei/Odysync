@@ -99,7 +99,7 @@ fn of_the_computer() -> Result<Vec<(OsString, OsString)>> {
     Ok(variables)
 }
 
-fn known_folder(id: &GUID) -> Option<PathBuf> {
+pub(crate) fn known_folder(id: &GUID) -> Option<PathBuf> {
     // SAFETY: the string Windows allocates is copied before it is released.
     unsafe {
         let path = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;

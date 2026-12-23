@@ -866,6 +866,8 @@
   "rust.cleanup.note.restart": "Windows venter på en omstart og kan fortsatt trenge disse filene.",
   "rust.cleanup.note.link": "En mappe som bare peker til et annet sted, blir ikke rørt.",
   "rust.cleanup.note.ownFolders": "Dine egne mapper blir ikke rørt så lenge Odysync kjører med administratorrettigheter. Start det på vanlig måte for å rydde i dem.",
+  "rust.files.leadsElsewhere": "{path} fører til et annet sted, så Odysync endrer ikke noe der med administratorrettigheter. Start det på vanlig måte for å gjøre det.",
+  "rust.offline.notWithAdmin": "Installasjonsfilene for frakoblet bruk ligger i dine egne mapper og blir ikke rørt så lenge Odysync kjører med administratorrettigheter. Start det på vanlig måte for å endre dem.",
   "rust.driverBackup.unprotected": "Denne sikkerhetskopien ligger i {path}, der andre programmer kan endre den. Derfor installerer ikke Odysync drivere fra den. Den blir beholdt, og du kan fortsatt velge mappen for en driver i Enhetsbehandling.",
   "rust.cleanup.note.unreadable.one": "{n} mappe kunne ikke leses uten administratorrettigheter.",
   "rust.cleanup.note.unreadable.other": "{n} mapper kunne ikke leses uten administratorrettigheter.",

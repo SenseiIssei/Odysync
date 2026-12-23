@@ -106,7 +106,7 @@ impl AppState {
                 // Never overwrite a config we could not parse: move it aside so
                 // the user still has their holds and exclusions to recover.
                 let backup = path.with_extension("json.corrupt");
-                let saved = std::fs::rename(&path, &backup).is_ok();
+                let saved = odysync_core::files::rename(&path, &backup, true).is_ok();
                 tracing::error!(
                     error = %e,
                     backup = %backup.display(),

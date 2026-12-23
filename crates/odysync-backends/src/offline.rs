@@ -18,6 +18,7 @@
 use std::path::{Component, Path, PathBuf};
 
 use anyhow::Result;
+use odysync_core::said::Said;
 use serde::{Deserialize, Serialize};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
@@ -77,12 +78,34 @@ pub struct CacheManifest {
 
 /// Directory holding cached installers and the manifest.
 ///
-/// Creates the directory if it does not exist. Returns an error instead of
-/// panicking when the platform has no resolvable cache directory.
+/// It may not be there yet. Returns an error instead of panicking when the
+/// platform has no resolvable cache directory.
 pub fn cache_dir() -> Result<PathBuf> {
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")
         .ok_or_else(|| anyhow::anyhow!("could not resolve the user cache directory"))?;
-    let dir = dirs.cache_dir().join("offline-cache");
+    Ok(dirs.cache_dir().join("offline-cache"))
+}
+
+/// [`cache_dir`] to change something in it, made if it is missing.
+///
+/// Not with administrator rights: every program of the user can have it lead
+/// elsewhere, and nothing about it needs those rights.
+fn writable_dir() -> Result<PathBuf> {
+    writable(
+        cache_dir()?,
+        odysync_core::platform::has_rights_the_user_lacks(),
+    )
+}
+
+fn writable(dir: PathBuf, more_rights: bool) -> Result<PathBuf> {
+    if more_rights {
+        return Err(odysync_core::Error::Said(Said::new(
+            "offline.notWithAdmin",
+            "Offline installers lie in your own folders and are left alone while Odysync \
+             runs with administrator rights. Start it normally to change them.",
+        ))
+        .into());
+    }
     std::fs::create_dir_all(&dir)
         .map_err(|e| anyhow::anyhow!("could not create {}: {e}", dir.display()))?;
     Ok(dir)
@@ -231,30 +254,25 @@ impl CacheManifest {
 
     /// Save the manifest to disk.
     pub fn save(&self) -> Result<()> {
-        self.save_to(&cache_dir()?)
+        self.save_to(&writable_dir()?)
     }
 
     /// [`CacheManifest::save`] against an explicit directory.
     fn save_to(&self, dir: &Path) -> Result<()> {
-        std::fs::create_dir_all(dir)?;
         let text = serde_json::to_string_pretty(self)?;
-        std::fs::write(manifest_path_in(dir), text)?;
+        odysync_core::files::replace(&manifest_path_in(dir), text.as_bytes())?;
         Ok(())
     }
 
     /// Async counterpart of [`CacheManifest::save`].
     pub async fn save_async(&self) -> Result<()> {
-        let dir = cache_dir()?;
-        let text = serde_json::to_string_pretty(self)?;
-        fs::create_dir_all(&dir).await?;
-        fs::write(manifest_path_in(&dir), text).await?;
-        Ok(())
+        self.save()
     }
 
     /// Add an entry to the manifest and save, replacing any existing entry for
     /// the same package and backend.
     pub fn add(&mut self, entry: CacheManifestEntry) -> Result<()> {
-        self.add_in(&cache_dir()?, entry)
+        self.add_in(&writable_dir()?, entry)
     }
 
     fn add_in(&mut self, dir: &Path, entry: CacheManifestEntry) -> Result<()> {
@@ -266,7 +284,7 @@ impl CacheManifest {
 
     /// Remove an entry from the manifest and delete the cached file.
     pub fn remove(&mut self, package_id: &str, backend: &str) -> Result<()> {
-        self.remove_in(&cache_dir()?, package_id, backend)
+        self.remove_in(&writable_dir()?, package_id, backend)
     }
 
     fn remove_in(&mut self, dir: &Path, package_id: &str, backend: &str) -> Result<()> {
@@ -331,7 +349,7 @@ impl CacheManifest {
 
     /// Clear all entries and delete all cached files.
     pub fn clear(&mut self) -> Result<()> {
-        self.clear_in(&cache_dir()?)
+        self.clear_in(&writable_dir()?)
     }
 
     fn clear_in(&mut self, dir: &Path) -> Result<()> {
@@ -370,7 +388,7 @@ pub fn total_size_bytes() -> u64 {
 ///
 /// Returns the number of entries dropped.
 pub async fn prune_missing() -> Result<usize> {
-    let dir = cache_dir()?;
+    let dir = writable_dir()?;
     tokio::task::spawn_blocking(move || {
         let mut manifest = CacheManifest::load_from(&dir);
         manifest.prune_missing_in(&dir)
@@ -454,6 +472,8 @@ pub async fn download_and_cache(
     use sha2::{Digest, Sha256};
 
     check_download_url(url)?;
+    // Asked first, so that nothing is downloaded for nothing.
+    let dir = writable_dir()?;
 
     let mut client_builder =
         reqwest::Client::builder().timeout(std::time::Duration::from_secs(300));
@@ -491,7 +511,6 @@ pub async fn download_and_cache(
         }
     }
 
-    let dir = cache_dir()?;
     let filename = derive_cache_filename(url, backend, package_id, version);
     // Belt and braces: the derivation already sanitises, but the join is the
     // thing that would actually escape, so it is checked at the join.
@@ -594,6 +613,18 @@ pub async fn verify_cached_file(entry: &CacheManifestEntry) -> Result<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_administrator_rights_the_cache_is_not_even_made() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("offline-cache");
+        let refused = writable(cache.clone(), true).unwrap_err();
+        let refused = refused.downcast::<odysync_core::Error>().unwrap();
+        assert_eq!(refused.said().id, "offline.notWithAdmin");
+        assert!(!cache.exists());
+        writable(cache.clone(), false).unwrap();
+        assert!(cache.is_dir());
+    }
 
     // ── Download URL hardening ──────────────────────────────────────────────
 
