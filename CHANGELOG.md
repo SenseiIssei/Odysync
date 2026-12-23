@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-23
+
 ### Security
 - A downloaded installer stays locked from the end of its download until it has
   run. Its checksum and its publisher's signature are checked after the download
