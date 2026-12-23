@@ -8,7 +8,8 @@
 # Windows PowerShell 5.1 on purpose: it is what every Windows has, and
 # PowerShell 7 is itself one of the programs in the catalogue.
 #
-# `-PlanOnly` looks up which two releases would be used and changes nothing.
+# `-PlanOnly` looks up which two releases would be used and what would have to be
+# removed first, and changes nothing.
 param(
     [Parameter(Mandatory)] [string] $App,
     [string] $Odysync,
@@ -186,7 +187,12 @@ function Find-Releases {
 
 # Several of these live side by side. The one that is tested is this one.
 $sideBySide = (Get-Field $entry 'side_by_side') -eq $true
-$ownName = if ($entry.source.type -eq 'dotnet-desktop') { "$($entry.name) $dotnetLine (x64)" } else { "$($entry.name) (x64)" }
+# What Odysync is asked for: only this one, not the others beside it.
+$ownId = switch ($entry.source.type) {
+    'dotnet-desktop' { "machine:${App}:$dotnetLine-x64" }
+    'latest'         { "machine:${App}:x64" }
+    default          { $App }
+}
 
 function Test-Name([string] $name) {
     $match = [regex]::Match($name, ($entry.match.display_name -replace '\(\?P<', '(?<'))
@@ -196,25 +202,108 @@ function Test-Name([string] $name) {
         ($entry.source.type -ne 'dotnet-desktop' -or $match.Groups['line'].Value -eq $dotnetLine)
 }
 
-function Get-Installed {
-    $publisher = Get-Field $entry.match 'publisher'
+# Every entry, also those that Windows hides from its list.
+function Get-Listed {
     $roots = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
              'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*',
              'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*'
     foreach ($key in Get-ItemProperty $roots -ErrorAction SilentlyContinue) {
         $name = Get-Field $key 'DisplayName'
-        if (-not $name -or -not (Test-Name $name)) { continue }
-        if ((Get-Field $key 'SystemComponent') -eq 1) { continue }
-        if ($publisher -and "$(Get-Field $key 'Publisher')" -notmatch $publisher) { continue }
+        if (-not $name) { continue }
         [pscustomobject]@{
             Name = $name; Key = $key.PSChildName
+            Hidden = (Get-Field $key 'SystemComponent') -eq 1
+            Publisher = "$(Get-Field $key 'Publisher')"
             Msi = (Get-Field $key 'WindowsInstaller') -eq 1
             Bundle = Get-Field $key 'BundleCachePath'
             Uninstall = "$(Get-Field $key 'UninstallString')"
+            Folder = "$(Get-Field $key 'InstallLocation')"
             Text = "$(Get-Field $key 'DisplayVersion')"
             Version = ConvertTo-Version "$(Get-Field $key 'DisplayVersion')"
         }
     }
+}
+
+function Get-Installed {
+    $publisher = Get-Field $entry.match 'publisher'
+    Get-Listed | Where-Object {
+        -not $_.Hidden -and (Test-Name $_.Name) -and (-not $publisher -or $_.Publisher -match $publisher)
+    }
+}
+
+# The packages inside a bundle. Visual Studio installs them without the bundle,
+# and an older bundle does not replace newer ones: it would be listed, and
+# nothing of it would be on the disk.
+$packages = switch ($entry.source.type) {
+    'latest'         { '^Microsoft Visual C\+\+ .*\bX64 (Minimum|Additional) Runtime - 14\.' }
+    'dotnet-desktop' {
+        '^Microsoft (Windows Desktop Runtime|\.NET Runtime|\.NET Host FX Resolver|\.NET Host) - ' +
+            [regex]::Escape($dotnetLine) + '\.\d+ \(x64\)$'
+    }
+}
+
+# What the image brings along and would falsify the test, in the order in which
+# it has to go.
+function Get-InTheWay {
+    Get-Installed | Where-Object { -not $_.Msi }
+    Get-Installed | Where-Object { $_.Msi }
+    if ($entry.source.type -eq 'mozilla') {
+        # The normal line and extended support install into the same folder.
+        $others = "^Mozilla $($entry.source.product)( ESR)? \("
+        Get-Listed | Where-Object { $_.Name -match $others -and -not (Test-Name $_.Name) }
+    }
+    if ($packages) { Get-Listed | Where-Object { $_.Hidden -and $_.Msi -and $_.Name -match $packages } }
+}
+
+# Never green, and never mistaken for a broken install path.
+function Stop-NotTested([string] $why) {
+    Write-Host "::error title=$App was not tested::$why"
+    throw "$App was NOT TESTED: $why"
+}
+
+function Remove-FromImage($present) {
+    $what = "$($present.Name) $($present.Text)"
+    Write-Host "removing $what, which came with this image"
+    if ($present.Msi) {
+        # Visual Studio depends on some of them. It is not used here.
+        $code = Invoke-Program 'msiexec.exe' @('/x', $present.Key, '/qn', '/norestart', 'IGNOREDEPENDENCIES=ALL')
+    } elseif ($present.Bundle) {
+        $code = Invoke-Program $present.Bundle @('/uninstall', '/quiet', '/norestart')
+    } elseif ($entry.source.type -eq 'mozilla') {
+        $code = Invoke-Program $present.Uninstall.Trim('"') @('/S')
+    } elseif ($entry.source.type -eq 'chrome' -and $present.Uninstall -match '^"([^"]+)" (.+)$') {
+        $code = Invoke-Program $Matches[1] @($Matches[2], '--force-uninstall')
+    } else {
+        Stop-NotTested "$what came with this image, and this script does not know how to remove it"
+    }
+    # Exit codes differ, and Mozilla's uninstaller goes on after it has
+    # returned. What counts is that the entry is gone.
+    foreach ($attempt in 1..60) {
+        if (-not @(Get-Listed | Where-Object { $_.Key -eq $present.Key -and $_.Name -eq $present.Name })) { return }
+        Start-Sleep -Seconds 2
+    }
+    Stop-NotTested "$what came with this image and could not be removed (its uninstaller ended with $code)"
+}
+
+# Not only the entry: the program itself, for those that come with the image.
+function Assert-Files($installed, $wanted, [string] $when) {
+    if ($packages) {
+        $short = $wanted.Version.ToString(3)
+        $found = @(Get-Listed | Where-Object { $_.Msi -and $_.Name -match $packages } | ForEach-Object { $_.Name })
+        Write-Host "packages ${when}: $($found -join ', ')"
+        $right = @($found | Where-Object { $_ -match "- $([regex]::Escape($short))( |$)" })
+        if ($right.Count -eq 0 -or $right.Count -ne $found.Count) { throw "${when}: the packages are not those of $short" }
+        return
+    }
+    $program = switch ($entry.source.type) {
+        'mozilla' { "$($entry.source.product).exe" }
+        'chrome'  { 'chrome.exe' }
+        default   { return }
+    }
+    $file = Join-Path $installed.Folder $program
+    $text = (Get-Item $file).VersionInfo.ProductVersion
+    Write-Host "$file ${when}: $text"
+    if ((ConvertTo-Version $text) -ne $wanted.Version) { throw "${when}: $file is $text instead of $($wanted.Text)" }
 }
 
 function Assert-Installed($wanted, [string] $when) {
@@ -228,6 +317,7 @@ function Assert-Installed($wanted, [string] $when) {
         $found = New-Object Version $found.Major, $found.Minor, $found.Build, 0
     }
     if ($found -ne $wanted.Version) { throw "${when}: expected $($wanted.Text), the registry says $($installed[0].Text)" }
+    Assert-Files $installed[0] $wanted $when
 }
 
 # --- Running things ---------------------------------------------------------
@@ -277,15 +367,16 @@ function Install-Release($release, [string] $folder) {
         'exe'  { Invoke-Program $file (@($entry.extra_args | Where-Object { $_ -notmatch '\{install_dir\}' }) + $whom) }
         default { throw "unknown installer kind $_" }
     }
+    if ($code -eq 1638) { Stop-NotTested "$($release.Asset.name) says that a newer version is still on this image" }
     if ($code -notin 0, 3010, 1641) { throw "$($release.Asset.name) ended with $code" }
 }
 
 # Runs `apply` and returns the outcome of the one package it was asked for.
 function Invoke-Apply([string] $exe) {
-    $text = & $exe --json apply --backend direct --only $App --yes | Out-String
+    $text = & $exe --json apply --backend direct --only $ownId --yes | Out-String
     $code = $LASTEXITCODE
     Write-Host $text
-    $entries = @(($text | ConvertFrom-Json).entries | Where-Object { -not $sideBySide -or $_.name -eq $ownName })
+    $entries = @(($text | ConvertFrom-Json).entries)
     if ($entries.Count -ne 1) { throw "expected one result for $App, got $($entries.Count)" }
     [pscustomobject]@{ Code = $code; Outcome = $entries[0].outcome }
 }
@@ -316,28 +407,19 @@ $newest = $usable[0]
 $previous = $usable | Where-Object { $_.Version -lt $newest.Version } | Select-Object -First 1
 if (-not $previous) { throw "no earlier release of $App with an installer" }
 Write-Host "$App ($($entry.installer)): $($previous.Text) -> $($newest.Text)"
-if ($PlanOnly) { exit 0 }
+if ($PlanOnly) {
+    foreach ($present in @(Get-InTheWay)) { Write-Host "  to be removed first: $($present.Name) $($present.Text)" }
+    exit 0
+}
 
-# The runner image brings some of these along.
-foreach ($present in @(Get-Installed)) {
-    Write-Host "removing $($present.Name) $($present.Text) from the image"
-    if ($present.Msi) {
-        $code = Invoke-Program 'msiexec.exe' @('/x', $present.Key, '/qn', '/norestart')
-    } elseif ($present.Bundle) {
-        $code = Invoke-Program $present.Bundle @('/uninstall', '/quiet', '/norestart')
-    } elseif ($entry.source.type -eq 'mozilla') {
-        $code = Invoke-Program $present.Uninstall.Trim('"') @('/S')
-    } else {
-        throw "$($present.Name) is already on this image and cannot be removed here"
-    }
-    if ($code -notin 0, 3010, 1641) { throw "removing $($present.Name) ended with $code" }
+# One after the other: removing a bundle removes its packages as well.
+foreach ($round in 1..20) {
+    $present = Get-InTheWay | Select-Object -First 1
+    if (-not $present) { break }
+    Remove-FromImage $present
 }
-# Mozilla's uninstaller goes on after it has returned.
-foreach ($attempt in 1..30) {
-    if (-not @(Get-Installed)) { break }
-    Start-Sleep -Seconds 2
-}
-if (@(Get-Installed)) { throw "$App could not be removed from this image" }
+$left = @(Get-InTheWay | ForEach-Object { "$($_.Name) $($_.Text)" })
+if ($left.Count) { Stop-NotTested "this image still has $($left -join ', ')" }
 
 $folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
 $null = New-Item -ItemType Directory -Force $folder
@@ -371,9 +453,32 @@ if ($runs.ContainsKey($App)) {
     if (Get-Process -Name $names -ErrorAction SilentlyContinue) { throw "$App cannot be closed" }
 }
 
-# An updater the program brought along would be a reason to refuse as well.
-foreach ($part in @(Get-Field $entry 'updaters') | Where-Object { $_ }) {
-    Get-Process | Where-Object { $_.Path -and $_.Path.ToLower().Contains($part.ToLower()) } | Stop-Process -Force
+# A program that brings its own updater is left to it while that one works.
+$updaters = @(Get-Field $entry 'updaters' | Where-Object { $_ })
+function Get-Updaters {
+    Get-Process | Where-Object {
+        $path = $_.Path
+        $path -and @($updaters | Where-Object { $path.IndexOf($_, [StringComparison]::OrdinalIgnoreCase) -ge 0 }).Count
+    }
+}
+if ($updaters.Count) {
+    # The real one comes and goes. This one only stands where it would be.
+    $place = Join-Path $folder $updaters[0].Trim('\')
+    $null = New-Item -ItemType Directory -Force $place
+    $standIn = Join-Path $place 'updater.exe'
+    Add-Type -OutputType ConsoleApplication -OutputAssembly $standIn `
+        -TypeDefinition 'static class Updater { static void Main() { System.Threading.Thread.Sleep(3600000); } }'
+    $null = Start-Process $standIn -WindowStyle Hidden
+    Start-Sleep -Seconds 2
+    if (-not @(Get-Updaters)) { throw 'the stand-in for the updater does not run, so the refusal proves nothing' }
+    Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is updating itself' 'its own updater at work'
+    Assert-Installed $previous 'after the refused updater'
+    foreach ($attempt in 1..6) {
+        Get-Updaters | Stop-Process -Force -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        if (-not @(Get-Updaters)) { break }
+    }
+    if (@(Get-Updaters)) { throw "the updater of $App cannot be stopped" }
 }
 
 if ($WrongSignerOdysync) {
@@ -408,7 +513,6 @@ Assert-Installed $newest 'after odysync apply'
 $plan = & $Odysync --json scan --backend direct | Out-String
 if ($LASTEXITCODE -ne 0) { throw "the scan afterwards ended with $LASTEXITCODE" }
 $left = @($plan | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object {
-    (Get-Field $_.candidate.id 'alias') -eq $App -and -not $_.blocked_by -and
-    (-not $sideBySide -or $_.candidate.name -eq $ownName) })
+    -not $_.blocked_by -and $ownId -in $_.candidate.id.native, (Get-Field $_.candidate.id 'alias') })
 if ($left.Count) { throw "$App is still offered after the update" }
 Write-Host "$App went from $($previous.Text) to $($newest.Text)"

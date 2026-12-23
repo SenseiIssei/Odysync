@@ -29,6 +29,8 @@ use odysync_core::version::Version;
 use regex::Regex;
 use serde::Deserialize;
 
+use super::signer::Signer;
+
 /// The catalog shipped inside the binary.
 const EMBEDDED: &str = include_str!("catalog.json");
 
@@ -81,6 +83,10 @@ pub struct CatalogApp {
     pub scope_args: BTreeMap<String, Vec<String>>,
     /// Subject CN or O the installer's code signature must carry.
     pub signer: String,
+    /// The organisation in the same certificate, where the signer's name is
+    /// too general to stand alone.
+    #[serde(default)]
+    pub signer_organization: Option<String>,
     /// How the path of the running program ends, for installs that do not
     /// record where they live. Windows Installer packages usually do not.
     #[serde(default)]
@@ -98,6 +104,14 @@ pub struct CatalogApp {
 impl CatalogApp {
     pub fn matches(&self, app: &InstalledApp) -> bool {
         self.matcher.matches(app) && self.installer.compatible_with(app.technology)
+    }
+
+    /// Who has to have signed the installer.
+    pub fn signer(&self) -> Signer<'_> {
+        Signer {
+            name: &self.signer,
+            organization: self.signer_organization.as_deref(),
+        }
     }
 
     /// `app` if this entry is about it, with the architecture its name states.

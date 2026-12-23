@@ -766,6 +766,7 @@
   "rust.reason.released": "Feloldva. A következő ellenőrzés után újra elérhető lesz.",
   "rust.apply.running": "{name} meg van nyitva. Zárja be, és sikerülni fog a frissítés.",
   "rust.apply.installerBusy": "Éppen egy másik program telepítése zajlik. {name} később következik.",
+  "rust.apply.updatingItself": "{name} éppen saját magát frissíti. Próbálja újra, ha befejezte.",
   "rust.apply.notConfirmed": "A várt telepített verzió: {expected}, a talált verzió: {actual}.",
   "rust.apply.timeLimit.one": "{tool} {n} másodperc alatt nem fejeződött be. Le lett állítva, és nem indult újra.",
   "rust.apply.timeLimit.other": "{tool} {n} másodperc alatt nem fejeződött be. Le lett állítva, és nem indult újra.",

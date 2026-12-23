@@ -882,6 +882,7 @@
   "rust.reason.released": "Uvolněno. Po příští kontrole se bude znovu nabízet.",
   "rust.apply.running": "Program {name} je otevřený. Zavřete ho a aktualizace se podaří.",
   "rust.apply.installerBusy": "Právě se instaluje jiný program. {name} přijde na řadu později.",
+  "rust.apply.updatingItself": "Program {name} se právě sám aktualizuje. Zkuste to znovu, až skončí.",
   "rust.apply.notConfirmed": "Měla být nainstalována verze {expected}, ale nalezena byla {actual}.",
   "rust.apply.timeLimit.one": "Program {tool} neskončil do {n} sekundy. Byl zastaven a znovu se nespustil.",
   "rust.apply.timeLimit.few": "Program {tool} neskončil do {n} sekund. Byl zastaven a znovu se nespustil.",

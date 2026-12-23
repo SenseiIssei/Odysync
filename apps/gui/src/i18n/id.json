@@ -708,6 +708,7 @@
   "rust.reason.released": "Dilepaskan. Akan ditawarkan lagi setelah pemeriksaan berikutnya.",
   "rust.apply.running": "{name} sedang terbuka. Tutup dulu, lalu pembaruan bisa berjalan.",
   "rust.apply.installerBusy": "Program lain sedang diinstal saat ini. {name} menyusul nanti.",
+  "rust.apply.updatingItself": "{name} sedang memperbarui dirinya sendiri. Coba lagi setelah selesai.",
   "rust.apply.notConfirmed": "Versi {expected} seharusnya terinstal, tetapi yang ditemukan {actual}.",
   "rust.apply.timeLimit.other": "{tool} belum selesai setelah {n} detik. Prosesnya dihentikan dan tidak dimulai lagi.",
   "rust.apply.noSpace": "Ruang di {drive} tidak cukup: {free} kosong, {needed} diperlukan.",

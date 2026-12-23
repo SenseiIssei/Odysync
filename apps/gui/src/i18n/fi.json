@@ -766,6 +766,7 @@
   "rust.reason.released": "Vapautettu. On taas tarjolla seuraavan tarkistuksen jälkeen.",
   "rust.apply.running": "{name} on auki. Sulje se, niin päivitys onnistuu.",
   "rust.apply.installerBusy": "Toista ohjelmaa asennetaan juuri nyt. {name} on vuorossa myöhemmin.",
+  "rust.apply.updatingItself": "{name} päivittää juuri nyt itseään. Yritä uudelleen, kun se on valmis.",
   "rust.apply.notConfirmed": "Version {expected} pitäisi olla asennettuna, mutta löytyi {actual}.",
   "rust.apply.timeLimit.one": "{tool} ei valmistunut {n} sekunnissa. Se pysäytettiin, eikä sitä käynnistetty uudelleen.",
   "rust.apply.timeLimit.other": "{tool} ei valmistunut {n} sekunnissa. Se pysäytettiin, eikä sitä käynnistetty uudelleen.",

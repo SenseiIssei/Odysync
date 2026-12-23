@@ -766,6 +766,7 @@
   "rust.reason.released": "Vrijgegeven. Na de volgende controle wordt het weer aangeboden.",
   "rust.apply.running": "{name} is geopend. Sluit het programma, dan lukt de update.",
   "rust.apply.installerBusy": "Er wordt op dit moment een ander programma geïnstalleerd. {name} komt later aan de beurt.",
+  "rust.apply.updatingItself": "{name} werkt zichzelf op dit moment bij. Probeer het opnieuw als dat klaar is.",
   "rust.apply.notConfirmed": "Versie {expected} had geïnstalleerd moeten zijn, maar {actual} is gevonden.",
   "rust.apply.timeLimit.one": "{tool} was na {n} seconde niet klaar. Het is gestopt en niet opnieuw gestart.",
   "rust.apply.timeLimit.other": "{tool} was na {n} seconden niet klaar. Het is gestopt en niet opnieuw gestart.",

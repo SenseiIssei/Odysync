@@ -24,6 +24,9 @@ people who maintain it and never reaches the app.
 4. `cargo test -p odysync-backends --lib catalog` refuses an entry without
    evidence, or with evidence that says something else.
 
+A signer whose name anybody could use, such as `.NET`, needs the organisation
+from the same certificate in `signer_organization`.
+
 Not every publisher uses GitHub. `mozilla`, `chrome`, `dotnet-desktop` and
 `latest` (one address for whatever is newest) are explained in
 `src/direct/sources.rs`; `draft` does not propose them. An installer of kind

@@ -708,6 +708,7 @@
   "rust.reason.released": "เลิกพักแล้ว จะแสดงให้อัปเดตอีกครั้งหลังการตรวจสอบครั้งถัดไป",
   "rust.apply.running": "{name} เปิดอยู่ ปิดโปรแกรมก่อนแล้วจะอัปเดตได้",
   "rust.apply.installerBusy": "ตอนนี้กำลังติดตั้งโปรแกรมอื่นอยู่ จึงจะติดตั้ง {name} ในภายหลัง",
+  "rust.apply.updatingItself": "{name} กำลังอัปเดตตัวเองอยู่ ลองอีกครั้งเมื่อเสร็จแล้ว",
   "rust.apply.notConfirmed": "ควรติดตั้งเป็นเวอร์ชัน {expected} แต่พบ {actual}",
   "rust.apply.timeLimit.other": "{tool} ยังไม่เสร็จหลังผ่านไป {n} วินาที จึงถูกหยุดและไม่ได้เริ่มใหม่",
   "rust.apply.noSpace": "พื้นที่บน {drive} ไม่พอ: ว่าง {free} ต้องใช้ {needed}",

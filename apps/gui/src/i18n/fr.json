@@ -824,6 +824,7 @@
   "rust.reason.released": "Débloqué. Ce paquet sera de nouveau proposé après la prochaine vérification.",
   "rust.apply.running": "Le programme {name} est ouvert. Fermez-le, et la mise à jour fonctionnera.",
   "rust.apply.installerBusy": "Un autre programme est en cours d’installation. {name} viendra plus tard.",
+  "rust.apply.updatingItself": "Le programme {name} est en train de se mettre à jour lui-même. Réessayez quand il aura terminé.",
   "rust.apply.notConfirmed": "Après l’installation, la version {actual} a été trouvée au lieu de la version {expected}.",
   "rust.apply.timeLimit.one": "L’outil {tool} n’avait pas terminé après {n} seconde. Il a été arrêté et n’a pas été relancé.",
   "rust.apply.timeLimit.many": "L’outil {tool} n’avait pas terminé après {n} de secondes. Il a été arrêté et n’a pas été relancé.",

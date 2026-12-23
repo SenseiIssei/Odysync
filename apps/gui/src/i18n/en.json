@@ -766,6 +766,7 @@
   "rust.reason.released": "Released. It is offered again after the next check.",
   "rust.apply.running": "{name} is open. Close it, then the update works.",
   "rust.apply.installerBusy": "Another program is being installed right now. {name} comes later.",
+  "rust.apply.updatingItself": "{name} is updating itself right now. Try again when it is done.",
   "rust.apply.notConfirmed": "Version {expected} should be installed, but {actual} was found.",
   "rust.apply.timeLimit.one": "{tool} was not finished after {n} second. It was stopped and not started again.",
   "rust.apply.timeLimit.other": "{tool} was not finished after {n} seconds. It was stopped and not started again.",

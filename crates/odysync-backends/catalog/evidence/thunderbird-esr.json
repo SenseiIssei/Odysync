@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "thunderbird-esr",
+  "version": "153.9.0",
+  "checked_at": "2026-12-23T11:01:51.612611Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/thunderbird/releases/153.9.0esr/win64/en-US/Thunderbird%20Setup%20153.9.0esr.exe",
+      "size_bytes": 82796536,
+      "sha256": "ac273a2a27882c42ab1692620fd975c4544c3d5184a0ff838961bd4b7f72b70f",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Thunderbird"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download-installer.cdn.mozilla.net/pub/thunderbird/releases/153.9.0esr/win32/en-US/Thunderbird%20Setup%20153.9.0esr.exe",
+      "size_bytes": 78555000,
+      "sha256": "6ff936fc8e5b7e954df48283edf9509ec3fbd88a5912f49bcb4911f20b032eec",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Thunderbird"
+    }
+  ]
+}

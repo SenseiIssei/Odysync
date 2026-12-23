@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "firefox",
+  "version": "162.0.2",
+  "checked_at": "2026-12-23T11:01:10.8783206Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/162.0.2/win64-aarch64/en-US/Firefox%20Setup%20162.0.2.exe",
+      "size_bytes": 93380720,
+      "sha256": "08270ce103929d3c62db96c49df01d0ff1816def3d7d1b8dbce1fac63b4897de",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/162.0.2/win64/en-US/Firefox%20Setup%20162.0.2.exe",
+      "size_bytes": 97443160,
+      "sha256": "5c5920bc40f1bc130adfefa1a97ccf39153f9fac7ebcacbb40788f605a7d7b93",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/162.0.2/win32/en-US/Firefox%20Setup%20162.0.2.exe",
+      "size_bytes": 85940680,
+      "sha256": "b0639cbb5d4ba0eab09f2868d042dd07a8efbf6d8134ea4a28bbcc5ead6082f0",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Firefox"
+    }
+  ]
+}

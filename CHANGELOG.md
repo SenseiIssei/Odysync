@@ -17,9 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
   Community. Who signs each installer was read from the real files, and the
   record of it is kept with the catalog.
-- Groundwork for Firefox, Thunderbird, Chrome, the Visual C++ runtime and the
-  .NET Desktop Runtime. They are not offered yet: who signs their installers
-  has to be read from the real files first.
+- **Firefox, Thunderbird, Chrome, the Visual C++ runtime and the .NET Desktop
+  Runtime are updated straight from their publisher.** Firefox and Thunderbird
+  stay on their channel, normal or ESR, and .NET stays on its line. Chrome is
+  offered once a version has reached everybody. Not included: Chrome from the
+  MSI package, and Firefox or Thunderbird installed for one user only.
 - A program whose own updater is at work is left to it.
 
 ### Changed

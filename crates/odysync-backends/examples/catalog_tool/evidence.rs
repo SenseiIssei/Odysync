@@ -10,7 +10,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use super::catalog::{self, CatalogApp, InstallerKind, Source};
-use super::{signer, sources};
+use super::sources;
 
 pub const SCHEMA: u32 = 1;
 
@@ -111,10 +111,11 @@ pub fn problems(entry: &CatalogApp, evidence: &Evidence) -> Vec<String> {
         if !read.insert((file.scope.clone(), file.arch.clone())) {
             out.push(format!("{label}: listed twice"));
         }
-        if !signer::signer_matches(&file.signer_subject, &entry.signer) {
+        if !entry.signer().matches(&file.signer_subject) {
             out.push(format!(
-                "{label}: signed by {:?}, the entry pins {:?}",
-                file.signer_subject, entry.signer
+                "{label}: signed by {:?}, the entry pins {}",
+                file.signer_subject,
+                entry.signer()
             ));
         }
         if file.kind != kind_name(entry.installer) {

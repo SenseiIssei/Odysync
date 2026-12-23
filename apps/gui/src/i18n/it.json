@@ -824,6 +824,7 @@
   "rust.reason.released": "Sbloccato. Verrà proposto di nuovo dopo il prossimo controllo.",
   "rust.apply.running": "Il programma {name} è aperto. Chiudilo e l’aggiornamento funzionerà.",
   "rust.apply.installerBusy": "È in corso l’installazione di un altro programma. {name} verrà dopo.",
+  "rust.apply.updatingItself": "Il programma {name} si sta aggiornando da solo. Riprova quando ha finito.",
   "rust.apply.notConfirmed": "Dopo l’installazione è stata trovata la versione {actual} anziché la versione {expected}.",
   "rust.apply.timeLimit.one": "Lo strumento {tool} non aveva finito dopo {n} secondo. È stato arrestato e non è stato riavviato.",
   "rust.apply.timeLimit.many": "Lo strumento {tool} non aveva finito dopo {n} di secondi. È stato arrestato e non è stato riavviato.",

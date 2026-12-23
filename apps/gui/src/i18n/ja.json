@@ -708,6 +708,7 @@
   "rust.reason.released": "保留を解除しました。次のチェックの後に再び表示されます。",
   "rust.apply.running": "{name}が開いています。閉じると更新できます。",
   "rust.apply.installerBusy": "現在、別のアプリがインストールされています。{name}のインストールは後で行います。",
+  "rust.apply.updatingItself": "{name}は現在、自動で更新中です。完了してからもう一度お試しください。",
   "rust.apply.notConfirmed": "バージョン{expected}がインストールされているはずですが、{actual}が見つかりました。",
   "rust.apply.timeLimit.other": "{tool}は{n}秒たっても終わらなかったため、停止しました。再実行はしていません。",
   "rust.apply.noSpace": "{drive}の空き容量が足りません：空き{free}、必要{needed}。",

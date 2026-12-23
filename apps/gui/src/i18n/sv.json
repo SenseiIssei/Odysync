@@ -766,6 +766,7 @@
   "rust.reason.released": "Tillåts igen. Erbjuds på nytt efter nästa kontroll.",
   "rust.apply.running": "{name} är öppet. Stäng programmet, så fungerar uppdateringen.",
   "rust.apply.installerBusy": "Ett annat program installeras just nu. {name} kommer senare.",
+  "rust.apply.updatingItself": "{name} uppdaterar sig självt just nu. Försök igen när det är klart.",
   "rust.apply.notConfirmed": "Version {expected} skulle vara installerad, men {actual} hittades.",
   "rust.apply.timeLimit.one": "{tool} var inte klart efter {n} sekund. Det stoppades och startades inte igen.",
   "rust.apply.timeLimit.other": "{tool} var inte klart efter {n} sekunder. Det stoppades och startades inte igen.",

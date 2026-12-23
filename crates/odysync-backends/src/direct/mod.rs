@@ -509,6 +509,7 @@ pub mod windows_apply {
 
     use sha2::{Digest, Sha256};
 
+    use super::signer::Signer;
     use super::*;
     use crate::guard;
 
@@ -556,11 +557,11 @@ pub mod windows_apply {
     pub async fn lock_and_verify(
         file: &Path,
         expected_digest: Option<ExpectedDigest<'_>>,
-        expected_signer: &str,
+        expected_signer: impl Into<Signer<'_>>,
         name: &str,
     ) -> Result<std::fs::File> {
         let lock = lock(file)?;
-        verify(&lock, file, expected_digest, expected_signer, name).await?;
+        verify(&lock, file, expected_digest, expected_signer.into(), name).await?;
         Ok(lock)
     }
 
@@ -576,7 +577,7 @@ pub mod windows_apply {
         lock: &std::fs::File,
         file: &Path,
         expected_digest: Option<ExpectedDigest<'_>>,
-        expected_signer: &str,
+        expected_signer: Signer<'_>,
         name: &str,
     ) -> Result<()> {
         let reader = lock.try_clone()?;
@@ -629,12 +630,12 @@ pub mod windows_apply {
 
         match odysync_verify::verify_signature(file).await {
             odysync_verify::SignatureStatus::Valid { subject } => {
-                if !signer::signer_matches(&subject, expected_signer) {
+                if !expected_signer.matches(&subject) {
                     let en = "signed by {subject}, but {expected} was expected";
                     return Err(refuse(
                         Said::new("signature.otherSigner", en)
                             .with("subject", subject)
-                            .with("expected", expected_signer),
+                            .with("expected", expected_signer.to_string()),
                     ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
@@ -698,7 +699,7 @@ pub mod windows_apply {
                 &self.lock,
                 &self.file,
                 Some(ExpectedDigest::Sha256(&self.sha256)),
-                &self.entry.signer,
+                self.entry.signer(),
                 &self.entry.name,
             )
             .await
@@ -786,7 +787,7 @@ pub mod windows_apply {
             (None, named) => ExpectedDigest::Sha256(named.as_deref().unwrap_or(&sha256)),
         };
         let expected = Some(expected);
-        let lock = lock_and_verify(&file, expected, &entry.signer, &entry.name).await?;
+        let lock = lock_and_verify(&file, expected, entry.signer(), &entry.name).await?;
         Ok(Loaded {
             lock,
             dir,
@@ -857,6 +858,7 @@ pub mod windows_apply {
 
 #[cfg(all(test, windows))]
 mod verify_tests {
+    use super::signer::Signer;
     use super::windows_apply::{ExpectedDigest, Loaded, lock_and_verify};
     use std::path::PathBuf;
 
@@ -934,6 +936,23 @@ mod verify_tests {
             .block_on(lock_and_verify(&file, None, "Mozilla Corporation", "test"))
             .expect_err("Microsoft is not Mozilla");
         assert!(err.to_string().contains("was expected"), "{err}");
+    }
+
+    /// On the path that installs: the same name, another organisation.
+    #[test]
+    fn the_right_name_from_another_organisation_is_refused() {
+        let (_dir, file) = signed_copy("organisation");
+        let check = |organization| {
+            let signer = Signer {
+                name: "Microsoft Windows",
+                organization: Some(organization),
+            };
+            rt().block_on(lock_and_verify(&file, None, signer, "test"))
+        };
+        check("Microsoft Corporation").expect("name and organisation are right");
+        let err = check("Somebody Else").expect_err("only the name is right");
+        assert_eq!(err.said().id, "signature.otherSigner");
+        assert!(err.to_string().contains("(Somebody Else)"), "{err}");
     }
 
     #[test]

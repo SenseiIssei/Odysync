@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "chrome",
+  "version": "159.0.8154.113",
+  "checked_at": "2026-12-23T11:03:31.5522968Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://dl.google.com/release2/chrome/ed7uwnnineuu2dyjwtsf7vvyay_159.0.8154.113/159.0.8154.113_chrome_installer_uncompressed.exe",
+      "size_bytes": 513523112,
+      "sha256": "ad25d1f425853cfda0d2ba64cb5e5232a53f9a43be977df20136c30618cf78d6",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "other",
+      "file_version": "159.0.8154.113",
+      "product_name": "Google Chrome Installer"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://dl.google.com/release2/chrome/heozedttcijaqlsmbnaqw5ksja_159.0.8154.113/159.0.8154.113_chrome_installer_uncompressed.exe",
+      "size_bytes": 543382440,
+      "sha256": "4e16a0e8bc94b24c0218ddc69caf5cb1c053026f4d4249a242e65dc3e965137c",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "other",
+      "file_version": "159.0.8154.113",
+      "product_name": "Google Chrome Installer"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://dl.google.com/release2/chrome/acthc42zhiquf2n5l475c7ptb4qa_159.0.8154.113/159.0.8154.113_chrome_installer_uncompressed.exe",
+      "size_bytes": 443933096,
+      "sha256": "32d1b88b206344a779ed6f92032ed16ac9280516eca733bbc22467513c2531f7",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "other",
+      "file_version": "159.0.8154.113",
+      "product_name": "Google Chrome Installer"
+    }
+  ]
+}

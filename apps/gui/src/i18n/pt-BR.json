@@ -824,6 +824,7 @@
   "rust.reason.released": "Liberado. Será oferecido de novo depois da próxima verificação.",
   "rust.apply.running": "O programa {name} está aberto. Feche-o para que a atualização funcione.",
   "rust.apply.installerBusy": "Outro programa está sendo instalado agora. A vez de {name} vem depois.",
+  "rust.apply.updatingItself": "O programa {name} está se atualizando sozinho agora. Tente de novo quando terminar.",
   "rust.apply.notConfirmed": "A versão {expected} deveria estar instalada, mas foi encontrada a {actual}.",
   "rust.apply.timeLimit.one": "{tool}: não terminou em {n} segundo. A execução foi interrompida e não foi repetida.",
   "rust.apply.timeLimit.many": "{tool}: não terminou em {n} de segundos. A execução foi interrompida e não foi repetida.",

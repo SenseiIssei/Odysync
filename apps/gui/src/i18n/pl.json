@@ -882,6 +882,7 @@
   "rust.reason.released": "Odblokowano. Po następnym sprawdzeniu aktualizacja znów będzie na liście.",
   "rust.apply.running": "Program {name} jest otwarty. Zamknij go, a aktualizacja się powiedzie.",
   "rust.apply.installerBusy": "Właśnie instaluje się inny program. Później przyjdzie kolej na program {name}.",
+  "rust.apply.updatingItself": "Program {name} właśnie sam się aktualizuje. Spróbuj ponownie, gdy skończy.",
   "rust.apply.notConfirmed": "Powinna być zainstalowana wersja {expected}, ale znaleziono {actual}.",
   "rust.apply.timeLimit.one": "Program {tool} nie zakończył pracy w ciągu {n} sekundy. Został zatrzymany i nie uruchomiono go ponownie.",
   "rust.apply.timeLimit.few": "Program {tool} nie zakończył pracy w ciągu {n} sekund. Został zatrzymany i nie uruchomiono go ponownie.",

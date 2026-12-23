@@ -824,6 +824,7 @@
   "rust.reason.released": "שוחרר. יוצע שוב אחרי הבדיקה הבאה.",
   "rust.apply.running": "התוכנה {name} פתוחה. סגרו אותה, ואז העדכון יצליח.",
   "rust.apply.installerBusy": "תוכנה אחרת מותקנת כרגע. התור של {name} יגיע אחר כך.",
+  "rust.apply.updatingItself": "התוכנה {name} מעדכנת את עצמה כרגע. נסו שוב כשהיא תסיים.",
   "rust.apply.notConfirmed": "גרסה {expected} הייתה אמורה להיות מותקנת, אבל נמצאה {actual}.",
   "rust.apply.timeLimit.one": "הכלי {tool} לא סיים אחרי שנייה אחת. הוא נעצר ולא הופעל שוב.",
   "rust.apply.timeLimit.two": "הכלי {tool} לא סיים אחרי שתי שניות. הוא נעצר ולא הופעל שוב.",

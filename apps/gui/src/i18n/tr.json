@@ -766,6 +766,7 @@
   "rust.reason.released": "Bekletme kaldırıldı. Bir sonraki denetimden sonra yeniden önerilecek.",
   "rust.apply.running": "{name} açık. Kapatın, ardından güncelleme yapılabilir.",
   "rust.apply.installerBusy": "Şu anda başka bir program yükleniyor. {name} daha sonra yüklenecek.",
+  "rust.apply.updatingItself": "{name} şu anda kendini güncelliyor. Bitince yeniden deneyin.",
   "rust.apply.notConfirmed": "{expected} sürümü yüklenmiş olmalıydı, ancak {actual} sürümü bulundu.",
   "rust.apply.timeLimit.one": "{tool} {n} saniye sonra hâlâ bitmemişti. Durduruldu ve yeniden başlatılmadı.",
   "rust.apply.timeLimit.other": "{tool} {n} saniye sonra hâlâ bitmemişti. Durduruldu ve yeniden başlatılmadı.",

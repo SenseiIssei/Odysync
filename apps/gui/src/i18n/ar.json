@@ -998,6 +998,7 @@
   "rust.reason.released": "أُلغي التعليق. سيُعرض مجددًا بعد الفحص التالي.",
   "rust.apply.running": "البرنامج {name} مفتوح. أغلقه وسينجح التحديث.",
   "rust.apply.installerBusy": "يجري الآن تثبيت برنامج آخر. سيأتي دور {name} لاحقًا.",
+  "rust.apply.updatingItself": "يقوم {name} بتحديث نفسه الآن. حاول مرة أخرى بعد انتهائه.",
   "rust.apply.notConfirmed": "كان يُفترض تثبيت الإصدار {expected}، لكن عُثر على {actual}.",
   "rust.apply.timeLimit.zero": "لم تنتهِ الأداة {tool} في الوقت المحدد. أُوقفت ولم تُشغَّل مجددًا.",
   "rust.apply.timeLimit.one": "لم تنتهِ الأداة {tool} بعد ثانية واحدة. أُوقفت ولم تُشغَّل مجددًا.",

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::catalog::{self, Catalog, InstallerKind};
-use super::{signer, sources};
+use super::sources;
 
 #[path = "../../examples/catalog_tool/draft.rs"]
 mod draft;
@@ -154,6 +154,20 @@ fn evidence_that_says_something_else_is_refused() {
         assert_eq!(found.len(), 1, "{expected}: {found:?}");
         assert!(found[0].contains(expected), "{found:?}");
     }
+}
+
+/// Microsoft signs .NET under a name that says nothing about Microsoft.
+#[test]
+fn dotnet_from_another_organisation_is_refused() {
+    let catalog = Catalog::embedded();
+    let entry = catalog.find("dotnet-desktop").unwrap();
+    let text = include_str!("../../catalog/evidence/dotnet-desktop.json");
+    let mut found: Evidence = serde_json::from_str(text).unwrap();
+    assert_eq!(evidence::problems(entry, &found), Vec::<String>::new());
+    found.files[1].signer_subject = "CN=.NET, O=Somebody Else, C=US".into();
+    let problems = evidence::problems(entry, &found);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(problems[0].contains("signed by"), "{problems:?}");
 }
 
 /// Shortened from Greenshot's manifest for 1.3.328, as winget publishes it.

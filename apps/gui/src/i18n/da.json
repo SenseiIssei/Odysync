@@ -766,6 +766,7 @@
   "rust.reason.released": "Tilladt igen. Tilbydes igen efter næste tjek.",
   "rust.apply.running": "{name} er åbent. Luk programmet, så virker opdateringen.",
   "rust.apply.installerBusy": "Et andet program bliver installeret lige nu. {name} kommer senere.",
+  "rust.apply.updatingItself": "{name} er ved at opdatere sig selv. Prøv igen, når det er færdigt.",
   "rust.apply.notConfirmed": "Version {expected} skulle være installeret, men {actual} blev fundet.",
   "rust.apply.timeLimit.one": "{tool} var ikke færdig efter {n} sekund. Det blev stoppet og ikke startet igen.",
   "rust.apply.timeLimit.other": "{tool} var ikke færdig efter {n} sekunder. Det blev stoppet og ikke startet igen.",

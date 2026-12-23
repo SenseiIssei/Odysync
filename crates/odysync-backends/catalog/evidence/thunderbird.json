@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "thunderbird",
+  "version": "162.0",
+  "checked_at": "2026-12-23T11:01:40.573662Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51315274963",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download-installer.cdn.mozilla.net/pub/thunderbird/releases/162.0/win64/en-US/Thunderbird%20Setup%20162.0.exe",
+      "size_bytes": 90004424,
+      "sha256": "11fb2870b6709bc25ed8042d05f1eaf66d918cf3cc305bb672d421b7b9e65264",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Thunderbird"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download-installer.cdn.mozilla.net/pub/thunderbird/releases/162.0/win32/en-US/Thunderbird%20Setup%20162.0.exe",
+      "size_bytes": 85469872,
+      "sha256": "065c56c5ebd4bd5648ba8edccccd1f092b0cb8dc442aa9695e44977c8495da5e",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "18.05",
+      "product_name": "Thunderbird"
+    }
+  ]
+}

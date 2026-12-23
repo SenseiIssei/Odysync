@@ -708,6 +708,7 @@
   "rust.reason.released": "已取消暂缓。下次检查后会重新提供。",
   "rust.apply.running": "{name} 正在运行。关闭它之后即可更新。",
   "rust.apply.installerBusy": "目前正在安装另一个程序。{name} 稍后再安装。",
+  "rust.apply.updatingItself": "{name} 正在自行更新。请等它完成后再试。",
   "rust.apply.notConfirmed": "应安装版本 {expected}，但实际检测到 {actual}。",
   "rust.apply.timeLimit.other": "{tool} 在 {n} 秒后仍未完成，已被停止，且没有再次启动。",
   "rust.apply.noSpace": "{drive} 空间不足：可用 {free}，需要 {needed}。",
