@@ -285,6 +285,27 @@ function Remove-FromImage($present) {
     Stop-NotTested "$what came with this image and could not be removed (its uninstaller ended with $code)"
 }
 
+# Firefox's uninstaller leaves the profile of its default browser agent behind,
+# and the next Firefox in the same folder uses it again. If that one is older by
+# a major version, as extended support is, it opens a message about the profile
+# although it was installed silently, and its installer waits until somebody
+# answers. Nobody does here.
+function Remove-AgentProfiles {
+    $profiles = Join-Path $env:APPDATA 'Mozilla\Firefox\Background Tasks Profiles'
+    if (-not (Test-Path $profiles)) { return }
+    foreach ($file in Get-ChildItem $profiles -Recurse -Filter 'compatibility.ini') {
+        $last = Get-Content $file.FullName | Where-Object { $_ -like 'LastVersion=*' }
+        Write-Host "removing the background profile $($file.Directory.Name), $last"
+    }
+    # The uninstaller may still be at work in it.
+    foreach ($attempt in 1..30) {
+        Remove-Item $profiles -Recurse -Force -ErrorAction SilentlyContinue
+        if (-not (Test-Path $profiles)) { return }
+        Start-Sleep -Seconds 2
+    }
+    Stop-NotTested "$profiles came with this image and could not be removed"
+}
+
 # Not only the entry: the program itself, for those that come with the image.
 function Assert-Files($installed, $wanted, [string] $when) {
     if ($packages) {
@@ -324,24 +345,107 @@ function Assert-Installed($wanted, [string] $when) {
 
 # Not `Start-Process -Wait`: that also waits for everything the installer
 # started, and some installers start the program they installed.
-function Invoke-Program([string] $file, [string[]] $arguments, [int] $minutes = 15) {
+function Invoke-Program([string] $file, [string[]] $arguments, [double] $minutes = 15) {
     $process = Start-Process -FilePath $file -ArgumentList $arguments -PassThru
     # Without this the exit code is gone once the process has ended.
     $null = $process.Handle
-    if (-not $process.WaitForExit($minutes * 60000)) { throw "$file did not finish in $minutes minutes" }
+    if (-not $process.WaitForExit([int] ($minutes * 60000))) {
+        Stop-Hanging $process
+        throw "$file did not finish in $minutes minutes"
+    }
     $process.ExitCode
+}
+
+# Says what a program that does not end is waiting for, then ends it and what it
+# started. Nothing in here may hide that it did not end.
+function Stop-Hanging($process) {
+    try {
+        $all = @(Get-CimInstance Win32_Process)
+        # A number is used again once its process has ended: what is older than
+        # its parent was not started by it.
+        $own = @($all | Where-Object { $_.ProcessId -eq $process.Id })
+        for ($i = 0; $i -lt $own.Count; $i++) {
+            $parent = $own[$i]
+            $own += @($all | Where-Object {
+                $_.ParentProcessId -eq $parent.ProcessId -and $_.ProcessId -ne $parent.ProcessId -and
+                    $_.CreationDate -ge $parent.CreationDate })
+        }
+        Write-Processes "$($process.Id) does not end; it and what it started" $own $all
+        # A step in between may have ended, and what it started has no parent.
+        $others = @($all | Where-Object {
+            $_.CreationDate -ge $own[0].CreationDate -and $_.ProcessId -notin $own.ProcessId })
+        Write-Processes 'started since then by others' $others $all
+        # From the outside in, so that nobody goes on once its child is gone.
+        foreach ($one in $own) { Stop-Process -Id $one.ProcessId -Force -ErrorAction SilentlyContinue }
+    } catch {
+        Write-Host "what it waits for could not be found out: $_"
+        Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Write-Processes([string] $what, $some, $all) {
+    Write-Host "${what}: $(@($some).Count)"
+    foreach ($process in $some) {
+        $parent = $all | Where-Object { $_.ProcessId -eq $process.ParentProcessId } | Select-Object -First 1
+        $by = if ($parent) { "$($parent.Name) ($($parent.ProcessId))" } else { 'a program that has ended' }
+        $line = "$($process.CommandLine)" -replace '\s+', ' '
+        if ($line.Length -gt 300) { $line = $line.Substring(0, 300) + '...' }
+        Write-Host "  $($process.ProcessId) $($process.Name) since $($process.CreationDate.ToString('HH:mm:ss')), started by ${by}: $line"
+        foreach ($window in Get-Windows $process.ProcessId) { Write-Host "    window: $window" }
+    }
+}
+
+# The visible windows of a process: title, and the texts in it.
+function Get-Windows([int] $id) {
+    if (-not ('OpenWindows' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class OpenWindows {
+    delegate bool Each(IntPtr window, IntPtr unused);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr unused);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr unused);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    // With a limit: a window that hangs must not take this script along.
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeoutW(
+        IntPtr window, uint message, IntPtr size, StringBuilder text, uint flags, uint milliseconds, out IntPtr result);
+    static string Text(IntPtr window) {
+        var text = new StringBuilder(1024);
+        IntPtr length;
+        SendMessageTimeoutW(window, 0x000D, (IntPtr) text.Capacity, text, 2, 1000, out length);
+        return text.ToString().Trim();
+    }
+    public static string[] Of(int id) {
+        var found = new List<string>();
+        EnumWindows((window, unused) => {
+            uint owner;
+            GetWindowThreadProcessId(window, out owner);
+            if (owner != id || !IsWindowVisible(window)) return true;
+            var texts = new List<string> { Text(window) };
+            EnumChildWindows(window, (child, none) => {
+                var text = Text(child);
+                if (text != "" && texts.Count < 20) texts.Add(text);
+                return true;
+            }, IntPtr.Zero);
+            found.Add(string.Join(" | ", texts));
+            return true;
+        }, IntPtr.Zero);
+        return found.ToArray();
+    }
+}
+'@
+    }
+    [OpenWindows]::Of($id)
 }
 
 # What runs from the programs in `$names`, and what started it.
 function Show-Running([string] $when) {
     $all = @(Get-CimInstance Win32_Process)
     $own = @($all | Where-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) -in $names })
-    Write-Host "running ${when}: $($own.Count)"
-    foreach ($process in $own) {
-        $parent = $all | Where-Object { $_.ProcessId -eq $process.ParentProcessId } | Select-Object -First 1
-        $by = if ($parent) { $parent.Name } else { 'a program that has ended' }
-        Write-Host "  $($process.ProcessId) since $($process.CreationDate.ToString('HH:mm:ss')), started by ${by}: $($process.CommandLine)"
-    }
+    Write-Processes "running $when" $own $all
 }
 
 function Install-Release($release, [string] $folder) {
@@ -420,6 +524,7 @@ foreach ($round in 1..20) {
 }
 $left = @(Get-InTheWay | ForEach-Object { "$($_.Name) $($_.Text)" })
 if ($left.Count) { Stop-NotTested "this image still has $($left -join ', ')" }
+if ((Get-Field $entry.source 'product') -eq 'firefox') { Remove-AgentProfiles }
 
 $folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
 $null = New-Item -ItemType Directory -Force $folder
