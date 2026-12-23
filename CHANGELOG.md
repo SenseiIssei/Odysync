@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Seven more programs are updated straight from their publisher:** Ollama,
+  Nextcloud Desktop, WinDirStat, CMake, Greenshot, Obsidian and DBeaver
+  Community. Who signs each installer was read from the real files, and the
+  record of it is kept with the catalog.
+
 ## [3.2.0] - 2026-12-22
 
 ### Security

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "nextcloud",
+  "version": "35.0.7",
+  "checked_at": "2026-12-22T18:20:57.4668262Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51133785936",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/nextcloud-releases/desktop/releases/download/v35.0.7/Nextcloud-35.0.7-x64.msi",
+      "size_bytes": 63414272,
+      "sha256": "8d564a7df534fa33912186603dd6e39c94614a1da21a33a125a83b12fcb55f6d",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Nextcloud GmbH, O=Nextcloud GmbH, S=Baden-Wuerttemberg, C=DE",
+      "kind": "msi",
+      "file_version": "35.0.7.20261222",
+      "product_name": "Nextcloud"
+    }
+  ]
+}
