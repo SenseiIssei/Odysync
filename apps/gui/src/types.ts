@@ -539,16 +539,33 @@ export interface DriverBackupDto {
   id: string;
   created_at: string;
   reason: string;
+  /** `reason`, translatable, if Odysync gave it. */
+  said?: Said | null;
+  /** Made before a driver update, not by the user. */
+  automatic?: boolean;
   package_count: number;
   size_bytes: number;
   complete: boolean;
 }
 
+/** What came of a restore, read from the devices afterwards. */
 export interface DriverRestoreDto {
+  /** A device uses it now and did not before. */
   restored: string[];
   already_current: string[];
   failed: string[];
+  /** The saved driver is back, but the device stays with another one. */
+  kept: KeptDriverDto[];
+  /** Back as well, and no connected device uses it. */
+  unused: string[];
+  after_restart: string[];
   reboot_required: boolean;
+}
+
+export interface KeptDriverDto {
+  said: Said;
+  /** For `driverBackupRemoveNewer`; null when it cannot be removed. */
+  removable: string | null;
 }
 
 export interface VolumeOptimization {

@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   part of Windows needs no copy.
 - `odysync drivers rollback --remove-newer` removes a newer driver that won over
   the saved one.
+- The app says before a driver update what is saved, and that firmware cannot be
+  taken back. After a restore it names the driver each device uses, and offers
+  to remove the other one as a step of its own that asks first.
 
 ### Changed
 - Two saved drivers are kept per device, and one when all of them together take

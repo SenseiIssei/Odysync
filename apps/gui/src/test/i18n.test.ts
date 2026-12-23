@@ -139,7 +139,7 @@ describe("words from the Rust side", () => {
   for (const [path, text] of sources) {
     if (!/\bSaid\b/.test(text)) continue;
     const code = text.replace(/^\s*\/\/.*$/gm, "");
-    for (const [, id] of code.matchAll(/"([a-z]+(?:\.[a-z][A-Za-z]*)+)"/g)) {
+    for (const [, id] of code.matchAll(/"([a-z][A-Za-z]*(?:\.[a-z][A-Za-z]*)+)"/g)) {
       if (!NO_ID.test(id)) ids.set(id, path);
     }
   }
@@ -147,7 +147,7 @@ describe("words from the Rust side", () => {
   it("have a text for every id the Rust side can send", () => {
     expect(ids.size).toBeGreaterThan(80);
     // A sample of every way an id is written there.
-    for (const id of ["cleanup.skip.running", "reason.admin", "apply.timeLimit", "signature.revoked"]) {
+    for (const id of ["cleanup.skip.running", "reason.admin", "apply.timeLimit", "signature.revoked", "driverBackup.kept"]) {
       expect([...ids.keys()]).toContain(id);
     }
     const missing = [...ids].filter(([id]) => !texts.has(`rust.${id}`));

@@ -381,3 +381,8 @@ export async function driverBackupCreate(reason: string): Promise<DriverBackupDt
 export async function driverBackupRestore(id: string): Promise<DriverRestoreDto> {
   return invoke<DriverRestoreDto>("driver_backup_restore", { id });
 }
+
+/** Remove the driver that won over the saved one. Ask first. */
+export async function driverBackupRemoveNewer(id: string, pkg: string): Promise<DriverRestoreDto> {
+  return invoke<DriverRestoreDto>("driver_backup_remove_newer", { id, package: pkg });
+}

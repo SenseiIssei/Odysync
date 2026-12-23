@@ -258,8 +258,6 @@ pub async fn driver_backup_create(reason: String) -> Result<DriverBackupDto, Str
 pub struct DriverRestoreDto {
     pub restored: Vec<String>,
     pub already_current: Vec<String>,
-    /// Failures, and saved drivers that a device does not use although they
-    /// are back. `kept` says more about those.
     pub failed: Vec<String>,
     pub kept: Vec<KeptDriverDto>,
     pub unused: Vec<String>,
@@ -279,12 +277,10 @@ pub struct KeptDriverDto {
 #[cfg(windows)]
 impl From<odysync_backends::driver_backup::RestoreReport> for DriverRestoreDto {
     fn from(r: odysync_backends::driver_backup::RestoreReport) -> Self {
-        let mut failed = r.failed;
-        failed.extend(r.kept.iter().map(|k| k.device.clone()));
         Self {
             restored: r.restored,
             already_current: r.already_current,
-            failed,
+            failed: r.failed,
             kept: r
                 .kept
                 .iter()
@@ -300,27 +296,49 @@ impl From<odysync_backends::driver_backup::RestoreReport> for DriverRestoreDto {
     }
 }
 
+/// Why a command did nothing: one of the codes the window knows, or a
+/// sentence it can translate.
+#[derive(Debug, Serialize)]
+#[serde(untagged)]
+pub enum Refused {
+    Code(String),
+    Said(Said),
+}
+
+impl From<String> for Refused {
+    fn from(code: String) -> Self {
+        Self::Code(code)
+    }
+}
+
+impl Refused {
+    #[cfg(windows)]
+    fn from_error(e: &(dyn std::error::Error + 'static)) -> Self {
+        match e.downcast_ref::<odysync_core::error::Error>() {
+            Some(e) => Self::Said(e.said()),
+            None => Self::Code(e.to_string()),
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn driver_backup_restore(
     id: String,
     state: tauri::State<'_, crate::state::AppState>,
-) -> Result<DriverRestoreDto, String> {
+) -> Result<DriverRestoreDto, Refused> {
     let _claim = state.claim_apply()?;
     #[cfg(windows)]
     {
         let _lock = crate::state::apply_lock()?;
-        if !odysync_core::platform::is_elevated() {
-            return Err("restoring drivers needs administrator rights — use Run as admin".into());
-        }
-        let r = odysync_backends::driver_backup::restore(&id)
+        odysync_backends::driver_backup::restore(&id)
             .await
-            .map_err(|e| e.to_string())?;
-        Ok(r.into())
+            .map(DriverRestoreDto::from)
+            .map_err(|e| Refused::from_error(&*e))
     }
     #[cfg(not(windows))]
     {
         let _ = id;
-        Err("driver backups are a Windows feature".into())
+        Err(Refused::Code("driver backups are a Windows feature".into()))
     }
 }
 
@@ -331,7 +349,7 @@ pub async fn driver_backup_remove_newer(
     id: String,
     package: String,
     state: tauri::State<'_, crate::state::AppState>,
-) -> Result<DriverRestoreDto, String> {
+) -> Result<DriverRestoreDto, Refused> {
     let _claim = state.claim_apply()?;
     #[cfg(windows)]
     {
@@ -339,12 +357,12 @@ pub async fn driver_backup_remove_newer(
         odysync_backends::driver_backup::remove_newer(&id, &package)
             .await
             .map(DriverRestoreDto::from)
-            .map_err(|e| e.to_string())
+            .map_err(|e| Refused::from_error(&*e))
     }
     #[cfg(not(windows))]
     {
         let _ = (id, package);
-        Err("driver backups are a Windows feature".into())
+        Err(Refused::Code("driver backups are a Windows feature".into()))
     }
 }
 
