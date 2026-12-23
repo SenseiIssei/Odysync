@@ -8,6 +8,9 @@
 # Windows PowerShell 5.1 on purpose: it is what every Windows has, and
 # PowerShell 7 is itself one of the programs in the catalogue.
 #
+# `firefox-esr-after-firefox` is not an app of its own but what happens to
+# somebody who had Firefox before Firefox ESR; see `Get-AgentProfile`.
+#
 # `-PlanOnly` looks up which two releases would be used and what would have to be
 # removed first, and changes nothing.
 param(
@@ -26,6 +29,9 @@ $ProgressPreference = 'SilentlyContinue'
 if (-not $PlanOnly -and -not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted')) {
     throw 'This installs and replaces programs. It only runs on a GitHub-hosted runner.'
 }
+
+$afterFirefox = $App -eq 'firefox-esr-after-firefox'
+if ($afterFirefox) { $App = 'firefox-esr' }
 
 $catalogFile = Join-Path $PSScriptRoot '..\..\crates\odysync-backends\src\direct\catalog.json'
 $catalog = Get-Content -Raw -Encoding UTF8 $catalogFile | ConvertFrom-Json
@@ -290,12 +296,43 @@ function Remove-FromImage($present) {
 # a major version, as extended support is, it opens a message about the profile
 # although it was installed silently, and its installer waits until somebody
 # answers. Nobody does here.
+$profiles = Join-Path $env:APPDATA 'Mozilla\Firefox\Background Tasks Profiles'
+
+# The agent's profiles, each with the major version that used it last.
+function Get-AgentProfile {
+    foreach ($place in Get-ChildItem $profiles -Directory -Filter '*-defaultagent' -ErrorAction SilentlyContinue) {
+        $file = Join-Path $place.FullName 'compatibility.ini'
+        if (-not (Test-Path $file)) { continue }
+        $match = [regex]::Match((Get-Content -Raw $file), '(?m)^LastVersion=((\d+)\.[^_\r\n]*)')
+        if (-not $match.Success) { continue }
+        [pscustomobject]@{ Path = $place.FullName; Text = $match.Groups[1].Value; Major = [int] $match.Groups[2].Value }
+    }
+}
+
+# Puts what the newer Firefox left behind aside, as it is.
+function Save-AgentProfile([string] $to, [int] $than) {
+    $left = @(Get-AgentProfile | Where-Object { $_.Major -gt $than })
+    if ($left.Count -ne 1) { Stop-NotTested "expected one background profile of a Firefox newer than $than, found $($left.Count)" }
+    Copy-Item $left[0].Path $to -Recurse
+    Write-Host "kept the background profile of Firefox $($left[0].Text)"
+    $left[0]
+}
+
+# And back, into the place where the installed one looks for it.
+function Restore-AgentProfile([string] $from, $saved) {
+    $now = @(Get-AgentProfile)
+    if ($now.Count -ne 1) { Stop-NotTested "expected one background profile after the install, found $($now.Count)" }
+    Get-ChildItem $now[0].Path -Force | Remove-Item -Recurse -Force
+    Get-ChildItem $from -Force | Copy-Item -Destination $now[0].Path -Recurse -Force
+    $now = @(Get-AgentProfile)
+    if ($now.Count -ne 1 -or $now[0].Text -ne $saved.Text) { Stop-NotTested 'the background profile could not be put back' }
+    Write-Host "the background profile is that of Firefox $($now[0].Text) again"
+}
+
 function Remove-AgentProfiles {
-    $profiles = Join-Path $env:APPDATA 'Mozilla\Firefox\Background Tasks Profiles'
     if (-not (Test-Path $profiles)) { return }
-    foreach ($file in Get-ChildItem $profiles -Recurse -Filter 'compatibility.ini') {
-        $last = Get-Content $file.FullName | Where-Object { $_ -like 'LastVersion=*' }
-        Write-Host "removing the background profile $($file.Directory.Name), $last"
+    foreach ($one in Get-AgentProfile) {
+        Write-Host "removing the background profile $(Split-Path -Leaf $one.Path), last used by $($one.Text)"
     }
     # The uninstaller may still be at work in it.
     foreach ($attempt in 1..30) {
@@ -524,12 +561,34 @@ foreach ($round in 1..20) {
 }
 $left = @(Get-InTheWay | ForEach-Object { "$($_.Name) $($_.Text)" })
 if ($left.Count) { Stop-NotTested "this image still has $($left -join ', ')" }
-if ((Get-Field $entry.source 'product') -eq 'firefox') { Remove-AgentProfiles }
 
 $folder = Join-Path $env:RUNNER_TEMP "install-path-$App"
 $null = New-Item -ItemType Directory -Force $folder
+$savedIn = Join-Path $folder 'agent-profile'
+if ($afterFirefox) { $saved = Save-AgentProfile $savedIn $newest.Version.Major }
+if ((Get-Field $entry.source 'product') -eq 'firefox') { Remove-AgentProfiles }
 Install-Release $previous $folder
 Assert-Installed $previous 'after installing the previous release'
+
+if ($afterFirefox) {
+    # Without help the installer now waits for an answer until it is stopped.
+    # Afterwards the profile belongs to the new version: the agent did run, and
+    # the next update has nothing to ask any more.
+    Restore-AgentProfile $savedIn $saved
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $result = Invoke-Apply $Odysync
+    Write-Host "odysync apply took $([int] $watch.Elapsed.TotalSeconds) seconds"
+    if ($result.Code -ne 0 -or $result.Outcome.status -ne 'updated') {
+        throw "apply ended with $($result.Code), $($result.Outcome.status)"
+    }
+    Assert-Installed $newest 'after odysync apply'
+    $now = @(Get-AgentProfile)
+    if ($now.Count -ne 1 -or $now[0].Major -ne $newest.Version.Major) {
+        throw "the background profile was last used by $($now.Text -join ', ') instead of $($newest.Text)"
+    }
+    Write-Host "$App went from $($previous.Text) to $($newest.Text) with a background profile of Firefox $($saved.Text)"
+    exit 0
+}
 
 # These run once they are installed, RustDesk as a service, and Odysync does not
 # replace a program that runs. Its user has to close it first, and so does this

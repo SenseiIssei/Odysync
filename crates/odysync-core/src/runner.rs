@@ -472,9 +472,11 @@ impl<'a> Runner<'a> {
         Some(delay)
     }
 
-    /// What came of it. A program that ran into its time limit is never
-    /// started again; whether it got there after all is read back from the
-    /// machine.
+    /// What came of it.
+    ///
+    /// A program that ran into its time limit was ended in the middle of its
+    /// work and is never started again. It has failed even if the new version
+    /// is entered already: many installers do that before they are done.
     async fn settle(
         &self,
         backend: &dyn Backend,
@@ -487,21 +489,15 @@ impl<'a> Runner<'a> {
                 tracing::warn!(
                     package = %planned.candidate.id,
                     error = %e,
-                    "time limit reached; checking what is installed"
+                    "time limit reached"
                 );
-                match self.confirm(backend, planned).await {
-                    done @ ApplyOutcome::Updated { .. } => (done, None),
-                    _ => {
-                        let detail =
-                            format!("{}; it was stopped and not started again", e.sanitize());
-                        let why = Said {
-                            id: "apply.timeLimit".into(),
-                            en: detail.clone(),
-                            ..e.said()
-                        };
-                        (ApplyOutcome::Failed { detail }, Some(why))
-                    }
-                }
+                let detail = format!("{}; it was stopped and not started again", e.sanitize());
+                let why = Said {
+                    id: "apply.timeLimit".into(),
+                    en: detail.clone(),
+                    ..e.said()
+                };
+                (ApplyOutcome::Failed { detail }, Some(why))
             }
             Err(e) => {
                 let detail = e.sanitize();
@@ -861,12 +857,14 @@ mod tests {
         }
     }
 
+    /// Firefox enters its new version first and does the rest afterwards.
     #[tokio::test]
-    async fn an_installer_that_timed_out_but_finished_is_a_success() {
+    async fn an_installer_that_was_stopped_has_failed_whatever_is_entered() {
         let fake = Fake::new(timed_out, "1.1");
         let report = run(&fake, &[planned("a")]).await;
         assert_eq!(fake.applies(), 1);
-        assert_eq!(report.updated(), 1);
+        assert_eq!((report.updated(), report.failed()), (0, 1));
+        assert_eq!(report.entries[0].said().unwrap().id, "apply.timeLimit");
     }
 
     #[tokio::test]

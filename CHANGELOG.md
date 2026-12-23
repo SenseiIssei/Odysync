@@ -39,6 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Downloads left behind by a run that was killed are removed by the next scan
   instead of after a day; those of a run with administrator rights by the next
   scan that has them too.
+- An installer that was stopped at its time limit counted as a success if the
+  new version was entered already. It may have been in the middle of its work,
+  so it is reported as failed now.
 
 ## [3.2.0] - 2026-12-22
 

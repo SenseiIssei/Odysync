@@ -202,6 +202,24 @@ impl CatalogApp {
         }
     }
 
+    /// What the installer gets to see on top of the computer's variables.
+    ///
+    /// Firefox's silent installer starts the default browser agent and waits
+    /// for it without a limit. The agent has a profile of its own, which stays
+    /// behind when Firefox is replaced by ESR in the same folder. ESR is the
+    /// older one of the two, and opens a message about that on every install
+    /// until this variable allows it to go on. Nothing else reads it: during a
+    /// silent install Firefox runs background tasks only, and those never open
+    /// a profile somebody browses with.
+    pub fn installer_variables(&self) -> &'static [(&'static str, &'static str)] {
+        match &self.source {
+            Source::Mozilla { product, .. } if product == "firefox" => {
+                &[("MOZ_ALLOW_DOWNGRADE", "1")]
+            }
+            _ => &[],
+        }
+    }
+
     /// Everything the installer is started with, apart from its own path.
     fn installer_args(&self, scope: Scope) -> Vec<String> {
         self.installer
@@ -913,6 +931,17 @@ mod tests {
                 "{}",
                 entry.id
             );
+        }
+    }
+
+    #[test]
+    fn only_firefox_may_go_on_with_a_newer_background_profile() {
+        for entry in with_drafts().apps {
+            let expected: &[_] = match entry.id.as_str() {
+                "firefox" | "firefox-esr" => &[("MOZ_ALLOW_DOWNGRADE", "1")],
+                _ => &[],
+            };
+            assert_eq!(entry.installer_variables(), expected, "{}", entry.id);
         }
     }
 

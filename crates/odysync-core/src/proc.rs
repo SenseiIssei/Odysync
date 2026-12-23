@@ -388,7 +388,7 @@ impl Drop for ProcessTree {
 /// On timeout, and when the future is dropped (a cancelled scan), the program
 /// is stopped together with everything it started.
 pub async fn run<S: AsRef<OsStr>>(program: &str, args: &[S], timeout: Duration) -> Result<Output> {
-    run_and_settle(program, args, timeout, Duration::ZERO).await
+    run_and_settle(program, args, &[], timeout, Duration::ZERO).await
 }
 
 /// How long an installer's own children may go on after it exited.
@@ -400,22 +400,26 @@ pub const INSTALLER_SETTLE: Duration = Duration::from_secs(3 * 60);
 /// (read the version back, delete the download, start the next installer) must
 /// wait for that one too, so this waits for everything the installer started,
 /// for at most [`INSTALLER_SETTLE`]: an app that was launched stays open.
+///
+/// `variables` are added to the environment of this installer.
 pub async fn run_installer<S: AsRef<OsStr>>(
     program: &str,
     args: &[S],
+    variables: &[(&str, &str)],
     timeout: Duration,
 ) -> Result<Output> {
-    run_and_settle(program, args, timeout, INSTALLER_SETTLE).await
+    run_and_settle(program, args, variables, timeout, INSTALLER_SETTLE).await
 }
 
 async fn run_and_settle<S: AsRef<OsStr>>(
     program: &str,
     args: &[S],
+    variables: &[(&str, &str)],
     timeout: Duration,
     settle: Duration,
 ) -> Result<Output> {
     let mut cmd = build(program, args);
-    cmd.kill_on_drop(true);
+    cmd.envs(variables.iter().copied()).kill_on_drop(true);
 
     let mut child = cmd.spawn().map_err(|e| {
         if e.kind() == std::io::ErrorKind::NotFound {
@@ -540,7 +544,7 @@ pub async fn powershell(script: &str, timeout: Duration) -> Result<Output> {
 /// [`run_installer`] for an installer that runs with administrator rights:
 /// nothing of the user's environment reaches it, and it unpacks into `temp`,
 /// which only administrators should be able to write to. See
-/// [`crate::clean_env`].
+/// [`crate::clean_env`]. `variables` are Odysync's own and come on top.
 ///
 /// What it prints is dropped. Installers have windows, not output, and nobody
 /// has to wait for a pipe that the installed program keeps open.
@@ -548,12 +552,14 @@ pub async fn powershell(script: &str, timeout: Duration) -> Result<Output> {
 pub async fn run_installer_isolated<S: AsRef<OsStr>>(
     program: &str,
     args: &[S],
+    variables: &[(&str, &str)],
     timeout: Duration,
     temp: &std::path::Path,
 ) -> Result<Output> {
     let mut cmd = build(program, args);
     cmd.env_clear()
         .envs(crate::clean_env::for_installer(temp)?)
+        .envs(variables.iter().copied())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true);
@@ -785,7 +791,7 @@ mod tests {
         )
         .unwrap();
         let stub = stub.to_string_lossy().into_owned();
-        let out = run_installer("cmd", &["/c", &stub], Duration::from_secs(60))
+        let out = run_installer("cmd", &["/c", &stub], &[], Duration::from_secs(60))
             .await
             .unwrap();
         assert!(out.success());
@@ -864,10 +870,15 @@ mod tests {
             return;
         }
         let script = script.to_string_lossy().into_owned();
-        let out =
-            run_installer_isolated("cmd", &["/c", &script], Duration::from_secs(30), dir.path())
-                .await
-                .unwrap();
+        let out = run_installer_isolated(
+            "cmd",
+            &["/c", &script],
+            &[("ODYSYNC_TEST_GIVEN", "on purpose")],
+            Duration::from_secs(30),
+            dir.path(),
+        )
+        .await
+        .unwrap();
         assert_eq!(out.code, 7, "the exit code is passed on");
         let seen = std::fs::read(&seen).unwrap();
         let seen = String::from_utf8_lossy(&seen).to_ascii_lowercase();
@@ -880,6 +891,7 @@ mod tests {
             "{temp} not in\n{seen}"
         );
         assert!(seen.contains("systemroot="));
+        assert!(seen.contains("odysync_test_given=on purpose"), "{seen}");
     }
 
     #[cfg(windows)]
@@ -889,6 +901,7 @@ mod tests {
         let err = run_installer_isolated(
             "cmd",
             &["/c", "ping", "-n", "30", "127.0.0.1"],
+            &[],
             Duration::from_millis(500),
             dir.path(),
         )

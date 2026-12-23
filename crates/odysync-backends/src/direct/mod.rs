@@ -530,20 +530,22 @@ pub mod windows_apply {
     /// With administrator rights it gets an environment no other program of
     /// the user can influence, and unpacks into that directory, which is
     /// removed afterwards. Without them there is nothing to gain by either.
+    /// `variables` reach it both ways.
     pub async fn run_installer<S: AsRef<std::ffi::OsStr>>(
         program: &str,
         args: &[S],
+        variables: &[(&str, &str)],
         download_dir: &Path,
         timeout: Duration,
     ) -> Result<odysync_core::proc::Output> {
         use odysync_core::proc;
         if !odysync_core::platform::is_elevated() {
-            return proc::run_installer(program, args, timeout).await;
+            return proc::run_installer(program, args, variables, timeout).await;
         }
         let temp = download_dir.join("temp");
         // Not `create_dir_all`: one that is already there is not ours.
         std::fs::create_dir(&temp)?;
-        proc::run_installer_isolated(program, args, timeout, &temp).await
+        proc::run_installer_isolated(program, args, variables, timeout, &temp).await
     }
 
     /// Lock `file`, then check it is what the publisher shipped.
@@ -828,7 +830,9 @@ pub mod windows_apply {
             version = %loaded.candidate.available,
             "running installer"
         );
-        let out = run_installer(&program, &args, loaded.dir.path(), INSTALL_TIMEOUT).await?;
+        let variables = entry.installer_variables();
+        let dir = loaded.dir.path();
+        let out = run_installer(&program, &args, variables, dir, INSTALL_TIMEOUT).await?;
 
         // 0 is success; 3010 and 1641 are Windows Installer's "succeeded,
         // restart required/initiated". The runner asks the OS whether a
