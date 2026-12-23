@@ -387,10 +387,7 @@ async fn fetch(client: &reqwest::Client, url: &str, cache_path: Option<PathBuf>)
     };
 
     // Written after a 304 as well, so that the answer counts as fresh again.
-    // A large one that only an install asks for is of no use to a scan.
-    if let Some(path) = cache_path
-        && (purpose == Purpose::Scan || body.len() < 256 * 1024)
-    {
+    if let Some(path) = cache_path {
         let entry = CachedResponse {
             etag,
             last_modified,
@@ -412,14 +409,17 @@ fn write_cached(path: &Path, entry: &CachedResponse) {
 }
 
 /// What [`remember`] stored under `key`, and how old it is.
-pub(super) fn remembered(key: &str) -> Option<(String, Duration)> {
-    let (stored, age) = read_cached(&cache_file_for(key).ok()?)?;
+pub(super) fn remembered(key: &str, purpose: Purpose) -> Option<(String, Duration)> {
+    let elevated = odysync_core::platform::is_elevated();
+    let (stored, age) = read_cached(&cache_for(key, purpose, elevated)?)?;
     Some((stored.body, age))
 }
 
-/// Keep something worked out from an answer, beside the answers themselves.
-pub(super) fn remember(key: &str, body: String) {
-    if let Ok(path) = cache_file_for(key) {
+/// Keep something worked out from an answer, beside the answers themselves and
+/// under the same rules.
+pub(super) fn remember(key: &str, purpose: Purpose, body: String) {
+    let elevated = odysync_core::platform::is_elevated();
+    if let Some(path) = cache_for(key, purpose, elevated) {
         let entry = CachedResponse {
             etag: None,
             last_modified: None,
