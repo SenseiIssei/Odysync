@@ -51,11 +51,11 @@ fn other(msg: impl Into<String>) -> Error {
 }
 
 /// How old an answer a scan may reuse without asking again.
-const SCAN_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+pub(super) const SCAN_MAX_AGE: Duration = Duration::from_secs(10 * 60);
 
 /// How old an answer may stand in for one that cannot be had at all. Older
 /// than this it says too little about what the publisher offers today.
-const STALE_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+pub(super) const STALE_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The proxy from the settings, for every client that is not given its own.
 static PROXY: RwLock<Option<String>> = RwLock::new(None);
@@ -372,21 +372,174 @@ pub async fn get_text_for(client: &reqwest::Client, url: &str, purpose: Purpose)
     };
 
     // Written after a 304 as well, so that the answer counts as fresh again.
-    if let Some(path) = cache_path {
+    // A large one that only an install asks for is of no use to a scan.
+    if let Some(path) = cache_path
+        && (purpose == Purpose::Scan || body.len() < 256 * 1024)
+    {
         let entry = CachedResponse {
             etag,
             last_modified,
             body: body.clone(),
         };
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(text) = serde_json::to_string(&entry) {
-            let _ = std::fs::write(&path, text);
-        }
+        write_cached(&path, &entry);
     }
 
     Ok(body)
+}
+
+fn write_cached(path: &Path, entry: &CachedResponse) {
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(text) = serde_json::to_string(entry) {
+        let _ = std::fs::write(path, text);
+    }
+}
+
+/// What [`remember`] stored under `key`, and how old it is.
+pub(super) fn remembered(key: &str) -> Option<(String, Duration)> {
+    let (stored, age) = read_cached(&cache_file_for(key).ok()?)?;
+    Some((stored.body, age))
+}
+
+/// Keep something worked out from an answer, beside the answers themselves.
+pub(super) fn remember(key: &str, body: String) {
+    if let Ok(path) = cache_file_for(key) {
+        let entry = CachedResponse {
+            etag: None,
+            last_modified: None,
+            body,
+        };
+        write_cached(&path, &entry);
+    }
+}
+
+/// Send `request`; an answer that is not a success is an error.
+async fn send(url: &str, request: reqwest::RequestBuilder) -> Result<reqwest::Response> {
+    let response = request
+        .timeout(METADATA_TIMEOUT)
+        .send()
+        .await
+        .map_err(|e| other(format!("could not fetch {url}: {e}")))?;
+    if !response.status().is_success() {
+        return Err(other(format!("{url} answered {}", response.status())));
+    }
+    Ok(response)
+}
+
+/// The first line of the text at `url` that `pick` takes. Nothing but one line
+/// is kept in memory, and nothing on disk.
+pub(super) async fn find_line<T>(
+    client: &reqwest::Client,
+    url: &str,
+    pick: impl Fn(&str) -> Option<T>,
+) -> Result<Option<T>> {
+    let mut response = send(url, client.get(url)).await?;
+    let mut lines = Lines::default();
+    while let Some(piece) = response
+        .chunk()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?
+    {
+        if let Some(found) = lines.push(&piece, &pick) {
+            return Ok(Some(found));
+        }
+    }
+    Ok(lines.push(b"\n", &pick))
+}
+
+/// Puts lines together that arrive in pieces.
+#[derive(Default)]
+struct Lines {
+    rest: Vec<u8>,
+}
+
+impl Lines {
+    /// Longer than any line that is looked for; what follows is dropped.
+    const LONGEST: usize = 4096;
+
+    fn push<T>(&mut self, piece: &[u8], pick: &impl Fn(&str) -> Option<T>) -> Option<T> {
+        for part in piece.split_inclusive(|b| *b == b'\n') {
+            let room = Self::LONGEST.saturating_sub(self.rest.len());
+            self.rest.extend_from_slice(&part[..part.len().min(room)]);
+            if part.ends_with(b"\n") {
+                let found = std::str::from_utf8(&self.rest)
+                    .ok()
+                    .and_then(|line| pick(line.trim_end()));
+                self.rest.clear();
+                if found.is_some() {
+                    return found;
+                }
+            }
+        }
+        None
+    }
+}
+
+/// POST `question` and read the answer as JSON. Nothing is kept on disk.
+pub(super) async fn ask_json(
+    client: &reqwest::Client,
+    url: &str,
+    question: &serde_json::Value,
+) -> Result<serde_json::Value> {
+    let text = send(url, client.post(url).json(question))
+        .await?
+        .text()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?;
+    // Google puts this in front, so that no web page can run the answer.
+    let json = text.trim_start().trim_start_matches(")]}'");
+    serde_json::from_str(json).map_err(|e| other(format!("{url} did not return JSON: {e}")))
+}
+
+/// A piece of a file on a server.
+pub(super) struct Piece {
+    pub bytes: Vec<u8>,
+    /// Where the address led.
+    pub url: String,
+    /// Size of the whole file.
+    pub total: u64,
+}
+
+/// Read `len` bytes of the file at `url`, starting at `from`.
+///
+/// A server that sends the whole file instead is refused before it is read.
+pub(super) async fn read_range(
+    client: &reqwest::Client,
+    url: &str,
+    from: u64,
+    len: u64,
+) -> Result<Piece> {
+    let last = (from + len).saturating_sub(1);
+    let request = client
+        .get(url)
+        .header("Range", format!("bytes={from}-{last}"));
+    let mut response = send(url, request).await?;
+    let total = response
+        .headers()
+        .get("content-range")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.rsplit('/').next()?.parse().ok());
+    let (reqwest::StatusCode::PARTIAL_CONTENT, Some(total)) = (response.status(), total) else {
+        return Err(other(format!("{url} cannot be read in pieces")));
+    };
+    let final_url = response.url().to_string();
+    let mut bytes = Vec::new();
+    while let Some(piece) = response
+        .chunk()
+        .await
+        .map_err(|e| other(format!("could not read {url}: {e}")))?
+    {
+        if (bytes.len() + piece.len()) as u64 > len {
+            return Err(other(format!("{url} sent more than was asked for")));
+        }
+        bytes.extend_from_slice(&piece);
+    }
+    Ok(Piece {
+        bytes,
+        url: final_url,
+        total,
+    })
 }
 
 /// GET `url` and parse it as JSON, for listing what is available.
@@ -524,6 +677,28 @@ mod tests {
             file_name_for("https://h/...", "fallback.bin"),
             "fallback.bin"
         );
+    }
+
+    #[test]
+    fn a_line_is_found_however_the_text_arrives() {
+        let text = "aa  one\r\nbb  two\ncc  three";
+        let pick = |line: &str| line.strip_suffix("  two").map(str::to_string);
+        for size in 1..text.len() {
+            let mut lines = Lines::default();
+            let found = text
+                .as_bytes()
+                .chunks(size)
+                .find_map(|piece| lines.push(piece, &pick));
+            assert_eq!(found.as_deref(), Some("bb"), "pieces of {size}");
+        }
+        // The last line has no end of its own.
+        let mut lines = Lines::default();
+        let last = |line: &str| line.ends_with("three").then_some(());
+        assert_eq!(lines.push(text.as_bytes(), &last), None);
+        assert_eq!(lines.push(b"\n", &last), Some(()));
+        // A line without end does not fill the memory.
+        lines.push(&[b'x'; 100_000], &last);
+        assert!(lines.rest.len() <= Lines::LONGEST);
     }
 
     #[test]

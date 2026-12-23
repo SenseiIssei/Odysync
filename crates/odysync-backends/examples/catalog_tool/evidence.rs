@@ -10,7 +10,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 
 use super::catalog::{self, CatalogApp, InstallerKind, Source};
-use super::signer;
+use super::{signer, sources};
 
 pub const SCHEMA: u32 = 1;
 
@@ -42,7 +42,7 @@ pub struct FileEvidence {
     pub hash_confirmed_by: Vec<String>,
     /// The whole subject, not just the name that is pinned.
     pub signer_subject: String,
-    /// `nsis`, `inno` or `msi`, read from the file itself.
+    /// `nsis`, `inno`, `msi`, `burn` or `other`, read from the file itself.
     pub kind: String,
     pub file_version: Option<String>,
     pub product_name: Option<String>,
@@ -53,6 +53,9 @@ pub fn kind_name(kind: InstallerKind) -> &'static str {
         InstallerKind::Nsis => "nsis",
         InstallerKind::Inno => "inno",
         InstallerKind::Msi => "msi",
+        InstallerKind::Burn => "burn",
+        // Mozilla packs its setup, Google wrote its own: no mark to be found.
+        InstallerKind::Exe => "other",
     }
 }
 
@@ -78,6 +81,11 @@ pub fn targets(entry: &CatalogApp) -> BTreeSet<(String, String)> {
             .map(|(scope, arch)| pair(scope, arch))
             .collect(),
         Source::Nodejs => [pair("machine", "x64"), pair("machine", "arm64")].into(),
+        Source::Mozilla { arches, .. } => arches.iter().map(|a| pair("machine", a)).collect(),
+        Source::Chrome | Source::DotnetDesktop => {
+            ["x64", "x86", "arm64"].map(|a| pair("machine", a)).into()
+        }
+        Source::Latest { urls, .. } => urls.keys().map(|a| pair("machine", a)).collect(),
     }
 }
 
@@ -125,6 +133,14 @@ pub fn problems(entry: &CatalogApp, evidence: &Evidence) -> Vec<String> {
                 download_prefix, ..
             } => file.url.starts_with(download_prefix.as_str()),
             Source::Nodejs => file.url.starts_with("https://nodejs.org/dist/"),
+            Source::Mozilla { product, .. } => {
+                file.url.starts_with(&sources::mozilla_prefix(product))
+            }
+            Source::Chrome => file.url.starts_with(sources::CHROME_FILES),
+            Source::DotnetDesktop => file.url.starts_with(sources::DOTNET_FILES),
+            Source::Latest {
+                download_prefix, ..
+            } => file.url.starts_with(download_prefix.as_str()),
         };
         if !from_publisher {
             out.push(format!("{label}: {} is not the publisher's", file.url));

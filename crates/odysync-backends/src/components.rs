@@ -57,6 +57,9 @@ pub enum ComponentState {
 
 // ── .NET release metadata (pure) ───────────────────────────────────────────
 
+pub const DOTNET_INDEX: &str =
+    "https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json";
+
 /// One major line from `releases-index.json`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DotnetChannel {
@@ -178,8 +181,6 @@ mod windows_impl {
 
     const MICROSOFT: &str = "Microsoft Corporation";
     const INSTALL_TIMEOUT: Duration = Duration::from_secs(20 * 60);
-    const DOTNET_INDEX: &str =
-        "https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json";
     const DIRECTX_WEB_SETUP: &str = "https://download.microsoft.com/download/1/7/1/1718ccc4-6315-4d8e-9543-8e28a4e18c4c/dxwebsetup.exe";
 
     fn vc_url(arch: &str) -> String {

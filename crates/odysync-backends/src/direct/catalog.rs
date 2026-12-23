@@ -85,11 +85,94 @@ pub struct CatalogApp {
     /// record where they live. Windows Installer packages usually do not.
     #[serde(default)]
     pub processes: Vec<String>,
+    /// Parts of the path of the updater the program brings along. While it
+    /// runs, nothing is installed.
+    #[serde(default)]
+    pub updaters: Vec<String>,
+    /// Several versions are installed next to each other, and each is updated
+    /// for itself. The named groups `line` and `arch` tell them apart.
+    #[serde(default)]
+    pub side_by_side: bool,
 }
 
 impl CatalogApp {
     pub fn matches(&self, app: &InstalledApp) -> bool {
         self.matcher.matches(app) && self.installer.compatible_with(app.technology)
+    }
+
+    /// `app` if this entry is about it, with the architecture its name states.
+    /// The registry only tells what the installer was.
+    pub fn recognise(&self, mut app: InstalledApp) -> Option<InstalledApp> {
+        if !self.matches(&app) {
+            return None;
+        }
+        if let Some(arch) = self.matcher.part(&app, "arch") {
+            app.arch = match arch.to_ascii_lowercase().as_str() {
+                "x64" => "x64",
+                "x86" => "x86",
+                "arm64" | "aarch64" => "arm64",
+                _ => return None,
+            };
+        }
+        Some(app)
+    }
+
+    /// Which of several installs side by side `app` is: `8.0-x64`.
+    pub fn instance(&self, app: &InstalledApp) -> Option<String> {
+        if !self.side_by_side {
+            return None;
+        }
+        let line = self.matcher.part(app, "line");
+        Some(
+            line.into_iter()
+                .chain([app.arch.to_string()])
+                .collect::<Vec<_>>()
+                .join("-"),
+        )
+    }
+
+    /// What `app` is called in lists and messages.
+    pub fn name_of(&self, app: &InstalledApp) -> String {
+        if !self.side_by_side {
+            return self.name.clone();
+        }
+        match self.matcher.part(app, "line") {
+            Some(line) => format!("{} {line} ({})", self.name, app.arch),
+            None => format!("{} ({})", self.name, app.arch),
+        }
+    }
+
+    /// An install this entry would update, for tests and the catalog tool.
+    pub fn example(&self, scope: Scope, arch: &'static str) -> InstalledApp {
+        let (display_name, version) = match &self.source {
+            Source::Mozilla { .. } => {
+                let arch = if arch == "arm64" { "AArch64" } else { arch };
+                (format!("{} ({arch} en-US)", self.name), "0")
+            }
+            Source::DotnetDesktop => (
+                format!("Microsoft Windows Desktop Runtime - 10.0.0 ({arch})"),
+                "10.0.0",
+            ),
+            Source::Latest { .. } if self.side_by_side => {
+                (format!("{} ({arch}) - 14.0.0", self.name), "14.0.0")
+            }
+            // Sources that stay on a line need one that is alive.
+            Source::Nodejs => (self.name.clone(), "24.0.0"),
+            Source::Github {
+                same_line: Some(_), ..
+            } => (self.name.clone(), "7.6.0"),
+            _ => (self.name.clone(), "0"),
+        };
+        InstalledApp {
+            display_name,
+            display_version: Some(version.into()),
+            publisher: None,
+            scope,
+            arch,
+            technology: self.installer.technology(),
+            install_dir: None,
+            uninstall: None,
+        }
     }
 
     /// The program and arguments that install `file` for `scope`.
@@ -101,7 +184,7 @@ impl CatalogApp {
                 args.extend(own);
                 ("msiexec.exe".to_string(), args)
             }
-            InstallerKind::Nsis | InstallerKind::Inno => (file, own),
+            _ => (file, own),
         }
     }
 
@@ -126,31 +209,51 @@ impl CatalogApp {
 /// How an entry recognises an installed program in the OS's own list.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Matcher {
-    /// Regex over the program's display name.
+    /// Regex over the program's display name. The named groups `arch`, `lang`
+    /// and `line` mark what the name says about this install.
     pub display_name: String,
     /// Optional regex over the publisher, for names generic enough to collide.
     #[serde(default)]
     pub publisher: Option<String>,
+    /// Both, compiled when first needed: every entry is held against every
+    /// installed program.
+    #[serde(skip)]
+    compiled: std::sync::OnceLock<(Option<Regex>, Option<Regex>)>,
 }
 
 impl Matcher {
+    fn compiled(&self) -> &(Option<Regex>, Option<Regex>) {
+        self.compiled.get_or_init(|| {
+            let publisher = self.publisher.as_deref();
+            (
+                Regex::new(&self.display_name).ok(),
+                publisher.and_then(|p| Regex::new(p).ok()),
+            )
+        })
+    }
+
     pub fn matches(&self, app: &InstalledApp) -> bool {
-        let name_ok = Regex::new(&self.display_name)
-            .map(|re| re.is_match(&app.display_name))
-            .unwrap_or(false);
-        if !name_ok {
+        let (name, publisher) = self.compiled();
+        if !name
+            .as_ref()
+            .is_some_and(|re| re.is_match(&app.display_name))
+        {
             return false;
         }
-        match &self.publisher {
-            None => true,
-            Some(pattern) => match (&app.publisher, Regex::new(pattern)) {
-                (Some(publisher), Ok(re)) => re.is_match(publisher),
-                // An entry that asks for a publisher and an app that does not
-                // declare one do not match: the publisher check exists because
-                // the name alone was judged too generic.
-                _ => false,
-            },
+        match (&self.publisher, &app.publisher, publisher) {
+            (None, ..) => true,
+            (Some(_), Some(publisher), Some(re)) => re.is_match(publisher),
+            // An entry that asks for a publisher and an app that does not
+            // declare one do not match: the publisher check exists because
+            // the name alone was judged too generic.
+            _ => false,
         }
+    }
+
+    /// What the named group `group` finds in the name of `app`.
+    pub fn part(&self, app: &InstalledApp, group: &str) -> Option<String> {
+        let found = self.compiled().0.as_ref()?.captures(&app.display_name)?;
+        Some(found.name(group)?.as_str().to_string())
     }
 }
 
@@ -189,6 +292,24 @@ pub enum Source {
     },
     /// Node.js release index, staying on the installed major line.
     Nodejs,
+    /// Firefox and Thunderbird, on the channel the install is on.
+    Mozilla {
+        /// `firefox` or `thunderbird`.
+        product: String,
+        /// `release` or `esr`.
+        channel: String,
+        arches: Vec<String>,
+    },
+    /// Chrome's stable channel, once everybody gets a version.
+    Chrome,
+    /// .NET Desktop Runtime, staying on the installed line.
+    DotnetDesktop,
+    /// An address per architecture that always leads to the newest installer.
+    Latest {
+        urls: BTreeMap<String, String>,
+        /// Where it has to lead to.
+        download_prefix: String,
+    },
 }
 
 /// The installer technologies Odysync knows how to run silently.
@@ -201,6 +322,10 @@ pub enum InstallerKind {
     Inno,
     /// Windows Installer, through `msiexec /i`.
     Msi,
+    /// A bundle of the WiX toolset: `/quiet`.
+    Burn,
+    /// A setup of the publisher's own. The entry names every switch.
+    Exe,
 }
 
 impl InstallerKind {
@@ -213,12 +338,17 @@ impl InstallerKind {
     /// between major versions is the real case this prevents. Refusing is the
     /// conservative answer — the user can still move across by hand.
     pub fn compatible_with(&self, installed: Technology) -> bool {
-        matches!(
-            (self, installed),
-            (InstallerKind::Msi, Technology::Msi)
-                | (InstallerKind::Inno, Technology::Inno)
-                | (InstallerKind::Nsis, Technology::Other)
-        )
+        self.technology() == installed
+    }
+
+    /// What an install by this kind of installer is recorded as.
+    pub fn technology(&self) -> Technology {
+        match self {
+            InstallerKind::Msi => Technology::Msi,
+            InstallerKind::Inno => Technology::Inno,
+            InstallerKind::Burn => Technology::Burn,
+            InstallerKind::Nsis | InstallerKind::Exe => Technology::Other,
+        }
     }
 
     /// The silent-install argument list, without the installer path itself.
@@ -230,6 +360,8 @@ impl InstallerKind {
             // reboot decision to the user, whom Odysync tells.
             InstallerKind::Inno => &["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
             InstallerKind::Msi => &["/qn", "/norestart"],
+            InstallerKind::Burn => &["/install", "/quiet", "/norestart"],
+            InstallerKind::Exe => &[],
         }
     }
 }
@@ -241,6 +373,8 @@ pub enum Technology {
     Msi,
     /// An uninstall key ending in `_is1`, which is Inno Setup's convention.
     Inno,
+    /// An entry that names a bundle in Windows' package cache.
+    Burn,
     /// Anything else — NSIS, custom installers.
     Other,
 }
@@ -276,14 +410,19 @@ pub struct InstalledApp {
     /// Where the program lives, when the OS knows. Used to refuse updating an
     /// app that is running.
     pub install_dir: Option<std::path::PathBuf>,
+    /// The command that removes it. Some name their release channel there.
+    pub uninstall: Option<String>,
 }
 
-/// The latest release a source offers, ready to download.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// The latest release a source offers. Asked by a scan, some sources only
+/// tell the version; asked for an install, address and checksum as well.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Release {
     pub version: String,
     pub url: String,
     pub sha256: Option<String>,
+    /// Microsoft names this one for .NET.
+    pub sha512: Option<String>,
     pub size_bytes: Option<u64>,
 }
 
@@ -415,6 +554,16 @@ pub fn sha256_from_shasums(body: &str, file: &str) -> Option<String> {
     })
 }
 
+/// What ships and what is proposed, so that a test holds for an entry before
+/// and after it is proven.
+#[cfg(test)]
+pub fn with_drafts() -> Catalog {
+    let drafts: Catalog = serde_json::from_str(include_str!("../../catalog/drafts.json")).unwrap();
+    let mut all = Catalog::embedded();
+    all.apps.extend(drafts.apps);
+    all
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -428,6 +577,7 @@ mod tests {
             arch: "x64",
             technology,
             install_dir: None,
+            uninstall: None,
         }
     }
 
@@ -548,8 +698,207 @@ mod tests {
                         assert!(["x64", "x86", "arm64"].contains(&arch));
                     }
                 }
-                Source::Nodejs => {}
+                _ => complete(entry),
             }
+        }
+        for entry in with_drafts().apps {
+            complete(&entry);
+        }
+    }
+
+    /// What the entries with rules of their own have to name.
+    fn complete(entry: &CatalogApp) {
+        let known = |arch: &String| ["x64", "x86", "arm64"].contains(&arch.as_str());
+        let groups: Vec<_> = Regex::new(&entry.matcher.display_name)
+            .unwrap()
+            .capture_names()
+            .flatten()
+            .map(str::to_string)
+            .collect();
+        let has = |group: &str| groups.iter().any(|g| g == group);
+        match &entry.source {
+            Source::Mozilla {
+                product,
+                channel,
+                arches,
+            } => {
+                assert!(["firefox", "thunderbird"].contains(&product.as_str()));
+                assert!(["release", "esr"].contains(&channel.as_str()));
+                assert!(!arches.is_empty() && arches.iter().all(known));
+                assert!(has("lang") && has("arch"), "{}", entry.id);
+            }
+            Source::DotnetDesktop => assert!(entry.side_by_side && has("line") && has("arch")),
+            Source::Latest {
+                urls,
+                download_prefix,
+            } => {
+                assert!(!urls.is_empty() && urls.keys().all(known));
+                assert!(urls.values().all(|u| u.starts_with("https://")));
+                assert!(download_prefix.starts_with("https://") && download_prefix.ends_with('/'));
+            }
+            _ => {}
+        }
+        assert!(!entry.side_by_side || has("arch"), "{}", entry.id);
+        // Without a switch such a setup would open its window.
+        assert!(entry.installer != InstallerKind::Exe || !entry.extra_args.is_empty());
+        for part in &entry.updaters {
+            assert!(part.starts_with('\\') && part.ends_with('\\'), "{part}");
+        }
+    }
+
+    /// As Windows lists them, with what each is taken for.
+    #[test]
+    fn the_large_programs_are_told_apart() {
+        let entries = with_drafts().apps;
+        let cases = [
+            (
+                "Mozilla Firefox (x64 de)",
+                Technology::Other,
+                "firefox",
+                "x64",
+            ),
+            (
+                "Mozilla Firefox (AArch64 en-US)",
+                Technology::Other,
+                "firefox",
+                "arm64",
+            ),
+            (
+                "Mozilla Firefox ESR (x86 pt-BR)",
+                Technology::Other,
+                "firefox-esr",
+                "x86",
+            ),
+            (
+                "Mozilla Thunderbird (x64 de)",
+                Technology::Other,
+                "thunderbird",
+                "x64",
+            ),
+            (
+                "Mozilla Thunderbird ESR (x64 de)",
+                Technology::Other,
+                "thunderbird-esr",
+                "x64",
+            ),
+            ("Google Chrome", Technology::Other, "chrome", "x64"),
+            (
+                "Microsoft Visual C++ v14 Redistributable (x86) - 14.52.37025",
+                Technology::Burn,
+                "vc-redist:x86",
+                "x86",
+            ),
+            (
+                "Microsoft Visual C++ 2015-2022 Redistributable (x64) - 14.44.35211",
+                Technology::Burn,
+                "vc-redist:x64",
+                "x64",
+            ),
+            (
+                "Microsoft Windows Desktop Runtime - 8.0.29 (x64)",
+                Technology::Burn,
+                "dotnet-desktop:8.0-x64",
+                "x64",
+            ),
+            (
+                "Microsoft Windows Desktop Runtime - 10.0.16 (x86)",
+                Technology::Burn,
+                "dotnet-desktop:10.0-x86",
+                "x86",
+            ),
+            (
+                "Firefox Developer Edition (x64 de)",
+                Technology::Other,
+                "",
+                "",
+            ),
+            ("Firefox Nightly (x64 de)", Technology::Other, "", ""),
+            ("Mozilla Maintenance Service", Technology::Other, "", ""),
+            ("Google Chrome Beta", Technology::Other, "", ""),
+            // Chrome from the package for companies stays with that package.
+            ("Google Chrome", Technology::Msi, "", ""),
+            (
+                "Microsoft Visual C++ 2013 Redistributable (x64) - 12.0.30501",
+                Technology::Burn,
+                "",
+                "",
+            ),
+            (
+                "Microsoft Windows Desktop Runtime - 11.0.0 Preview 3 (x64)",
+                Technology::Burn,
+                "",
+                "",
+            ),
+        ];
+        for (name, technology, expected, arch) in cases {
+            let publisher = if name.contains("Microsoft") {
+                "Microsoft Corporation"
+            } else if name.contains("Google") {
+                "Google LLC"
+            } else {
+                "Mozilla"
+            };
+            let installed = app(name, Some(publisher), technology);
+            let hits: Vec<(String, &str)> = entries
+                .iter()
+                .filter_map(|e| {
+                    let app = e.recognise(installed.clone())?;
+                    let instance = e.instance(&app).map(|i| format!(":{i}"));
+                    Some((
+                        format!("{}{}", e.id, instance.unwrap_or_default()),
+                        app.arch,
+                    ))
+                })
+                .collect();
+            let wanted: Vec<_> = [(expected.to_string(), arch)]
+                .into_iter()
+                .filter(|(id, _)| !id.is_empty())
+                .collect();
+            assert_eq!(hits, wanted, "{name}");
+        }
+    }
+
+    #[test]
+    fn every_entry_recognises_its_own_example() {
+        for entry in with_drafts().apps {
+            if matches!(entry.source, Source::Json { .. } | Source::Github { .. }) {
+                continue;
+            }
+            let mut example = entry.example(Scope::Machine, "x64");
+            example.publisher = entry
+                .matcher
+                .publisher
+                .as_ref()
+                .map(|p| p.trim_start_matches('^').trim_end_matches('$').to_string());
+            assert!(entry.recognise(example).is_some(), "{}", entry.id);
+        }
+    }
+
+    #[test]
+    fn the_large_programs_start_exactly_these_commands() {
+        const MOZILLA: &str = "file.bin /S /PreventRebootRequired=true /DesktopShortcut=false \
+             /StartMenuShortcut=false /TaskbarShortcut=false /PrivateBrowsingShortcut=false \
+             /InstallDirectoryPath={install_dir}";
+        const BURN: &str = "file.bin /install /quiet /norestart";
+        const CHROME: &str = "file.bin --do-not-launch-chrome --channel=stable";
+        for entry in with_drafts().apps {
+            let expected = match entry.id.as_str() {
+                "firefox" | "firefox-esr" | "thunderbird" | "thunderbird-esr" => MOZILLA,
+                "vc-redist" | "dotnet-desktop" => BURN,
+                "chrome" => CHROME,
+                _ => continue,
+            };
+            let everybody = match entry.id.as_str() {
+                "chrome" => " --system-level",
+                _ => "",
+            };
+            assert_eq!(command(&entry, Scope::User), expected, "{}", entry.id);
+            assert_eq!(
+                command(&entry, Scope::Machine),
+                format!("{expected}{everybody}"),
+                "{}",
+                entry.id
+            );
         }
     }
 
@@ -633,8 +982,13 @@ mod tests {
             _ => "",
         };
         let catalog = Catalog::embedded();
-        assert_eq!(catalog.apps.len(), expected.len());
         for entry in &catalog.apps {
+            if !matches!(
+                entry.source,
+                Source::Github { .. } | Source::Json { .. } | Source::Nodejs
+            ) {
+                continue; // see `the_large_programs_start_exactly_these_commands`
+            }
             for scope in [Scope::User, Scope::Machine] {
                 assert_eq!(
                     command(entry, scope),
@@ -778,6 +1132,12 @@ mod tests {
         assert!(!InstallerKind::Inno.compatible_with(Technology::Msi));
         assert!(!InstallerKind::Nsis.compatible_with(Technology::Msi));
         assert!(!InstallerKind::Nsis.compatible_with(Technology::Inno));
+
+        assert!(InstallerKind::Burn.compatible_with(Technology::Burn));
+        assert!(!InstallerKind::Burn.compatible_with(Technology::Msi));
+        assert!(!InstallerKind::Nsis.compatible_with(Technology::Burn));
+        assert!(InstallerKind::Exe.compatible_with(Technology::Other));
+        assert!(!InstallerKind::Exe.compatible_with(Technology::Msi));
     }
 
     /// Audacity 3 shipped an Inno installer, Audacity 4 an MSI. Running the

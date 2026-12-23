@@ -24,6 +24,14 @@ people who maintain it and never reaches the app.
 4. `cargo test -p odysync-backends --lib catalog` refuses an entry without
    evidence, or with evidence that says something else.
 
+Not every publisher uses GitHub. `mozilla`, `chrome`, `dotnet-desktop` and
+`latest` (one address for whatever is newest) are explained in
+`src/direct/sources.rs`; `draft` does not propose them. An installer of kind
+`exe` names all of its switches in `extra_args`. `updaters` are parts of the
+path of a program's own updater: while it runs, Odysync installs nothing.
+Named groups in `display_name` say what the name tells about an install:
+`arch`, `lang` and, for programs that live side by side, `line`.
+
 An installer that needs a different switch for one user and for everybody gets
 `scope_args`. An empty `hash_confirmed_by` means that nobody publishes a hash
 and the signature is the only proof.

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use super::catalog::{self, Catalog, InstallerKind};
-use super::signer;
+use super::{signer, sources};
 
 #[path = "../../examples/catalog_tool/draft.rs"]
 mod draft;

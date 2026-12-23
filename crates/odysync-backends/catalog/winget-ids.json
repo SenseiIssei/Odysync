@@ -21,5 +21,12 @@
   "greenshot": "Greenshot.Greenshot",
   "obsidian": "Obsidian.Obsidian",
   "dbeaver": "DBeaver.DBeaver.Community",
-  "slack": "SlackTechnologies.Slack"
+  "slack": "SlackTechnologies.Slack",
+  "firefox": "Mozilla.Firefox",
+  "firefox-esr": "Mozilla.Firefox.ESR",
+  "thunderbird": "Mozilla.Thunderbird",
+  "thunderbird-esr": "Mozilla.Thunderbird.ESR",
+  "chrome": "Google.Chrome.EXE",
+  "vc-redist": "Microsoft.VCRedist.2015+.x64",
+  "dotnet-desktop": "Microsoft.DotNet.DesktopRuntime.10"
 }

@@ -17,11 +17,9 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-use odysync_backends::direct::catalog::{
-    self, Catalog, CatalogApp, InstalledApp, Release, Scope, Technology,
-};
+use odysync_backends::direct::catalog::{self, Catalog, CatalogApp, InstalledApp, Release, Scope};
 use odysync_backends::direct::http::{self, Purpose};
-use odysync_backends::direct::{resolve, signer};
+use odysync_backends::direct::{resolve, signer, sources};
 use odysync_core::version::Version;
 use odysync_verify::SignatureStatus;
 use serde_json::Value;
@@ -181,32 +179,33 @@ async fn draft_entry(winget: &str, id: Option<&str>) -> Result<()> {
 
 /// An install that would be offered this entry's file.
 fn install_of(entry: &CatalogApp, scope: &str, arch: &str) -> Result<InstalledApp> {
-    Ok(InstalledApp {
-        display_name: entry.name.clone(),
-        // Sources that stay on a line need one that is alive.
-        display_version: Some(
-            match entry.id.as_str() {
-                "powershell" => "7.6.0",
-                "nodejs" => "24.0.0",
-                _ => "0",
-            }
-            .into(),
-        ),
-        publisher: None,
-        scope: if scope == "user" {
-            Scope::User
-        } else {
-            Scope::Machine
-        },
-        arch: match arch {
-            "x64" => "x64",
-            "x86" => "x86",
-            "arm64" => "arm64",
-            other => bail!("unknown architecture {other}"),
-        },
-        technology: Technology::Other,
-        install_dir: None,
-    })
+    let scope = if scope == "user" {
+        Scope::User
+    } else {
+        Scope::Machine
+    };
+    let arch = match arch {
+        "x64" => "x64",
+        "x86" => "x86",
+        "arm64" => "arm64",
+        other => bail!("unknown architecture {other}"),
+    };
+    Ok(entry.example(scope, arch))
+}
+
+/// SHA-512 of a file, for the publisher who names that one.
+fn sha512_of(path: &Path) -> Result<String> {
+    use sha2::{Digest, Sha512};
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha512::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        match file.read(&mut buf)? {
+            0 => return Ok(hex::encode(hasher.finalize())),
+            n => hasher.update(&buf[..n]),
+        }
+    }
 }
 
 async fn prove(what: &str, out: &Path) -> Result<()> {
@@ -358,6 +357,13 @@ async fn read_release(
             None => {}
         }
     }
+    if let Some(named) = &release.sha512 {
+        let own = sha512_of(&path)?;
+        if own != *named {
+            bail!("publisher says {named}, the download is {own}");
+        }
+        hash_confirmed_by.push("publisher".to_string());
+    }
     let read = read_file(&path).await?;
     Ok(FileEvidence {
         scope,
@@ -467,7 +473,7 @@ async fn check(entries: &[CatalogApp]) -> Result<()> {
                 Ok(None) => broken.push(format!("{label}: no release or no file")),
                 Ok(Some(release)) => {
                     println!("{label:<34} {:<14} {}", release.version, release.url);
-                    if release.sha256.is_none() {
+                    if release.sha256.is_none() && release.sha512.is_none() {
                         println!("  note: the publisher names no hash");
                     }
                     if arch == "x64" && !stays_on_a_line(entry) {
@@ -494,6 +500,7 @@ fn stays_on_a_line(entry: &CatalogApp) -> bool {
     matches!(
         entry.source,
         catalog::Source::Nodejs
+            | catalog::Source::DotnetDesktop
             | catalog::Source::Github {
                 same_line: Some(_),
                 ..
