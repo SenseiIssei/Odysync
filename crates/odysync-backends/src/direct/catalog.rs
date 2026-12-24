@@ -1033,13 +1033,32 @@ mod tests {
             ("greenshot", INNO.to_string()),
             ("obsidian", NSIS.to_string()),
             ("dbeaver", NSIS.to_string()),
+            ("slack", "file.bin --silent".to_string()),
+            (
+                "powertoys",
+                "file.bin /install /quiet /norestart".to_string(),
+            ),
+            ("calibre", MSI.to_string()),
+            ("proton-vpn", INNO.to_string()),
+            ("drawio", NSIS.to_string()),
+            ("onlyoffice", INNO.to_string()),
+            ("joplin", NSIS.to_string()),
+            ("musescore", MSI.to_string()),
+            ("arduino-ide", NSIS.to_string()),
+            ("cryptomator", MSI.to_string()),
+            ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
+            ("rpi-imager", INNO.to_string()),
         ]);
         // These ask who the program is for unless they are told.
         let for_whom = |id: &str, scope: Scope| match (id, scope) {
             ("greenshot", Scope::User) => " /CURRENTUSER",
             ("greenshot", Scope::Machine) => " /ALLUSERS",
-            ("obsidian" | "dbeaver", Scope::User) => " /currentuser",
-            ("obsidian" | "dbeaver", Scope::Machine) => " /allusers",
+            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::User) => {
+                " /currentuser"
+            }
+            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::Machine) => {
+                " /allusers"
+            }
             _ => "",
         };
         let catalog = Catalog::embedded();

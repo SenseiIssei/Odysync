@@ -65,4 +65,4 @@ reason that no longer holds is a reason to look again.
 | Brave | Installs as `159.1.101.68`, the tag says `1.101.68`. |
 | VeraCrypt | The usual installer has no silent switch we could prove. |
 | FreeCAD | A new version is installed beside the old one. |
-| Slack for everybody (MSI) | Slack's own interface names a package that answers 404. The draft covers the installer for one user. |
+| Slack for everybody (MSI) | Slack's own interface names a package that answers 404. The entry covers the installer for one user. |

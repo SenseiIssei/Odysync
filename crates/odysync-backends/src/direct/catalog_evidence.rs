@@ -94,9 +94,9 @@ fn drafts_are_complete_entries_that_nobody_ships_yet() {
 
 /// The names are the ones the publishers' installers and winget record.
 #[test]
-fn drafts_recognise_real_names_and_nothing_beside_them() {
+fn new_entries_recognise_real_names_and_nothing_beside_them() {
     use Technology::{Burn, Inno, Msi, Other};
-    let drafts: Catalog = serde_json::from_str(DRAFTS).unwrap();
+    let all = catalog::with_drafts();
     let cases = [
         ("Slack", "Slack Technologies Inc.", Other, "slack"),
         // For everybody, from a package that Slack no longer hands out.
@@ -153,7 +153,7 @@ fn drafts_recognise_real_names_and_nothing_beside_them() {
             install_dir: None,
             uninstall: None,
         };
-        let found: Vec<&str> = drafts
+        let found: Vec<&str> = all
             .apps
             .iter()
             .filter(|entry| entry.matches(&app))
@@ -163,10 +163,7 @@ fn drafts_recognise_real_names_and_nothing_beside_them() {
             .filter(|id| !id.is_empty())
             .into_iter()
             .collect();
-        // Entries leave this file once they are proven.
-        if wanted.iter().all(|id| drafts.find(id).is_some()) {
-            assert_eq!(found, wanted, "{name}");
-        }
+        assert_eq!(found, wanted, "{name}");
     }
 }
 
