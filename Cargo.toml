@@ -56,3 +56,8 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Hashing is all a check of a large file does, and small code is several times
+# slower at it.
+[profile.release.package.sha2]
+opt-level = 3
