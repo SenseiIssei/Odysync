@@ -73,6 +73,9 @@ windows = { version = "0.101", features = [
     "Win32_System_Ole",
     "Win32_System_Variant",
     "Win32_System_Time",
+    # `programs`: start an uninstaller, and hear when its entry goes.
+    "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [dev-dependencies]

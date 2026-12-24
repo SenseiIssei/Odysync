@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Programs can be uninstalled** (Windows). Odysync starts the program's own
+  uninstaller with all its questions, waits for it and for what it starts, and
+  then looks whether the program is really gone. It never deletes anything of a
+  program itself.
+- The caches of Opera, Opera GX, Vivaldi, Slack and the Epic Games Launcher can
+  be cleared. Those of Slack and Epic only go when you pick them.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security
