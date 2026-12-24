@@ -2574,7 +2574,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-auto"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2593,7 +2593,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-backends"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2626,7 +2626,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-cli"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -2647,7 +2647,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-core"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "async-trait",
  "directories",
@@ -2665,7 +2665,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-gui"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "directories",
  "futures",
@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "odysync-verify"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "hex",
  "odysync-core",

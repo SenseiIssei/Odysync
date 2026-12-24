@@ -117,6 +117,8 @@ Odysync is young and made by one person. Depending on what you need, something e
 | **Caches program by program**, never while the program is open: browsers, and on Windows Discord, Steam, VS Code, npm and more | ✅ | browsers | browsers |
 | **Large and duplicate files** in your home folder; on Windows the ones you pick go to the Recycle Bin | ✅ | list only | list only |
 | **Leftovers of programs that are gone**: broken shortcuts and entries, removed only when you pick them, with undo | ✅ | no | no |
+| **Programs that are open**: ask them to close and update them, or wait until you close them; nothing is forced | ✅ | no | no |
+| **Installed programs**: publisher, size and date, and uninstalling with the program's own uninstaller | ✅ | no | no |
 | **Startup programs**: turn them off and take the change back | ✅ | ✅ LaunchAgents | ✅ XDG autostart |
 | **Security audit**: persistence, tampering, network exposure, hardening, Microsoft Defender | ✅ | no | no |
 | **Restore points, disk optimisation, system file repair** | ✅ | no | no |
