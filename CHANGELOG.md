@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-24
+
 ### Added
+- **A program that is open no longer stops its update** (Windows, programs that
+  come directly from their publisher). Odysync can ask it to close, update it
+  and start it again if the program has told Windows how, or it can wait until
+  you close it yourself. Nothing is forced: a program that asks about unsaved
+  work stays open and is not updated. Automatic care never closes anything.
+- An update that waits is checked again before it is installed: holds, the
+  installed version and what the publisher offers.
+- **Programs can be uninstalled** (Windows). Odysync starts the program's own
+  uninstaller with all its questions, waits for it and for what it starts, and
+  then looks whether the program is really gone. It never deletes anything of a
+  program itself.
+- **The page Installed shows every program Windows knows**, with publisher, size
+  and date, sortable and searchable, and says how many of them Odysync updates.
+  What Windows does not say is shown as unknown.
 - **AI agents can use Odysync.** `odysync mcp` is a Model Context Protocol
   server on stdin and stdout, without a port or a service. It lists updates,
   history, holds, cleanup, duplicates, leftovers, disk health and update
@@ -15,8 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clean up, hold packages and undo changes, each as a plan that is confirmed in
   a second step and checked again. For programs installed for every user
   Windows asks the user, as in the app. No safety rule can be turned off through
-  it.
-  How to set it up is in `docs/mcp.md`.
+  it. How to set it up is in `docs/mcp.md`.
 - **More languages.** The app, its tray menu, its notifications and the Windows
   setup now also speak Bulgarian, Catalan, Croatian, Estonian, Latvian,
   Lithuanian, Malay, Persian, Serbian (Cyrillic and Latin), Slovak and
@@ -28,11 +43,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MuseScore Studio, Arduino IDE, Cryptomator, PDFsam Basic and Raspberry Pi
   Imager. Slack is covered where it is installed for one user; the package for
   everybody is not, because Slack's own link to it leads nowhere.
+- The caches of Opera, Opera GX, Vivaldi, Slack and the Epic Games Launcher can
+  be cleared. Those of Slack and Epic only go when you pick them.
 
-### Fixed
-- A program whose publisher has announced a new version but not uploaded its
-  installer yet is no longer listed with an unknown version. Odysync waits up to
-  a week for the file before it reports that something is wrong.
 ### Changed
 - The search for large files reads several folders at the same time.
 - The security audit no longer waits for BitLocker when it cannot get an answer
@@ -41,19 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hardware page is there about a second earlier.
 - Checking the checksum of a download, and comparing files in the search for
   duplicates, take less than half of the processor time.
-- **Programs can be uninstalled** (Windows). Odysync starts the program's own
-  uninstaller with all its questions, waits for it and for what it starts, and
-  then looks whether the program is really gone. It never deletes anything of a
-  program itself.
-- The caches of Opera, Opera GX, Vivaldi, Slack and the Epic Games Launcher can
-  be cleared. Those of Slack and Epic only go when you pick them.
-- **A program that is open no longer stops its update** (Windows, programs that
-  come directly from their publisher). Odysync can ask it to close, update it
-  and start it again if the program has told Windows how, or it can wait until
-  you close it yourself. Nothing is forced: a program that asks about unsaved
-  work stays open and is not updated. Automatic care never closes anything.
-- An update that waits is checked again before it is installed: holds, the
-  installed version and what the publisher offers.
+
+### Fixed
+- A program whose publisher has announced a new version but not uploaded its
+  installer yet is no longer listed with an unknown version. Odysync waits up to
+  a week for the file before it reports that something is wrong.
 
 ## [3.3.0] - 2026-12-23
 

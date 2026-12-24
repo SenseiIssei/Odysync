@@ -24,7 +24,11 @@ function downloadText({ package: name, bytes, total_bytes: size }: ApplyProgress
 }
 
 /** What the running install is doing right now. */
-export function applyText({ cancelling, dryRun, progress: p }: ApplyState): string {
+export function applyText({ cancelling, dryRun, progress: p, step }: ApplyState): string {
+  if (step?.phase === "closing") {
+    return cancelling ? t("progress.cancelling") : t("open.closing", { name: step.name });
+  }
+  if (step) return t("progress.finishingUp");
   const name = p?.package;
   // A download is broken off, and nothing is being installed yet.
   if (p?.phase === "downloading") return cancelling ? t("progress.cancelling") : downloadText(p);

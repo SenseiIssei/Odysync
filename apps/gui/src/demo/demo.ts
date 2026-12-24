@@ -28,6 +28,12 @@ import type {
   HistoryEntryDto,
   HoldRequest,
   InstalledPackageDto,
+  InstalledProgramDto,
+  OpenProgram,
+  OpenProgramPhase,
+  OpenProgramResult,
+  UninstallResult,
+  WaitingUpdate,
   DuplicateReport,
   LargeFileReport,
   OrphansDto,
@@ -403,6 +409,131 @@ const installed: InstalledPackageDto[] = [
   { backend: "npm", id: "typescript", name: "typescript", version: "6.0.3" },
 ];
 
+const program = (
+  name: string,
+  version: string | null,
+  publisher: string | null,
+  size: number | null,
+  installed_on: string | null,
+  known: string | null = null,
+  can_uninstall = true,
+): InstalledProgramDto => ({
+  key: name, name, version, publisher, size_bytes: size === null ? null : Math.round(size * MB), installed_on, can_uninstall, package: known,
+});
+
+/** `?programs=1000` shows the list with as many entries, 0 with none. */
+const PROGRAMS = new URLSearchParams(window.location.search).get("programs");
+let programs: InstalledProgramDto[] = [
+  program("Visual Studio Code", "1.140.0", "Microsoft Corporation", 412, "2026-09-18", "direct:user:vscode"),
+  program("Git for Windows", "2.56.0", "The Git Development Community", 338, "2026-08-02", "direct:machine:git"),
+  program("GitHub CLI", "2.102.0", "GitHub, Inc.", 61, "2026-08-02", "direct:machine:github-cli"),
+  program("Node.js", "24.22.0", "Node.js Foundation", 104, "2026-07-11", "direct:machine:nodejs"),
+  program("Notepad++", "8.9.7", "Notepad++ Team", 17, null, "direct:machine:notepad-plus-plus"),
+  program("Telegram Desktop", "7.2.4", "Telegram FZ-LLC", 187, "2026-10-01", "direct:user:telegram-desktop"),
+  program("Adobe Photoshop 2026", "27.1.0", "Adobe Inc.", 4710, "2026-03-29"),
+  program("Epson Scan 2", "6.7.61", "Seiko Epson Corporation", null, "2024-11-05"),
+  program("Old Photo Album", null, null, null, null),
+  program("Microsoft Edge", "150.0.4012.62", "Microsoft Corporation", null, "2026-10-10", null, false),
+];
+if (PROGRAMS !== null) {
+  const seed = programs;
+  programs = Array.from({ length: Number(PROGRAMS) || 0 }, (_, i) => {
+    const p = seed[i % seed.length];
+    return i < seed.length ? p : { ...p, key: `${p.key}-${i}`, name: `${p.name} ${i}`, package: null };
+  });
+}
+
+/** Every way an uninstaller can end, by name; anything else is gone. */
+function uninstall(key: string): UninstallResult {
+  switch (key) {
+    case "Adobe Photoshop 2026":
+      return { outcome: "still_there", detail: null };
+    case "Epson Scan 2":
+      return { outcome: "cancelled", detail: null };
+    case "Old Photo Album":
+      return { outcome: "failed", detail: says("uninstall.notStarted", "The uninstaller could not be started: {detail}", { detail: "C:\\Program Files (x86)\\Old Photo Album\\unins000.exe" }) };
+    default:
+      programs = programs.filter((p) => p.key !== key);
+      return { outcome: "gone", detail: null };
+  }
+}
+
+// ── Open programs ────────────────────────────────────────────────────────────
+
+/** With `?open` these are open when their update is due. */
+const open = new Set(
+  new URLSearchParams(window.location.search).has("open")
+    ? ["direct:user:vscode", "direct:user:telegram-desktop", "direct:user:localsend"]
+    : [],
+);
+let waitingUpdates: WaitingUpdate[] = [];
+const updateOf = (id: string) => {
+  const update = scan.actionable.find((u) => `${u.backend}:${u.id}` === id);
+  if (!update) throw says("openProgram.unknownUpdate", "This update is no longer known. Check for updates again.");
+  return update;
+};
+
+/** VS Code asks about unsaved work the first time; LocalSend has no window. */
+function openProgram(id: string): OpenProgram {
+  const { name } = updateOf(id);
+  const windowless = id === "direct:user:localsend";
+  const running = open.has(id);
+  return {
+    id, name, running,
+    can_close: running && !windowless,
+    can_wait: running,
+    restarts: id === "direct:user:telegram-desktop",
+    why: running && windowless
+      ? says("openProgram.noWindow", "{name} has no window Odysync could ask to close. Close it yourself.", { name })
+      : null,
+  };
+}
+
+let unsaved = true;
+async function closeAndUpdate(id: string): Promise<OpenProgramResult> {
+  if (applyRunning) throw "apply-running";
+  const { name } = updateOf(id);
+  const end = (outcome: OpenProgramResult["outcome"], said: Said | null = null): OpenProgramResult => ({
+    id, name, outcome, said, reboot_required: false, restarted: false,
+  });
+  const phase = (now: OpenProgramPhase["phase"]) => emitLocal("open-program-phase", { id, phase: now });
+  if (open.has(id)) {
+    applyRunning = true;
+    applyCancelled = false;
+    phase("closing");
+    for (let i = 0; i < 12 && !applyCancelled; i++) await wait(100);
+    applyRunning = false;
+    const asks = id === "direct:user:vscode" && unsaved;
+    if (asks || applyCancelled) {
+      if (!applyCancelled) unsaved = false;
+      return end("stays_open", says("openProgram.staysOpen", "{name} stayed open, perhaps because of unsaved work. Nothing was installed.", { name }));
+    }
+    open.delete(id);
+  }
+  phase("updating");
+  await runApply({ updates: [updateOf(id)], dry_run: false, restore_point: false });
+  if (!applied.has(id)) return end("skipped", says("reason.cancelled", "cancelled"));
+  const again = id === "direct:user:telegram-desktop";
+  if (again) phase("restarting");
+  return { ...end("updated"), restarted: again };
+}
+
+/** In the demo everybody closes their programs after eight seconds. */
+function waitAndUpdate(id: string): WaitingUpdate[] {
+  const u = updateOf(id);
+  if (!waitingUpdates.some((w) => w.id === id)) {
+    waitingUpdates = [...waitingUpdates, { id, name: u.name, from: u.installed ?? "", to: u.available, since: new Date().toISOString() }];
+    setTimeout(() => {
+      if (!waitingUpdates.some((w) => w.id === id)) return;
+      open.delete(id);
+      waitingUpdates = waitingUpdates.filter((w) => w.id !== id);
+      emitLocal("waiting-updates", waitingUpdates);
+      void closeAndUpdate(id).then((r) => emitLocal("waiting-update-done", r));
+    }, 8000);
+  }
+  return waitingUpdates;
+}
+
 const PROTECTS = says("startup.caution.protection", "Belongs to a virus scanner. Turned off, it may no longer warn you.");
 const DEVICE = says("startup.caution.device", "Belongs to a device. Turned off, its extra keys or settings may stop working.");
 
@@ -660,8 +791,14 @@ async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultD
         entries.push({ name: u.name, status: "failed", detail: REFUSED[u.id].en, said: REFUSED[u.id] });
         continue;
       }
-      if (!request?.dry_run) applied.add(`${u.backend}:${u.id}`);
-      entries.push({ name: u.name, status: "updated", detail: "" });
+      const id = `${u.backend}:${u.id}`;
+      if (!request?.dry_run && open.has(id)) {
+        const said = says("apply.running", "{name} is running; close it and try again", { name: u.name });
+        entries.push({ id, name: u.name, status: "failed", detail: said.en, said });
+        continue;
+      }
+      if (!request?.dry_run) applied.add(id);
+      entries.push({ id, name: u.name, status: "updated", detail: "" });
     }
     progress("", "done");
   } finally {
@@ -743,7 +880,23 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "get_hardware_info":
       return answer(hardware);
     case "list_installed_packages":
-      return answer(installed);
+      return answer(PROGRAMS === "0" ? [] : installed);
+    case "installed_details":
+      return answer(programs);
+    case "uninstall_program":
+      await wait(1500);
+      return answer(uninstall((args as { key: string }).key));
+    case "open_program":
+      return answer(openProgram((args as { id: string }).id));
+    case "close_and_update":
+      return answer(await closeAndUpdate((args as { id: string }).id));
+    case "wait_and_update":
+      return answer(waitAndUpdate((args as { id: string }).id));
+    case "waiting_updates":
+      return answer(waitingUpdates);
+    case "stop_waiting":
+      waitingUpdates = waitingUpdates.filter((w) => w.id !== (args as { id: string }).id);
+      return answer(waitingUpdates);
     case "get_logs":
       return answer([
         { level: "INFO", message: "scan complete backend=direct count=6", timestamp: at("2026-10-15T20:12:44Z") },
