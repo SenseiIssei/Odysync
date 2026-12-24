@@ -34,6 +34,32 @@ $version = ($wanted[0] -split '=', 2)[1]
 
 $exe = Join-Path $env:ProgramFiles 'Notepad++\notepad++.exe'
 if (-not (Test-Path -LiteralPath $exe)) { throw "$exe is missing" }
+
+# What runs from its folder, and so stands in the way of an update.
+function Get-Running {
+    @(Get-Process -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -like "$env:ProgramFiles\Notepad++\*" })
+}
+# An old Notepad++ starts its own updater, which stays open with a question when
+# Notepad++ is closed. Odysync is right to go on waiting then, but nobody
+# answers here. So it is looked for, and then taken away.
+$own = Start-Process $exe -PassThru
+Start-Sleep -Seconds 15
+Stop-Process -Id $own.Id -Force
+Start-Sleep -Seconds 3
+$left = Get-Running
+Write-Host "open after Notepad++ is closed: $(($left | ForEach-Object { Split-Path $_.Path -Leaf }) -join ', ')"
+foreach ($process in $left) {
+    if ((Split-Path $process.Path -Leaf) -ne 'GUP.exe') { throw "nobody expected $($process.Path)" }
+    Stop-Process -Id $process.Id -Force
+}
+Remove-Item -LiteralPath "$env:ProgramFiles\Notepad++\updater" -Recurse -Force
+
 $env:ODYSYNC_OPEN_TEST = "$exe=$app=$version"
-Invoke-Test '--ignored', '--nocapture', '--exact', 'a_real_program_is_closed_and_updated'
+try {
+    Invoke-Test '--ignored', '--nocapture', '--exact', 'a_real_program_is_closed_and_updated'
+} catch {
+    Get-Running | ForEach-Object { Write-Host "still open: $($_.Id) $($_.Path)" }
+    throw
+}
 & $script -App $app -Expect $version
