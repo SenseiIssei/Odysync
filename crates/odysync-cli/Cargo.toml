@@ -22,11 +22,16 @@ odysync-auto.workspace = true
 clap.workspace = true
 tokio.workspace = true
 anyhow.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 jiff.workspace = true
 futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+
+[dev-dependencies]
+async-trait.workspace = true
+tempfile = "3"
 
 # Already built for the app, by tauri-build. Only when building on Windows.
 [target.'cfg(windows)'.build-dependencies]

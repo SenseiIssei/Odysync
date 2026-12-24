@@ -2629,14 +2629,17 @@ name = "odysync-cli"
 version = "3.3.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "clap",
  "futures",
  "jiff",
  "odysync-auto",
  "odysync-backends",
  "odysync-core",
+ "serde",
  "serde_json",
  "tauri-winres",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
