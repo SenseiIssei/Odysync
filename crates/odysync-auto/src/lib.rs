@@ -8,6 +8,7 @@ pub mod care;
 pub mod helper;
 pub mod moment;
 pub mod notify;
+pub mod open_programs;
 pub mod run;
 pub mod store;
 #[cfg(windows)]

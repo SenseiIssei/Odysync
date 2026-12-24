@@ -170,6 +170,8 @@ pub struct ApplyResultDto {
 
 #[derive(Serialize)]
 pub struct ApplyEntryDto {
+    /// The same as in the list of updates.
+    pub id: String,
     pub name: String,
     /// One of `updated`, `did-not-converge`, `verification-failed`,
     /// `failed`, `skipped`.
@@ -415,8 +417,6 @@ pub async fn apply(
         "starting apply"
     );
 
-    let config = config_with_rights(&app, &state);
-
     // Act on cached scan results so the versions applied are exactly the ones
     // the user saw and approved.
     let cache = state.scan_cache();
@@ -454,7 +454,19 @@ pub async fn apply(
             "some selected updates were not in the scan cache and were skipped"
         );
     }
+    let (dry_run, restore_point) = (request.dry_run, request.restore_point);
+    Ok(install(&app, &state, candidates_to_apply, dry_run, restore_point).await)
+}
 
+/// Install what the user has picked. The caller holds the claim and the lock.
+pub(crate) async fn install(
+    app: &AppHandle,
+    state: &AppState,
+    candidates: Vec<UpdateCandidate>,
+    dry_run: bool,
+    restore_point: bool,
+) -> ApplyResultDto {
+    let config = config_with_rights(app, state);
     let probed = state.probed_backends().await;
     let backends: Vec<&dyn odysync_core::backend::Backend> = probed
         .iter()
@@ -462,7 +474,7 @@ pub async fn apply(
         .map(|p| p.backend.as_ref())
         .collect();
 
-    let plan = config.policy.plan(candidates_to_apply);
+    let plan = config.policy.plan(candidates.clone());
     let emitter = TauriProgressEmitter { app: app.clone() };
     let mut report = RunReport::new();
     // Record what happened so the History page has something to show.
@@ -470,18 +482,18 @@ pub async fn apply(
         not(windows),
         expect(unused_mut, reason = "only the helper adds to it here")
     )]
-    let mut history = (!request.dry_run).then(odysync_core::history::UpdateHistory::load);
+    let mut history = (!dry_run).then(odysync_core::history::UpdateHistory::load);
 
     // Programs for every user first: Windows asks once for all of them, while
     // somebody is still looking.
     #[cfg(windows)]
-    let (plan, before) = if request.dry_run || config.policy.elevated {
+    let (plan, before) = if dry_run || config.policy.elevated {
         (plan, 0)
     } else {
         apply_with_helper(
-            &app,
+            app,
             plan,
-            request.restore_point,
+            restore_point,
             state.apply_cancel(),
             &emitter,
             &mut report,
@@ -499,7 +511,7 @@ pub async fn apply(
         all: before + part,
     };
 
-    let mut runner = Runner::new(backends, request.dry_run)
+    let mut runner = Runner::new(backends, dry_run)
         .with_max_retries(config.max_retries)
         .with_cancel(state.apply_cancel().flag());
     if let Some(history) = history {
@@ -508,7 +520,7 @@ pub async fn apply(
 
     let restart = report.reboot_required;
     runner
-        .run_with_progress(&plan, &mut report, request.restore_point, Some(&emitter))
+        .run_with_progress(&plan, &mut report, restore_point, Some(&emitter))
         .await;
     report.reboot_required |= restart;
 
@@ -518,6 +530,7 @@ pub async fn apply(
         .map(|e| {
             let (status, detail) = outcome_parts(&e.outcome);
             ApplyEntryDto {
+                id: e.package.to_string(),
                 name: e.name.clone(),
                 status: status.to_string(),
                 detail,
@@ -536,20 +549,22 @@ pub async fn apply(
     };
 
     // Anything applied invalidates the scan; let every page know.
-    if !request.dry_run {
+    if !dry_run {
+        app.state::<crate::open_programs::OpenPrograms>()
+            .after_run(app, &candidates, &report);
         state.forget_scans();
         let _ = app.emit("apply-finished", ());
-        if config.notifications && !crate::window::is_visible(&app) {
+        if config.notifications && !crate::window::is_visible(app) {
             let text = state.texts().install_summary(
                 result.updated,
                 result.failed,
                 result.reboot_required,
             );
-            notify(&app, text);
+            notify(app, text);
         }
     }
 
-    Ok(result)
+    result
 }
 
 /// The settings, and what this process may do. Programs installed for every

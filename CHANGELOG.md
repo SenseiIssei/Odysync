@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A program that is open no longer stops its update** (Windows, programs that
+  come directly from their publisher). Odysync can ask it to close, update it
+  and start it again if the program has told Windows how, or it can wait until
+  you close it yourself. Nothing is forced: a program that asks about unsaved
+  work stays open and is not updated. Automatic care never closes anything.
+- An update that waits is checked again before it is installed: holds, the
+  installed version and what the publisher offers.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security
