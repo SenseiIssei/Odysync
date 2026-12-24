@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A program whose publisher has announced a new version but not uploaded its
+  installer yet is no longer listed with an unknown version. Odysync waits up to
+  a week for the file before it reports that something is wrong.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security

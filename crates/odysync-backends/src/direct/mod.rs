@@ -247,6 +247,10 @@ pub async fn resolve(
                         .is_some_and(|n| asset_re.is_match(n))
                 })
             else {
+                if catalog::files_may_follow(&release, jiff::Timestamp::now()) {
+                    tracing::info!(app = %entry.id, version, "released, but without its installer so far");
+                    return Ok(None);
+                }
                 // The publisher renamed or dropped the file. Saying nothing
                 // would make the app look up to date from then on.
                 return Err(Error::parse(
@@ -1056,11 +1060,38 @@ mod tests {
                     println!("{:<20} {:<14} {}", entry.id, r.version, r.url);
                 }
                 Ok(Some(r)) => problems.push(format!("{}: {} has no checksum", entry.id, r.url)),
+                Ok(None) if files_are_on_their_way(&client, entry).await => {
+                    println!("{:<20} released, its installer is not there yet", entry.id);
+                }
                 Ok(None) => problems.push(format!("{}: no release or no x64 asset", entry.id)),
                 Err(e) => problems.push(format!("{}: {e}", entry.id)),
             }
         }
         assert!(problems.is_empty(), "{}", problems.join("\n"));
+    }
+
+    /// A stable release of the last days whose tag the entry can read.
+    async fn files_are_on_their_way(client: &reqwest::Client, entry: &CatalogApp) -> bool {
+        let Source::Github { repo, tag, .. } = &entry.source else {
+            return false;
+        };
+        let latest = format!("https://api.github.com/repos/{repo}/releases/latest");
+        let Ok(release) = http::get_json_for(client, &latest, Purpose::Install).await else {
+            return false;
+        };
+        let name = release["tag_name"].as_str().unwrap_or_default();
+        catalog::version_from_tag(tag, name).is_some()
+            && catalog::files_may_follow(&release, jiff::Timestamp::now())
+    }
+
+    #[test]
+    fn a_missing_installer_is_waited_for_a_week_and_then_reported() {
+        let release = serde_json::json!({ "published_at": "2026-12-11T09:15:49Z" });
+        let at = |time: &str| catalog::files_may_follow(&release, time.parse().unwrap());
+        assert!(at("2026-12-14T06:20:00Z"));
+        assert!(!at("2026-12-18T09:15:49Z"));
+        let undated = serde_json::json!({});
+        assert!(!catalog::files_may_follow(&undated, jiff::Timestamp::now()));
     }
 
     #[test]
