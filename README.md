@@ -102,7 +102,7 @@ Each source names who verified what it installs (*verified by Odysync*, *by the 
 | **Restore points, disk optimisation, system file repair** | ✅ | no | no |
 | **What startup programs cost**: memory, data read and processor time, measured on your computer | ✅ | no | no |
 | **System info, schedules, profiles, update history** | ✅ | ✅ | ✅ |
-| **30 languages** in the app, following your system; the command line is in English | ✅ | ✅ | ✅ |
+| **40 languages** in the app, following your system; the command line is in English | ✅ | ✅ | ✅ |
 
 Updating, cleanup, care, drivers, runtimes, health, startup and schedules are in the app and in the CLI; the security audit, update history and restore-point list are in the app.
 
@@ -159,7 +159,7 @@ Seven areas cover everything: Home, Updates, Clean up, Protection, System, Histo
 
 The app follows your system's language and its light or dark theme; both can be set by hand. It honours *reduce motion*, works with the keyboard and screen readers, and frees the memory of its window when you close it.
 
-The 30 languages have not been read by native speakers yet. If something sounds wrong, please [open an issue](https://github.com/SenseiIssei/Odysync/issues).
+The 40 languages have not been read by native speakers yet. If something sounds wrong, please [open an issue](https://github.com/SenseiIssei/Odysync/issues).
 
 ## How it stays safe
 

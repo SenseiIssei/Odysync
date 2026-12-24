@@ -27,6 +27,14 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../../apps/gui/src-tauri/lang/ar.json"),
     ),
     (
+        "bg",
+        include_str!("../../../apps/gui/src-tauri/lang/bg.json"),
+    ),
+    (
+        "ca",
+        include_str!("../../../apps/gui/src-tauri/lang/ca.json"),
+    ),
+    (
         "cs",
         include_str!("../../../apps/gui/src-tauri/lang/cs.json"),
     ),
@@ -47,6 +55,10 @@ const FILES: &[(&str, &str)] = &[
         include_str!("../../../apps/gui/src-tauri/lang/es.json"),
     ),
     (
+        "et",
+        include_str!("../../../apps/gui/src-tauri/lang/et.json"),
+    ),
+    (
         "fi",
         include_str!("../../../apps/gui/src-tauri/lang/fi.json"),
     ),
@@ -61,6 +73,10 @@ const FILES: &[(&str, &str)] = &[
     (
         "hi",
         include_str!("../../../apps/gui/src-tauri/lang/hi.json"),
+    ),
+    (
+        "hr",
+        include_str!("../../../apps/gui/src-tauri/lang/hr.json"),
     ),
     (
         "hu",
@@ -81,6 +97,14 @@ const FILES: &[(&str, &str)] = &[
     (
         "ko",
         include_str!("../../../apps/gui/src-tauri/lang/ko.json"),
+    ),
+    (
+        "lt",
+        include_str!("../../../apps/gui/src-tauri/lang/lt.json"),
+    ),
+    (
+        "lv",
+        include_str!("../../../apps/gui/src-tauri/lang/lv.json"),
     ),
     (
         "nb",
@@ -109,6 +133,22 @@ const FILES: &[(&str, &str)] = &[
     (
         "ru",
         include_str!("../../../apps/gui/src-tauri/lang/ru.json"),
+    ),
+    (
+        "sk",
+        include_str!("../../../apps/gui/src-tauri/lang/sk.json"),
+    ),
+    (
+        "sl",
+        include_str!("../../../apps/gui/src-tauri/lang/sl.json"),
+    ),
+    (
+        "sr-Cyrl",
+        include_str!("../../../apps/gui/src-tauri/lang/sr-Cyrl.json"),
+    ),
+    (
+        "sr-Latn",
+        include_str!("../../../apps/gui/src-tauri/lang/sr-Latn.json"),
     ),
     (
         "sv",

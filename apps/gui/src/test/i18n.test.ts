@@ -112,6 +112,15 @@ describe("language files", () => {
       expect(text, key).not.toMatch(/[–—]/);
     }
   });
+
+  it.each(Object.keys(files).filter((l) => l !== "en"))("%s leaves no sentence in English", (language) => {
+    const english: Record<string, string> = en;
+    const words = (text: string) => text.replace(/\{\w+\}/g, "").match(/[A-Za-z]{2,}/g)?.length ?? 0;
+    const same = Object.entries(files[language]).filter(
+      ([key, text]) => words(text) >= 4 && text === (english[key] ?? english[`${baseOf(key)}.other`]),
+    );
+    expect(same.map(([key]) => key)).toEqual([]);
+  });
 });
 
 /** Every Rust file of the project without its tests, by path. */
@@ -227,7 +236,7 @@ describe("words from the Rust side", () => {
 });
 
 describe("choosing a language", () => {
-  const offered = ["en", "de", "nb", "pt-BR", "pt-PT", "zh-Hans", "zh-Hant", "he", "id"];
+  const offered = ["en", "de", "nb", "pt-BR", "pt-PT", "sr-Cyrl", "sr-Latn", "zh-Hans", "zh-Hant", "he", "id"];
 
   it("follows the first language of the system there is a file for", () => {
     expect(resolveLanguage("system", ["de-AT", "en-US"], offered)).toBe("de");
@@ -254,6 +263,10 @@ describe("choosing a language", () => {
     ["nb-NO", "nb"],
     ["iw-IL", "he"],
     ["in-ID", "id"],
+    ["sr-RS", "sr-Cyrl"],
+    ["sr-Cyrl-BA", "sr-Cyrl"],
+    ["sr-Latn-RS", "sr-Latn"],
+    ["sr-ME", "sr-Latn"],
     ["en-GB", "en"],
     ["fr-CA", null],
     ["", null],

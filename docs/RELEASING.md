@@ -61,9 +61,9 @@ For 3.2.0 also:
 
 ## The languages of the setup
 
-`tauri.conf.json` lists all 30. Tauri has texts of its own for 21 of them, the
-files in `apps/gui/src-tauri/windows/languages` are for the other nine and for
-four whose texts from Tauri have faults. The sentences of `setup-hooks.nsh` are
+`tauri.conf.json` lists all 40. Tauri has texts of its own for 22 of them, the
+files in `apps/gui/src-tauri/windows/languages` are for the other 18 and for
+five whose texts from Tauri have faults. The sentences of `setup-hooks.nsh` are
 in that file, by Windows' language number. After raising the Tauri CLI, compare
 the names in its `English.nsh` with ours: a missing one is only a warning in
 the build and an empty text in the setup. Checked against 2.13.1.

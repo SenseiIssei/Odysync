@@ -24,14 +24,19 @@ fn parse(tag: &str) -> Option<Tag> {
         "no" | "nn" => "nb".to_string(),
         "iw" => "he".to_string(),
         "in" => "id".to_string(),
+        "tl" => "fil".to_string(),
         _ => language,
     };
     let rest: Vec<String> = parts.map(str::to_ascii_lowercase).collect();
     let has = |wanted: &[&str]| rest.iter().any(|p| wanted.contains(&p.as_str()));
-    let script = (language == "zh").then(|| {
-        let traditional = has(&["hant"]) || (!has(&["hans"]) && has(&["tw", "hk", "mo"]));
-        if traditional { "Hant" } else { "Hans" }
-    });
+    let script = match language.as_str() {
+        "zh" if has(&["hant"]) || (!has(&["hans"]) && has(&["tw", "hk", "mo"])) => Some("Hant"),
+        "zh" => Some("Hans"),
+        // Montenegro writes Serbian in Latin letters unless it says otherwise.
+        "sr" if has(&["latn"]) || (!has(&["cyrl"]) && has(&["me"])) => Some("Latn"),
+        "sr" => Some("Cyrl"),
+        _ => None,
+    };
     // Portuguese outside Brazil follows Portugal; without a region it is Brazil's.
     let portugal =
         language == "pt" && !has(&["br"]) && rest.iter().any(|p| matches!(p.len(), 2 | 3));
@@ -74,8 +79,8 @@ pub fn plural(language: &str, n: usize) -> &'static str {
     let (ones, tens) = (n % 10, n % 100);
     let teen = (11..=14).contains(&tens);
     match language.split('-').next().unwrap_or(language) {
-        "ja" | "ko" | "zh" | "th" | "vi" | "id" => "other",
-        "fr" | "hi" => pick(n <= 1),
+        "ja" | "ko" | "zh" | "th" | "vi" | "id" | "ms" => "other",
+        "fr" | "hi" | "bn" | "fa" => pick(n <= 1),
         "pt" if language != "pt-PT" => pick(n <= 1),
         "pl" => match n {
             1 => "one",
@@ -87,7 +92,32 @@ pub fn plural(language: &str, n: usize) -> &'static str {
             2..=4 if !teen => "few",
             _ => "many",
         },
-        "cs" => match n {
+        "hr" | "sr" => match ones {
+            1 if !teen => "one",
+            2..=4 if !teen => "few",
+            _ => "other",
+        },
+        "sl" => match tens {
+            1 => "one",
+            2 => "two",
+            3 | 4 => "few",
+            _ => "other",
+        },
+        "lt" => match ones {
+            _ if (11..=19).contains(&tens) => "other",
+            0 => "other",
+            1 => "one",
+            _ => "few",
+        },
+        "lv" => match ones {
+            _ if (11..=19).contains(&tens) => "zero",
+            0 => "zero",
+            1 => "one",
+            _ => "other",
+        },
+        // Every number that does not end in 4, 6 or 9.
+        "fil" => pick(!matches!(ones, 4 | 6 | 9)),
+        "cs" | "sk" => match n {
             1 => "one",
             2..=4 => "few",
             _ => "other",
@@ -197,7 +227,9 @@ pub fn system() -> Vec<String> {
 mod tests {
     use super::*;
 
-    const OFFERED: &[&str] = &["en", "de", "nb", "pt-BR", "pt-PT", "zh-Hans", "zh-Hant"];
+    const OFFERED: &[&str] = &[
+        "en", "de", "nb", "pt-BR", "pt-PT", "sr-Cyrl", "sr-Latn", "zh-Hans", "zh-Hant",
+    ];
 
     fn system_asks(tags: &[&str]) -> &'static str {
         let tags: Vec<String> = tags.iter().map(|t| t.to_string()).collect();
@@ -223,6 +255,10 @@ mod tests {
         assert_eq!(system_asks(&["zh-CN"]), "zh-Hans");
         assert_eq!(system_asks(&["zh-TW"]), "zh-Hant");
         assert_eq!(system_asks(&["zh-Hans-HK"]), "zh-Hans");
+        assert_eq!(system_asks(&["sr-Cyrl-RS"]), "sr-Cyrl");
+        assert_eq!(system_asks(&["sr-Latn-RS"]), "sr-Latn");
+        assert_eq!(system_asks(&["sr_RS.UTF-8"]), "sr-Cyrl");
+        assert_eq!(system_asks(&["sr-ME"]), "sr-Latn");
         assert_eq!(system_asks(&["C", "fi"]), "en");
         assert_eq!(system_asks(&[]), "en");
     }
@@ -240,6 +276,16 @@ mod tests {
         assert_eq!(forms("pl"), [m, o, f, m, m, m, f, m, m, f, m]);
         assert_eq!(forms("ru"), [m, o, f, m, m, o, f, m, o, f, m]);
         assert_eq!(forms("cs"), [x, o, f, x, x, x, x, x, x, x, x]);
+        assert_eq!(forms("sk"), forms("cs"));
+        assert_eq!(forms("hr"), [x, o, f, x, x, o, f, x, o, f, x]);
+        assert_eq!(forms("sr-Latn"), forms("hr"));
+        assert_eq!(forms("sl"), [x, o, "two", x, x, x, x, x, o, "two", x]);
+        assert_eq!(forms("lt"), [x, o, f, f, x, o, f, f, o, f, x]);
+        let z = "zero";
+        assert_eq!(forms("lv"), [z, o, x, x, z, o, x, x, o, x, z]);
+        for language in ["bg", "ca", "et"] {
+            assert_eq!(forms(language), forms("de"));
+        }
         assert_eq!(forms("ro"), [f, o, f, f, f, x, x, x, f, f, f]);
         assert_eq!(forms("he"), [x, o, "two", x, x, x, x, x, x, x, x]);
         assert_eq!(forms("ar"), ["zero", o, "two", f, m, m, m, m, x, x, m]);
