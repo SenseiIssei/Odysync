@@ -11,6 +11,7 @@
 
 mod plans;
 mod protocol;
+mod rights;
 mod text;
 mod tools;
 
@@ -20,6 +21,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
+use odysync_auto::helper::call::Cancel;
 use odysync_core::config::Config;
 use serde_json::{Map, Value, json};
 use tokio::sync::Notify;
@@ -53,6 +55,7 @@ struct Server {
     /// Held while something is changed.
     changing: tokio::sync::Mutex<()>,
     plans: Mutex<plans::Plans>,
+    declined: Mutex<rights::Declined>,
     /// The last search with more than one page. Behind an `Arc` for the one
     /// that clears it away.
     last: Arc<Mutex<Option<tools::Found>>>,
@@ -60,7 +63,8 @@ struct Server {
 
 /// One call of a tool.
 pub struct Job {
-    stop: Arc<AtomicBool>,
+    pub cancel: Cancel,
+    /// For a call that is simply dropped. [`Cancel`] wakes the helper.
     stopped: Notify,
     reporter: Arc<Reporter>,
 }
@@ -95,9 +99,10 @@ impl Reporter {
 
 impl Job {
     fn new(out: &Arc<Out>, token: Option<Value>) -> Self {
-        let stop = Arc::new(AtomicBool::new(false));
+        let cancel = Cancel::default();
+        let stop = cancel.flag();
         Self {
-            stop: Arc::clone(&stop),
+            cancel,
             stopped: Notify::new(),
             reporter: Arc::new(Reporter {
                 out: Arc::clone(out),
@@ -108,13 +113,9 @@ impl Job {
         }
     }
 
-    fn cancel(&self) {
-        self.stop.store(true, Ordering::Relaxed);
+    fn stop(&self) {
+        self.cancel.press();
         self.stopped.notify_one();
-    }
-
-    pub fn stop(&self) -> Arc<AtomicBool> {
-        Arc::clone(&self.stop)
     }
 
     pub fn reporter(&self) -> Arc<Reporter> {
@@ -141,6 +142,7 @@ pub async fn run(config_path: PathBuf, allow_changes: bool) -> std::io::Result<u
         turn: tokio::sync::Mutex::default(),
         changing: tokio::sync::Mutex::default(),
         plans: Mutex::default(),
+        declined: Mutex::default(),
         last: Arc::default(),
     });
 
@@ -157,7 +159,7 @@ pub async fn run(config_path: PathBuf, allow_changes: bool) -> std::io::Result<u
     // The client is gone. What only looks ends with the process; a running
     // installer is seen through, because cutting it off breaks programs.
     for job in locked(&server.calls).values() {
-        job.cancel();
+        job.stop();
     }
     let _done = server.changing.lock().await;
     // Not by returning: that would wait for a search that nobody needs.
@@ -169,6 +171,15 @@ impl Server {
         // Read each time, because the app may have changed it meanwhile.
         let mut config = Config::load(&self.config_path).map_err(|e| e.to_string())?;
         config.policy.elevated = odysync_core::platform::is_elevated();
+        Ok(config)
+    }
+
+    /// [`config`](Self::config), and what can be installed from here: with the
+    /// helper there, also programs of every user.
+    fn config_with_rights(&self) -> Result<Config, String> {
+        let mut config = self.config()?;
+        config.policy.asks_for_rights =
+            !config.policy.elevated && rights::helper_program().is_some();
         Ok(config)
     }
 
@@ -194,7 +205,7 @@ impl Server {
                     && let Some(id) = params.get("requestId")
                     && let Some(job) = locked(&self.calls).get(&id.to_string())
                 {
-                    job.cancel();
+                    job.stop();
                 }
             }
             Ok(Incoming::Ignored) => {}
@@ -337,7 +348,7 @@ impl Server {
             locked(&server.calls).remove(&key);
             match answer {
                 // Whoever cancelled expects no answer.
-                _ if job.is_cancelled() => {}
+                _ if job.cancel.is_pressed() => {}
                 Ok(Some(answer)) => server.finish(&id, era, answer),
                 Ok(None) => {}
                 Err(e) => {

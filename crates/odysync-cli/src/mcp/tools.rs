@@ -4,9 +4,9 @@
 //! an agent's context.
 
 use std::path::{Component, Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
+use odysync_auto::helper::call::is_for_helper;
 use odysync_backends::startup_items::ChangeView;
 use odysync_core::config::Config;
 use odysync_core::model::BackendKind;
@@ -259,7 +259,7 @@ pub const TOOLS: &[Tool] = &[
         title: "Carry out a plan",
         description: "Carry out one plan, exactly as it was listed. Show the user the list and \
                       get their yes first. Works once, within five minutes, and only if nothing \
-                      has changed since.",
+                      has changed since. Windows may ask the user for administrator rights meanwhile.",
         takes: || {
             object(
                 json!({ "plan_id": { "type": "string", "maxLength": 100 } }),
@@ -645,7 +645,7 @@ async fn look(
     Ok((config.policy.plan(candidates), silent))
 }
 
-fn show_update(p: &PlannedUpdate) -> Value {
+fn show_update(p: &PlannedUpdate, config: &Config) -> Value {
     let c = &p.candidate;
     let mut item = json!({
         "id": c.id.to_string(),
@@ -656,6 +656,9 @@ fn show_update(p: &PlannedUpdate) -> Value {
     });
     if !c.id.backend.in_unattended_care() {
         item["needs_somebody_there"] = true.into();
+    }
+    if !config.policy.elevated && is_for_helper(c) {
+        item["windows_asks_user"] = true.into();
     }
     if let Some(reason) = &p.blocked_by {
         item["blocked"] = reason.to_string().into();
@@ -676,7 +679,7 @@ async fn check_updates(server: &Server, args: CheckUpdates, job: &Job) -> Answer
     if let Some(answer) = from_last(server, &what, args.page) {
         return answer;
     }
-    let config = server.config()?;
+    let config = server.config_with_rights()?;
     let sources = sources(&config, &args.sources).await?;
     let (mut plan, silent) = look(&config, &sources, job).await?;
     plan.retain(is_news);
@@ -684,7 +687,7 @@ async fn check_updates(server: &Server, args: CheckUpdates, job: &Job) -> Answer
     let items = plan
         .iter()
         .filter(|p| args.include_blocked || p.is_actionable())
-        .map(show_update)
+        .map(|p| show_update(p, &config))
         .collect();
     let about = json!({
         "sources_asked": sources.len(),
@@ -761,7 +764,7 @@ async fn find_duplicates(server: &Server, args: FindDuplicates, job: &Job) -> An
         return answer;
     }
 
-    let stop = job.stop();
+    let stop = job.cancel.flag();
     let progress = job.reporter();
     let report = tokio::task::spawn_blocking(move || {
         let until =
@@ -865,11 +868,12 @@ async fn source_status(server: &Server, args: SourceStatus) -> Answer {
 }
 
 async fn self_check(server: &Server) -> Answer {
-    let config = server.config()?;
+    let config = server.config_with_rights()?;
     let mut answer = json!({
         "version": env!("CARGO_PKG_VERSION"),
         "system": odysync_core::platform::os_label(),
         "administrator_rights": config.policy.elevated,
+        "can_ask_for_rights": config.policy.asks_for_rights,
         "changes_allowed": server.allow_changes,
         "restart_pending": odysync_core::platform::reboot_pending(),
     });
@@ -910,6 +914,14 @@ fn sources_of<'a>(ids: impl Iterator<Item = &'a PackageId>) -> Vec<String> {
     sources
 }
 
+/// Installed for every user, so it takes administrator rights.
+fn for_windows_to_ask(id: &PackageId) -> bool {
+    id.backend == BackendKind::Direct
+        && id
+            .native
+            .starts_with(odysync_core::model::DIRECT_MACHINE_SCOPE)
+}
+
 async fn plan_updates(server: &Server, args: PlanUpdates, job: &Job) -> Answer {
     if args.packages.is_empty() || args.packages.len() > plans::MOST_PACKAGES {
         let most = plans::MOST_PACKAGES;
@@ -922,13 +934,16 @@ async fn plan_updates(server: &Server, args: PlanUpdates, job: &Job) -> Answer {
         })?;
         wanted.push(id);
     }
-    let config = server.config()?;
+    let config = server.config_with_rights()?;
     let sources = sources(&config, &sources_of(wanted.iter())).await?;
     let (fresh, _) = look(&config, &sources, job).await?;
     let picked = plans::pick_updates(&wanted, &fresh)?;
+    if picked.iter().any(|p| for_windows_to_ask(&p.candidate.id)) && !config.policy.elevated {
+        super::locked(&server.declined).check(Instant::now())?;
+    }
     let about = json!({
         "will": "install",
-        "items": picked.iter().map(show_update).collect::<Vec<_>>(),
+        "items": picked.iter().map(|p| show_update(p, &config)).collect::<Vec<_>>(),
         "restore_point_first": config.restore_point,
     });
     Ok(server.plan(plans::install_action(&picked), about))
@@ -938,19 +953,33 @@ async fn execute(server: &Server, plan_id: &str, job: &Job) -> Answer {
     // Held to the end: the server does not go away while something is changed,
     // and there is one change at a time.
     let _changing = server.changing.lock().await;
-    if job.is_cancelled() {
+    if job.cancel.is_pressed() {
         return Err("Cancelled before anything was changed.".into());
     }
     match server.take_plan(plan_id)? {
         Action::Install(updates) => {
-            let config = server.config()?;
+            let config = server.config_with_rights()?;
+            // The plan may be older than the no.
+            if updates.iter().any(|u| for_windows_to_ask(&u.id)) && !config.policy.elevated {
+                super::locked(&server.declined).check(Instant::now())?;
+            }
             let sources = sources(&config, &sources_of(updates.iter().map(|u| &u.id))).await?;
             let shared = plans::Shared {
                 lock: &odysync_core::ApplyLock::acquire,
                 history: &UpdateHistory::load,
             };
-            let report =
-                plans::install(&updates, &config, &sources, &shared, job.stop(), job).await?;
+            let start = super::rights::start;
+            let report = plans::install(
+                &updates,
+                &config,
+                &sources,
+                &shared,
+                &job.cancel,
+                job,
+                start,
+            )
+            .await?;
+            super::locked(&server.declined).note(&report, Instant::now());
             let items: Vec<Value> = report
                 .entries
                 .iter()
@@ -984,12 +1013,6 @@ impl odysync_core::ProgressEmitter for Job {
         if let Some(percent) = event.percent {
             self.progress(f64::from(percent), 100.0, &event.package);
         }
-    }
-}
-
-impl Job {
-    pub fn is_cancelled(&self) -> bool {
-        self.stop().load(Ordering::Relaxed)
     }
 }
 

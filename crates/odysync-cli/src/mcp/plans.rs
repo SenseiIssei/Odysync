@@ -9,10 +9,9 @@
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::path::Path;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+use odysync_auto::helper::call::{self, Cancel, NotStarted, Part};
 use odysync_backends::startup_items;
 use odysync_core::cleanup::{CleanupCategory, CleanupFinding, unattended};
 use odysync_core::config::Config;
@@ -22,6 +21,7 @@ use odysync_core::{
     ApplyLock, Backend, PackageId, PlannedUpdate, ProgressEmitter, RunReport, Runner, UpdateHistory,
 };
 use serde_json::{Value, json};
+use tokio::io::{AsyncRead, AsyncWrite};
 
 /// Long enough to read a list and answer, short enough that it still holds.
 pub const GOOD_FOR: Duration = Duration::from_secs(5 * 60);
@@ -175,30 +175,71 @@ pub struct Shared<'a> {
 }
 
 /// Install `updates` if they are still what `backends` offer.
-pub async fn install(
+///
+/// `start` starts the helper with administrator rights, which makes Windows
+/// ask the user. It is only called for a plan that still holds and needs it.
+pub async fn install<S, F>(
     updates: &[Update],
     config: &Config,
     backends: &[Box<dyn Backend>],
     shared: &Shared<'_>,
-    stop: Arc<AtomicBool>,
+    cancel: &Cancel,
     progress: &dyn ProgressEmitter,
-) -> Result<RunReport, String> {
+    start: impl FnOnce() -> F,
+) -> Result<RunReport, String>
+where
+    S: AsyncRead + AsyncWrite,
+    F: Future<Output = Result<S, NotStarted>>,
+{
     // Before looking, so that nobody else installs in between.
     let _lock = (shared.lock)().map_err(|e| e.to_string())?;
     let scan = crate::scan_all(config, backends).await;
     let plan = still_as_planned(updates, &config.policy.plan(scan.candidates))?;
-    if stop.load(Ordering::Relaxed) {
+    if cancel.is_pressed() {
         return Err("Cancelled before anything was installed.".into());
     }
 
     let refs: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
     let mut report = RunReport::new();
-    Runner::new(refs, false)
-        .with_max_retries(config.max_retries)
-        .with_cancel(stop)
-        .with_history((shared.history)())
-        .run_with_progress(&plan, &mut report, config.restore_point, Some(progress))
+    let mut history = (shared.history)();
+    let all = plan.len();
+
+    // These first, as in the app: Windows asks once for all of them, while the
+    // user still remembers having agreed.
+    let (theirs, rest): (Vec<_>, Vec<_>) = plan
+        .into_iter()
+        .partition(|p| !config.policy.elevated && call::is_for_helper(&p.candidate));
+    let theirs: Vec<_> = theirs.into_iter().map(|p| p.candidate).collect();
+    let part = |before, part| Part {
+        to: progress,
+        before,
+        part,
+        all,
+    };
+    if !theirs.is_empty() {
+        let part = part(0, theirs.len());
+        call::update(
+            &theirs,
+            config.restore_point,
+            cancel,
+            Some(&part),
+            start,
+            &mut report,
+            Some(&mut history),
+        )
         .await;
+    }
+    if !rest.is_empty() {
+        let restart = report.reboot_required;
+        let part = part(theirs.len(), rest.len());
+        Runner::new(refs, false)
+            .with_max_retries(config.max_retries)
+            .with_cancel(cancel.flag())
+            .with_history(history)
+            .run_with_progress(&rest, &mut report, config.restore_point, Some(&part))
+            .await;
+        report.reboot_required |= restart;
+    }
     Ok(report)
 }
 
@@ -468,7 +509,8 @@ pub async fn undo(action: &Action) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::AtomicUsize;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use odysync_core::cleanup::CleanupPart;
     use odysync_core::model::UpdateCandidate;
@@ -563,6 +605,8 @@ mod tests {
         fn emit_progress(&self, _: odysync_core::ProgressEvent) {}
     }
 
+    type NoHelper = Result<tokio::io::DuplexStream, NotStarted>;
+
     /// Plan 2.0.0, then carry it out in a world that looks like this.
     async fn install_later(
         offers: &'static str,
@@ -586,8 +630,12 @@ mod tests {
             lock: &|| ApplyLock::acquire_at(&lock),
             history: &|| UpdateHistory::load_from(dir.path().join("history.json")),
         };
-        let stop = Arc::new(AtomicBool::new(stop));
-        let done = install(&updates, config, &backends, &shared, stop, &Quiet).await;
+        let cancel = Cancel::default();
+        if stop {
+            cancel.press();
+        }
+        let start = || async { panic!("this one needs no rights") as NoHelper };
+        let done = install(&updates, config, &backends, &shared, &cancel, &Quiet, start).await;
         (done, applied.load(Ordering::Relaxed))
     }
 
@@ -630,6 +678,124 @@ mod tests {
         let (done, applied) = install_later("2.0.0", &Config::default(), false, true).await;
         assert!(done.is_err());
         assert_eq!(applied, 0);
+    }
+
+    /// One program of every user, and one of this user only.
+    #[derive(Clone)]
+    struct Direct(Arc<std::sync::Mutex<Vec<String>>>);
+
+    impl Direct {
+        fn offers(version: &str) -> Vec<UpdateCandidate> {
+            ["machine:git", "user:zed"]
+                .map(|native| UpdateCandidate {
+                    id: PackageId::new(BackendKind::Direct, native),
+                    ..offer(version)
+                })
+                .into()
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl Backend for Direct {
+        fn kind(&self) -> BackendKind {
+            BackendKind::Direct
+        }
+        fn display_name(&self) -> &str {
+            "Direct"
+        }
+        async fn is_available(&self) -> bool {
+            true
+        }
+        async fn scan(&self) -> odysync_core::Result<Vec<UpdateCandidate>> {
+            Ok(Self::offers("2.0.0"))
+        }
+        async fn apply(&self, c: &UpdateCandidate) -> odysync_core::Result<()> {
+            self.0.lock().unwrap().push(c.id.native.clone());
+            Ok(())
+        }
+        async fn installed_version(
+            &self,
+            c: &UpdateCandidate,
+        ) -> odysync_core::Result<Option<String>> {
+            Ok(Some(c.available.raw().into()))
+        }
+    }
+
+    /// Install both, planned as `version`. Returns what this process and what
+    /// the helper installed, and how often Windows asked.
+    async fn install_both(
+        version: &str,
+        says_yes: bool,
+    ) -> (Result<RunReport, String>, Vec<String>, Vec<String>, usize) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = Config::default();
+        config.policy.asks_for_rights = true;
+        let Action::Install(updates) = install_action(&config.policy.plan(Direct::offers(version)))
+        else {
+            unreachable!()
+        };
+        let (here, there) = (Direct(Arc::default()), Direct(Arc::default()));
+        let backends: Vec<Box<dyn Backend>> = vec![Box::new(here.clone())];
+        let lock = dir.path().join("apply.lock");
+        let history = dir.path().join("history.json");
+        let shared = Shared {
+            lock: &|| ApplyLock::acquire_at(&lock),
+            history: &|| UpdateHistory::load_from(history.clone()),
+        };
+        let asked = AtomicUsize::new(0);
+        let start = || async {
+            asked.fetch_add(1, Ordering::Relaxed);
+            if !says_yes {
+                return Err(NotStarted::Declined);
+            }
+            let (app, theirs) = tokio::io::duplex(64 * 1024);
+            let helper = there.clone();
+            tokio::spawn(async move {
+                let look_up = |asked: Vec<(String, String)>| async move {
+                    let offers = Direct::offers(&asked[0].1);
+                    offers.into_iter().take(1).map(Ok).collect()
+                };
+                odysync_auto::helper::serve::serve(theirs, |_| true, look_up, &helper, true).await
+            });
+            Ok(app)
+        };
+        let cancel = Cancel::default();
+        let done = install(
+            &updates, &config, &backends, &shared, &cancel, &Quiet, start,
+        )
+        .await;
+        if done.is_ok() && says_yes {
+            assert_eq!(UpdateHistory::load_from(history).entries().len(), 2);
+        }
+        let installed = |by: &Direct| by.0.lock().unwrap().clone();
+        let result = (installed(&here), installed(&there));
+        (done, result.0, result.1, asked.load(Ordering::Relaxed))
+    }
+
+    #[tokio::test]
+    async fn the_helper_installs_what_is_there_for_every_user() {
+        let (done, here, there, asked) = install_both("2.0.0", true).await;
+        assert_eq!(done.unwrap().updated(), 2);
+        assert_eq!(here, ["user:zed"]);
+        assert_eq!(there, ["machine:git"]);
+        assert_eq!(asked, 1);
+    }
+
+    #[tokio::test]
+    async fn a_no_to_windows_installs_only_the_rest() {
+        let (done, here, there, _) = install_both("2.0.0", false).await;
+        let report = done.unwrap();
+        assert_eq!((report.updated(), report.skipped()), (1, 1));
+        assert_eq!(here, ["user:zed"]);
+        assert!(there.is_empty());
+    }
+
+    #[tokio::test]
+    async fn windows_does_not_ask_for_a_plan_that_no_longer_fits() {
+        let (done, here, there, asked) = install_both("1.9.0", true).await;
+        assert_eq!(done.unwrap_err(), CHANGED);
+        assert!(here.is_empty() && there.is_empty());
+        assert_eq!(asked, 0);
     }
 
     #[test]

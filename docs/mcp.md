@@ -111,6 +111,23 @@ it to you. To be sure, let your client ask you before each call of
 `execute_plan`, and do not put that tool on a list of tools that are always
 allowed.
 
+### Programs for every user
+
+Programs that are installed for all users of the computer need administrator
+rights to be updated. With the installed Odysync on Windows they can be planned
+like any other update, and are marked `windows_asks_user`. When the plan is
+carried out, Windows asks you once for all of them, and the same helper as in
+the app installs them. It only accepts programs from the built-in catalogue and
+checks version, checksum and signer itself. An agent cannot answer that question
+for you.
+
+If you say no, the rest of the plan is still installed, and such programs cannot
+be planned again for ten minutes. Drivers, Windows updates and other sources that
+need administrator rights stay blocked; use the app for them.
+
+This needs Odysync in a folder that only administrators can change, which is
+where the installer puts it. Anywhere else these updates are listed as blocked.
+
 ## What it never does
 
 - Skip a check. Signatures, checksums, holds, exclusions and the rule never to
@@ -119,9 +136,10 @@ allowed.
 - Change settings. The only thing it can write there is a hold, and only with
   `--allow-changes`.
 - Switch on a source that is off or paused.
-- Ask for administrator rights. Updates that need them are listed as blocked. If
-  you start your client as administrator, the server has those rights too, so
-  better do not.
+- Take administrator rights. It can only make Windows ask you, see
+  [Programs for every user](#programs-for-every-user). If you start your client
+  as administrator, the server has those rights without asking, so better do
+  not.
 - Empty the Recycle Bin or remove anything else that cannot be got back. That
   takes you, in the app or with `odysync clean`.
 - Undo something that was changed again since.
