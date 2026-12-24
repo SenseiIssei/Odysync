@@ -146,6 +146,19 @@ fn recognised(catalog: &Catalog, installed: Vec<InstalledApp>) -> Vec<(Installed
     out
 }
 
+/// The installed programs the catalog knows, each with the id it has in the
+/// list of packages. Blocks while it reads.
+#[cfg(windows)]
+pub(crate) fn installed_packages() -> Vec<(InstalledApp, String)> {
+    recognised(&Catalog::embedded(), inventory::installed_apps())
+        .into_iter()
+        .map(|(app, entry)| {
+            let id = PackageId::new(BackendKind::Direct, native_id(&entry, &app)).to_string();
+            (app, id)
+        })
+        .collect()
+}
+
 /// Whether `other` records a newer version of the program than `known`.
 fn is_newer_entry(known: &InstalledApp, other: &InstalledApp) -> bool {
     let version = |a: &InstalledApp| Version::parse(a.display_version.as_deref().unwrap_or(""));

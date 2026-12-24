@@ -3,6 +3,7 @@ mod background;
 mod care_state;
 mod commands;
 mod file_finds;
+mod programs;
 mod scanning;
 mod state;
 mod texts;
@@ -134,6 +135,8 @@ pub fn run() {
             file_finds::trash_files,
             file_finds::find_orphans,
             file_finds::remove_orphans,
+            programs::installed_details,
+            programs::uninstall_program,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
