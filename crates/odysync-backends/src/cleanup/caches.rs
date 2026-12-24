@@ -381,7 +381,10 @@ struct Folders {
 /// The caches of programs that are not browsers.
 ///
 /// Not listed: Steam's `steamapps\downloading`. It looks like leftovers and is
-/// a game that is still being downloaded.
+/// a game that is still being downloaded. Nor Spotify, whose cache shares its
+/// folder with the songs saved for listening offline, nor the JetBrains
+/// programs, whose cache folder also holds the Local History of the user's
+/// files.
 fn windows_apps(folders: &Folders) -> Vec<ProgramCache> {
     let app = |id, name, programs, base: &Option<PathBuf>, inside: &[&str], offer, web| {
         base.as_ref().map(|base| ProgramCache {
@@ -457,6 +460,36 @@ fn windows_apps(folders: &Folders) -> Vec<ProgramCache> {
                 r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_tfl\Cache",
                 r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_tfl\Code Cache",
                 r"Packages\MSTeams_8wekyb3d8bbwe\LocalCache\Microsoft\MSTeams\EBWebView\WV2Profile_tfl\GPUCache",
+            ],
+            OnRequest,
+            true,
+        ),
+        app(
+            "slack",
+            "Slack",
+            &["slack.exe"],
+            roaming,
+            &[r"Slack\Cache", r"Slack\Code Cache", r"Slack\GPUCache"],
+            OnRequest,
+            true,
+        ),
+        // Epic's own advice is to delete the `webcache` folders whole. That
+        // signs the user out: cookies and storage are in there as well.
+        app(
+            "epic",
+            "Epic Games Launcher",
+            &["epicgameslauncher.exe", "epicwebhelper.exe"],
+            local,
+            &[
+                r"EpicGamesLauncher\Saved\webcache\Cache",
+                r"EpicGamesLauncher\Saved\webcache\Code Cache",
+                r"EpicGamesLauncher\Saved\webcache\GPUCache",
+                r"EpicGamesLauncher\Saved\webcache_4147\Cache",
+                r"EpicGamesLauncher\Saved\webcache_4147\Code Cache",
+                r"EpicGamesLauncher\Saved\webcache_4147\GPUCache",
+                r"EpicGamesLauncher\Saved\webcache_4430\Cache",
+                r"EpicGamesLauncher\Saved\webcache_4430\Code Cache",
+                r"EpicGamesLauncher\Saved\webcache_4430\GPUCache",
             ],
             OnRequest,
             true,
@@ -620,6 +653,29 @@ fn windows_browsers() -> Vec<Browser> {
             name: "Brave",
             programs: &["brave.exe"],
             profiles_root: under(&local, &["BraveSoftware", "Brave-Browser", "User Data"]),
+            cache_dirs: &["Cache", "Code Cache", "GPUCache"],
+        },
+        Browser {
+            id: "opera",
+            name: "Opera",
+            programs: &["opera.exe"],
+            // One folder each for Opera and Opera GX. Newer versions have
+            // `Default` in it, older ones do not. The profile is in Roaming.
+            profiles_root: under(&local, &["Opera Software"]),
+            cache_dirs: &[
+                "Cache",
+                "Code Cache",
+                "GPUCache",
+                r"Default\Cache",
+                r"Default\Code Cache",
+                r"Default\GPUCache",
+            ],
+        },
+        Browser {
+            id: "vivaldi",
+            name: "Vivaldi",
+            programs: &["vivaldi.exe"],
+            profiles_root: under(&local, &["Vivaldi", "User Data"]),
             cache_dirs: &["Cache", "Code Cache", "GPUCache"],
         },
         Browser {
@@ -907,6 +963,61 @@ mod tests {
             r"Profile\.nuget\packages\a.dll",
         ] {
             assert!(dir.path().join(kept).exists(), "{kept} is gone");
+        }
+    }
+
+    /// Every browser and every app with a browser in it: personal files next
+    /// to each cache folder that is named, and in the folder above it.
+    #[cfg(windows)]
+    #[test]
+    fn no_cache_takes_cookies_or_storage_with_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let baits = [
+            "Cookies",
+            r"Network\Cookies",
+            r"Local Storage\leveldb\LOG",
+            r"IndexedDB\a",
+            r"Service Worker\b",
+            "Login Data",
+        ];
+        let mut caches = windows_apps(&Folders {
+            local: Some(root.join("Local")),
+            roaming: Some(root.join("Roaming")),
+            profile: Some(root.join("Profile")),
+        });
+        caches.retain(|cache| cache.web);
+        for cache in &caches {
+            cache.dirs.iter().for_each(|d| write(d.join("f_0001")));
+        }
+        for mut browser in windows_browsers() {
+            let place = root.join(browser.id);
+            for cache in browser.cache_dirs {
+                write(place.join("Profile").join(cache).join("f_0001"));
+            }
+            browser.profiles_root = Some(place);
+            caches.extend(browser_caches(&[browser]));
+        }
+        let dirs: Vec<PathBuf> = caches.iter().flat_map(|c| c.dirs.clone()).collect();
+        let kept: Vec<PathBuf> = dirs
+            .iter()
+            .flat_map(|dir| baits.map(|bait| dir.parent().unwrap().join(bait)))
+            .collect();
+        kept.iter().for_each(|bait| write(bait.clone()));
+
+        let ids: Vec<&str> = caches.iter().map(|c| c.id).collect();
+        for id in ["opera", "vivaldi", "slack", "epic", "chrome", "discord"] {
+            assert!(ids.contains(&id), "{id}");
+        }
+        for category in [CleanupCategory::BrowserCache, CleanupCategory::AppCaches] {
+            let outcome = clean_all(category, Some(&ids), &caches, &all_closed());
+            assert!(outcome.skipped.is_empty(), "{:?}", outcome.skipped);
+        }
+        for dir in dirs {
+            assert!(!dir.exists(), "{} is still there", dir.display());
+        }
+        for bait in kept {
+            assert!(bait.exists(), "{} is gone", bait.display());
         }
     }
 

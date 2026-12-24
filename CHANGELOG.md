@@ -7,6 +7,59 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.0] - 2026-12-24
+
+### Added
+- **A program that is open no longer stops its update** (Windows, programs that
+  come directly from their publisher). Odysync can ask it to close, update it
+  and start it again if the program has told Windows how, or it can wait until
+  you close it yourself. Nothing is forced: a program that asks about unsaved
+  work stays open and is not updated. Automatic care never closes anything.
+- An update that waits is checked again before it is installed: holds, the
+  installed version and what the publisher offers.
+- **Programs can be uninstalled** (Windows). Odysync starts the program's own
+  uninstaller with all its questions, waits for it and for what it starts, and
+  then looks whether the program is really gone. It never deletes anything of a
+  program itself.
+- **The page Installed shows every program Windows knows**, with publisher, size
+  and date, sortable and searchable, and says how many of them Odysync updates.
+  What Windows does not say is shown as unknown.
+- **AI agents can use Odysync.** `odysync mcp` is a Model Context Protocol
+  server on stdin and stdout, without a port or a service. It lists updates,
+  history, holds, cleanup, duplicates, leftovers, disk health and update
+  sources, and only looks. With `--allow-changes` it can also install updates,
+  clean up, hold packages and undo changes, each as a plan that is confirmed in
+  a second step and checked again. For programs installed for every user
+  Windows asks the user, as in the app. No safety rule can be turned off through
+  it. How to set it up is in `docs/mcp.md`.
+- **More languages.** The app, its tray menu, its notifications and the Windows
+  setup now also speak Bulgarian, Catalan, Croatian, Estonian, Latvian,
+  Lithuanian, Malay, Persian, Serbian (Cyrillic and Latin), Slovak and
+  Slovenian. Bengali, Filipino, Marathi, Tamil, Telugu and Urdu are new
+  everywhere but in the setup, whose toolkit does not know them. That makes 48.
+  Native speakers have not read the translations yet; corrections are welcome.
+- **Twelve more programs are updated straight from their publisher:** PowerToys,
+  Slack, calibre, Proton VPN, draw.io, ONLYOFFICE Desktop Editors, Joplin,
+  MuseScore Studio, Arduino IDE, Cryptomator, PDFsam Basic and Raspberry Pi
+  Imager. Slack is covered where it is installed for one user; the package for
+  everybody is not, because Slack's own link to it leads nowhere.
+- The caches of Opera, Opera GX, Vivaldi, Slack and the Epic Games Launcher can
+  be cleared. Those of Slack and Epic only go when you pick them.
+
+### Changed
+- The search for large files reads several folders at the same time.
+- The security audit no longer waits for BitLocker when it cannot get an answer
+  without administrator rights, and it checks large signed programs much faster.
+  What it finds and how strictly it checks stay the same.
+- The hardware page is there about a second earlier.
+- Checking the checksum of a download, and comparing files in the search for
+  duplicates, take less than half of the processor time.
+
+### Fixed
+- A program whose publisher has announced a new version but not uploaded its
+  installer yet is no longer listed with an unknown version. Odysync waits up to
+  a week for the file before it reports that something is wrong.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security

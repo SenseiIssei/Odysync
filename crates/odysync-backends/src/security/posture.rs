@@ -89,7 +89,10 @@ $sc = Get-SmbServerConfiguration
 if ($sc -ne $null) { $smbServer = [bool]$sc.EnableSMB1Protocol }
 
 $blStatus = $null; $blVolume = $null
-$bl = Get-BitLockerVolume -MountPoint $env:SystemDrive
+$me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+# Only administrators get an answer. Everybody else waits five seconds for none.
+$bl = $null
+if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { $bl = Get-BitLockerVolume -MountPoint $env:SystemDrive }
 if ($bl) { $blStatus = [int]$bl.ProtectionStatus; $blVolume = [string]$bl.VolumeStatus }
 
 $ep = @(Get-ExecutionPolicy -List | Select-Object @{n='scope';e={[string]$_.Scope}},@{n='policy';e={[string]$_.ExecutionPolicy}})

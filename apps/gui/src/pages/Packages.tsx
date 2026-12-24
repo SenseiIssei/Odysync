@@ -1,47 +1,128 @@
-import { useMemo, useState } from "react";
-import { Layers, RefreshCw } from "lucide-react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
+import { More } from "../components/More";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
   Button,
   Card,
+  ConfirmBar,
   EmptyState,
   ErrorBar,
+  InfoBar,
   PageHeader,
   SearchInput,
+  SuccessBar,
+  WarningBar,
 } from "../components/ui";
-import { t } from "../i18n";
+import { errorText, formatDay, formatSize, labelled } from "../format";
+import { t, type Key } from "../i18n";
+import { programRows, sortRows, type ProgramRow, type SortBy } from "../programs";
+import type { UninstallResult } from "../types";
+
+/** Rows drawn at first, and added whenever the end of them comes into view. */
+const ROWS = 60;
+
+type Show = "all" | "cared" | "uncared";
+const SHOW: [Show, Key][] = [
+  ["all", "packages.all"],
+  ["cared", "packages.cared"],
+  ["uncared", "packages.uncared"],
+];
 
 export default function Packages() {
-  const { packages, backends } = useStore();
+  const { packages, programs, backends, uninstall, apply } = useStore();
   useOnDemand(packages);
+  useOnDemand(programs);
   const [search, setSearch] = useState("");
-  const [source, setSource] = useState("");
+  const [show, setShow] = useState<Show>("all");
+  const [sort, setSort] = useState<{ by: SortBy; down: boolean }>({ by: "name", down: false });
+  const [rows, setRows] = useState(ROWS);
+  const more = useCallback(() => setRows((n) => n + ROWS), []);
 
-  const all = packages.data;
-  const sources = useMemo(() => [...new Set(all.map((p) => p.backend))].sort(), [all]);
+  const [asking, setAsking] = useState<string | null>(null);
+  const { running: removing, last: result, gone } = uninstall;
+
   const nameOf = (kind: string) => backends.data.find((b) => b.kind === kind)?.name ?? kind;
+  const { all, cared, total } = useMemo(
+    () => programRows(programs.data, packages.data),
+    [programs.data, packages.data],
+  );
+  const isGone = (r: ProgramRow) => gone.has(r.row);
+  const left = all.filter((r) => !isGone(r));
+  const removed = all.length - left.length;
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return all.filter(
-      (p) =>
-        (needle === "" ||
-          p.name.toLowerCase().includes(needle) ||
-          p.id.toLowerCase().includes(needle)) &&
-        (source === "" || p.backend === source),
-    );
-  }, [all, search, source]);
+  // Typing stays quick: the list may be a moment behind.
+  const needle = useDeferredValue(search).trim().toLowerCase();
+  const found = useMemo(
+    () =>
+      sortRows(
+        all.filter(
+          (r) =>
+            (show === "all" || r.cared === (show === "cared")) &&
+            (needle === "" ||
+              [r.name, r.publisher, r.id].some((text) => text?.toLowerCase().includes(needle))),
+        ),
+        sort.by,
+        sort.down,
+      ),
+    [all, needle, show, sort],
+  );
+
+  const loading = packages.loading || programs.loading;
+  const waitingForFirst =
+    loading && (packages.loadedAt === null || programs.loadedAt === null) && all.length === 0;
+  const error = programs.error ?? packages.error;
+
+  const refresh = () => {
+    uninstall.clear();
+    setAsking(null);
+    void programs.refresh();
+    void packages.refresh();
+  };
+
+  const sortBy = (by: SortBy) => {
+    setRows(ROWS);
+    // Largest and newest first is what one looks for.
+    setSort((s) => (s.by === by ? { by, down: !s.down } : { by, down: by === "size" || by === "date" }));
+  };
+
+  const start = (r: ProgramRow) => {
+    setAsking(null);
+    void uninstall.run(r);
+  };
+
+  const column = (by: SortBy, label: string) => (
+    <button
+      type="button"
+      onClick={() => sortBy(by)}
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded hover:text-fg ${sort.by === by ? "text-fg" : ""}`}
+    >
+      {label}
+      {sort.by === by &&
+        (sort.down ? <ArrowDown aria-hidden className="w-3 h-3" /> : <ArrowUp aria-hidden className="w-3 h-3" />)}
+    </button>
+  );
+  const sorted = (...by: SortBy[]) =>
+    by.includes(sort.by) ? (sort.down ? "descending" : "ascending") : undefined;
 
   return (
     <>
       <PageHeader
         title={t("nav.installed")}
-        subtitle={t("packages.subtitle")}
+        subtitle={
+          cared === null
+            ? t("packages.subtitle")
+            : t("packages.cares", {
+                n: cared - all.filter((r) => r.cared && r.key !== null && isGone(r)).length,
+                total: total - removed,
+              })
+        }
         actions={
           <Button
-            onClick={() => void packages.refresh()}
-            busy={packages.loading}
+            onClick={refresh}
+            busy={loading}
+            disabled={removing !== null}
             icon={<RefreshCw className="w-4 h-4" />}
           >
             {t("action.refresh")}
@@ -49,72 +130,173 @@ export default function Packages() {
         }
       />
 
-      {packages.error && <ErrorBar message={packages.error} />}
+      {error && <ErrorBar message={error} />}
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
-          <SearchInput value={search} onChange={setSearch} placeholder={t("packages.filter")} />
-          <select
-            value={source}
-            onChange={(e) => setSource(e.target.value)}
-            aria-label={t("col.source")}
-            className="h-9 px-3 rounded-lg border border-control bg-canvas text-sm outline-none focus:border-accent"
-          >
-            <option value="">{t("packages.allSources")}</option>
-            {sources.map((b) => (
-              <option key={b} value={b}>
-                {nameOf(b)}
-              </option>
-            ))}
-          </select>
+          <SearchInput
+            value={search}
+            onChange={(v) => {
+              setSearch(v);
+              setRows(ROWS);
+            }}
+            placeholder={t("packages.filter")}
+          />
+          {cared !== null && (
+            <select
+              value={show}
+              onChange={(e) => {
+                setShow(e.target.value as Show);
+                setRows(ROWS);
+              }}
+              aria-label={t("nav.installed")}
+              className="h-9 px-3 rounded-lg border border-control bg-canvas text-sm outline-none focus:border-accent"
+            >
+              {SHOW.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {t(label)}
+                </option>
+              ))}
+            </select>
+          )}
           <span className="text-sm text-faint tabular-nums">
-            {t("progress.of", { n: filtered.length, total: all.length })}
+            {t("progress.of", { n: found.filter((r) => !isGone(r)).length, total: left.length })}
           </span>
         </div>
 
-        {filtered.length === 0 ? (
+        {found.length === 0 ? (
           <EmptyState
             icon={<Layers />}
-            title={
-              packages.loading && packages.loadedAt === null
-                ? t("packages.loading")
-                : all.length === 0
-                  ? packages.error
-                    ? t("packages.unreadable")
-                    : t("packages.none")
-                  : t("filter.none")
-            }
+            title={t(
+              waitingForFirst
+                ? "packages.loading"
+                : all.length > 0
+                  ? "filter.none"
+                  : error
+                    ? "packages.unreadable"
+                    : "packages.none",
+            )}
           />
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-start text-xs text-faint">
-                <th className="py-2.5 ps-5 font-medium">{t("col.name")}</th>
-                <th className="py-2.5 font-medium">{t("col.source")}</th>
-                <th className="py-2.5 pe-5 font-medium text-end">{t("col.version")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((p, i) => (
-                <tr key={`${p.backend}-${p.id}-${i}`} className="border-t border-line">
-                  <td className="py-2.5 ps-5 pe-4">
-                    <div className="font-medium text-fg"><bdi>{p.name}</bdi></div>
-                    {p.id !== p.name && (
-                      <div className="text-xs text-faint font-mono selectable">{p.id}</div>
-                    )}
-                  </td>
-                  <td className="py-2.5 pe-4">
-                    <Badge>{nameOf(p.backend)}</Badge>
-                  </td>
-                  <td className="py-2.5 pe-5 text-end">
-                    <span className="font-mono text-[13px] text-muted selectable">{p.version}</span>
-                  </td>
+          <>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-start text-xs text-faint">
+                  <th aria-sort={sorted("name", "publisher")} className="w-full py-2.5 ps-5 font-medium">
+                    <span className="flex gap-3">
+                      {column("name", t("col.name"))}
+                      {column("publisher", t("source.publisher"))}
+                    </span>
+                  </th>
+                  <th aria-sort={sorted("size")} className="py-2.5 pe-4 font-medium text-end">
+                    {column("size", t("col.size"))}
+                  </th>
+                  <th aria-sort={sorted("date")} className="py-2.5 pe-4 font-medium">
+                    {column("date", t("packages.date"))}
+                  </th>
+                  <th className="py-2.5 pe-5">
+                    <span className="sr-only">{t("uninstall.button")}</span>
+                  </th>
                 </tr>
+              </thead>
+              {found.slice(0, rows).map((r) => (
+                <tbody key={r.row} className="border-t border-line">
+                  {isGone(r) ? null : (
+                    <tr>
+                      <td className="py-2.5 ps-5 pe-4 min-w-0">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <bdi className="font-medium text-fg break-words [overflow-wrap:anywhere]">{r.name}</bdi>
+                          {r.version && (
+                            <bdi className="font-mono text-xs text-muted selectable">{r.version}</bdi>
+                          )}
+                          {r.source !== null && <Badge>{nameOf(r.source)}</Badge>}
+                          {r.key !== null && r.cared && <Badge tone="success">{t("packages.cared")}</Badge>}
+                        </div>
+                        <div className="text-xs text-faint [overflow-wrap:anywhere]">
+                          {r.publisher !== null ? (
+                            <bdi>{r.publisher}</bdi>
+                          ) : (
+                            labelled(t("source.publisher"), t("word.unknown"))
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pe-4 text-end tabular-nums whitespace-nowrap">
+                        {r.size !== null ? formatSize(r.size) : <Unknown />}
+                      </td>
+                      <td className="py-2.5 pe-4 tabular-nums whitespace-nowrap">
+                        {/* The day as it was written down, in no time zone. */}
+                        {r.date !== null ? formatDay(`${r.date}T00:00:00`) : <Unknown />}
+                      </td>
+                      <td className="py-2.5 pe-5 text-end whitespace-nowrap">
+                        {r.key !== null && r.canUninstall && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            busy={removing === r.row}
+                            disabled={removing !== null || apply.running || asking === r.row}
+                            aria-label={labelled(t("uninstall.button"), r.name)}
+                            icon={<Trash2 className="w-3.5 h-3.5" />}
+                            onClick={() => {
+                              uninstall.clear();
+                              setAsking(r.row);
+                            }}
+                          >
+                            {t("uninstall.button")}
+                          </Button>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                  {(asking === r.row || removing === r.row || result?.row === r.row) && (
+                    <tr>
+                      <td colSpan={4} className="px-5 py-3">
+                        {asking === r.row && (
+                          <ConfirmBar
+                            message={t("uninstall.confirm", { name: r.name })}
+                            confirmLabel={t("uninstall.button")}
+                            onConfirm={() => start(r)}
+                            onCancel={() => setAsking(null)}
+                          />
+                        )}
+                        {removing === r.row && (
+                          <div role="status">
+                            <InfoBar message={t("uninstall.running", { name: r.name })} />
+                          </div>
+                        )}
+                        {result?.row === r.row && <Outcome name={r.name} result={result.result} />}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
               ))}
-            </tbody>
-          </table>
+            </table>
+            {rows < found.length && <More key={rows} onMore={more} />}
+          </>
         )}
       </Card>
     </>
   );
+}
+
+const Unknown = () => <span className="text-faint">{t("word.unknown")}</span>;
+
+function Outcome({ name, result }: { name: string; result: UninstallResult }) {
+  switch (result.outcome) {
+    case "gone":
+      return <SuccessBar message={t("uninstall.gone", { name })} />;
+    case "still_there":
+      return <WarningBar message={t("uninstall.still", { name })} />;
+    case "cancelled":
+      return <InfoBar message={t("uninstall.cancelled", { name })} />;
+    default:
+      return (
+        <ErrorBar
+          message={
+            result.detail
+              ? t("uninstall.failed", { name, error: errorText(result.detail) })
+              : t("uninstall.still", { name })
+          }
+        />
+      );
+  }
 }

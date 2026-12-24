@@ -117,7 +117,7 @@ impl Cancel {
     }
 
     /// Returns once it is pressed. One from an earlier run does not count.
-    async fn pressed(&self) {
+    pub async fn pressed(&self) {
         while !self.is_pressed() {
             self.pressed.notified().await;
         }

@@ -44,8 +44,8 @@ program.
       systems, `audit` and `deny` included.
 - [ ] "Install paths" is green on the same commit, started by hand so that it
       covers every app and not just one per installer kind.
-- [ ] "Upgrade path" is green on the same commit: 3.1.1, this version over it,
-      and out again.
+- [ ] "Upgrade path" is green on the same commit: 3.1.1 and 3.2.2, this version
+      over each, and out again.
 - [ ] `odysync.exe`, `odysync-background.exe` and `odysync-gui.exe` all say
       product "Odysync" and the new version: `(Get-Item <file>).VersionInfo`.
 - [ ] The installer from the CI run (artifact `odysync-app-windows-latest`)
@@ -61,9 +61,11 @@ For 3.2.0 also:
 
 ## The languages of the setup
 
-`tauri.conf.json` lists all 30. Tauri has texts of its own for 21 of them, the
-files in `apps/gui/src-tauri/windows/languages` are for the other nine and for
-four whose texts from Tauri have faults. The sentences of `setup-hooks.nsh` are
+`tauri.conf.json` lists 42 of the 48. NSIS does not know Bengali, Filipino,
+Marathi, Tamil, Telugu and Urdu; there the setup speaks English. Tauri has texts
+of its own for 23 of the 42, the files in
+`apps/gui/src-tauri/windows/languages` are for the other 19 and for six whose
+texts from Tauri have faults. The sentences of `setup-hooks.nsh` are
 in that file, by Windows' language number. After raising the Tauri CLI, compare
 the names in its `English.nsh` with ours: a missing one is only a warning in
 the build and an empty text in the setup. Checked against 2.13.1.

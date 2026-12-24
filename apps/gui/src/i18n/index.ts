@@ -63,7 +63,10 @@ async function apply(next: LanguageChoice) {
   choice = next;
   current = language;
   // The region decides how dates and numbers look: de-AT is not de-DE.
-  locale = system.find((tag) => matchLanguage(tag) === language) ?? language;
+  const region = system.find((tag) => matchLanguage(tag) === language) ?? language;
+  // Versions, the tray and the texts themselves are written with 0 to 9, so
+  // Persian, Bengali and Marathi do not mix them with digits of their own.
+  locale = new Intl.Locale(region, { numberingSystem: "latn" }).toString();
   plurals = new Intl.PluralRules(language);
   const direction = directionOf(language);
   rightToLeft = direction === "rtl";

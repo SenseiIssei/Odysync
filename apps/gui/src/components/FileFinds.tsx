@@ -1,6 +1,6 @@
 /** Large and duplicate files: found on request, moved only when picked. */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { FileSearch, FolderOpen, Trash2 } from "lucide-react";
 import * as api from "../api";
 import { safeListen } from "../events";
@@ -16,6 +16,7 @@ import type {
   MovedFileDto,
   Said,
 } from "../types";
+import { More } from "./More";
 import { CancelButton } from "./Progress";
 import { Badge, Button, Card, Checkbox, ErrorBar, Meter, SuccessBar, WarningBar } from "./ui";
 
@@ -201,26 +202,6 @@ function FileRow({
         }
       >
         {t("large.show")}
-      </Button>
-    </div>
-  );
-}
-
-/** Draws more once it comes into view; a button where that cannot be seen. */
-function More({ onMore }: { onMore: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!ref.current || typeof IntersectionObserver === "undefined") return;
-    const seen = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) onMore();
-    });
-    seen.observe(ref.current);
-    return () => seen.disconnect();
-  }, [onMore]);
-  return (
-    <div ref={ref} className="px-5 py-3 border-t border-line">
-      <Button size="sm" variant="ghost" onClick={onMore}>
-        {t("files.more")}
       </Button>
     </div>
   );

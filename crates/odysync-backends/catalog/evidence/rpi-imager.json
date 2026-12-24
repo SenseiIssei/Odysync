@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "rpi-imager",
+  "version": "2.1.0",
+  "checked_at": "2026-12-24T08:14:02.5613976Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/raspberrypi/rpi-imager/releases/download/v2.1.0/imager_2.1.0.exe",
+      "size_bytes": 23361456,
+      "sha256": "4833209595c89ef260ab20b2d5d61a5d06db97c6da20b1bded893318f80bdf95",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Raspberry Pi Limited, O=Raspberry Pi Limited, S=Cambridgeshire, C=GB",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "Raspberry Pi Imager"
+    }
+  ]
+}

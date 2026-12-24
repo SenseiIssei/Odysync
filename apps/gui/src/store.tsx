@@ -18,6 +18,9 @@ import * as api from "./api";
 import { useAutomaticCare } from "./automatic-care";
 import { coalesce } from "./coalesce";
 import { safeListen } from "./events";
+import { useOpenPrograms } from "./open-programs";
+import { fullId, type ProgramRow } from "./programs";
+import { useUninstall } from "./uninstall";
 import { errorText, isApplyRunning } from "./format";
 import { adoptLanguage, useLanguage } from "./i18n";
 import { sourceName } from "./i18n/backend";
@@ -50,6 +53,10 @@ import type {
   HealthReportDto,
   HistoryEntryDto,
   InstalledPackageDto,
+  InstalledProgramDto,
+  OpenProgram,
+  OpenProgramPhase,
+  OpenProgramResult,
   LogEntryDto,
   ProfileDto,
   ScanProgressEvent,
@@ -238,6 +245,9 @@ const NOT_APPLYING = {
   running: false,
   dryRun: false,
   progress: null as ApplyProgress | null,
+  step: null as ApplyState["step"],
+  /** The program this run closes first, if that is what it does. */
+  name: null as string | null,
   cancelling: false,
 };
 
@@ -255,6 +265,18 @@ function useApply(onChanged: () => void): ApplyState {
     [],
   );
 
+  useEffect(
+    () =>
+      safeListen<OpenProgramPhase>("open-program-phase", ({ payload: { phase } }) =>
+        setState((s) =>
+          s.running && s.name !== null
+            ? { ...s, step: phase === "updating" ? null : { name: s.name, phase } }
+            : s,
+        ),
+      ),
+    [],
+  );
+
   // A run started from this window reports back through `run` below; the event
   // matters for one that was not.
   useEffect(
@@ -265,21 +287,24 @@ function useApply(onChanged: () => void): ApplyState {
     [onChanged],
   );
 
-  const run = useCallback(
-    async (request: ApplyRequest): Promise<ApplyOutcome> => {
+  /** The one run there may be: `work`, and what follows if it `changed` something. */
+  const during = useCallback(
+    async <T,>(
+      start: Partial<typeof NOT_APPLYING>,
+      work: () => Promise<T>,
+      changes: (result: T | null) => boolean,
+    ): Promise<T> => {
       // The state is only visible after the next render; two clicks on two
       // pages can be faster than that.
       if (running.current) throw new Error("apply-running");
       running.current = true;
       cancelRequested.current = false;
-      setState({ ...NOT_APPLYING, running: true, dryRun: request.dry_run });
-      let changed = !request.dry_run;
+      setState({ ...NOT_APPLYING, ...start, running: true });
+      let changed = changes(null);
       try {
-        const result = await api.apply(request);
-        return {
-          result,
-          cancelled: cancelRequested.current && result.entries.some((e) => e.status === "skipped"),
-        };
+        const result = await work();
+        changed = changes(result);
+        return result;
       } catch (e) {
         if (isApplyRunning(e)) changed = false;
         throw e;
@@ -290,6 +315,32 @@ function useApply(onChanged: () => void): ApplyState {
       }
     },
     [onChanged],
+  );
+
+  const run = useCallback(
+    async (request: ApplyRequest): Promise<ApplyOutcome> => {
+      const result = await during(
+        { dryRun: request.dry_run },
+        () => api.apply(request),
+        () => !request.dry_run,
+      );
+      return {
+        result,
+        cancelled: cancelRequested.current && result.entries.some((e) => e.status === "skipped"),
+      };
+    },
+    [during],
+  );
+
+  const close = useCallback(
+    ({ id, name, running: open }: OpenProgram, restorePoint: boolean): Promise<OpenProgramResult> =>
+      during(
+        { name, step: open ? { name, phase: "closing" } : null },
+        () => api.closeAndUpdate(id, restorePoint),
+        // One that stayed open is as it was.
+        (r) => r === null || r.outcome === "updated" || r.outcome === "failed",
+      ),
+    [during],
   );
 
   const cancel = useCallback(async () => {
@@ -305,7 +356,7 @@ function useApply(onChanged: () => void): ApplyState {
     }
   }, []);
 
-  return useMemo(() => ({ ...state, run, cancel }), [state, run, cancel]);
+  return useMemo(() => ({ ...state, run, close, cancel }), [state, run, close, cancel]);
 }
 
 const EMPTY_OFFLINE: OfflineData = { status: null, entries: [] };
@@ -448,6 +499,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const packages = useResource<InstalledPackageDto[]>(
     "installed packages",
     () => api.listInstalledPackages(),
+    [],
+    { heavy: true },
+  );
+
+  const programs = useResource<InstalledProgramDto[]>(
+    "installed programs",
+    () => api.installedDetails(),
     [],
     { heavy: true },
   );
@@ -629,8 +687,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const tasks = bootLoads.map((load) => load().finally(() => setBootDone((n) => n + 1)));
     void Promise.allSettled(tasks).then(() => {
       if (!alive.current) return;
-      setBooting(false);
+      // In one go: in between, Home would offer its button for a moment and
+      // take it away again under the pointer.
       if (scanOnStartup) void auditIfOld();
+      setBooting(false);
     });
     // Runs once: `booted` guards it, whatever changes later.
   }, [bootLoads, scanOnStartup, auditIfOld]);
@@ -638,22 +698,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // What only one page needs, and only once it has been opened.
   const onDemand = useMemo(
     () =>
-      [hardware, packages, logs, profiles, offline, startup, changes, backup, driverBackups, autostart].map(
+      [hardware, packages, programs, logs, profiles, offline, startup, changes, backup, driverBackups, autostart].map(
         ({ refresh, isUsed }) => ({ refresh, isUsed }),
       ),
-    [hardware, packages, logs, profiles, offline, startup, changes, backup, driverBackups, autostart],
+    [hardware, packages, programs, logs, profiles, offline, startup, changes, backup, driverBackups, autostart],
   );
 
   // A finished apply invalidates almost everything.
   const reloadScan = scanBase.reload;
   const reloadHistory = history.reload;
   const { reload: reloadPackages, isUsed: packagesUsed } = packages;
+  const { reload: reloadPrograms, isUsed: programsUsed } = programs;
   const { reload: reloadBackups, isUsed: backupsUsed } = backup;
   const { refresh: refreshLogs, isUsed: logsUsed } = logs;
   const onChanged = useCallback(() => {
     void reloadScan();
     void reloadHistory();
     if (packagesUsed()) void reloadPackages();
+    if (programsUsed()) void reloadPrograms();
     if (backupsUsed()) void reloadBackups();
     if (logsUsed()) void refreshLogs({ quiet: true });
   }, [
@@ -661,12 +723,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     reloadHistory,
     reloadPackages,
     packagesUsed,
+    reloadPrograms,
+    programsUsed,
     reloadBackups,
     backupsUsed,
     refreshLogs,
     logsUsed,
   ]);
   const apply = useApply(onChanged);
+  const openPrograms = useOpenPrograms(apply.close);
+
+  // There is nothing left to update of a program that is gone.
+  const { data: scanned, set: setScanned } = scanBase;
+  const onGone = useCallback(
+    ({ id }: ProgramRow) => {
+      if (!scanned || id === null) return;
+      const other = (u: { backend: string; id: string }) => fullId(u) !== id;
+      setScanned({
+        ...scanned,
+        actionable: scanned.actionable.filter(other),
+        skipped: scanned.skipped.filter(other),
+      });
+    },
+    [scanned, setScanned],
+  );
+  const uninstall = useUninstall(programs.loadedAt, onGone);
 
   // While an update is being installed a scan would look at a machine that is
   // changing under it; the one after the install is the one that counts.
@@ -713,6 +794,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       apply,
       hardware,
       packages,
+      programs,
+      openPrograms,
+      uninstall,
       history,
       logs,
       profiles,
@@ -741,6 +825,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       apply,
       hardware,
       packages,
+      programs,
+      openPrograms,
+      uninstall,
       history,
       logs,
       profiles,

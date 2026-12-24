@@ -249,13 +249,16 @@ mod imp {
     pub async fn report() -> SystemReport {
         // One PowerShell process for everything: separate spawns took several
         // seconds and made the page the slowest in the app.
+        //
+        // Of the processor only the name: asked for all it knows, Windows
+        // measures the load as well, and takes a second for that.
         let script = r#"
 $ErrorActionPreference = 'SilentlyContinue'
 $os = Get-CimInstance Win32_OperatingSystem
 $cs = Get-CimInstance Win32_ComputerSystem
 $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 [PSCustomObject]@{
-    Cpu          = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+    Cpu          = (Get-CimInstance Win32_Processor -Property Name | Select-Object -First 1).Name
     MemoryBytes  = [string]$cs.TotalPhysicalMemory
     OsCaption    = $os.Caption
     OsDisplay    = $cv.DisplayVersion
