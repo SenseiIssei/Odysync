@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **AI agents can use Odysync.** `odysync mcp` is a Model Context Protocol
+  server on stdin and stdout, without a port or a service. It lists updates,
+  history, holds, cleanup, duplicates, leftovers, disk health and update
+  sources, and only looks. With `--allow-changes` it can also install updates,
+  clean up, hold packages and undo changes, each as a plan that is confirmed in
+  a second step and checked again. No safety rule can be turned off through it.
+  How to set it up is in `docs/mcp.md`.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security
