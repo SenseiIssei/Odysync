@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Slovenian. Bengali, Filipino, Marathi, Tamil, Telugu and Urdu are new
   everywhere but in the setup, whose toolkit does not know them. That makes 48.
   Native speakers have not read the translations yet; corrections are welcome.
+### Fixed
+- A program whose publisher has announced a new version but not uploaded its
+  installer yet is no longer listed with an unknown version. Odysync waits up to
+  a week for the file before it reports that something is wrong.
 
 ## [3.3.0] - 2026-12-23
 

@@ -573,6 +573,20 @@ pub fn is_release_asset_of(repo: &str, url: &str) -> bool {
     url.len() > prefix.len() && url[..prefix.len()].eq_ignore_ascii_case(&prefix)
 }
 
+/// How long a publisher may take to add the files to a release. Telegram's
+/// installers for 7.5.3 came four days after the release itself.
+const FILES_FOLLOW_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_hours(7 * 24);
+
+/// Whether a release without the wanted file is young enough that the file is
+/// probably still on its way. An older one has renamed or dropped it.
+pub fn files_may_follow(release: &serde_json::Value, now: jiff::Timestamp) -> bool {
+    release
+        .get("published_at")
+        .and_then(|v| v.as_str())
+        .and_then(|v| v.parse::<jiff::Timestamp>().ok())
+        .is_some_and(|published| now.duration_since(published) < FILES_FOLLOW_WITHIN)
+}
+
 /// The newest release on the same major line as `installed`, from Node.js's
 /// `index.json`.
 ///

@@ -1,7 +1,8 @@
 name: Upgrade path
 
-# The released 3.1.1, this version over it, and out again, with real scheduled
-# tasks. Nothing else notices when an update takes somebody's automatic care
+# A released version, this one over it, and out again, with real scheduled
+# tasks: from 3.1.1, whose task still opened a window, and from 3.2.2, whose
+# task is the one of today. Nothing else notices when an update takes somebody's automatic care
 # away, or when an uninstalled Odysync keeps being started every day.
 
 on:
@@ -24,10 +25,10 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  upgrade:
-    name: 3.1.1 to this version
+  build:
+    name: build the setup
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -54,20 +55,45 @@ jobs:
           set -euo pipefail
           npx tauri build --config src-tauri/release-windows.conf.json
 
-      - name: Download 3.1.1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: upgrade-setup
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  # Every way needs a machine of its own; they share the one build.
+  upgrade:
+    name: ${{ matrix.from }} to this version
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ["3.1.1", "3.2.2"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: upgrade-setup
+          path: new
+
+      - name: Download ${{ matrix.from }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FROM: ${{ matrix.from }}
         run: |
           set -euo pipefail
-          mkdir old new
-          gh release download v3.1.1 -R "$GITHUB_REPOSITORY" -p "*x64-setup.exe" -p "*x64-setup.exe.sha256" -D old
+          mkdir old
+          gh release download "v$FROM" -R "$GITHUB_REPOSITORY" -p "*x64-setup.exe" -p "*x64-setup.exe.sha256" -D old
           expected=$(grep -oiE '[0-9a-f]{64}' old/*.sha256 | head -1 | tr 'A-F' 'a-f')
           actual=$(sha256sum old/*-setup.exe | cut -c1-64)
           [ -n "$expected" ] && [ "$expected" = "$actual" ]
           mv old/*-setup.exe old/setup.exe
-          cp target/release/bundle/nsis/*-setup.exe new/setup.exe
+          mv new/*-setup.exe new/setup.exe
 
       - name: Update, run, uninstall
         shell: powershell
-        run: ./.github/scripts/upgrade-test.ps1 -Setup "$PWD\new\setup.exe" -OldSetup "$PWD\old\setup.exe"
+        run: ./.github/scripts/upgrade-test.ps1 -Setup "$PWD\new\setup.exe" -OldSetup "$PWD\old\setup.exe" -From ${{ matrix.from }}
