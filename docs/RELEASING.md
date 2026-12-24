@@ -44,8 +44,8 @@ program.
       systems, `audit` and `deny` included.
 - [ ] "Install paths" is green on the same commit, started by hand so that it
       covers every app and not just one per installer kind.
-- [ ] "Upgrade path" is green on the same commit: 3.1.1, this version over it,
-      and out again.
+- [ ] "Upgrade path" is green on the same commit: 3.1.1 and 3.2.2, this version
+      over each, and out again.
 - [ ] `odysync.exe`, `odysync-background.exe` and `odysync-gui.exe` all say
       product "Odysync" and the new version: `(Get-Item <file>).VersionInfo`.
 - [ ] The installer from the CI run (artifact `odysync-app-windows-latest`)

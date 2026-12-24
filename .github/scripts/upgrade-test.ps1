@@ -1,19 +1,22 @@
-# From the released 3.1.1 to this version and out again, with real scheduled
+# From a released version to this one and out again, with real scheduled
 # tasks, on a machine that is thrown away afterwards.
 #
-#   1. installs 3.1.1 and leaves the tasks it left on real computers;
+#   1. installs the old version and leaves the tasks it left on real computers;
 #   2. installs the new version over it while a run holds the lock;
-#   3. lets the old task run once: it must bring itself up to date;
+#   3. lets the old task run once: one of 3.1.1 must bring itself up to date,
+#      a newer one must stay as it is;
 #   4. removes the old version the way a setup does: the tasks stay;
 #   5. uninstalls: no task may be left that starts something in the folder;
-#   6. the same as somebody without administrator rights.
+#   6. from 3.1.1 only: the same as somebody without administrator rights.
 #
 # Windows PowerShell 5.1 on purpose: it is what every Windows has.
 param(
     # The setup built from this commit.
     [Parameter(Mandatory)] [string] $Setup,
-    # The setup of 3.1.1, straight from its release.
-    [Parameter(Mandatory)] [string] $OldSetup
+    # The setup of the version before, straight from its release.
+    [Parameter(Mandatory)] [string] $OldSetup,
+    # Which version that is.
+    [Parameter(Mandatory)] [version] $From
 )
 
 Set-StrictMode -Version 2
@@ -24,7 +27,10 @@ if (-not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'githu
     throw 'This installs programs and changes scheduled tasks. It only runs on a GitHub-hosted runner.'
 }
 
+# 3.2.0 brought the program without a window and the task that starts it.
+$windowed = $From -lt [version] '3.2.0'
 $dir = Join-Path $env:ProgramFiles 'Odysync'
+$configDir = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
 $cli = Join-Path $dir 'odysync.exe'
 $background = Join-Path $dir 'odysync-background.exe'
 $template = Get-Content -Raw -Encoding UTF8 (Join-Path $PSScriptRoot '..\..\crates\odysync-auto\tests\task-3.1.1.xml')
@@ -64,8 +70,7 @@ function Get-OurTasks {
 
 # Only the tasks are tested here, not the updates of the runner's programs.
 function Write-QuietConfig {
-    $folder = Join-Path $env:APPDATA 'SenseiIssei\Odysync\config'
-    $null = New-Item -ItemType Directory -Force $folder
+    $null = New-Item -ItemType Directory -Force $configDir
     $ids = @()
     # A source that answers slowly on a fresh machine can be missing the first
     # time, so what turns up later is switched off as well.
@@ -74,7 +79,7 @@ function Write-QuietConfig {
         if ($attempt -gt 1 -and $left.Count -eq 0) { break }
         $ids = @($ids + $left | Select-Object -Unique)
         $json = ConvertTo-Json @{ 'disabled-backends' = $ids }
-        [IO.File]::WriteAllText((Join-Path $folder 'config.json'), $json)
+        [IO.File]::WriteAllText((Join-Path $configDir 'config.json'), $json)
         Write-Host "switched off: $($ids -join ', ')"
     }
     # A key Odysync does not know is ignored, and then this would install
@@ -94,22 +99,35 @@ function Assert-NewCareTask([string] $hour) {
     else { throw 'FAILED: nothing but the hour starts the care task' }
 }
 
-# --- 1. 3.1.1 and its tasks -------------------------------------------------
+# --- 1. The old version and its tasks ---------------------------------------
 
-Assert ((Invoke-Program $OldSetup '/S') -eq 0) '3.1.1 is installed'
+Assert ((Invoke-Program $OldSetup '/S') -eq 0) "$From is installed"
 Assert (Test-Path $cli) 'its command line is there'
-Assert (-not (Test-Path $background)) 'and no program without a window'
+$installed = "$(& $cli --version)"
+Assert ($installed -like "*$From*") "it is that version: $installed"
+Assert ((Test-Path $background) -ne $windowed) 'the program without a window is there since 3.2.0'
 Write-QuietConfig
 
 $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $null = Register-ScheduledTask -TaskName 'OdysyncCare' -Xml $template.Replace($sidInTemplate, $me)
 & $cli schedule --frequency weekly --time 08:30
-if ($LASTEXITCODE -ne 0) { throw '3.1.1 could not create its update schedule' }
+if ($LASTEXITCODE -ne 0) { throw "$From could not create its update schedule" }
+if (-not $windowed) {
+    # The old version writes the task of its own kind out of the one of 3.1.1,
+    # as it did for everybody who came from there.
+    & $cli care --yes
+    if ($LASTEXITCODE -notin 0, 2) { throw "care of $From ended with $LASTEXITCODE" }
+    Write-Host "before the update, started by: $(Assert-NewCareTask '12:00')"
+}
 # Somebody's own task, which starts something else.
 $null = Register-ScheduledTask -TaskName 'NotOurs' -Action (New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\whoami.exe")
 $careBefore = (Get-Definition 'OdysyncCare').OuterXml
 $applyBefore = (Get-Definition 'Odysync').OuterXml
 Write-Host $applyBefore
+$settingsFiles = @('config.json')
+if (-not $windowed) { $settingsFiles += 'automation.json' }
+$settingsBefore = @{}
+foreach ($name in $settingsFiles) { $settingsBefore[$name] = Get-Content -Raw (Join-Path $configDir $name) }
 
 # --- 2. The new version over it ---------------------------------------------
 
@@ -131,9 +149,14 @@ $watch = [Diagnostics.Stopwatch]::StartNew()
 Assert ((Invoke-Program $Setup '/S') -eq 0) 'the new version is installed'
 Assert ($holder.State -eq 'Completed') "the setup waited for the run to end ($([int] $watch.Elapsed.TotalSeconds) s)"
 Remove-Job -Force $holder
+$installed = "$(& $cli --version)"
+Assert ($installed -notlike "*$From*") "the old version is replaced: $installed"
 Assert (Test-Path $background) 'the program without a window is there'
 Assert ((Get-Definition 'OdysyncCare').OuterXml -eq $careBefore) 'the setup leaves the care task alone'
 Assert ((Get-Definition 'Odysync').OuterXml -eq $applyBefore) 'and the update task'
+foreach ($name in $settingsFiles) {
+    Assert ((Get-Content -Raw (Join-Path $configDir $name)) -eq $settingsBefore[$name]) "and $name"
+}
 
 # --- 3. The old task runs once more -----------------------------------------
 
@@ -162,6 +185,9 @@ if ($ran) {
     try { $file.Lock(0, 1) } catch { throw 'FAILED: another run was still at work' } finally { $file.Close() }
 }
 Write-Host "started by: $(Assert-NewCareTask '12:00')"
+if (-not $windowed) {
+    Assert ((Get-Definition 'OdysyncCare').OuterXml -eq $careBefore) "the care task of $From needs no change"
+}
 
 [xml] $expected = $applyBefore
 $expected.Task.Actions.Exec.Arguments = 'apply --yes --unattended'
@@ -171,7 +197,7 @@ Assert ($apply.Actions.Exec.Command -eq $expected.Task.Actions.Exec.Command) 'an
 Assert ($apply.Triggers.OuterXml -eq $expected.Task.Triggers.OuterXml) 'at the same time'
 Assert ($null -ne (Get-ScheduledTask -TaskName 'NotOurs')) "somebody else's task is still there"
 
-$settings = Get-Content -Raw (Join-Path $env:APPDATA 'SenseiIssei\Odysync\config\automation.json') | ConvertFrom-Json
+$settings = Get-Content -Raw (Join-Path $configDir 'automation.json') | ConvertFrom-Json
 Assert ($settings.frequency -eq 'daily') 'how often is remembered'
 
 if ($ran) {
@@ -208,6 +234,13 @@ function Uninstall {
 Uninstall
 
 # --- 6. Without administrator rights ----------------------------------------
+
+# What happens here does not depend on the version before, so once is enough.
+if (-not $windowed) {
+    Unregister-ScheduledTask -TaskName 'NotOurs' -Confirm:$false
+    Write-Host "From $From to this version and out again: everything as expected."
+    exit 0
+}
 
 Assert ((Invoke-Program $Setup '/S') -eq 0) 'installed for somebody else to use'
 $shared = Join-Path $env:PUBLIC 'odysync-test'
@@ -261,4 +294,4 @@ Write-Host "::notice::Without administrator rights the care task is started by: 
 
 Uninstall
 Unregister-ScheduledTask -TaskName 'NotOurs' -Confirm:$false
-Write-Host 'From 3.1.1 to this version and out again: everything as expected.'
+Write-Host "From $From to this version and out again: everything as expected."
