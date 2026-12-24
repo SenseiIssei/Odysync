@@ -22,21 +22,21 @@ struct Program {
 
 impl Program {
     fn start(mode: &str) -> Self {
-        // `target/debug/deps/<this>` and `target/debug/examples/test_window`.
+        // In `target/debug/examples`. How deep below `target/debug` this test
+        // itself lies depends on the version of cargo.
         let own = std::env::current_exe().unwrap();
         let exe = own
             .ancestors()
-            .nth(2)
-            .unwrap()
-            .join("examples")
-            .join("test_window.exe");
+            .map(|dir| dir.join("examples").join("test_window.exe"))
+            .find(|exe| exe.is_file())
+            .unwrap_or_else(|| panic!("no test_window above {}; build it first", own.display()));
         let dir = tempfile::tempdir().unwrap();
         let again = dir.path().join("again");
         let mut child = Command::new(&exe)
             .args([mode.as_ref(), again.as_os_str()])
             .stdout(Stdio::piped())
             .spawn()
-            .unwrap_or_else(|e| panic!("{}: {e}; build the examples first", exe.display()));
+            .unwrap_or_else(|e| panic!("{}: {e}", exe.display()));
         let mut line = String::new();
         BufReader::new(child.stdout.take().unwrap())
             .read_line(&mut line)

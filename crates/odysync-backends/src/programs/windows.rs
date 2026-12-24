@@ -235,11 +235,13 @@ impl Machine {
             return no_uninstaller().into();
         };
         // Before anything is read, so that no change is missed.
-        let Some(list_key) = self
-            .open(list, KEY_READ | KEY_NOTIFY)
-            .ok()
-            .and_then(|key| Watched::new(key).ok())
-        else {
+        let list_key = match self.open(list, KEY_READ | KEY_NOTIFY) {
+            Ok(key) => Watched::new(key).ok(),
+            // A user without programs of their own may have no list at all.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Outcome::Gone.into(),
+            Err(_) => None,
+        };
+        let Some(list_key) = list_key else {
             return no_uninstaller().into();
         };
         if list_key.is_gone(name) {
