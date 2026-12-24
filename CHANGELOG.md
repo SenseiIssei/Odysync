@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The search for large files reads several folders at the same time.
+- The security audit no longer waits for BitLocker when it cannot get an answer
+  without administrator rights, and it checks large signed programs much faster.
+  What it finds and how strictly it checks stay the same.
+- The hardware page is there about a second earlier.
+- Checking the checksum of a download, and comparing files in the search for
+  duplicates, take less than half of the processor time.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security
