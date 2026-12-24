@@ -8,17 +8,17 @@
 
 <br>
 
+**Updates your programs and drivers, clears junk files, and leaves the rest of your computer alone.**<br>
+Free and open source, for Windows, macOS and Linux. No ads, no account, no telemetry.
+
+### [⬇ Download the latest release](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+Windows: `x64-setup.exe` · macOS (Apple Silicon): `.dmg` · Linux: `.deb`, `.rpm`, `.AppImage`<br>
+<sub>Not code-signed yet, so Windows and macOS will warn you. [What that means and how to check the file](#the-warning-when-you-install-it)</sub>
+
 [![CI](https://img.shields.io/github/actions/workflow/status/SenseiIssei/Odysync/rust.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/SenseiIssei/Odysync/actions/workflows/rust.yml)
 [![Release](https://img.shields.io/github/v/release/SenseiIssei/Odysync?logo=github&color=5a6ad8)](https://github.com/SenseiIssei/Odysync/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-5a6ad8)](LICENSE)
-![Platforms](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-app%20%2B%20CLI-5a6ad8)
-![Rust](https://img.shields.io/badge/Rust-1.92%2B-ce422b?logo=rust&logoColor=white)
-![Tauri](https://img.shields.io/badge/Tauri-2-24c8db?logo=tauri&logoColor=white)
-
-**Odysync keeps programs, drivers, runtimes and the system itself up to date, cleans up what is safe to clean, and explains what it finds.**<br>
-Free and open source, built around one rule: *never break a working machine.*
-
-[**Download**](https://github.com/SenseiIssei/Odysync/releases/latest) · [Features](#features) · [How it stays safe](#how-it-stays-safe) · [Install](#install) · [CLI](#command-line) · [Build](#build-from-source)
 
 <br>
 
@@ -28,7 +28,9 @@ Free and open source, built around one rule: *never break a working machine.*
   <img src="docs/screenshots/home-light.png" alt="Home in Odysync: three updates are ready and 7 GB can be cleared, with one button to take care of it" width="900">
 </picture>
 
-<sub>Home in the browser demo, with invented data: one sentence, one button, and below it what waits for you.</sub>
+<sub>The start page, shown with invented data.</sub>
+
+[Why](#why-odysync) · [Compared with others](#compared-with-others) · [Features](#features) · [Safety](#how-it-stays-safe) · [Install](#install) · [Command line](#command-line) · [Build](#build-from-source)
 
 </div>
 
@@ -51,7 +53,7 @@ Most "PC optimizer" suites mix a few genuinely useful tools with features that o
 <td width="50%" valign="top">
 
 ### 📦 Straight from the publisher
-Installed programs are updated from their publishers' own GitHub releases and update feeds. **No dependency on winget**: winget, Chocolatey and Scoop are optional extra sources.
+On Windows, 29 catalog entries such as Firefox, Chrome, VS Code, OBS and KeePassXC are updated from their publishers' own GitHub releases and update feeds. **winget is not required**: for everything else, winget, Chocolatey and Scoop are optional extra sources.
 
 </td>
 <td width="50%" valign="top">
@@ -65,7 +67,7 @@ Every installer Odysync downloads must carry a valid code signature *from the pu
 <td width="50%" valign="top">
 
 ### ↩️ Never downgrade, never guess
-A failed update stays failed; an unreadable version is a reason to skip, not to install. On Windows a restore point is taken first, and a driver from Windows Update or NVIDIA is installed only once the current one is saved.
+A failed update stays failed; an unreadable version is a reason to skip, not to install. A driver from Windows Update or NVIDIA is installed only once the current one is saved, and when Odysync runs as administrator it asks Windows for a restore point first.
 
 </td>
 <td width="50%" valign="top">
@@ -77,6 +79,24 @@ Each source names who verified what it installs (*verified by Odysync*, *by the 
 </tr>
 </table>
 
+## Compared with others
+
+Odysync is young and made by one person. Depending on what you need, something else may suit you better:
+
+| If you want | Look at |
+|---|---|
+| to search for, install and remove software from many package managers in one window | [UniGetUI](https://github.com/Devolutions/UniGetUI) |
+| a much longer list of Windows programs, without a package manager | [Patch My PC Home Updater](https://patchmypc.com/home-updater), which names over 500 |
+| one terminal command that runs every updater you have | [Topgrade](https://github.com/topgrade-rs/topgrade) |
+| programs, drivers and cleanup in one app that names who checked each update and says why it holds one back | Odysync |
+
+**Where Odysync is weaker today**
+
+- **Few programs of its own.** The catalog has [29 entries](crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
+- **No code signature**, and because of that no updates of Odysync itself: you install new versions by hand.
+- **Windows is the best tested system.** Real installs run on Windows test machines before a release. Updating other apps on macOS has only been tested with made-up app bundles, and most Linux package managers only against their documented output.
+- **No way back for program updates.** Drivers are saved first. For programs there is at most a Windows restore point, and only when Odysync runs as administrator and System Protection is on.
+
 ## Features
 
 | | Windows | macOS | Linux |
@@ -85,7 +105,7 @@ Each source names who verified what it installs (*verified by Odysync*, *by the 
 | **Automatic care**: the same, daily or weekly, on its own (`odysync care`) | ✅ | ✅ | ✅ |
 | **Automatic care without a console window**, with a pause and a report of the last runs | ✅ | no | no |
 | **Disk and battery health**: SMART/NVMe status, wear, temperature, battery capacity | ✅ | ✅ | ✅ (smartctl) |
-| **Programs, direct from the publisher**: signature-pinned installers from GitHub releases and vendor feeds | ✅ | ✅ Sparkle apps | no |
+| **Programs, direct from the publisher**: signature-pinned installers from GitHub releases and vendor feeds | ✅ 29 entries | ✅ Sparkle apps | no |
 | **System package managers**: Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | ✅ | ✅ | ✅ |
 | **Language ecosystems**: pip, npm, cargo and Go tools; PowerShell modules on Windows | ✅ | ✅ | ✅ |
 | **OS updates**: Windows Update (security, quality, Defender), `softwareupdate` | ✅ | ✅ | via package manager |
@@ -203,8 +223,21 @@ Download the package for your system from the [**latest release**](https://githu
 | 🍎 macOS 11+ | `Odysync_<version>_aarch64.dmg` (Apple Silicon) | `odysync-macos-arm64.tar.gz`, `odysync-macos-x86_64.tar.gz` |
 | 🐧 Linux (x64) | `.deb`, `.rpm` or `.AppImage` | `odysync-linux-x86_64.tar.gz` |
 
-> [!NOTE]
-> **The releases are not code-signed yet.** Windows SmartScreen will show "Windows protected your PC": choose *More info → Run anyway* after checking the SHA-256. On macOS, open the app with right-click → *Open* the first time (or run `xattr -dr com.apple.quarantine /Applications/Odysync.app`). Signing is wired into the release workflow and switches on as soon as a certificate exists; see [docs/SIGNING.md](docs/SIGNING.md).
+### The warning when you install it
+
+The releases are **not code-signed yet**. A certificate costs money or needs an application, and Odysync does not have one so far. That is an odd thing to read from a program that refuses unsigned installers itself, so here is what you can do:
+
+- **Windows** shows "Windows protected your PC". Choose *More info*, then *Run anyway*.
+- **macOS** blocks the first start. Allow it under *System Settings → Privacy & Security → Open Anyway*; before macOS 15, right-click the app and choose *Open*. If neither works, run `xattr -dr com.apple.quarantine /Applications/Odysync.app`.
+- **Check the file first.** Every release is built by GitHub from the public source and carries a proof of that. With the [GitHub CLI](https://cli.github.com/):
+
+  ```sh
+  gh attestation verify <file> -R SenseiIssei/Odysync
+  ```
+
+- **Or do not install it.** You can [build it yourself](#build-from-source), or wait for a signed version.
+
+The plan for signing is in [docs/SIGNING.md](docs/SIGNING.md).
 
 The app installs the CLI next to itself; scheduled runs use it.
 
