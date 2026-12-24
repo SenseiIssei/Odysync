@@ -42,3 +42,27 @@ and the signature is the only proof.
 `catalog_tool check` resolves every entry and says where winget is ahead.
 With `--drafts` it does the same for the drafts.
 `catalog_tool inspect <file>` reads a file that is already on the machine.
+
+## Looked at and left out
+
+Read on 2026-12-24 from the publishers' own files and winget's manifests. A
+reason that no longer holds is a reason to look again.
+
+| App | Why not |
+|---|---|
+| 7-Zip, MPC-HC, Jellyfin Media Player | The installer is not signed. |
+| ShareX | Signed only recently, by a person nothing on the project's side names. |
+| Mumble, Transmission, Rainmeter, Heroic, Ditto, Flameshot | Signed by SignPath Foundation, which signs for many projects. The signature does not say whose program it is. |
+| Bitwarden | The installer is a small loader that fetches the program itself. What it fetches would be out of our sight. |
+| TeamViewer | Its service always runs from the program's folder, so an update would always be refused. |
+| AnyDesk | Its silent switch wants the folder as one quoted argument, which we cannot hand over yet. |
+| Spotify | Its installer refuses administrator rights, and the program updates itself. |
+| Zoom, Zotero | The file at the fixed address does not carry the version that gets installed. |
+| Discord, GitHub Desktop, Docker Desktop | The file at the fixed address names no version. |
+| VLC, GIMP, Krita, LibreOffice | Downloads are handed to changing mirrors, and the newest version is not in a form our sources read. |
+| Signal, Notion, Python, Go, Tailscale, WinRAR, VirtualBox, Adobe Reader, Foxit, Blender, PuTTY, Everything | No source of ours reads the publisher's list of versions. |
+| Temurin | Patch releases such as `21.0.13.1+2` are recorded as `21.0.13.102`, which the tag does not say. |
+| Brave | Installs as `159.1.101.68`, the tag says `1.101.68`. |
+| VeraCrypt | The usual installer has no silent switch we could prove. |
+| FreeCAD | A new version is installed beside the old one. |
+| Slack for everybody (MSI) | Slack's own interface names a package that answers 404. The draft covers the installer for one user. |

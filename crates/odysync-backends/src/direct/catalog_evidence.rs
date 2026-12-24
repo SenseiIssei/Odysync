@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use super::catalog::{self, Catalog, InstallerKind};
+use super::catalog::{self, Catalog, InstallerKind, Scope, Technology};
 use super::sources;
 
 #[path = "../../examples/catalog_tool/draft.rs"]
@@ -89,6 +89,84 @@ fn drafts_are_complete_entries_that_nobody_ships_yet() {
     for entry in &shipped.apps {
         assert_ne!(entry.signer, draft::UNPROVEN_SIGNER, "{}", entry.id);
         assert!(ids.get(&entry.id).is_some(), "{}: no winget id", entry.id);
+    }
+}
+
+/// The names are the ones the publishers' installers and winget record.
+#[test]
+fn drafts_recognise_real_names_and_nothing_beside_them() {
+    use Technology::{Burn, Inno, Msi, Other};
+    let drafts: Catalog = serde_json::from_str(DRAFTS).unwrap();
+    let cases = [
+        ("Slack", "Slack Technologies Inc.", Other, "slack"),
+        // For everybody, from a package that Slack no longer hands out.
+        ("Slack (Machine - MSI)", "Slack Technologies Inc.", Msi, ""),
+        (
+            "PowerToys (Preview) x64",
+            "Microsoft Corporation",
+            Burn,
+            "powertoys",
+        ),
+        (
+            "PowerToys (Preview) ARM64",
+            "Microsoft Corporation",
+            Burn,
+            "powertoys",
+        ),
+        ("PowerToys Run Plugin", "Somebody", Burn, ""),
+        ("calibre 64bit", "Kovid Goyal", Msi, "calibre"),
+        ("calibre-web", "Kovid Goyal", Msi, ""),
+        ("Proton VPN", "Proton AG", Inno, "proton-vpn"),
+        ("Proton VPN TUN", "Proton AG", Inno, ""),
+        ("draw.io 33.0.6", "JGraph", Other, "drawio"),
+        // The same program from its Windows Installer package.
+        ("draw.io 33.0.6", "JGraph", Msi, ""),
+        (
+            "ONLYOFFICE 9.4.0 (x64)",
+            "Ascensio System SIA",
+            Inno,
+            "onlyoffice",
+        ),
+        ("ONLYOFFICE Docs", "Ascensio System SIA", Inno, ""),
+        ("Joplin 3.7.27", "Laurent Cozic", Other, "joplin"),
+        ("MuseScore Studio 4", "MuseScore Limited", Msi, "musescore"),
+        ("MuseScore 3", "MuseScore Limited", Msi, ""),
+        ("Arduino IDE 2.3.8", "Arduino SA", Other, "arduino-ide"),
+        ("Cryptomator", "Skymatic GmbH", Msi, "cryptomator"),
+        ("PDFsam Basic", "Sober Lemur S.r.l.", Msi, "pdfsam"),
+        ("PDFsam Visual", "Sober Lemur S.r.l.", Msi, ""),
+        (
+            "Raspberry Pi Imager",
+            "Raspberry Pi Ltd",
+            Inno,
+            "rpi-imager",
+        ),
+    ];
+    for (name, publisher, technology, wanted) in cases {
+        let app = catalog::InstalledApp {
+            display_name: name.into(),
+            display_version: None,
+            publisher: Some(publisher.into()),
+            scope: Scope::Machine,
+            arch: "x64",
+            technology,
+            install_dir: None,
+            uninstall: None,
+        };
+        let found: Vec<&str> = drafts
+            .apps
+            .iter()
+            .filter(|entry| entry.matches(&app))
+            .map(|entry| entry.id.as_str())
+            .collect();
+        let wanted: Vec<&str> = Some(wanted)
+            .filter(|id| !id.is_empty())
+            .into_iter()
+            .collect();
+        // Entries leave this file once they are proven.
+        if wanted.iter().all(|id| drafts.find(id).is_some()) {
+            assert_eq!(found, wanted, "{name}");
+        }
     }
 }
 

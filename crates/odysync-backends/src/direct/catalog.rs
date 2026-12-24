@@ -16,7 +16,7 @@
 //!    [`InstallerKind::compatible_with`]).
 //!
 //! Apps whose publisher does not sign installers (7-Zip, AutoHotkey, PeaZip,
-//! qBittorrent, ShareX and others at the time of writing) are deliberately
+//! qBittorrent and others at the time of writing) are deliberately
 //! absent: with nothing to pin, the only remaining check would be "the bytes
 //! match the hash next to them", which proves the download was not corrupted,
 //! not who made it.

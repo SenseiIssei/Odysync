@@ -6,21 +6,278 @@
       "name": "Slack",
       "homepage": "https://slack.com/",
       "match": {
-        "display_name": "^Slack \\(Machine - MSI\\)$"
+        "display_name": "^Slack$",
+        "publisher": "^Slack Technologies"
       },
       "source": {
         "type": "json",
         "endpoints": {
-          "machine-x64": "https://slack.com/api/desktop.latestRelease?arch=x64&variant=msi"
+          "user-x64": "https://slack.com/api/desktop.latestRelease?arch=x64&variant=exe"
         },
         "version_field": "version",
         "url_field": "download_url",
         "download_prefix": "https://downloads.slack-edge.com/desktop-releases/windows/"
       },
+      "installer": "exe",
+      "extra_args": [
+        "--silent"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "powertoys",
+      "name": "PowerToys",
+      "homepage": "https://github.com/microsoft/PowerToys",
+      "match": {
+        "display_name": "^PowerToys(?: \\(Preview\\))?(?: (?P<arch>x64|ARM64))?$",
+        "publisher": "^Microsoft Corporation$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "microsoft/PowerToys",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)(?:\\.0)?$",
+        "assets": {
+          "x64": "^PowerToysSetup-[\\d.]+-x64\\.exe$",
+          "arm64": "^PowerToysSetup-[\\d.]+-arm64\\.exe$"
+        },
+        "user_assets": {
+          "x64": "^PowerToysUserSetup-[\\d.]+-x64\\.exe$",
+          "arm64": "^PowerToysUserSetup-[\\d.]+-arm64\\.exe$"
+        }
+      },
+      "installer": "burn",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "calibre",
+      "name": "calibre",
+      "homepage": "https://calibre-ebook.com/",
+      "match": {
+        "display_name": "^calibre(?: 64bit)?$",
+        "publisher": "^Kovid Goyal$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "kovidgoyal/calibre",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^calibre-64bit-[\\d.]+\\.msi$"
+        }
+      },
       "installer": "msi",
       "processes": [
-        "Slack\\slack.exe"
+        "Calibre2\\calibre.exe",
+        "Calibre2\\calibre-parallel.exe",
+        "Calibre2\\ebook-viewer.exe",
+        "Calibre2\\ebook-edit.exe"
       ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "proton-vpn",
+      "name": "Proton VPN",
+      "homepage": "https://protonvpn.com/",
+      "match": {
+        "display_name": "^Proton VPN$",
+        "publisher": "^Proton"
+      },
+      "source": {
+        "type": "github",
+        "repo": "ProtonVPN/win-app",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^ProtonVPN_v[\\d.]+_x64\\.exe$",
+          "arm64": "^ProtonVPN_v[\\d.]+_arm64\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "drawio",
+      "name": "draw.io",
+      "homepage": "https://www.drawio.com/",
+      "match": {
+        "display_name": "^draw\\.io(?: \\d|$)"
+      },
+      "source": {
+        "type": "github",
+        "repo": "jgraph/drawio-desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^draw\\.io-[\\d.]+-windows-installer\\.exe$",
+          "arm64": "^draw\\.io-arm64-[\\d.]+-windows-arm64-installer\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "onlyoffice",
+      "name": "ONLYOFFICE Desktop Editors",
+      "homepage": "https://www.onlyoffice.com/",
+      "match": {
+        "display_name": "^ONLYOFFICE(?: Desktop Editors)?(?: [\\d.]+)?(?: \\((?P<arch>x64|x86|arm64)\\))?$",
+        "publisher": "^Ascensio System"
+      },
+      "source": {
+        "type": "github",
+        "repo": "ONLYOFFICE/DesktopEditors",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^DesktopEditors_x64\\.exe$",
+          "x86": "^DesktopEditors_x86\\.exe$",
+          "arm64": "^DesktopEditors_arm64\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "joplin",
+      "name": "Joplin",
+      "homepage": "https://joplinapp.org/",
+      "match": {
+        "display_name": "^Joplin(?: \\d|$)"
+      },
+      "source": {
+        "type": "github",
+        "repo": "laurent22/joplin",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Joplin-Setup-[\\d.]+\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "musescore",
+      "name": "MuseScore Studio",
+      "homepage": "https://musescore.org/",
+      "match": {
+        "display_name": "^MuseScore Studio(?: 4)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "musescore/MuseScore",
+        "tag": "^v(?P<v>4\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^MuseScore-Studio-[\\d.]+-x86_64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "MuseScore4.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "arduino-ide",
+      "name": "Arduino IDE",
+      "homepage": "https://www.arduino.cc/",
+      "match": {
+        "display_name": "^Arduino IDE(?: \\d|$)",
+        "publisher": "^Arduino SA$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "arduino/arduino-ide",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^arduino-ide_[\\d.]+_Windows_64bit\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "cryptomator",
+      "name": "Cryptomator",
+      "homepage": "https://cryptomator.org/",
+      "match": {
+        "display_name": "^Cryptomator$",
+        "publisher": "^Skymatic"
+      },
+      "source": {
+        "type": "github",
+        "repo": "cryptomator/cryptomator",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Cryptomator-[\\d.]+-x64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Cryptomator.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "pdfsam",
+      "name": "PDFsam Basic",
+      "homepage": "https://pdfsam.org/",
+      "match": {
+        "display_name": "^PDFsam Basic\\b"
+      },
+      "source": {
+        "type": "github",
+        "repo": "torakiki/pdfsam",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^pdfsam-basic-[\\d.]+-windows-x64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "extra_args": [
+        "SKIPTHANKSPAGE=Yes"
+      ],
+      "processes": [
+        "pdfsam.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "rpi-imager",
+      "name": "Raspberry Pi Imager",
+      "homepage": "https://www.raspberrypi.com/software/",
+      "match": {
+        "display_name": "^Raspberry Pi Imager\\b",
+        "publisher": "^Raspberry Pi"
+      },
+      "source": {
+        "type": "github",
+        "repo": "raspberrypi/rpi-imager",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)$",
+        "assets": {
+          "x64": "^imager_[\\d.]+\\.exe$"
+        }
+      },
+      "installer": "inno",
       "signer": "UNPROVEN"
     }
   ]
