@@ -175,6 +175,14 @@
 !insertmacro ODYSYNC_TEXTS 1027 \
   "L'Odysync està treballant. S'està esperant que acabi ..." \
   "L'Odysync està instal·lant actualitzacions o és obert en un terminal. Espereu un moment i torneu-ho a provar."
+; Farsi
+!insertmacro ODYSYNC_TEXTS 1065 \
+  "Odysync در حال کار است. منتظر پایان کار آن ..." \
+  "Odysync در حال نصب به‌روزرسانی است یا در پایانه باز است. کمی صبر کنید و دوباره امتحان کنید."
+; Malay
+!insertmacro ODYSYNC_TEXTS 1086 \
+  "Odysync sedang bekerja. Menunggu sehingga selesai ..." \
+  "Odysync sedang memasang kemas kini atau terbuka dalam terminal. Tunggu sebentar dan cuba lagi."
 
 ; Seconds. A person is asked after a minute, a silent setup gives up later.
 !ifndef ODYSYNC_WAIT_ASKED

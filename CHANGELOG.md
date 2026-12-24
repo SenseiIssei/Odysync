@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **More languages.** The app, its tray menu, its notifications and the Windows
   setup now also speak Bulgarian, Catalan, Croatian, Estonian, Latvian,
-  Lithuanian, Serbian (Cyrillic and Latin), Slovak and Slovenian. That makes 40.
+  Lithuanian, Malay, Persian, Serbian (Cyrillic and Latin), Slovak and
+  Slovenian. Bengali, Filipino, Marathi, Tamil, Telugu and Urdu are new
+  everywhere but in the setup, whose toolkit does not know them. That makes 48.
   Native speakers have not read the translations yet; corrections are welcome.
 
 ## [3.3.0] - 2026-12-23

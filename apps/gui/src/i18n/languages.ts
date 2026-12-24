@@ -66,7 +66,7 @@ export function resolveLanguage(
   return "en";
 }
 
-/** Arabic and Hebrew run from right to left. */
+/** What is written in Arabic or Hebrew letters runs from right to left: Persian and Urdu too. */
 export function directionOf(language: Language): "ltr" | "rtl" {
   const script = parse(language)?.script;
   return script === "Arab" || script === "Hebr" ? "rtl" : "ltr";

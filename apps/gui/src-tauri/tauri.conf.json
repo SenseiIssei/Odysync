@@ -84,7 +84,9 @@
           "Lithuanian",
           "Latvian",
           "Estonian",
-          "Catalan"
+          "Catalan",
+          "Malay",
+          "Farsi"
         ],
         "customLanguageFiles": {
           "Arabic": "windows/languages/Arabic.nsh",
@@ -94,6 +96,7 @@
           "Czech": "windows/languages/Czech.nsh",
           "Danish": "windows/languages/Danish.nsh",
           "Estonian": "windows/languages/Estonian.nsh",
+          "Farsi": "windows/languages/Farsi.nsh",
           "Finnish": "windows/languages/Finnish.nsh",
           "German": "windows/languages/German.nsh",
           "Greek": "windows/languages/Greek.nsh",
@@ -102,6 +105,7 @@
           "Indonesian": "windows/languages/Indonesian.nsh",
           "Latvian": "windows/languages/Latvian.nsh",
           "Lithuanian": "windows/languages/Lithuanian.nsh",
+          "Malay": "windows/languages/Malay.nsh",
           "Polish": "windows/languages/Polish.nsh",
           "PortugueseBR": "windows/languages/PortugueseBR.nsh",
           "Romanian": "windows/languages/Romanian.nsh",

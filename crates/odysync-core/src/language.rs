@@ -283,9 +283,14 @@ mod tests {
         assert_eq!(forms("lt"), [x, o, f, f, x, o, f, f, o, f, x]);
         let z = "zero";
         assert_eq!(forms("lv"), [z, o, x, x, z, o, x, x, o, x, z]);
-        for language in ["bg", "ca", "et"] {
+        for language in ["bg", "ca", "et", "mr", "ta", "te", "ur"] {
             assert_eq!(forms(language), forms("de"));
         }
+        assert_eq!(forms("bn"), forms("fr"));
+        assert_eq!(forms("fa"), forms("fr"));
+        assert_eq!(forms("ms"), forms("ja"));
+        assert_eq!(forms("fil"), [o; 11]);
+        assert_eq!([4, 6, 9, 14, 26].map(|n| plural("fil", n)), [x; 5]);
         assert_eq!(forms("ro"), [f, o, f, f, f, x, x, x, f, f, f]);
         assert_eq!(forms("he"), [x, o, "two", x, x, x, x, x, x, x, x]);
         assert_eq!(forms("ar"), ["zero", o, "two", f, m, m, m, m, x, x, m]);
