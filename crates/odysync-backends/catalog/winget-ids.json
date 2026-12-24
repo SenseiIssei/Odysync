@@ -28,5 +28,16 @@
   "thunderbird-esr": "Mozilla.Thunderbird.ESR",
   "chrome": "Google.Chrome.EXE",
   "vc-redist": "Microsoft.VCRedist.2015+.x64",
-  "dotnet-desktop": "Microsoft.DotNet.DesktopRuntime.10"
+  "dotnet-desktop": "Microsoft.DotNet.DesktopRuntime.10",
+  "powertoys": "Microsoft.PowerToys",
+  "calibre": "calibre.calibre",
+  "proton-vpn": "Proton.ProtonVPN",
+  "drawio": "JGraph.Draw",
+  "onlyoffice": "ONLYOFFICE.DesktopEditors",
+  "joplin": "Joplin.Joplin",
+  "musescore": "Musescore.Musescore",
+  "arduino-ide": "ArduinoSA.IDE.stable",
+  "cryptomator": "Cryptomator.Cryptomator",
+  "pdfsam": "PDFsam.PDFsam",
+  "rpi-imager": "RaspberryPiFoundation.RaspberryPiImager"
 }

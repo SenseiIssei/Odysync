@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "calibre",
+  "version": "9.21.0",
+  "checked_at": "2026-12-24T08:12:45.74286Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/kovidgoyal/calibre/releases/download/v9.21.0/calibre-64bit-9.21.0.msi",
+      "size_bytes": 296878080,
+      "sha256": "7cf0b104dc427adebd89284b6d3324da687be29a14a956ec734c14557d9d682c",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Kovid Goyal, O=Kovid Goyal, L=Mumbai, S=Maharashtra, C=IN",
+      "kind": "msi",
+      "file_version": "9.21.0",
+      "product_name": "calibre 64bit"
+    }
+  ]
+}

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Twelve more programs are updated straight from their publisher:** PowerToys,
+  Slack, calibre, Proton VPN, draw.io, ONLYOFFICE Desktop Editors, Joplin,
+  MuseScore Studio, Arduino IDE, Cryptomator, PDFsam Basic and Raspberry Pi
+  Imager. Slack is covered where it is installed for one user; the package for
+  everybody is not, because Slack's own link to it leads nowhere.
+
 ## [3.3.0] - 2026-12-23
 
 ### Security
