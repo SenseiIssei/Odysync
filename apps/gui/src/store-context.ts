@@ -5,6 +5,8 @@
  * change to the provider can be hot-reloaded on its own.
  */
 import { createContext, useContext, useEffect } from "react";
+import type { OpenPrograms } from "./open-programs";
+import type { Uninstalling } from "./uninstall";
 import type { AutomaticCare } from "./automatic-care";
 import type { LoadOptions } from "./coalesce";
 import type { ScanHealth } from "./scan-health";
@@ -26,6 +28,9 @@ import type {
   HealthReportDto,
   HistoryEntryDto,
   InstalledPackageDto,
+  InstalledProgramDto,
+  OpenProgram,
+  OpenProgramResult,
   LogEntryDto,
   OfflineCacheStatusDto,
   OfflineManifestEntryDto,
@@ -117,7 +122,11 @@ export interface ApplyState {
   /** The running apply is a dry run. */
   dryRun: boolean;
   progress: ApplyProgress | null;
+  /** The program that is asked to close before its update, or opened after it. */
+  step: { name: string; phase: "closing" | "restarting" } | null;
   cancelling: boolean;
+  /** Close a program and update it, as the one run that may be going. */
+  close: (program: OpenProgram, restorePoint: boolean) => Promise<OpenProgramResult>;
   /** Rejects with "apply-running" when a run is already going. */
   run: (request: ApplyRequest) => Promise<ApplyOutcome>;
   cancel: () => Promise<void>;
@@ -134,6 +143,10 @@ export interface AppStore {
   apply: ApplyState;
   hardware: Resource<HardwareInfoDto | null>;
   packages: Resource<InstalledPackageDto[]>;
+  /** Windows' own list of programs. */
+  programs: Resource<InstalledProgramDto[]>;
+  openPrograms: OpenPrograms;
+  uninstall: Uninstalling;
   history: Resource<HistoryEntryDto[]>;
   logs: Resource<LogEntryDto[]>;
   profiles: Resource<ProfileDto[]>;

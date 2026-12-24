@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **The page Installed shows every program Windows knows**, with publisher, size
+  and date, sortable and searchable, and says how many of them Odysync updates.
+  What Windows does not say is shown as unknown.
+- **Updates of programs that are open.** Instead of only saying that a program is
+  in the way, Odysync offers to ask it to close, or to wait until you close it.
+  Nothing is forced: a program that asks about unsaved work stays open.
 - **More languages.** The app, its tray menu, its notifications and the Windows
   setup now also speak Bulgarian, Catalan, Croatian, Estonian, Latvian,
   Lithuanian, Malay, Persian, Serbian (Cyrillic and Latin), Slovak and
