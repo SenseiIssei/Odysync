@@ -663,6 +663,14 @@ fn show_update(p: &PlannedUpdate) -> Value {
     item
 }
 
+/// Not for what is up to date already. The rules name the first thing in the
+/// way, which can be missing rights although there is nothing to install.
+fn is_news(p: &PlannedUpdate) -> bool {
+    let c = &p.candidate;
+    let known = c.installed.is_known() && c.available.is_known();
+    p.is_actionable() || !known || c.installed.is_upgrade_to(&c.available)
+}
+
 async fn check_updates(server: &Server, args: CheckUpdates, job: &Job) -> Answer {
     let what = format!("updates {:?} {}", args.sources, args.include_blocked);
     if let Some(answer) = from_last(server, &what, args.page) {
@@ -670,7 +678,8 @@ async fn check_updates(server: &Server, args: CheckUpdates, job: &Job) -> Answer
     }
     let config = server.config()?;
     let sources = sources(&config, &args.sources).await?;
-    let (plan, silent) = look(&config, &sources, job).await?;
+    let (mut plan, silent) = look(&config, &sources, job).await?;
+    plan.retain(is_news);
     let blocked = plan.iter().filter(|p| !p.is_actionable()).count();
     let items = plan
         .iter()
@@ -1004,6 +1013,30 @@ mod tests {
             );
             assert!(!shown["description"].as_str().unwrap().contains("  "));
         }
+    }
+
+    #[test]
+    fn what_is_up_to_date_is_not_listed_as_blocked() {
+        use odysync_core::model::UpdateCandidate;
+        use odysync_core::version::Version;
+
+        let listed = |installed: &str, available: &str| {
+            let candidate = UpdateCandidate {
+                id: PackageId::new(BackendKind::Direct, "machine:git"),
+                name: "Git".into(),
+                installed: Version::parse(installed),
+                available: Version::parse(available),
+                size_bytes: None,
+                expected_sha256: None,
+            };
+            let plan = Config::default().policy.plan(vec![candidate]);
+            assert!(!plan[0].is_actionable(), "it needs administrator rights");
+            is_news(&plan[0])
+        };
+        assert!(!listed("2.56.1", "2.56.1"));
+        assert!(!listed("2.56.1", "2.55.0"));
+        assert!(listed("2.56.1", "2.57.0"));
+        assert!(listed("Unknown", "2.57.0"));
     }
 
     #[test]
