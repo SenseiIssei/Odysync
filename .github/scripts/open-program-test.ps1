@@ -52,8 +52,16 @@ Write-Host "open after Notepad++ is closed: $(($left | ForEach-Object { Split-Pa
 foreach ($process in $left) {
     if ((Split-Path $process.Path -Leaf) -ne 'GUP.exe') { throw "nobody expected $($process.Path)" }
     Stop-Process -Id $process.Id -Force
+    if (-not $process.WaitForExit(10000)) { throw 'the updater of Notepad++ does not end' }
 }
-Remove-Item -LiteralPath "$env:ProgramFiles\Notepad++\updater" -Recurse -Force
+# Its file can stay in use for a moment longer.
+$updater = "$env:ProgramFiles\Notepad++\updater"
+foreach ($try in 1..10) {
+    Remove-Item -LiteralPath $updater -Recurse -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $updater)) { break }
+    Start-Sleep -Seconds 1
+}
+if (Test-Path -LiteralPath $updater) { throw "$updater cannot be removed" }
 
 $env:ODYSYNC_OPEN_TEST = "$exe=$app=$version"
 try {
