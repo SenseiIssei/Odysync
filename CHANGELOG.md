@@ -27,6 +27,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A program whose publisher has announced a new version but not uploaded its
   installer yet is no longer listed with an unknown version. Odysync waits up to
   a week for the file before it reports that something is wrong.
+- **Twelve more programs are updated straight from their publisher:** PowerToys,
+  Slack, calibre, Proton VPN, draw.io, ONLYOFFICE Desktop Editors, Joplin,
+  MuseScore Studio, Arduino IDE, Cryptomator, PDFsam Basic and Raspberry Pi
+  Imager. Slack is covered where it is installed for one user; the package for
+  everybody is not, because Slack's own link to it leads nowhere.
 
 ## [3.3.0] - 2026-12-23
 
