@@ -1,0 +1,55 @@
+{
+"title": "Odysync: Programme und Treiber aktualisieren, kostenlos und ohne Werbung",
+"description": "Aktualisiert Windows-Programme und Treiber direkt vom Hersteller, prüft bei jedem Installer die Signatur und räumt Datenmüll auf. Kostenlos, Open Source, ohne Werbung und Konto.",
+"skip": "Zum Inhalt", "other": "English",
+"head": "Hält deine Programme aktuell.", "head2": "Und prüft, von wem das Update kommt.",
+"lead": "Odysync aktualisiert Programme und Treiber und räumt Datenmüll auf, wenn du willst ganz von selbst. Die Updates holt es direkt beim Hersteller.",
+"get": "Für Windows herunterladen", "others": "macOS, Linux und Kommandozeile",
+"free": "Kostenlos und Open Source. Keine Werbung, kein Konto, keine Telemetrie.",
+"caption": "Beide Dateien sind gültig signiert. Nur eine davon kommt von Mozilla.",
+"columns": ["Datei", "Erwartet", "Signiert von", "Ergebnis"],
+"yes": "Installiert", "no": "Abgelehnt", "wrong": "jemand anderem",
+"does_head": "Darum kümmert es sich",
+"does": [
+["Programme", "Findet neue Versionen und installiert sie. Ist ein Programm offen, bittet Odysync es, sich zu schließen, oder wartet, bis du fertig bist. Deinstallieren geht hier auch."],
+["Treiber", "Über Windows Update oder direkt von NVIDIA. Der alte Treiber wird vorher gesichert, und installiert wird erst, wenn du zustimmst."],
+["Datenmüll", "Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien. Du siehst zuerst die Größe und entscheidest, was weg kann."],
+["Alles von selbst", "Täglich oder wöchentlich, während niemand am Rechner sitzt. Nicht im Akkubetrieb und nicht bei Spiel, Film oder Präsentation."]
+],
+"home_alt": "Startseite von Odysync: 3 Updates sind bereit, 7 GB können weg",
+"home_note": "Die Startseite zeigt, wie es dem Rechner geht und was auf dich wartet. Hier mit Beispieldaten.",
+"updates_alt": "Liste der Programm-Updates mit Quelle, alter und neuer Version", "updates_note": "Bei jedem Update stehen Quelle und beide Versionen.",
+"cleanup_alt": "Seite Aufräumen mit der Größe jedes Zwischenspeichers", "cleanup_note": "Erst messen, dann löschen.",
+"steps_head": "Bevor ein Installer starten darf",
+"steps_lead": "Odysync prüft jeden Installer, den es herunterlädt. Stimmt einer dieser Punkte nicht, bricht es ab.",
+"steps": [
+["Die Version", "Es ist genau die, der du zugestimmt hast, und keine andere, die inzwischen erschienen ist."],
+["Die Adresse", "Die Datei kommt vom Hersteller, durchgehend über eine verschlüsselte Verbindung."],
+["Die Datei", "Sie ist während der Prüfung gesperrt, damit sie niemand austauschen kann."],
+["Die Prüfsumme", "Sie passt zu der des Herstellers, sofern er eine veröffentlicht."],
+["Die Signatur", "Sie ist gültig und gehört dem erwarteten Hersteller. Eine gültige Signatur von jemand anderem reicht nicht."]
+],
+"programs_head": "{count} Programme, direkt vom Hersteller",
+"programs_lead": "Diese Programme kennt Odysync unter Windows ganz ohne Paketmanager. Nutzt du winget, Chocolatey oder Scoop, kann es auch deren Programme aktualisieren. Unter macOS und Linux arbeitet es mit Homebrew, apt, dnf, pacman, Flatpak und weiteren.",
+"missing": "Fehlt ein Programm? Schreib es mir auf GitHub.",
+"leaves_head": "Davon lässt es die Finger",
+"leaves": [
+"Kein Registry-Cleaner. Er bringt nichts Messbares und kann Windows beschädigen.",
+"Kein RAM-Booster. Leergeräumter Speicher macht den Rechner langsamer, nicht schneller.",
+"Keine Treiber aus fremden Sammlungen.",
+"Browserverlauf und Cookies bleiben. Gelöscht werden nur Zwischenspeicher."
+],
+"version": "Version {version}.", "changes": "Was ist neu",
+"setup": "Installer", "cli": "Kommandozeile",
+"warn_head": "Windows und macOS zeigen eine Warnung",
+"warn": "Odysync selbst ist noch nicht signiert, deshalb warnen beide Systeme beim Installieren. Unter Windows wählst du „Weitere Informationen“ und dann „Trotzdem ausführen“. Unter macOS erlaubst du es in „Datenschutz & Sicherheit“. GitHub baut jede Datei aus dem öffentlichen Quelltext. Das kannst du mit der GitHub-Kommandozeile nachprüfen:",
+"questions_head": "Gut zu wissen",
+"questions": [
+["Braucht es Administratorrechte?", "Die App läuft ohne. Windows fragt nach, wenn ein Update für alle Benutzer des Rechners installiert wird."],
+["Was sendet Odysync?", "An mich nichts. Um Updates zu finden, fragt es bei den Herstellern deiner Programme nach. Die sehen dabei deine IP-Adresse, wie bei jeder Webseite."],
+["Kann ich erst nur schauen?", "Ja. Die Kommandozeile braucht keine Installation: „odysync scan“ listet Updates auf, „odysync clean“ misst den Datenmüll. Beide ändern nichts."],
+["Welches System ist am besten getestet?", "Windows. Vor jeder Version laufen dort echte Installationen auf Testrechnern. Unter macOS und Linux ist weniger ausprobiert."]
+],
+"source": "Quelltext", "privacy": "Datenschutz",
+"names": "Programmnamen gehören ihren Herstellern."
+}
