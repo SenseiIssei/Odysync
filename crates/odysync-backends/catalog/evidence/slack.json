@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "slack",
+  "version": "4.53.304",
+  "checked_at": "2026-12-24T08:11:53.9239489Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "user",
+      "arch": "x64",
+      "url": "https://downloads.slack-edge.com/desktop-releases/windows/x64/4.53.304/SlackSetup.exe",
+      "size_bytes": 166856256,
+      "sha256": "b8c881c92bd1881848dbbd8f09a3cf7198bbef4bce3f1f57354e6fc5517f940d",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=\"Slack Technologies, LLC\", O=\"Slack Technologies, LLC\", L=San Francisco, S=California, C=US",
+      "kind": "other",
+      "file_version": "4.53.304",
+      "product_name": "Slack Desktop"
+    }
+  ]
+}

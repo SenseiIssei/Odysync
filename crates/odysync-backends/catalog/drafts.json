@@ -1,27 +1,4 @@
 {
   "schema": 1,
-  "apps": [
-    {
-      "id": "slack",
-      "name": "Slack",
-      "homepage": "https://slack.com/",
-      "match": {
-        "display_name": "^Slack \\(Machine - MSI\\)$"
-      },
-      "source": {
-        "type": "json",
-        "endpoints": {
-          "machine-x64": "https://slack.com/api/desktop.latestRelease?arch=x64&variant=msi"
-        },
-        "version_field": "version",
-        "url_field": "download_url",
-        "download_prefix": "https://downloads.slack-edge.com/desktop-releases/windows/"
-      },
-      "installer": "msi",
-      "processes": [
-        "Slack\\slack.exe"
-      ],
-      "signer": "UNPROVEN"
-    }
-  ]
+  "apps": []
 }

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "arduino-ide",
+  "version": "2.3.11",
+  "checked_at": "2026-12-24T08:13:54.6727122Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.exe",
+      "size_bytes": 160327776,
+      "sha256": "7a7f471522a1a278553bd5d233f0d7155c2ac5b3aa8f88dee2b4acb9a9bb56f0",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Arduino SA, O=Arduino SA, S=Ticino, C=CH",
+      "kind": "nsis",
+      "file_version": "2.3.11",
+      "product_name": "Arduino IDE"
+    }
+  ]
+}

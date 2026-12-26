@@ -37,6 +37,7 @@ import { t, tn, type Key } from "../i18n";
 import { applyText, scanText } from "../progress-text";
 import { nameList } from "../scan-health";
 import { saidOr } from "../i18n/backend";
+import { OpenProgramActions, WaitedResults, WaitingUpdates } from "../components/OpenPrograms";
 import type { Tab } from "../nav";
 import type { ApplyEntryDto, HistoryEntryDto } from "../types";
 
@@ -150,7 +151,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     security,
     health,
   ];
-  const checking = checks.some((r) => r.loading);
+  // The security audit follows the rest of the start: nothing is final before.
+  const checking = store.booting || checks.some((r) => r.loading);
   const booting = store.booting && scan.loadedAt === null;
   // The update scan takes far longer than everything else together, so its
   // sources are what the progress counts.
@@ -393,7 +395,16 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
         </div>
       </section>
 
-      {outcome && <OutcomeBanner outcome={outcome} onHistory={() => onNavigate("history")} />}
+      {outcome && (
+        <OutcomeBanner
+          outcome={outcome}
+          restorePoint={config.data?.restore_point ?? true}
+          onHistory={() => onNavigate("history")}
+        />
+      )}
+
+      <WaitingUpdates />
+      <WaitedResults shown={outcome?.failures.slice(0, FAILURES_SHOWN) ?? []} />
 
       {waiting.length > 0 && (
         <Card title={t("home.waitingTitle")} padded={false}>
@@ -577,7 +588,15 @@ function Done({
 /** How many failures to spell out before pointing at History. */
 const FAILURES_SHOWN = 3;
 
-function OutcomeBanner({ outcome, onHistory }: { outcome: FixOutcome; onHistory: () => void }) {
+function OutcomeBanner({
+  outcome,
+  restorePoint,
+  onHistory,
+}: {
+  outcome: FixOutcome;
+  restorePoint: boolean;
+  onHistory: () => void;
+}) {
   const { updated, failures, skipped, cancelled, cleared, reboot, error } = outcome;
   const did = formatList([
     updated > 0 ? tn("outcome.installed", updated) : null,
@@ -623,6 +642,7 @@ function OutcomeBanner({ outcome, onHistory }: { outcome: FixOutcome; onHistory:
                 {f.detail
                   ? t("outcome.failedBecause", { name: f.name, reason: saidOr(f.said, f.detail) })
                   : t("outcome.failed", { name: f.name })}
+                <OpenProgramActions entry={f} restorePoint={restorePoint} />
               </li>
             ))}
             {failures.length > FAILURES_SHOWN && (

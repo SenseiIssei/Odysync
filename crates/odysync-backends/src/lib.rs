@@ -41,6 +41,7 @@ pub mod nix;
 pub mod offline;
 pub mod orphans;
 pub mod pacman;
+pub mod programs;
 pub mod scan;
 pub mod scan_cache;
 pub mod scheduler;

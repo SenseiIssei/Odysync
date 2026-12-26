@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "proton-vpn",
+  "version": "5.1.10",
+  "checked_at": "2026-12-24T08:12:55.0810916Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/ProtonVPN/win-app/releases/download/v5.1.10/ProtonVPN_v5.1.10_arm64.exe",
+      "size_bytes": 120704688,
+      "sha256": "95d843bb92058878f781a9c906c91c299397982d980d26444c91090f3ff6869b",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Proton AG, O=Proton AG, S=Genève, C=CH, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=CH, SERIALNUMBER=CHE-354.686.492",
+      "kind": "inno",
+      "file_version": "5.1.10",
+      "product_name": "Proton VPN"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/ProtonVPN/win-app/releases/download/v5.1.10/ProtonVPN_v5.1.10_x64.exe",
+      "size_bytes": 135335720,
+      "sha256": "67ee2e03322abc313430c0aeb2702db5ab09b070cd7e97c4636b44523589cf56",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Proton AG, O=Proton AG, S=Genève, C=CH, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=CH, SERIALNUMBER=CHE-354.686.492",
+      "kind": "inno",
+      "file_version": "5.1.10",
+      "product_name": "Proton VPN"
+    }
+  ]
+}

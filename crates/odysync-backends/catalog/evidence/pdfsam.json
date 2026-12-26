@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "pdfsam",
+  "version": "6.0.11",
+  "checked_at": "2026-12-24T08:14:00.8212145Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/torakiki/pdfsam/releases/download/v6.0.11/pdfsam-basic-6.0.11-windows-x64.msi",
+      "size_bytes": 96948224,
+      "sha256": "0367f3afeeeea4b61750c06ded90b9df7059d3cd85b4d457e01cf9cf14689730",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Sober Lemur S.r.l., O=Sober Lemur S.r.l., L=Bibbiano, S=Reggio Emilia, C=IT",
+      "kind": "msi",
+      "file_version": "6.0.11.0",
+      "product_name": "PDFsam Basic"
+    }
+  ]
+}

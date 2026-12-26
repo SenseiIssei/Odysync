@@ -131,12 +131,24 @@ h3,
 :root:lang(th) {
   --script-font: "Leelawadee UI";
 }
-:root:lang(hi) {
+:root:is(:lang(hi), :lang(bn), :lang(mr), :lang(ta), :lang(te)) {
   --script-font: "Nirmala UI";
 }
 
 /* Joined letters must touch, and headings of whole signs need no tightening. */
-:root:is([dir="rtl"], :lang(ja), :lang(ko), :lang(zh), :lang(th), :lang(hi)) * {
+:root:is(
+    [dir="rtl"],
+    :lang(ja),
+    :lang(ko),
+    :lang(zh),
+    :lang(th),
+    :lang(hi),
+    :lang(bn),
+    :lang(mr),
+    :lang(ta),
+    :lang(te)
+  )
+  * {
   letter-spacing: normal;
 }
 

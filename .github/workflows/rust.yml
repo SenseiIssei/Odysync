@@ -78,6 +78,11 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test -p odysync-backends --lib -- --ignored a_real_entry_goes_and_comes_back
 
+      # Installs a program made for this test and removes it again.
+      - name: Uninstall test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test -p odysync-backends --lib -- --ignored a_real_program_is_uninstalled
+
       - name: Build release (CLI only)
         run: cargo build --release -p odysync-cli
 

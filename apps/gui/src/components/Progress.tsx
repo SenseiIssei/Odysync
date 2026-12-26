@@ -104,7 +104,9 @@ export function ProgressAnnouncer() {
   let text = "";
   if (apply.running) {
     const p = apply.progress;
-    if (p?.phase === "downloading") {
+    if (apply.step) {
+      text = applyText(apply);
+    } else if (p?.phase === "downloading") {
       // Without the bytes, which change several times a second.
       text = apply.cancelling ? t("progress.cancelling") : t("progress.downloading", { name: p.package });
     } else if (apply.cancelling) {

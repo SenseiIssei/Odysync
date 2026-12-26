@@ -1216,44 +1216,61 @@ pub fn largest_files_under(
     use std::cmp::Reverse;
     use std::collections::BinaryHeap;
 
-    let deadline = std::time::Instant::now() + budget;
-    let mut heap: BinaryHeap<Reverse<(u64, PathBuf)>> = BinaryHeap::new();
-    let mut stack = vec![root.to_path_buf()];
-    let mut report = LargeFileReport::default();
+    /// What one thread has seen: the smallest of its largest files is on top.
+    #[derive(Default)]
+    struct Part {
+        largest: BinaryHeap<Reverse<(u64, PathBuf)>>,
+        scanned: u64,
+    }
 
-    while let Some(dir) = stack.pop() {
-        if std::time::Instant::now() > deadline {
-            report.truncated = true;
-            break;
-        }
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let Ok(meta) = entry.metadata() else { continue };
-            if meta.is_symlink() {
-                continue;
-            }
-            if meta.is_dir() {
-                stack.push(entry.path());
-            } else if meta.is_file() {
-                report.scanned += 1;
-                let size = meta.len();
-                if size >= min_bytes && limit > 0 {
-                    heap.push(Reverse((size, entry.path())));
-                    if heap.len() > limit {
-                        heap.pop();
+    let deadline = std::time::Instant::now() + budget;
+    let (parts, truncated) = walk::each_folder(
+        walk::threads(),
+        vec![root.to_path_buf()],
+        Some(deadline),
+        Part::default,
+        |part, _, folder, folders| {
+            let Ok(entries) = std::fs::read_dir(folder) else {
+                return;
+            };
+            for entry in entries.flatten() {
+                let Ok(meta) = entry.metadata() else { continue };
+                if meta.is_symlink() {
+                    continue;
+                }
+                if meta.is_dir() {
+                    folders.push(entry.path());
+                } else if meta.is_file() {
+                    part.scanned += 1;
+                    let size = meta.len();
+                    let full = part.largest.len() >= limit;
+                    let too_small = full && part.largest.peek().is_none_or(|l| size < l.0.0);
+                    if size >= min_bytes && !too_small {
+                        part.largest.push(Reverse((size, entry.path())));
+                        if part.largest.len() > limit {
+                            part.largest.pop();
+                        }
                     }
                 }
             }
-        }
-    }
+        },
+    );
 
-    let mut files: Vec<LargeFile> = heap
-        .into_iter()
-        .map(|Reverse((bytes, path))| LargeFile { path, bytes })
-        .collect();
+    let mut report = LargeFileReport {
+        truncated,
+        ..LargeFileReport::default()
+    };
+    let mut files = Vec::new();
+    for part in parts {
+        report.scanned += part.scanned;
+        files.extend(
+            part.largest
+                .into_iter()
+                .map(|Reverse((bytes, path))| LargeFile { path, bytes }),
+        );
+    }
     files.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.path.cmp(&b.path)));
+    files.truncate(limit);
     report.files = files;
     report
 }
@@ -1436,6 +1453,32 @@ mod tests {
         // Report-only: everything is still there.
         assert!(dir.path().join("small.bin").exists());
         assert!(nested.join("bigger.bin").exists());
+    }
+
+    #[test]
+    fn the_largest_files_are_the_same_however_the_folders_are_shared_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut all = Vec::new();
+        for n in 0..60u64 {
+            let folder = dir.path().join((n % 12).to_string()).join("x");
+            std::fs::create_dir_all(&folder).unwrap();
+            let path = folder.join(format!("{n}.bin"));
+            // Three of each size, so that some tie.
+            std::fs::write(&path, vec![0u8; 1_000 + (n / 3) as usize]).unwrap();
+            all.push((std::cmp::Reverse(1_000 + n / 3), path));
+        }
+        all.sort();
+        for limit in [0, 1, 10, 100] {
+            for _ in 0..10 {
+                let report = largest_files_under(dir.path(), limit, 1_001, Duration::from_secs(30));
+                assert_eq!((report.scanned, report.truncated), (60, false));
+                let sizes: Vec<_> = report.files.iter().map(|f| f.bytes).collect();
+                let wanted = all.iter().map(|f| f.0.0).filter(|b| *b > 1_000);
+                assert_eq!(sizes, wanted.take(limit).collect::<Vec<_>>());
+            }
+        }
+        let report = largest_files_under(dir.path(), 10, 1, Duration::ZERO);
+        assert!(report.truncated && report.files.is_empty());
     }
 
     #[test]

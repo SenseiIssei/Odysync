@@ -10,6 +10,8 @@ vi.mock("../api", async (importOriginal) => {
     scan: vi.fn(real.scan),
     apply: vi.fn(real.apply),
     cleanupRun: vi.fn(async () => []),
+    securityScan: vi.fn(real.securityScan),
+    getUpdateHistory: vi.fn(real.getUpdateHistory),
     saveConfig: vi.fn(async () => undefined),
     undoChange: vi.fn(real.undoChange),
     automationSet: vi.fn(real.automationSet),
@@ -156,6 +158,16 @@ describe("Home", () => {
       };
     });
 
+    // Not the demo's: its seconds of installing would count against the waits below.
+    vi.mocked(api.apply).mockImplementationOnce(async ({ updates }) => ({
+      updated: updates.length,
+      failed: 0,
+      skipped: 0,
+      reboot_required: false,
+      exit_code: 0,
+      entries: [],
+    }));
+
     withStore(<Dashboard onNavigate={() => {}} />);
     const fix = await screen.findByRole("button", { name: "Take care of it" }, { timeout: 8000 });
     fireEvent.click(fix);
@@ -178,6 +190,37 @@ describe("Home", () => {
 
     // The driver is still there, for a person to start.
     expect(await screen.findByText(/driver or system update to review/, {}, { timeout: 4000 })).toBeTruthy();
+  }, 20000);
+
+  it("does not offer its button before the last check of the start has begun", async () => {
+    const audit = vi.mocked(api.securityScan);
+    audit.mockClear();
+    // A remembered audit would not run again.
+    localStorage.clear();
+    // Every check has answered, and only the history is still being read.
+    let release = () => {};
+    vi.mocked(api.getUpdateHistory).mockImplementationOnce(
+      () => new Promise((resolve) => (release = () => resolve([]))),
+    );
+    vi.mocked(api.scan).mockImplementationOnce(async () => {
+      setTimeout(() => release(), 1500);
+      return {
+        actionable: [{ backend: "direct", id: "editor", name: "Editor", installed: "1", available: "2", size_bytes: null }],
+        skipped: [],
+        total: 1,
+        failed_backends: [],
+      };
+    });
+    const early: boolean[] = [];
+    const watch = new MutationObserver(() => {
+      // By its text: looking for a role at every change takes seconds.
+      if (document.body.textContent.includes("Take care of it")) early.push(audit.mock.calls.length === 0);
+    });
+    watch.observe(document.body, { childList: true, subtree: true });
+    withStore(<Dashboard onNavigate={() => {}} />);
+    await screen.findByText("Take care of it", {}, { timeout: 8000 });
+    watch.disconnect();
+    expect(early[0]).toBe(false);
   }, 20000);
 
   it("switches automatic care and keeps when it runs", async () => {

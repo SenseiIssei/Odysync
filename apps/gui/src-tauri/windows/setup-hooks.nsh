@@ -135,6 +135,54 @@
 !insertmacro ODYSYNC_TEXTS 1028 \
   "Odysync 正在執行工作，正在等待完成 ..." \
   "Odysync 正在安裝更新，或已在終端機中開啟。請稍候，然後再試一次。"
+; Bulgarian
+!insertmacro ODYSYNC_TEXTS 1026 \
+  "Odysync работи в момента. Изчаква се да приключи ..." \
+  "Odysync инсталира актуализации или е отворен в терминал. Изчакайте малко и опитайте отново."
+; Croatian
+!insertmacro ODYSYNC_TEXTS 1050 \
+  "Odysync upravo radi. Čeka se da završi ..." \
+  "Odysync instalira ažuriranja ili je otvoren u terminalu. Pričekajte trenutak i pokušajte ponovno."
+; Slovak
+!insertmacro ODYSYNC_TEXTS 1051 \
+  "Odysync práve pracuje. Čaká sa na dokončenie ..." \
+  "Odysync inštaluje aktualizácie alebo je otvorený v termináli. Chvíľu počkajte a skúste to znova."
+; Slovenian
+!insertmacro ODYSYNC_TEXTS 1060 \
+  "Odysync trenutno dela. Čakanje, da konča ..." \
+  "Odysync namešča posodobitve ali je odprt v terminalu. Počakajte trenutek in poskusite znova."
+; Serbian
+!insertmacro ODYSYNC_TEXTS 3098 \
+  "Odysync управо ради. Чека се да заврши ..." \
+  "Odysync инсталира ажурирања или је отворен у терминалу. Сачекајте тренутак и покушајте поново."
+; SerbianLatin
+!insertmacro ODYSYNC_TEXTS 2074 \
+  "Odysync upravo radi. Čeka se da završi ..." \
+  "Odysync instalira ažuriranja ili je otvoren u terminalu. Sačekajte trenutak i pokušajte ponovo."
+; Lithuanian
+!insertmacro ODYSYNC_TEXTS 1063 \
+  "„Odysync“ šiuo metu dirba. Laukiama, kol baigs ..." \
+  "„Odysync“ diegia naujinimus arba yra atidaryta terminale. Šiek tiek palaukite ir bandykite dar kartą."
+; Latvian
+!insertmacro ODYSYNC_TEXTS 1062 \
+  "Odysync pašlaik strādā. Gaida, līdz tas pabeigs ..." \
+  "Odysync instalē atjauninājumus vai ir atvērts terminālī. Mirkli uzgaidiet un mēģiniet vēlreiz."
+; Estonian
+!insertmacro ODYSYNC_TEXTS 1061 \
+  "Odysync töötab praegu. Oodatakse, kuni see lõpetab ..." \
+  "Odysync installib värskendusi või on terminalis avatud. Oodake hetk ja proovige uuesti."
+; Catalan
+!insertmacro ODYSYNC_TEXTS 1027 \
+  "L'Odysync està treballant. S'està esperant que acabi ..." \
+  "L'Odysync està instal·lant actualitzacions o és obert en un terminal. Espereu un moment i torneu-ho a provar."
+; Farsi
+!insertmacro ODYSYNC_TEXTS 1065 \
+  "Odysync در حال کار است. منتظر پایان کار آن ..." \
+  "Odysync در حال نصب به‌روزرسانی است یا در پایانه باز است. کمی صبر کنید و دوباره امتحان کنید."
+; Malay
+!insertmacro ODYSYNC_TEXTS 1086 \
+  "Odysync sedang bekerja. Menunggu sehingga selesai ..." \
+  "Odysync sedang memasang kemas kini atau terbuka dalam terminal. Tunggu sebentar dan cuba lagi."
 
 ; Seconds. A person is asked after a minute, a silent setup gives up later.
 !ifndef ODYSYNC_WAIT_ASKED

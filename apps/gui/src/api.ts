@@ -16,6 +16,11 @@ import type {
   HistoryEntryDto,
   HardwareInfoDto,
   InstalledPackageDto,
+  InstalledProgramDto,
+  OpenProgram,
+  OpenProgramResult,
+  UninstallResult,
+  WaitingUpdate,
   LogEntryDto,
   MaintenanceResultDto,
   ProfileDto,
@@ -186,6 +191,40 @@ export async function getHardwareInfo(): Promise<HardwareInfoDto> {
 
 export async function listInstalledPackages(): Promise<InstalledPackageDto[]> {
   return invoke<InstalledPackageDto[]>("list_installed_packages");
+}
+
+export async function installedDetails(): Promise<InstalledProgramDto[]> {
+  return invoke<InstalledProgramDto[]>("installed_details");
+}
+
+/** Opens the program's own uninstaller and answers when that is done. */
+export async function uninstallProgram(key: string): Promise<UninstallResult> {
+  return invoke<UninstallResult>("uninstall_program", { key });
+}
+
+export async function openProgram(id: string): Promise<OpenProgram> {
+  return invoke<OpenProgram>("open_program", { id });
+}
+
+/**
+ * Ask the program to close, then update it. Nothing is forced: a program that
+ * asks about unsaved work stays open. `cancelApply` stops this too.
+ */
+export async function closeAndUpdate(id: string, restorePoint: boolean): Promise<OpenProgramResult> {
+  return invoke<OpenProgramResult>("close_and_update", { id, restorePoint });
+}
+
+/** Update the program once the user has closed it, as long as Odysync runs. */
+export async function waitAndUpdate(id: string, restorePoint: boolean): Promise<WaitingUpdate[]> {
+  return invoke<WaitingUpdate[]>("wait_and_update", { id, restorePoint });
+}
+
+export async function waitingUpdates(): Promise<WaitingUpdate[]> {
+  return invoke<WaitingUpdate[]>("waiting_updates");
+}
+
+export async function stopWaiting(id: string): Promise<WaitingUpdate[]> {
+  return invoke<WaitingUpdate[]>("stop_waiting", { id });
 }
 
 export async function getLogs(): Promise<LogEntryDto[]> {

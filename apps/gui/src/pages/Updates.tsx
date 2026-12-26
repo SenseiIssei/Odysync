@@ -26,6 +26,7 @@ import {
 import { ApplyProgressView, ScanProgressView } from "../components/Progress";
 import { DriverNote } from "../components/DriverNote";
 import { FirmwareWarning } from "../components/FirmwareWarning";
+import { OpenProgramActions, WaitedResults, WaitingUpdates } from "../components/OpenPrograms";
 import { OutcomeIcon } from "../components/OutcomeIcon";
 import { errorText, formatDate, formatSize, labelled } from "../format";
 import { t, tn, type Key } from "../i18n";
@@ -261,7 +262,10 @@ export default function Updates() {
 
       <ApplyProgressView />
 
-      {finished && <ApplyResults {...finished} />}
+      <WaitingUpdates />
+      <WaitedResults shown={finished?.result.entries ?? []} />
+
+      {finished && <ApplyResults {...finished} restorePoint={restorePoint} />}
 
       {scanResult && actionable.length > 0 && (
         <Card padded={false}>
@@ -539,10 +543,12 @@ function ApplyResults({
   result,
   dryRun,
   cancelled,
+  restorePoint,
 }: {
   result: ApplyResultDto;
   dryRun: boolean;
   cancelled: boolean;
+  restorePoint: boolean;
 }) {
   const title: Key = cancelled
     ? "result.cancelled"
@@ -569,14 +575,17 @@ function ApplyResults({
       {result.entries.length > 0 && (
         <ul className="divide-y divide-line border-t border-line">
           {result.entries.map((e, i) => (
-            <li key={`${e.name}-${i}`} className="flex items-start gap-3 px-5 py-3 text-sm">
-              <OutcomeIcon status={e.status} />
-              <span className="flex-1 text-fg"><bdi>{e.name}</bdi></span>
-              {e.detail && (
-                <span className="text-muted max-w-[55%] text-end break-words selectable">
-                  <bdi>{saidOr(e.said, e.detail)}</bdi>
-                </span>
-              )}
+            <li key={`${e.name}-${i}`} className="px-5 py-3 text-sm">
+              <div className="flex items-start gap-3">
+                <OutcomeIcon status={e.status} />
+                <span className="flex-1 text-fg"><bdi>{e.name}</bdi></span>
+                {e.detail && (
+                  <span className="text-muted max-w-[55%] text-end break-words selectable">
+                    <bdi>{saidOr(e.said, e.detail)}</bdi>
+                  </span>
+                )}
+              </div>
+              <OpenProgramActions entry={e} restorePoint={restorePoint} />
             </li>
           ))}
         </ul>

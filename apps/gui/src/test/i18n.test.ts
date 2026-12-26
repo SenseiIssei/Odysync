@@ -112,6 +112,15 @@ describe("language files", () => {
       expect(text, key).not.toMatch(/[–—]/);
     }
   });
+
+  it.each(Object.keys(files).filter((l) => l !== "en"))("%s leaves no sentence in English", (language) => {
+    const english: Record<string, string> = en;
+    const words = (text: string) => text.replace(/\{\w+\}/g, "").match(/[A-Za-z]{2,}/g)?.length ?? 0;
+    const same = Object.entries(files[language]).filter(
+      ([key, text]) => words(text) >= 4 && text === (english[key] ?? english[`${baseOf(key)}.other`]),
+    );
+    expect(same.map(([key]) => key)).toEqual([]);
+  });
 });
 
 /** Every Rust file of the project without its tests, by path. */
@@ -227,7 +236,7 @@ describe("words from the Rust side", () => {
 });
 
 describe("choosing a language", () => {
-  const offered = ["en", "de", "nb", "pt-BR", "pt-PT", "zh-Hans", "zh-Hant", "he", "id"];
+  const offered = ["en", "de", "nb", "pt-BR", "pt-PT", "sr-Cyrl", "sr-Latn", "zh-Hans", "zh-Hant", "he", "id", "fa", "fil", "ur"];
 
   it("follows the first language of the system there is a file for", () => {
     expect(resolveLanguage("system", ["de-AT", "en-US"], offered)).toBe("de");
@@ -254,6 +263,14 @@ describe("choosing a language", () => {
     ["nb-NO", "nb"],
     ["iw-IL", "he"],
     ["in-ID", "id"],
+    ["sr-RS", "sr-Cyrl"],
+    ["sr-Cyrl-BA", "sr-Cyrl"],
+    ["sr-Latn-RS", "sr-Latn"],
+    ["sr-ME", "sr-Latn"],
+    ["fa-IR", "fa"],
+    ["fil-PH", "fil"],
+    ["tl-PH", "fil"],
+    ["ur-PK", "ur"],
     ["en-GB", "en"],
     ["fr-CA", null],
     ["", null],
@@ -267,9 +284,9 @@ describe("choosing a language", () => {
   });
 
   it("knows which way a language runs and what it calls itself", () => {
-    for (const language of ["ar", "he"]) expect(directionOf(language)).toBe("rtl");
-    for (const language of ["en", "ja", "zh-Hant"]) expect(directionOf(language)).toBe("ltr");
-    expect(LANGUAGES.map(languageName)).toEqual(expect.arrayContaining(["Deutsch", "English"]));
+    for (const language of ["ar", "fa", "he", "ur"]) expect(directionOf(language)).toBe("rtl");
+    for (const language of ["bn", "en", "ja", "zh-Hant"]) expect(directionOf(language)).toBe("ltr");
+    expect(LANGUAGES.map(languageName)).toEqual(expect.arrayContaining(["Deutsch", "English", "Filipino", "اردو", "தமிழ்"]));
   });
 
   it("joins lists, sentences and percent the way of the language", async () => {
@@ -279,6 +296,13 @@ describe("choosing a language", () => {
     await setLanguage("de");
     expect(formatList(["a", "b", "c"])).toBe("a, b und c");
     expect(formatPercent(0.5)).toBe("50\u00a0%");
+    await setLanguage("en");
+  });
+
+  it.each(["ar", "bn", "fa", "mr"])("writes numbers in %s with the digits of the versions", async (language) => {
+    await setLanguage(language);
+    expect(formatSize(59 * 1024 * 1024)).toContain("59.0");
+    expect(tn("home.readyUpdates", 1200)).toContain("1,200");
     await setLanguage("en");
   });
 

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "joplin",
+  "version": "3.7.27",
+  "checked_at": "2026-12-24T08:13:44.2261752Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/laurent22/joplin/releases/download/v3.7.27/Joplin-Setup-3.7.27.exe",
+      "size_bytes": 368936880,
+      "sha256": "b05fc4b5655ff0710163901b6753ab2dff85afbbfa95462b447afe0ac995f947",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Joplin, O=Joplin, L=Nancy, C=FR",
+      "kind": "nsis",
+      "file_version": "3.7.27",
+      "product_name": "Joplin"
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "id": "powertoys",
+  "version": "0.103.3551",
+  "checked_at": "2026-12-24T08:12:36.0510298Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/51542368348",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysSetup-0.103.3551.0-arm64.exe",
+      "size_bytes": 309326536,
+      "sha256": "445c98bfda4b3196cfc21942bc1c1cbc75a9b265b57df2b044f02e83fd9e155d",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "0.103.3551.0",
+      "product_name": "PowerToys (Preview) ARM64"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysSetup-0.103.3551.0-x64.exe",
+      "size_bytes": 315738496,
+      "sha256": "6ec94b191a316722beb02034fb001b7b6e1304cb77ddfceac946708e9336149e",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "0.103.3551.0",
+      "product_name": "PowerToys (Preview) x64"
+    },
+    {
+      "scope": "user",
+      "arch": "arm64",
+      "url": "https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysUserSetup-0.103.3551.0-arm64.exe",
+      "size_bytes": 309280656,
+      "sha256": "976045de8646a46bb04c61320288c0a6b5097618fe8254f06d480321c822ce6a",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "0.103.3551.0",
+      "product_name": "PowerToys (Preview) ARM64"
+    },
+    {
+      "scope": "user",
+      "arch": "x64",
+      "url": "https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysUserSetup-0.103.3551.0-x64.exe",
+      "size_bytes": 315693640,
+      "sha256": "fa51b2c2760458a2d699c0d80dd3d5024368986c26cdcb00981717f14ded8c60",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "burn",
+      "file_version": "0.103.3551.0",
+      "product_name": "PowerToys (Preview) x64"
+    }
+  ]
+}

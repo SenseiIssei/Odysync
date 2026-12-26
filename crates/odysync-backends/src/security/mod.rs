@@ -507,6 +507,44 @@ pub fn trust_map(rows: Vec<FileTrust>) -> TrustMap {
         .collect()
 }
 
+/// Files whose signature is checked at the same time.
+#[cfg(windows)]
+const CHECKS_AT_ONCE: usize = 4;
+
+/// Those of `paths` that Windows, asked directly, confirms to be validly
+/// signed, and by whom.
+///
+/// This check is stricter than `Get-AuthenticodeSignature`: the computer has to
+/// trust the signer and nothing may be revoked. So a yes is one there as well,
+/// and saves reading the file in PowerShell, which takes seconds for a program
+/// of some hundred megabytes. Anything but a clear yes in time is no answer.
+#[cfg(windows)]
+async fn surely_signed(paths: Vec<String>, within: std::time::Duration) -> Vec<FileTrust> {
+    use futures::StreamExt;
+    use odysync_verify::{SignatureStatus, verify_signature};
+
+    let deadline = tokio::time::Instant::now() + within;
+    futures::stream::iter(paths.into_iter().map(move |path| async move {
+        let file = std::path::Path::new(&path);
+        if tokio::time::Instant::now() >= deadline || !file.is_absolute() || !file.is_file() {
+            return None;
+        }
+        match tokio::time::timeout_at(deadline, verify_signature(file)).await {
+            Ok(SignatureStatus::Valid { subject }) => Some(FileTrust {
+                path,
+                exists: true,
+                status: "Valid".into(),
+                signer: Some(subject),
+            }),
+            _ => None,
+        }
+    }))
+    .buffer_unordered(CHECKS_AT_ONCE)
+    .filter_map(std::future::ready)
+    .collect()
+    .await
+}
+
 /// Ask Windows whether each path exists and whether it is validly signed.
 ///
 /// Batched in chunks because `Get-AuthenticodeSignature` costs tens of
@@ -540,6 +578,13 @@ pub(crate) async fn query_file_trust(paths: &[String]) -> Result<TrustMap> {
     let (system, other): (Vec<&String>, Vec<&String>) =
         unique.iter().partition(|p| is_system_dir(p));
 
+    let asked = other.iter().map(|p| p.to_string()).collect();
+    let mut map = trust_map(surely_signed(asked, Duration::from_secs(10)).await);
+    let other: Vec<&String> = other
+        .into_iter()
+        .filter(|p| trust_of(&map, p).is_none())
+        .collect();
+
     // (script, timeout) pairs, so every chunk runs through one identical async
     // closure — two different `async move` blocks are distinct types and cannot
     // share a `Vec`.
@@ -563,7 +608,7 @@ $out = foreach ($p in $paths) {{
         ));
     }
 
-    // Everything else: the full Authenticode check.
+    // Everything without a clear yes so far: what exactly is wrong with it.
     for chunk in other.chunks(120) {
         let paths: Vec<String> = chunk.iter().map(|p| (*p).clone()).collect();
         jobs.push((
@@ -592,7 +637,6 @@ $out = foreach ($p in $paths) {{
     let results =
         futures::future::join_all(jobs.iter().map(|(script, t)| ps_query(script, *t))).await;
 
-    let mut map = TrustMap::new();
     for result in results {
         for row in parse_ps_json::<FileTrust>(&result?) {
             map.insert(row.path.to_ascii_lowercase(), row);
@@ -1003,5 +1047,30 @@ mod tests {
         };
         assert!(report.incomplete());
         assert_eq!(report.counts()[&Severity::Critical], 1);
+    }
+
+    /// A clear yes spares PowerShell the file; it must not turn into a yes for
+    /// one that is not signed, changed or gone.
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn only_a_valid_signature_is_taken_for_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name).display().to_string();
+        std::fs::write(at("plain.exe"), b"MZ not signed").unwrap();
+        // Signed, with a byte changed afterwards.
+        let shell = r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe";
+        let mut bytes = std::fs::read(shell).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 1;
+        std::fs::write(at("changed.exe"), bytes).unwrap();
+
+        let paths = [at("plain.exe"), at("changed.exe"), at("gone.exe")];
+        let day = std::time::Duration::from_secs(86_400);
+        assert!(surely_signed(paths.to_vec(), day).await.is_empty());
+
+        let map = query_file_trust(&paths).await.unwrap();
+        let of = |n: usize| trust_of(&map, &paths[n]).unwrap();
+        assert!(of(0).unsigned() && of(1).unsigned());
+        assert!(!of(2).exists);
     }
 }

@@ -7,6 +7,7 @@
 
 mod care;
 mod daemon;
+mod mcp;
 mod render;
 
 use std::path::PathBuf;
@@ -333,6 +334,18 @@ enum Command {
         #[arg(long)]
         apply: bool,
     },
+
+    /// Let an AI agent use Odysync, as a Model Context Protocol server on
+    /// stdin and stdout.
+    ///
+    /// Meant to be started by the agent's program, not by hand. Without
+    /// `--allow-changes` it only looks. See docs/mcp.md.
+    Mcp {
+        /// Also offer tools that install updates, clean up, hold packages and
+        /// undo changes. Each takes a plan first and then its confirmation.
+        #[arg(long)]
+        allow_changes: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -456,12 +469,20 @@ enum ReportFormat {
     Text,
 }
 
-#[tokio::main]
-async fn main() -> std::process::ExitCode {
+fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
     init_logging(cli.verbose);
 
-    match run(cli).await {
+    let mut runtime = tokio::runtime::Builder::new_multi_thread();
+    // Runs as long as its client and mostly waits, so not a thread per core.
+    if matches!(cli.command, Command::Mcp { .. }) {
+        runtime.worker_threads(2);
+    }
+    let done = match runtime.enable_all().build() {
+        Ok(runtime) => runtime.block_on(run(cli)),
+        Err(e) => Err(e.into()),
+    };
+    match done {
         Ok(code) => std::process::ExitCode::from(code),
         Err(e) => {
             eprintln!("error: {e:#}");
@@ -1170,6 +1191,8 @@ async fn run(cli: Cli) -> Result<u8> {
 
         #[cfg(windows)]
         Command::OptimizeDisk { apply } => run_optimize_disk(apply, cli.json, &style).await,
+
+        Command::Mcp { allow_changes } => Ok(mcp::run(config_path, allow_changes).await?),
     }
 }
 

@@ -100,6 +100,8 @@ export type ApplyStatus =
   | "skipped";
 
 export interface ApplyEntryDto {
+  /** The id of the update, `backend:id`. */
+  id?: string;
   name: string;
   status: ApplyStatus;
   detail: string;
@@ -306,6 +308,65 @@ export interface InstalledPackageDto {
   id: string;
   name: string;
   version: string;
+}
+
+/** A program from Windows' own list; what it does not say is null. */
+export interface InstalledProgramDto {
+  /** Only good for `uninstall_program`. */
+  key: string;
+  name: string;
+  version?: string | null;
+  publisher: string | null;
+  size_bytes: number | null;
+  /** YYYY-MM-DD */
+  installed_on: string | null;
+  can_uninstall: boolean;
+  /** The package of an update source this is, `backend:id`; null for none. */
+  package?: string | null;
+}
+
+export interface UninstallResult {
+  outcome: "gone" | "still_there" | "cancelled" | "failed";
+  /** Why it was not started; only with "failed". */
+  detail: Said | string | null;
+}
+
+/** What can be done about a program that has to be closed for its update. */
+export interface OpenProgram {
+  id: string;
+  name: string;
+  /** False when it was closed meanwhile. */
+  running: boolean;
+  can_close: boolean;
+  can_wait: boolean;
+  /** Opens again by itself after the update. */
+  restarts: boolean;
+  /** Why it cannot be closed although it runs. */
+  why: Said | null;
+}
+
+/** An update that is installed once its program is closed. */
+export interface WaitingUpdate {
+  id: string;
+  name: string;
+  from: string;
+  to: string;
+  since: string;
+}
+
+export interface OpenProgramResult {
+  id: string;
+  name: string;
+  outcome: "updated" | "failed" | "skipped" | "stays_open";
+  said: Said | null;
+  reboot_required: boolean;
+  /** The program runs again. */
+  restarted: boolean;
+}
+
+export interface OpenProgramPhase {
+  id: string;
+  phase: "closing" | "updating" | "restarting";
 }
 
 export interface LogEntryDto {
