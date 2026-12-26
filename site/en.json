@@ -1,0 +1,55 @@
+{
+"title": "Odysync: free program and driver updater without ads",
+"description": "Updates Windows programs and drivers straight from their makers, checks who signed each installer, and clears junk files. Free, open source, no ads, no account.",
+"skip": "Skip to content", "other": "Deutsch",
+"head": "Keeps your programs up to date.", "head2": "And checks who the update is from.",
+"lead": "Odysync updates programs and drivers and clears junk files, on its own if you like. It gets updates straight from the makers.",
+"get": "Download for Windows", "others": "macOS, Linux and command line",
+"free": "Free and open source. No ads, no account, no telemetry.",
+"caption": "Both files have a valid signature. Only one of them comes from Mozilla.",
+"columns": ["File", "Expected", "Signed by", "Result"],
+"yes": "Installed", "no": "Refused", "wrong": "someone else",
+"does_head": "What it takes care of",
+"does": [
+["Programs", "Finds new versions and installs them. If a program is open, Odysync asks it to close or waits until you are done. You can uninstall programs here too."],
+["Drivers", "From Windows Update, or from NVIDIA directly. The current driver is saved first, and nothing is installed until you say so."],
+["Junk files", "Temporary files, caches, large and duplicate files. You see the size first, and choose what goes."],
+["All of it by itself", "Daily or weekly, while nobody is at the computer. Not on battery, and not during a game, film or presentation."]
+],
+"home_alt": "Start page of Odysync: three updates are ready and 7 GB can be cleared",
+"home_note": "The start page says how the computer is doing and what is waiting for you. Shown with sample data.",
+"updates_alt": "List of program updates with source, old and new version", "updates_note": "Every update shows its source and both versions.",
+"cleanup_alt": "Clean up page with the size of each cache", "cleanup_note": "Measured first, then cleared.",
+"steps_head": "Before an installer may run",
+"steps_lead": "Odysync checks every installer it downloads. If one of these is wrong, it stops.",
+"steps": [
+["The version", "It is exactly the version you agreed to, not a different one that came out in between."],
+["The address", "The file comes from the maker, over an encrypted connection all the way."],
+["The file", "It is locked while it is being checked, so nobody can swap it."],
+["The checksum", "It matches the one the maker published, where there is one."],
+["The signature", "It is valid and belongs to the maker Odysync expects. A valid signature from anyone else is not enough."]
+],
+"programs_head": "{count} programs, straight from the maker",
+"programs_lead": "On Windows, Odysync knows these programs without any package manager. If you use winget, Chocolatey or Scoop, it can update what those know as well. On macOS and Linux it works with Homebrew, apt, dnf, pacman, Flatpak and others.",
+"missing": "Is a program missing? Tell me on GitHub.",
+"leaves_head": "What it leaves alone",
+"leaves": [
+"No registry cleaner. It brings nothing measurable and can break Windows.",
+"No RAM booster. Emptying memory makes a computer slower, not faster.",
+"No drivers from third-party collections.",
+"Your browser history and cookies stay. Only caches are cleared."
+],
+"version": "Version {version}.", "changes": "What is new",
+"setup": "Installer", "cli": "Command line",
+"warn_head": "Windows and macOS will warn you",
+"warn": "Odysync itself is not signed yet, so both systems show a warning when you install it. On Windows, choose “More info” and then “Run anyway”. On macOS, allow it under Privacy & Security. GitHub builds every file from the public source code. You can check that with the GitHub command line:",
+"questions_head": "Good to know",
+"questions": [
+["Does it need administrator rights?", "The app runs without them. Windows asks when an update is installed for every user of the computer."],
+["What does Odysync send?", "Nothing to me. To find updates it asks the makers of your programs, and they see your IP address, as with any website."],
+["Can I look first without changing anything?", "Yes. The command line needs no installation: “odysync scan” lists updates and “odysync clean” measures junk files. Neither changes anything."],
+["Which system is tested best?", "Windows. Real installations run on test machines before every release. On macOS and Linux less has been tried out."]
+],
+"source": "Source code", "privacy": "Privacy",
+"names": "Program names belong to their makers."
+}
