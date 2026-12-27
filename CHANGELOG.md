@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `winget uninstall` removes Odysync without asking for a language first.
+  Before, winget reported success while that question was still waiting.
+
 ## [3.4.0] - 2026-12-26
 
 ### Added
