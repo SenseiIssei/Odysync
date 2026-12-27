@@ -385,17 +385,50 @@ pub(crate) fn announce_updates(app: &AppHandle, count: usize) {
 }
 
 fn notify(app: &AppHandle, body: String) {
-    use tauri_plugin_notification::NotificationExt;
+    let identifier = app.config().identifier.clone();
+    // On a thread of its own: some systems answer late, and on Linux the call
+    // must not run inside the async runtime.
+    std::thread::spawn(move || {
+        if let Err(e) = show_notification(&identifier, &body) {
+            tracing::warn!(error = %e, "could not show a notification");
+        }
+    });
+}
 
-    if let Err(e) = app
-        .notification()
-        .builder()
-        .title("Odysync")
-        .body(body)
-        .show()
-    {
-        tracing::warn!(error = %e, "could not show a notification");
+fn show_notification(
+    #[cfg_attr(target_os = "linux", allow(unused_variables))] identifier: &str,
+    body: &str,
+) -> notify_rust::error::Result<()> {
+    let mut notification = notify_rust::Notification::new();
+    notification.summary("Odysync").body(body).auto_icon();
+
+    // Windows and macOS only know the name of an installed app.
+    #[cfg(windows)]
+    if !tauri::is_dev() {
+        notification.app_id(identifier);
     }
+    #[cfg(target_os = "macos")]
+    let _ = notify_rust::set_application(if tauri::is_dev() {
+        "com.apple.Terminal"
+    } else {
+        identifier
+    });
+
+    let shown = notification.show()?;
+
+    // Some Linux desktops take a notification away when the program that sent
+    // it hangs up. The latest one keeps its connection, so there is only one.
+    #[cfg(target_os = "linux")]
+    {
+        static LATEST: std::sync::Mutex<Option<notify_rust::NotificationHandle>> =
+            std::sync::Mutex::new(None);
+        *LATEST
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(shown);
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = shown;
+    Ok(())
 }
 
 #[tauri::command]
