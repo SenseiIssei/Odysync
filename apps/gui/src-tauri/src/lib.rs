@@ -42,7 +42,6 @@ pub fn run() {
         .init();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_notification::init())
         .manage(state::AppState::new())
         .manage(file_finds::FileFinds::default())
         .manage(open_programs::OpenPrograms::default())

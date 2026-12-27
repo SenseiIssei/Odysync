@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `winget uninstall` removes Odysync without asking for a language first.
   Before, winget reported success while that question was still waiting.
 
+### Security
+- Linux: notifications no longer use a library version that a single malformed
+  message could cut off from the desktop (RUSTSEC-2026-0724).
+
 ## [3.4.0] - 2026-12-26
 
 ### Added

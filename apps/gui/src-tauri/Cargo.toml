@@ -24,7 +24,9 @@ odysync-auto = { workspace = true }
 odysync-backends = { workspace = true }
 jiff = { workspace = true }
 tauri = { version = "2", features = ["tray-icon"] }
-tauri-plugin-notification = "2"
+# Directly, not through tauri-plugin-notification: that one still brings a
+# second zbus of its own, with RUSTSEC-2026-0724.
+notify-rust = "4.19"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }
