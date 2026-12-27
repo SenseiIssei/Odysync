@@ -4,6 +4,7 @@
 ;   and replacing its program in the middle would leave half an update.
 ; - Uninstalling removes the scheduled tasks that start this installation.
 ;   Updating keeps them.
+; - It tells Windows how to uninstall without questions.
 ;
 ; English has to stay first: a language NSIS meets first is the one it falls
 ; back to. The numbers are Windows' own for the languages in tauri.conf.json,
@@ -252,6 +253,12 @@
 
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro ODYSYNC_WAIT_FOR_RUN
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; Without this, winget starts the uninstaller with its window even when it
+  ; was asked to be silent, and says that it is done while the window waits.
+  WriteRegStr SHCTX "${UNINSTKEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL

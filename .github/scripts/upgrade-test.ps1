@@ -152,6 +152,9 @@ Remove-Job -Force $holder
 $installed = "$(& $cli --version)"
 Assert ($installed -notlike "*$From*") "the old version is replaced: $installed"
 Assert (Test-Path $background) 'the program without a window is there'
+$entry = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Odysync'
+$quiet = (Get-ItemProperty $entry).QuietUninstallString
+Assert ($quiet -eq "`"$(Join-Path $dir 'uninstall.exe')`" /S") "Windows knows how to uninstall without questions: $quiet"
 Assert ((Get-Definition 'OdysyncCare').OuterXml -eq $careBefore) 'the setup leaves the care task alone'
 Assert ((Get-Definition 'Odysync').OuterXml -eq $applyBefore) 'and the update task'
 foreach ($name in $settingsFiles) {
@@ -224,8 +227,9 @@ Assert ((Invoke-Program $Setup '/S') -eq 0) 'the new version is installed again'
 function Uninstall {
     $null = Invoke-Program $uninstaller '/S'
     # It works in a copy of itself and returns at once.
-    for ($i = 0; $i -lt 60 -and (Test-Path $uninstaller); $i++) { Start-Sleep 1 }
+    for ($i = 0; $i -lt 60 -and ((Test-Path $uninstaller) -or (Test-Path $entry)); $i++) { Start-Sleep 1 }
     Assert (-not (Test-Path $cli)) 'Odysync is uninstalled'
+    Assert (-not (Test-Path $entry)) 'and gone from the list of programs'
     # A function that returns an empty list returns nothing.
     $left = @(Get-OurTasks | ForEach-Object { $_.TaskName })
     Assert ($left.Count -eq 0) "no task is left behind $($left -join ', ')"
