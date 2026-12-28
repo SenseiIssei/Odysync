@@ -47,11 +47,11 @@ export function NewPrograms() {
   const save = async () => {
     begin();
     try {
-      const { fileName, text, count } = await api.exportProgramList();
+      const { file_name, text, count } = await api.exportProgramList();
       const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = fileName;
+      link.download = file_name;
       link.click();
       // The browser has to have taken it before it is let go.
       setTimeout(() => URL.revokeObjectURL(url), 10_000);

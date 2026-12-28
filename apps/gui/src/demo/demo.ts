@@ -551,7 +551,7 @@ async function installPrograms(items: { id: string; version: string }[]) {
     }
   }
   const name = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
-  const entries = items.map(({ id }) => ({ id: `direct:user:${id}`, name: name(id), status: "updated", detail: "" }));
+  const entries = items.map(({ id }) => ({ id, name: name(id), status: "updated", detail: "" }));
   for (const { id, version } of items) {
     history.unshift({
       ...history[0], timestamp: new Date().toISOString(), package: name(id), backend: "direct", from_version: "", to_version: version,
@@ -617,10 +617,10 @@ function removeWindowsApp(key: string): UninstallResult {
 /** `?warn` runs as administrator, where two can be switched. `?home` is Windows Home. */
 const HOME = new URLSearchParams(window.location.search).has("home");
 const protectedNow = new Set<PrivacySwitch["id"]>(["tailored_experiences"]);
-const PRIVACY_NAMES: Record<PrivacySwitch["id"], string> = {
-  advertising_id: "Advertising ID off",
-  tailored_experiences: "No tailored experiences",
-  diagnostic_data: "Only required diagnostic data",
+const PRIVACY_CHANGES: Record<PrivacySwitch["id"], Said> = {
+  advertising_id: says("change.privacyAdvertising", "Privacy: advertising ID switched off"),
+  tailored_experiences: says("change.privacyExperiences", "Privacy: tailored experiences switched off"),
+  diagnostic_data: says("change.privacyDiagnostics", "Privacy: only required diagnostic data"),
 };
 
 function privacy(): PrivacyReport {
@@ -641,13 +641,13 @@ function privacy(): PrivacyReport {
 }
 
 function setPrivacy(id: PrivacySwitch["id"], on: boolean) {
-  const said = says("change.privacyOn", "Privacy: {name} switched on", { name: PRIVACY_NAMES[id] });
+  const said = PRIVACY_CHANGES[id];
   if (on) {
     protectedNow.add(id);
     changes.unshift({ id: `privacy-${id}-${changes.length}`, at: new Date().toISOString(), title: said.en, said, undoable: true, undone: false, changed_since: false });
   } else {
     protectedNow.delete(id);
-    for (const c of changes) if (c.said.args.name === said.args.name) Object.assign(c, { undoable: false, undone: true });
+    for (const c of changes) if (c.said.id === said.id) Object.assign(c, { undoable: false, undone: true });
   }
 }
 
@@ -792,8 +792,8 @@ function undo(id: string) {
   const change = changes.find((c) => c.id === id);
   if (!change) throw `there is no change ${id}`;
   Object.assign(change, { undoable: false, changed_since: false, undone: true });
-  for (const [key, name] of Object.entries(PRIVACY_NAMES)) {
-    if (name === change.said.args.name) protectedNow.delete(key as PrivacySwitch["id"]);
+  for (const [key, said] of Object.entries(PRIVACY_CHANGES)) {
+    if (said.id === change.said.id) protectedNow.delete(key as PrivacySwitch["id"]);
   }
   const program = startup.find((p) => (p.label ?? p.name) === change.said.args.name);
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
@@ -1241,7 +1241,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(await installPrograms((args as { items: { id: string; version: string }[] }).items));
     case "export_program_list": {
       const there = choices.filter((c) => c.installed !== null).map((c) => c.id);
-      return answer({ fileName: "odysync-programs.json", text: JSON.stringify({ odysync_programs: 1, programs: there }), count: there.length });
+      return answer({ file_name: "odysync-programs.json", text: JSON.stringify({ odysync_programs: 1, programs: there }), count: there.length });
     }
     case "read_program_list": {
       const refused = says("programList.notAList", "This file is not a list of programs from Odysync.");

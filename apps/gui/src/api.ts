@@ -246,8 +246,8 @@ export async function installPrograms(
   return invoke<ApplyResultDto>("install_programs", { items, restorePoint });
 }
 
-export async function exportProgramList(): Promise<{ fileName: string; text: string; count: number }> {
-  return invoke<{ fileName: string; text: string; count: number }>("export_program_list");
+export async function exportProgramList(): Promise<{ file_name: string; text: string; count: number }> {
+  return invoke<{ file_name: string; text: string; count: number }>("export_program_list");
 }
 
 /** `unknown` is how many entries the catalogue does not have. */

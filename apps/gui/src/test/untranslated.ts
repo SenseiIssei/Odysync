@@ -125,4 +125,8 @@ export const UNTRANSLATED: readonly string[] = [
   "rust.programList.tooLarge",
   "rust.programList.notAList",
   "rust.programList.newer",
+  "blocked.findingHint",
+  "rust.change.privacyAdvertising",
+  "rust.change.privacyExperiences",
+  "rust.change.privacyDiagnostics",
 ];

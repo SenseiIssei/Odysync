@@ -123,7 +123,7 @@ export default function Blocked() {
               <p role="status" className="font-medium text-fg break-all">
                 {busy.what === "find" ? t("blocked.finding", { path: busy.path }) : t("blocked.closing", { name: busy.name })}
               </p>
-              {busy.what === "close" && <p className="text-muted">{t("blocked.closingHint")}</p>}
+              <p className="text-muted">{t(busy.what === "close" ? "blocked.closingHint" : "blocked.findingHint")}</p>
             </div>
             <Button size="sm" busy={stopping} icon={<X className="w-3.5 h-3.5" />} onClick={() => void stop()}>
               {t("action.cancel")}

@@ -196,6 +196,8 @@ describe("words from the Rust side", () => {
     const gone = Object.keys(en)
       .filter((k) => said.test(k) || cleaning.test(k))
       .map((k) => baseOf(k).slice("rust.".length))
+      // New ones may be here before the Rust side that sends them.
+      .filter((id) => !UNTRANSLATED.includes(`rust.${id}`))
       // Said by the app itself, and the form of `reason.held` with a note.
       .filter((id) => !["reason.released", "reason.heldNote", "reason.takenBack", "reason.tooNew"].includes(id) && !ids.has(id));
     expect(gone).toEqual([]);
