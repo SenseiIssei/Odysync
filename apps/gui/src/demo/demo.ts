@@ -48,6 +48,8 @@ import type {
   WaitingUpdate,
   DuplicateReport,
   LargeFileReport,
+  Leftover,
+  LeftoverReport,
   OrphansDto,
   Said,
   ScanProgressEvent,
@@ -472,6 +474,41 @@ function uninstall(key: string): UninstallResult {
       programs = programs.filter((p) => p.key !== key);
       return { outcome: "gone", detail: null };
   }
+}
+
+/** The first time the uninstaller is left open; at the second look it is done. */
+const lookedAgain = new Set<string>();
+
+/** Notepad++ leaves something of every kind, the others nothing. */
+function findLeftovers(key: string): LeftoverReport {
+  const program = programs.find((p) => p.key === key);
+  if (program && !lookedAgain.has(key)) {
+    lookedAgain.add(key);
+    return {
+      name: "", folders: [],
+      problem: says("leftover.stillThere", "{name} is still in the list of programs, so nothing was searched.", { name: program.name }),
+    };
+  }
+  const folder = (id: number, path: string, kind: Leftover["kind"], mb: number, files: number, over: Partial<Leftover> = {}): Leftover => ({
+    id, path, kind, bytes: mb * MB, files, changed: at("2026-09-30T10:00:00Z"), cautions: [], stays: null, ...over,
+  });
+  return {
+    name: key,
+    problem: null,
+    folders: key !== "Notepad++" ? [] : [
+      folder(1, "C:\\Users\\demo\\AppData\\Roaming\\Notepad++", "data", 38, 214, {
+        changed: at("2026-10-15T18:00:00Z"),
+        cautions: [
+          says("leftover.caution.own", "May contain your own files, such as saved games or documents."),
+          says("leftover.caution.recent", "Something in it was changed today."),
+        ],
+      }),
+      folder(2, "C:\\Program Files\\Notepad++", "program", 12, 31, {
+        stays: says("leftover.stays.admin", "Only administrators can remove this folder. Start Odysync as administrator for it."),
+      }),
+      folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
+    ],
+  };
 }
 
 // ── Open programs ────────────────────────────────────────────────────────────
@@ -1039,6 +1076,19 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "uninstall_program":
       await wait(1500);
       return answer(uninstall((args as { key: string }).key));
+    case "find_leftovers":
+      await wait(500);
+      return answer(findLeftovers((args as { key: string }).key));
+    case "trash_leftovers": {
+      const found = findLeftovers("Notepad++").folders;
+      return answer(
+        (args as { ids: number[] }).ids.map((id) => ({
+          id,
+          bytes: found.find((f) => f.id === id)?.bytes ?? 0,
+          stays: WARN ? says("leftover.stays.changed", "This folder is no longer what the search found, so it stays. Search again.") : null,
+        })),
+      );
+    }
     case "open_program":
       return answer(openProgram((args as { id: string }).id));
     case "close_and_update":

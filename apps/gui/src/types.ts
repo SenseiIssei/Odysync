@@ -534,6 +534,31 @@ export interface UninstallResult {
   detail: Said | string | null;
 }
 
+/** A folder that carries the name of a program that was just uninstalled. */
+export interface Leftover {
+  id: number;
+  path: string;
+  /** The folder of the program, or its settings and data. */
+  kind: "program" | "data";
+  bytes: number;
+  files: number;
+  /** When its newest file was changed. */
+  changed: string | null;
+  /** To be read before it is picked. */
+  cautions: Said[];
+  /** Why it cannot be picked here. */
+  stays: Said | null;
+}
+
+export interface LeftoverReport {
+  /** Empty with a `problem`. */
+  name: string;
+  /** Largest first; empty is the normal case. */
+  folders: Leftover[];
+  /** Why nothing was searched. */
+  problem: Said | null;
+}
+
 /** What can be done about a program that has to be closed for its update. */
 export interface OpenProgram {
   id: string;

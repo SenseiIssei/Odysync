@@ -43,6 +43,7 @@ import type {
   CleanupItemDto,
   CleanupResultDto,
   LargeFileReport,
+  LeftoverReport,
   DuplicateReport,
   FileListName,
   MovedFileDto,
@@ -208,6 +209,16 @@ export async function installedDetails(): Promise<InstalledProgramDto[]> {
 /** Opens the program's own uninstaller and answers when that is done. */
 export async function uninstallProgram(key: string): Promise<UninstallResult> {
   return invoke<UninstallResult>("uninstall_program", { key });
+}
+
+/** What a program left on the disk. Only after `uninstallProgram`, with the same key. */
+export async function findLeftovers(key: string): Promise<LeftoverReport> {
+  return invoke<LeftoverReport>("find_leftovers", { key });
+}
+
+/** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
+export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
+  return invoke<MovedFileDto[]>("trash_leftovers", { ids });
 }
 
 export async function openProgram(id: string): Promise<OpenProgram> {

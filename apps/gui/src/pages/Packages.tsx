@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
+import { LeftBehind } from "../components/LeftBehind";
 import { More } from "../components/More";
 import { useOnDemand, useStore } from "../store-context";
 import {
@@ -263,7 +264,19 @@ export default function Packages() {
                             <InfoBar message={t("uninstall.running", { name: r.name })} />
                           </div>
                         )}
-                        {result?.row === r.row && <Outcome name={r.name} result={result.result} />}
+                        {result?.row === r.row && (
+                          <>
+                            <Outcome name={r.name} result={result.result} />
+                            {r.key !== null && ["gone", "still_there"].includes(result.result.outcome) && (
+                              <LeftBehind
+                                programKey={r.key}
+                                name={r.name}
+                                gone={result.result.outcome === "gone"}
+                                onGone={() => uninstall.confirmGone(r)}
+                              />
+                            )}
+                          </>
+                        )}
                       </td>
                     </tr>
                   )}

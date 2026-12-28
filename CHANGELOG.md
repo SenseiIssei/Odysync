@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **After uninstalling, Odysync shows which folders were left behind** (Windows).
+  Only folders that carry exactly the name of the program, with their size and
+  what to look out for. Nothing is picked beforehand, and what you pick goes to
+  the Recycle Bin.
+
 ## [3.5.0] - 2026-12-28
 
 ### Added

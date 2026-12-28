@@ -16,6 +16,8 @@ export interface Uninstalling {
   /** Rows that are gone since the list was read. */
   gone: ReadonlySet<string>;
   run: (program: ProgramRow) => Promise<void>;
+  /** It is gone after all: the uninstaller went on after it had answered. */
+  confirmGone: (program: ProgramRow) => void;
   clear: () => void;
 }
 
@@ -34,6 +36,13 @@ export function useUninstall(
     tell.current = onGone;
   }, [onGone]);
 
+  const confirmGone = useCallback((program: ProgramRow) => {
+    const { row } = program;
+    setLast({ row, result: { outcome: "gone", detail: null } });
+    setRemoved((all) => [...all, { row, at: Date.now() }]);
+    tell.current(program);
+  }, []);
+
   const run = useCallback(
     async (program: ProgramRow) => {
       if (program.key === null || busy.current) return;
@@ -43,11 +52,8 @@ export function useUninstall(
       setRunning(row);
       try {
         const result = await api.uninstallProgram(key);
-        setLast({ row, result });
-        if (result.outcome === "gone") {
-          setRemoved((all) => [...all, { row, at: Date.now() }]);
-          tell.current(program);
-        }
+        if (result.outcome === "gone") confirmGone(program);
+        else setLast({ row, result });
       } catch (e) {
         setLast({ row, result: { outcome: "failed", detail: errorText(e) } });
       } finally {
@@ -55,7 +61,7 @@ export function useUninstall(
         setRunning(null);
       }
     },
-    [],
+    [confirmGone],
   );
   const clear = useCallback(() => setLast(null), []);
 
@@ -64,5 +70,5 @@ export function useUninstall(
     () => new Set(removed.filter((r) => loadedAt === null || r.at >= loadedAt).map((r) => r.row)),
     [removed, loadedAt],
   );
-  return useMemo(() => ({ running, last, gone, run, clear }), [running, last, gone, run, clear]);
+  return useMemo(() => ({ running, last, gone, run, confirmGone, clear }), [running, last, gone, run, confirmGone, clear]);
 }
