@@ -24,7 +24,8 @@ param(
     [string] $Expect,
     [switch] $PlanOnly,
     # Installs the newest release with `odysync install` where there is none, in
-    # place of all of the above.
+    # place of all of the above. A draft, which Odysync does not know yet, is
+    # installed by this script, which then says what that added to the registry.
     [switch] $Fresh
 )
 
@@ -43,8 +44,10 @@ if ($afterFirefox) { $App = 'firefox-esr' }
 $catalogFile = Join-Path $PSScriptRoot '..\..\crates\odysync-backends\src\direct\catalog.json'
 $catalog = Get-Content -Raw -Encoding UTF8 $catalogFile | ConvertFrom-Json
 $entry = $catalog.apps | Where-Object { $_.id -eq $App }
-if (-not $entry -and $PlanOnly) {
-    # A proposal: whether its two releases can be found is worth knowing early.
+$draft = -not $entry
+if ($draft -and ($PlanOnly -or $Fresh)) {
+    # A proposal: whether its two releases can be found, and how it is listed
+    # once it is installed, is worth knowing early.
     $draftFile = Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\drafts.json'
     $entry = (Get-Content -Raw -Encoding UTF8 $draftFile | ConvertFrom-Json).apps | Where-Object { $_.id -eq $App }
 }
@@ -64,7 +67,7 @@ $archives = @{
 }
 
 if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest', 'text' -and
-    -not ($entry.source.type -eq 'json' -and $inWinget.ContainsKey($App))) {
+    -not ($entry.source.type -eq 'json' -and ($Fresh -or $inWinget.ContainsKey($App)))) {
     throw "this script cannot find the previous version of $App"
 }
 
@@ -681,8 +684,12 @@ $usable = @($releases | Where-Object { $_.Asset } | Sort-Object Version -Descend
 $newest = $usable[0]
 if ($inWinget.ContainsKey($App)) { $usable += @(Find-WingetBefore $newest) }
 $previous = $usable | Where-Object { $_.Version -lt $newest.Version } | Select-Object -First 1
-if (-not $previous) { throw "no earlier release of $App with an installer" }
-Write-Host "$App ($($entry.installer)): $($previous.Text) -> $($newest.Text)"
+if ($Fresh) {
+    Write-Host "$App ($($entry.installer)): nothing -> $($newest.Text)"
+} else {
+    if (-not $previous) { throw "no earlier release of $App with an installer" }
+    Write-Host "$App ($($entry.installer)): $($previous.Text) -> $($newest.Text)"
+}
 if ($PlanOnly) {
     foreach ($present in @(Get-InTheWay)) { Write-Host "  to be removed first: $($present.Name) $($present.Text)" }
     exit 0
@@ -706,6 +713,13 @@ $known = @(Get-Listed | ForEach-Object { Get-Mark $_ })
 trap {
     try { if ($null -ne $known) { Show-NewEntries $known } } catch { Write-Host "the new entries could not be read: $_" }
     break
+}
+if ($Fresh -and $draft) {
+    Install-Release $newest $folder
+    # Some installers write their entry after they have returned.
+    Start-Sleep -Seconds 20
+    Show-NewEntries $known
+    exit 0
 }
 if ($Fresh) {
     $text = & $Odysync --json install $App --yes | Out-String
