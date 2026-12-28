@@ -1,0 +1,57 @@
+{
+"title": "Odysync: atualize programas e drivers, grátis e sem anúncios",
+"description": "Atualiza programas e drivers do Windows direto dos fabricantes, verifica quem assinou cada instalador e limpa arquivos desnecessários. Grátis, de código aberto, sem anúncios e sem conta.",
+"skip": "Ir para o conteúdo", "language": "Idioma", "download": "Baixar",
+"head": "Mantém seus programas atualizados.", "head2": "E verifica de quem vem a atualização.",
+"lead": "O Odysync atualiza programas e drivers e limpa arquivos desnecessários, sozinho se você quiser. As atualizações vêm direto dos fabricantes.",
+"get": "Baixar para Windows", "others": "macOS, Linux e linha de comando",
+"free": "Grátis e de código aberto. Sem anúncios, sem conta, sem telemetria.",
+"caption": "Os dois arquivos têm uma assinatura válida. Só um deles vem da Mozilla.",
+"columns": ["Arquivo", "Esperado", "Assinado por", "Resultado"],
+"yes": "Instalado", "no": "Recusado", "wrong": "outro signatário",
+"does_head": "Do que ele cuida",
+"does": [
+["Programas", "Encontra novas versões e as instala. Se um programa estiver aberto, o Odysync pede que ele feche ou espera você terminar. Também dá para desinstalar programas aqui."],
+["Drivers", "Pelo Windows Update ou direto da NVIDIA. O driver atual é salvo antes, e nada é instalado sem você concordar."],
+["Arquivos desnecessários", "Arquivos temporários, caches, arquivos grandes e duplicados. Primeiro você vê o tamanho, depois escolhe o que sai."],
+["Tudo sozinho", "Todo dia ou toda semana, quando ninguém está no computador. Não na bateria, nem durante um jogo, filme ou apresentação."]
+],
+"home_alt": "Página inicial do Odysync: três atualizações prontas e 7 GB que podem ser liberados",
+"home_note": "A página inicial diz como está o computador e o que espera por você. Aqui com dados de exemplo.",
+"updates_alt": "Lista de atualizações com origem, versão antiga e versão nova", "updates_note": "Cada atualização mostra a origem e as duas versões.",
+"cleanup_alt": "Página de limpeza com o tamanho de cada cache", "cleanup_note": "Primeiro mede, depois limpa.",
+"steps_head": "Antes que um instalador possa rodar",
+"steps_lead": "O Odysync verifica cada instalador que baixa. Se um destes pontos falhar, ele para.",
+"steps": [
+["A versão", "É exatamente a que você aprovou, não outra que saiu nesse meio-tempo."],
+["O endereço", "O arquivo vem do fabricante, sempre por uma conexão criptografada."],
+["O arquivo", "Fica bloqueado durante a verificação, para que ninguém possa trocá-lo."],
+["A soma de verificação", "Confere com a do fabricante, quando ele publica uma."],
+["A assinatura", "É válida e pertence ao fabricante que o Odysync espera. Uma assinatura válida de qualquer outro não basta."]
+],
+"programs_head": "{count} programas, direto do fabricante",
+"programs_lead": "No Windows, o Odysync conhece estes programas sem nenhum gerenciador de pacotes. Se você usa winget, Chocolatey ou Scoop, ele também pode atualizar os deles. No macOS e no Linux, funciona com Homebrew, apt, dnf, pacman, Flatpak e outros.",
+"missing": "Falta um programa? Me diga no GitHub.",
+"leaves_head": "No que ele não mexe",
+"leaves": [
+"Nada de limpador de registro. Não traz nada mensurável e pode estragar o Windows.",
+"Nada de acelerador de RAM. Esvaziar a memória deixa o computador mais lento, não mais rápido.",
+"Nada de drivers de coleções de terceiros.",
+"Seu histórico e seus cookies ficam. Só os caches são limpos."
+],
+"version": "Versão {version}.", "changes": "O que há de novo",
+"setup": "Instalador", "cli": "Linha de comando",
+"warn_head": "O Windows e o macOS vão mostrar um aviso",
+"warn": "O Odysync ainda não é assinado, por isso os dois sistemas mostram um aviso na instalação. No Windows, escolha “Mais informações” e depois “Executar assim mesmo”. No macOS, permita em “Privacidade e Segurança”. O GitHub gera cada arquivo a partir do código-fonte público. Você pode conferir isso com a linha de comando do GitHub:",
+"questions_head": "Bom saber",
+"questions": [
+["Precisa de direitos de administrador?", "O aplicativo funciona sem eles. O Windows pergunta quando uma atualização é instalada para todos os usuários do computador."],
+["O que o Odysync envia?", "Para mim, nada. Para encontrar atualizações, ele consulta os fabricantes dos seus programas, e eles veem seu endereço IP, como em qualquer site."],
+["Posso só olhar primeiro, sem mudar nada?", "Sim. A linha de comando não precisa de instalação: “odysync scan” lista as atualizações e “odysync clean” mede os arquivos desnecessários. Nenhum dos dois muda nada."],
+["Qual sistema é o mais testado?", "O Windows. Antes de cada versão, instalações reais rodam em máquinas de teste. No macOS e no Linux, menos coisas foram testadas."]
+],
+"source": "Código-fonte", "privacy": "Privacidade",
+"names": "Os nomes dos programas pertencem aos seus fabricantes.",
+"short": "Esta é a versão curta. A lista completa de funções, todos os comandos e como compilar estão no README em inglês.",
+"unchecked": "Nenhum falante nativo revisou esta tradução ainda. Se algo soar estranho, me avise no GitHub."
+}

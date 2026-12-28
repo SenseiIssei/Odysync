@@ -1,7 +1,7 @@
 {
 "title": "Odysync: Programme und Treiber aktualisieren, kostenlos und ohne Werbung",
 "description": "Aktualisiert Windows-Programme und Treiber direkt vom Hersteller, prüft bei jedem Installer die Signatur und räumt Datenmüll auf. Kostenlos, Open Source, ohne Werbung und Konto.",
-"skip": "Zum Inhalt", "other": "English",
+"skip": "Zum Inhalt", "language": "Sprache", "download": "Download",
 "head": "Hält deine Programme aktuell.", "head2": "Und prüft, von wem das Update kommt.",
 "lead": "Odysync aktualisiert Programme und Treiber und räumt Datenmüll auf, wenn du willst ganz von selbst. Die Updates holt es direkt beim Hersteller.",
 "get": "Für Windows herunterladen", "others": "macOS, Linux und Kommandozeile",
@@ -51,5 +51,7 @@
 ["Welches System ist am besten getestet?", "Windows. Vor jeder Version laufen dort echte Installationen auf Testrechnern. Unter macOS und Linux ist weniger ausprobiert."]
 ],
 "source": "Quelltext", "privacy": "Datenschutz",
-"names": "Programmnamen gehören ihren Herstellern."
+"names": "Programmnamen gehören ihren Herstellern.",
+"short": "Das ist die kurze Fassung. Alle Funktionen, alle Befehle und das Bauen aus dem Quelltext stehen in der englischen README.",
+"unchecked": ""
 }

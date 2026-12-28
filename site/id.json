@@ -1,0 +1,57 @@
+{
+"title": "Odysync: pembaru program dan driver, gratis dan tanpa iklan",
+"description": "Memperbarui program dan driver Windows langsung dari pembuatnya, memeriksa siapa yang menandatangani setiap penginstal, dan membersihkan file sampah. Gratis, sumber terbuka, tanpa iklan dan tanpa akun.",
+"skip": "Langsung ke isi", "language": "Bahasa", "download": "Unduh",
+"head": "Menjaga program Anda tetap terbaru.", "head2": "Dan memeriksa dari siapa pembaruannya.",
+"lead": "Odysync memperbarui program dan driver serta membersihkan file sampah, bisa juga otomatis kalau Anda mau. Pembaruan diambil langsung dari pembuatnya.",
+"get": "Unduh untuk Windows", "others": "macOS, Linux, dan baris perintah",
+"free": "Gratis dan sumber terbuka. Tanpa iklan, tanpa akun, tanpa telemetri.",
+"caption": "Kedua file punya tanda tangan yang sah. Hanya satu yang berasal dari Mozilla.",
+"columns": ["File", "Seharusnya", "Ditandatangani oleh", "Hasil"],
+"yes": "Terpasang", "no": "Ditolak", "wrong": "pihak lain",
+"does_head": "Yang diurusnya",
+"does": [
+["Program", "Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini."],
+["Driver", "Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju."],
+["File sampah", "File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus."],
+["Semuanya otomatis", "Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi."]
+],
+"home_alt": "Halaman awal Odysync: tiga pembaruan siap dan 7 GB bisa dikosongkan",
+"home_note": "Halaman awal memberi tahu keadaan komputer dan apa yang menunggu Anda. Di sini dengan data contoh.",
+"updates_alt": "Daftar pembaruan dengan sumber, versi lama, dan versi baru", "updates_note": "Setiap pembaruan menampilkan sumber dan kedua versinya.",
+"cleanup_alt": "Halaman pembersihan dengan ukuran setiap cache", "cleanup_note": "Diukur dulu, baru dihapus.",
+"steps_head": "Sebelum penginstal boleh berjalan",
+"steps_lead": "Odysync memeriksa setiap penginstal yang diunduhnya. Kalau salah satu poin ini tidak cocok, ia berhenti.",
+"steps": [
+["Versi", "Persis versi yang Anda setujui, bukan versi lain yang terbit setelahnya."],
+["Alamat", "File berasal dari pembuatnya, selalu lewat koneksi terenkripsi."],
+["File", "Dikunci selama pemeriksaan, supaya tidak ada yang bisa menukarnya."],
+["Checksum", "Cocok dengan yang diterbitkan pembuatnya, kalau ada."],
+["Tanda tangan", "Sah dan milik pembuat yang diharapkan Odysync. Tanda tangan sah dari pihak lain tidak cukup."]
+],
+"programs_head": "{count} program, langsung dari pembuatnya",
+"programs_lead": "Di Windows, Odysync mengenal program-program ini tanpa pengelola paket apa pun. Kalau Anda memakai winget, Chocolatey, atau Scoop, ia juga bisa memperbarui program dari sana. Di macOS dan Linux, ia bekerja dengan Homebrew, apt, dnf, pacman, Flatpak, dan lainnya.",
+"missing": "Ada program yang kurang? Beri tahu saya di GitHub.",
+"leaves_head": "Yang tidak disentuhnya",
+"leaves": [
+"Tanpa pembersih registry. Tidak ada manfaat yang terukur dan bisa merusak Windows.",
+"Tanpa penambah kecepatan RAM. Mengosongkan memori membuat komputer lebih lambat, bukan lebih cepat.",
+"Tanpa driver dari kumpulan pihak ketiga.",
+"Riwayat browser dan cookie tetap ada. Hanya cache yang dibersihkan."
+],
+"version": "Versi {version}.", "changes": "Yang baru",
+"setup": "Penginstal", "cli": "Baris perintah",
+"warn_head": "Windows dan macOS akan menampilkan peringatan",
+"warn": "Odysync sendiri belum ditandatangani, jadi kedua sistem menampilkan peringatan saat pemasangan. Di Windows, pilih “Info selengkapnya” lalu “Tetap jalankan”. Di macOS, izinkan di “Privasi & Keamanan”. GitHub membuat setiap file dari kode sumber publik. Anda bisa memeriksanya dengan baris perintah GitHub:",
+"questions_head": "Perlu diketahui",
+"questions": [
+["Apakah perlu hak administrator?", "Aplikasinya berjalan tanpa itu. Windows akan bertanya kalau pembaruan dipasang untuk semua pengguna komputer."],
+["Apa yang dikirim Odysync?", "Tidak ada yang dikirim ke saya. Untuk mencari pembaruan, ia bertanya ke pembuat program Anda, dan mereka melihat alamat IP Anda, seperti di situs web mana pun."],
+["Bisakah saya melihat dulu tanpa mengubah apa pun?", "Bisa. Baris perintahnya tidak perlu dipasang: “odysync scan” menampilkan pembaruan dan “odysync clean” mengukur file sampah. Keduanya tidak mengubah apa pun."],
+["Sistem mana yang paling teruji?", "Windows. Sebelum setiap versi, pemasangan sungguhan dijalankan di mesin uji. Di macOS dan Linux, yang dicoba lebih sedikit."]
+],
+"source": "Kode sumber", "privacy": "Privasi",
+"names": "Nama program adalah milik pembuatnya masing-masing.",
+"short": "Ini versi singkatnya. Daftar fungsi lengkap, semua perintah, dan cara membangunnya ada di README berbahasa Inggris.",
+"unchecked": "Terjemahan ini belum diperiksa oleh penutur asli. Kalau ada yang terdengar janggal, beri tahu saya di GitHub."
+}

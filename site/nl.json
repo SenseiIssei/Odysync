@@ -1,0 +1,57 @@
+{
+"title": "Odysync: programma’s en stuurprogramma’s bijwerken, gratis en zonder reclame",
+"description": "Werkt Windows-programma’s en stuurprogramma’s bij, rechtstreeks van de maker, controleert wie elk installatiebestand heeft ondertekend en ruimt rommel op. Gratis, open source, zonder reclame of account.",
+"skip": "Naar de inhoud", "language": "Taal", "download": "Downloaden",
+"head": "Houdt je programma’s bij de tijd.", "head2": "En controleert van wie de update komt.",
+"lead": "Odysync werkt programma’s en stuurprogramma’s bij en ruimt rommel op, vanzelf als je dat wilt. De updates komen rechtstreeks van de makers.",
+"get": "Downloaden voor Windows", "others": "macOS, Linux en opdrachtregel",
+"free": "Gratis en open source. Geen reclame, geen account, geen telemetrie.",
+"caption": "Beide bestanden hebben een geldige handtekening. Maar één komt van Mozilla.",
+"columns": ["Bestand", "Verwacht", "Ondertekend door", "Resultaat"],
+"yes": "Geïnstalleerd", "no": "Geweigerd", "wrong": "iemand anders",
+"does_head": "Waar het voor zorgt",
+"does": [
+["Programma’s", "Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Verwijderen kan hier ook."],
+["Stuurprogramma’s", "Via Windows Update of rechtstreeks van NVIDIA. Het huidige stuurprogramma wordt eerst bewaard, en er wordt niets geïnstalleerd zonder jouw akkoord."],
+["Overbodige bestanden", "Tijdelijke bestanden, caches, grote en dubbele bestanden. Je ziet eerst de grootte en kiest dan wat weg mag."],
+["Alles vanzelf", "Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie."]
+],
+"home_alt": "Startpagina van Odysync: drie updates staan klaar en er kan 7 GB worden vrijgemaakt",
+"home_note": "De startpagina vertelt hoe het met de computer gaat en wat er op je wacht. Hier met voorbeeldgegevens.",
+"updates_alt": "Lijst met updates met bron, oude en nieuwe versie", "updates_note": "Bij elke update staan de bron en beide versies.",
+"cleanup_alt": "Opruimpagina met de grootte van elke cache", "cleanup_note": "Eerst meten, dan opruimen.",
+"steps_head": "Voordat een installatiebestand mag starten",
+"steps_lead": "Odysync controleert elk installatiebestand dat het downloadt. Klopt een van deze punten niet, dan stopt het.",
+"steps": [
+["De versie", "Het is precies de versie waarmee je akkoord ging, niet een andere die intussen is uitgekomen."],
+["Het adres", "Het bestand komt van de maker, de hele weg via een versleutelde verbinding."],
+["Het bestand", "Het is tijdens de controle vergrendeld, zodat niemand het kan verwisselen."],
+["De controlesom", "Die klopt met die van de maker, als die er een publiceert."],
+["De handtekening", "Die is geldig en hoort bij de maker die Odysync verwacht. Een geldige handtekening van iemand anders is niet genoeg."]
+],
+"programs_head": "{count} programma’s, rechtstreeks van de maker",
+"programs_lead": "Op Windows kent Odysync deze programma’s zonder pakketbeheerder. Gebruik je winget, Chocolatey of Scoop, dan kan het ook hun programma’s bijwerken. Op macOS en Linux werkt het met Homebrew, apt, dnf, pacman, Flatpak en andere.",
+"missing": "Ontbreekt er een programma? Laat het me weten op GitHub.",
+"leaves_head": "Waar het van afblijft",
+"leaves": [
+"Geen registeropschoner. Die levert niets meetbaars op en kan Windows beschadigen.",
+"Geen RAM-versneller. Geheugen leegmaken maakt een computer langzamer, niet sneller.",
+"Geen stuurprogramma’s uit verzamelingen van derden.",
+"Je geschiedenis en cookies blijven staan. Alleen caches worden geleegd."
+],
+"version": "Versie {version}.", "changes": "Wat is er nieuw",
+"setup": "Installatiebestand", "cli": "Opdrachtregel",
+"warn_head": "Windows en macOS geven een waarschuwing",
+"warn": "Odysync zelf is nog niet ondertekend, daarom waarschuwen beide systemen bij het installeren. Kies op Windows ‘Meer informatie’ en dan ‘Toch uitvoeren’. Sta het op macOS toe bij ‘Privacy en beveiliging’. GitHub bouwt elk bestand uit de openbare broncode. Dat kun je nagaan met de opdrachtregel van GitHub:",
+"questions_head": "Goed om te weten",
+"questions": [
+["Zijn er beheerdersrechten nodig?", "De app werkt zonder. Windows vraagt erom als een update voor alle gebruikers van de computer wordt geïnstalleerd."],
+["Wat verstuurt Odysync?", "Naar mij niets. Om updates te vinden vraagt het de makers van je programma’s, en die zien je IP-adres, zoals bij elke website."],
+["Kan ik eerst kijken zonder iets te veranderen?", "Ja. De opdrachtregel hoef je niet te installeren: ‘odysync scan’ toont updates en ‘odysync clean’ meet de overbodige bestanden. Geen van beide verandert iets."],
+["Welk systeem is het best getest?", "Windows. Vóór elke versie draaien er echte installaties op testmachines. Op macOS en Linux is minder uitgeprobeerd."]
+],
+"source": "Broncode", "privacy": "Privacy",
+"names": "Programmanamen zijn van hun makers.",
+"short": "Dit is de korte versie. De volledige lijst met functies, alle opdrachten en het zelf bouwen staan in de Engelse README.",
+"unchecked": "Deze vertaling is nog niet door een moedertaalspreker nagekeken. Klinkt er iets niet goed, laat het me weten op GitHub."
+}

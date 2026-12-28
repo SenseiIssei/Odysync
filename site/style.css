@@ -32,14 +32,32 @@ code { font-family: var(--mono); font-size: .9em; }
 .wrap { width: min(68rem, 100% - 2.5rem); margin-inline: auto; }
 .muted { color: var(--muted); }
 .small { font-size: .9375rem; }
-.skip { position: absolute; left: -99rem; }
-.skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem 1rem; }
+.skip { position: absolute; inset-inline-start: -99rem; }
+.skip:focus { inset-inline-start: 1rem; top: 1rem; background: var(--surface); padding: .5rem 1rem; }
 
 .top { display: flex; align-items: center; gap: 1.5rem; padding-block: 1.1rem; }
-.brand { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: 1.125rem; color: inherit; text-decoration: none; margin-right: auto; }
+.brand { display: flex; align-items: center; gap: .65rem; font-weight: 600; font-size: 1.125rem; color: inherit; text-decoration: none; margin-inline-end: auto; }
 .brand img { width: 30px; }
 .top a:not(.brand) { color: var(--muted); text-decoration: none; }
 .top a:not(.brand):hover { color: var(--fg); }
+
+.languages { position: relative; color: var(--muted); }
+.languages summary { cursor: pointer; }
+.languages summary:hover { color: var(--fg); }
+.languages ul {
+  position: absolute; z-index: 1; inset-inline-end: 0; top: calc(100% + .6rem); margin: 0; padding: .5rem; list-style: none;
+  width: max-content; max-width: calc(100vw - 2.5rem); columns: 2; column-gap: .25rem;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
+}
+.languages li { break-inside: avoid; }
+.languages li a { display: block; padding: .3rem .7rem; }
+.languages [aria-current] { font-weight: 600; }
+
+/* Drawn-together letters break scripts whose letters join, and Chinese and
+   Japanese lines should end between words. */
+:lang(ar) :is(h1, h2), :lang(hi) :is(h1, h2) { letter-spacing: 0; line-height: 1.35; }
+:lang(ja) { word-break: auto-phrase; }
+:lang(ko) { word-break: keep-all; }
 
 .hero { padding-block: clamp(2.5rem, 7vw, 5.5rem) clamp(2rem, 5vw, 4rem); display: grid; gap: 1.5rem; }
 .hero h1 span { display: block; color: var(--accent); }
@@ -50,8 +68,8 @@ code { font-family: var(--mono); font-size: .9em; }
 
 /* Two downloads, one name apart: the one idea of the page. */
 .check { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
-.check caption { text-align: left; padding-bottom: .9rem; color: var(--muted); }
-.check th, .check td { text-align: left; padding: .95rem 1.2rem; border-top: 1px solid var(--line); vertical-align: top; }
+.check caption { text-align: start; padding-bottom: .9rem; color: var(--muted); }
+.check th, .check td { text-align: start; padding: .95rem 1.2rem; border-top: 1px solid var(--line); vertical-align: top; }
 .check thead th { font-weight: 400; font-size: .875rem; color: var(--muted); padding-block: .6rem; }
 .check .name { font-family: var(--mono); font-size: .9375rem; }
 .check .yes { color: var(--success); font-weight: 600; }
@@ -72,7 +90,7 @@ figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
 .steps p { color: var(--muted); }
 .programs { margin: 0; padding: 0; list-style: none; columns: 14rem; column-gap: 2.5rem; }
 .programs li { padding-block: .3rem; break-inside: avoid; }
-.plain { margin: 0; padding-left: 1.2rem; display: grid; gap: .6rem; max-width: 66ch; }
+.plain { margin: 0; padding-inline-start: 1.2rem; display: grid; gap: .6rem; max-width: 66ch; }
 .files { display: grid; gap: 0; margin: 0; }
 .files div { display: grid; grid-template-columns: 11rem 1fr; gap: .25rem 1.5rem; padding-block: .95rem; border-top: 1px solid var(--line); }
 .files dt { font-weight: 600; }
@@ -81,10 +99,14 @@ figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
 .questions h3 { margin-bottom: .35rem; }
 .questions > div { max-width: 66ch; }
 footer { border-top: 1px solid var(--line); padding-block: 2rem 3rem; color: var(--muted); font-size: .9375rem; }
-footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
+footer p { margin-block: 0 1rem; max-width: none; }
+footer div.wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
 
 @media (max-width: 40rem) {
-  .top { gap: 1rem; }
+  .top { gap: .5rem 1.25rem; flex-wrap: wrap; position: relative; }
+  .brand { flex-basis: 100%; }
+  .languages { position: static; }
+  .languages ul { inset-inline: 0; top: 100%; width: auto; max-width: none; }
   .check thead { display: none; }
   .check, .check tbody, .check tr, .check td, .check caption { display: block; }
   .check tr { border-top: 1px solid var(--line); padding: .9rem 1.1rem; }

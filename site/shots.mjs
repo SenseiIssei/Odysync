@@ -1,6 +1,6 @@
 // Takes the pictures of the site from the app's demo data.
 //   npm --prefix apps/gui run dev        (in another terminal)
-//   node site/shots.mjs [path to Chrome or Edge]
+//   node site/shots.mjs [path to Chrome or Edge] [es,fr]
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,6 +9,10 @@ import { join } from "node:path";
 const browser = process.argv[2] ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const out = new URL("./img/", import.meta.url);
 const profile = mkdtempSync(join(tmpdir(), "odysync-shots-"));
+// The page's language, and the app's name for it where that differs.
+const languages = process.argv[3]?.split(",")
+  ?? "en de es fr pt it nl pl cs ru uk tr ar zh ja ko hi id".split(" ");
+const inApp = { pt: "pt-BR", zh: "zh-Hans" };
 const pages = { home: "dashboard", updates: "updates", cleanup: "maintenance" };
 
 const child = spawn(browser, [
@@ -52,9 +56,9 @@ try {
         { name: "prefers-reduced-motion", value: "reduce" },
       ],
     });
-    for (const lang of ["en", "de"]) {
+    for (const lang of languages) {
       for (const [name, tab] of Object.entries(pages)) {
-        await send("Page.navigate", { url: `http://localhost:5173/?lang=${lang}&p=${name}#${tab}` });
+        await send("Page.navigate", { url: `http://localhost:5173/?lang=${inApp[lang] ?? lang}&p=${name}#${tab}` });
         await pause(3500);
         const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82 });
         writeFileSync(new URL(`${name}-${lang}-${theme}.webp`, out), Buffer.from(data, "base64"));
