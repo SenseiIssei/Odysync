@@ -19,7 +19,7 @@ use crate::error::Result;
 #[cfg(windows)]
 mod in_place;
 #[cfg(windows)]
-pub use in_place::{hold, lies_at, move_open, remove_open};
+pub use in_place::{Pinned, hold, lies_at, move_open, remove_open};
 
 /// Whether the user's folders have to be distrusted.
 fn careful() -> bool {
