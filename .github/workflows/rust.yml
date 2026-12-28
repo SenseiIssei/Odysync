@@ -56,10 +56,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
-      # `--bins` as well: the command line is a binary without a library, and
-      # with `--lib` alone none of its tests ever ran here.
+      # Without `--lib` and the like, so nothing is left out: also the tests in
+      # `crates/*/tests`, which start the finished programs, and the example
+      # they need for that. What changes a computer is `#[ignore]`d.
       - name: Test
-        run: cargo test --workspace --lib --bins
+        run: cargo test --workspace
 
       # Registers, finds and removes a real scheduled task. Only here, on a
       # machine that is thrown away afterwards; the test refuses to run

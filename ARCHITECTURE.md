@@ -60,6 +60,7 @@ backend cannot reach into a front-end, and `core` cannot reach into a backend.
 | Never over something newer | `backends::guard`, every `apply` | What is installed is read again and must still be older |
 | An update is only taken back where that was tried | `auto::undo`, `core::kept_versions` | A copy of the whole folder and the entry in the list of programs, swapped in by two renames. Never with administrator rights, never for programs of all users |
 | An open program is asked, never ended | `auto::open_programs` | The Restart Manager without its force flag, and only from a button in the app. Waiting is a wait of the operating system, not a loop |
+| Whoever uses a file is named, and nothing is taken from it | `auto::blocking` | Windows is asked per file who has it open, by a handle that reads nothing. Closing is the row above; services, Windows, Explorer and consoles are only shown |
 | One run at a time | `core::apply_lock` | An operating-system lock held by app, terminal or schedule |
 | Room on the disk | `core::health`, `core::runner` | Checked before every install |
 | Windows' own tools are Windows' own | `core::proc` | Full path from `GetSystemDirectoryW`, not from `PATH` |

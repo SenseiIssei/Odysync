@@ -65,6 +65,10 @@ windows = { version = "0.101", features = [
     "Win32_System_RestartManager",
     "Win32_System_RemoteDesktop",
     "Win32_UI_WindowsAndMessaging",
+    # `blocking`: who uses a file, and choosing one.
+    "Wdk_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_UI_Shell_Common",
 ] }
 
 [target.'cfg(windows)'.build-dependencies]
@@ -75,7 +79,7 @@ tempfile = "3"
 # `tests/undo.rs`: every file as it was.
 sha2.workspace = true
 
-# The program `tests/open_programs.rs` closes.
+# The program `tests/open_programs.rs` and `tests/blocking.rs` close.
 [target.'cfg(windows)'.dev-dependencies]
 windows = { version = "0.101", features = ["Win32_System_Recovery", "Win32_Graphics_Gdi"] }
 
