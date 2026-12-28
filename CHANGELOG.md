@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The history says where every update came from**: the address, the checksum
+  of the file, who signed it, and the version read back afterwards. For now for
+  programs that come directly from their publisher.
+- **Updates can be taken back** (Windows, programs installed for one user only;
+  at first Arduino IDE, DBeaver, draw.io, Greenshot and Joplin). Odysync keeps
+  the old version for up to 7 days and 2 GB in all, and offers the version that
+  was taken back only once there is a newer one. Before an update it says
+  whether that will be possible. What goes back is the program, not its data.
+
 ## [3.4.1] - 2026-12-28
 
 ### Fixed

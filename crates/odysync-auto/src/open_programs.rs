@@ -90,7 +90,7 @@ fn said(id: &'static str, en: &'static str, name: &str) -> Error {
 pub struct Program {
     pub name: String,
     entry: CatalogApp,
-    app: InstalledApp,
+    pub(crate) app: InstalledApp,
 }
 
 impl Program {
@@ -109,7 +109,11 @@ impl Program {
         .ok()?
     }
 
-    fn find(catalog: &Catalog, installed: Vec<InstalledApp>, native: &str) -> Option<Self> {
+    pub(crate) fn find(
+        catalog: &Catalog,
+        installed: Vec<InstalledApp>,
+        native: &str,
+    ) -> Option<Self> {
         let (_, id, _) = parse_native_id(native)?;
         let entry = catalog.find(id)?;
         let version = |a: &InstalledApp| Version::parse(a.display_version.as_deref().unwrap_or(""));

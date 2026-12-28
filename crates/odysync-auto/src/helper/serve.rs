@@ -10,9 +10,11 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use odysync_core::backend::Backend;
 use odysync_core::model::{ApplyOutcome, UpdateCandidate};
-use odysync_core::{Policy, ProgressEmitter, ProgressEvent, Result, RunReport, Runner, Said};
+use odysync_core::{
+    Policy, ProgressEmitter, ProgressEvent, Receipt, Result, RunReport, Runner, Said,
+};
 
-use super::protocol::{Event, Item, Lines, Message, send};
+use super::protocol::{Event, Item, Lines, MAX_LINE, Message, send};
 
 /// How long the helper waits for its request.
 const REQUEST_LIMIT: Duration = Duration::from_secs(60);
@@ -180,6 +182,7 @@ async fn work<F: Future<Output = Vec<Result<UpdateCandidate>>>>(
                     detail: e.sanitize(),
                 },
                 Some(e.said()),
+                None,
             )),
         }
     }
@@ -198,7 +201,10 @@ async fn work<F: Future<Output = Vec<Result<UpdateCandidate>>>>(
         .await;
     // The report keeps the order of the plan.
     for (entry, done) in entries.into_iter().zip(report.entries) {
-        events.push(result(entry, done.outcome, done.why));
+        // One that does not fit into a line would end the conversation.
+        let short = |r: &Receipt| r.url.len() + r.signer.len() < MAX_LINE / 4;
+        let receipt = done.receipt.filter(short);
+        events.push(result(entry, done.outcome, done.why, receipt));
     }
     events.push(Event::End {
         restart: report.reboot_required,
@@ -206,10 +212,16 @@ async fn work<F: Future<Output = Vec<Result<UpdateCandidate>>>>(
     events
 }
 
-fn result(entry: String, outcome: ApplyOutcome, why: Option<Said>) -> Event {
+fn result(
+    entry: String,
+    outcome: ApplyOutcome,
+    why: Option<Said>,
+    receipt: Option<Receipt>,
+) -> Event {
     Event::Result {
         entry,
         outcome,
         why,
+        receipt,
     }
 }

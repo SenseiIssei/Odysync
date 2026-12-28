@@ -609,6 +609,8 @@ pub enum SkipReason {
     PrereleaseBlocked { version: String },
     /// The user pinned this package to a version or held it entirely.
     Held { note: Option<String> },
+    /// The user took this version back. A newer one is offered again.
+    TakenBack { version: String },
     /// The package is on the user's exclusion list.
     Excluded,
     /// A Store app was selected while running elevated.
@@ -628,6 +630,7 @@ impl SkipReason {
             SkipReason::NotAnUpgrade => "reason.notNewer",
             SkipReason::PrereleaseBlocked { .. } => "reason.prerelease",
             SkipReason::Held { .. } => "reason.held",
+            SkipReason::TakenBack { .. } => "reason.takenBack",
             SkipReason::Excluded => "reason.excluded",
             SkipReason::RequiresUnelevated => "reason.storeElevated",
             SkipReason::RequiresElevation => "reason.admin",
@@ -635,7 +638,9 @@ impl SkipReason {
         };
         let said = Said::new(id, &self.to_string());
         match self {
-            SkipReason::PrereleaseBlocked { version } => said.with("version", version.as_str()),
+            SkipReason::PrereleaseBlocked { version } | SkipReason::TakenBack { version } => {
+                said.with("version", version.as_str())
+            }
             SkipReason::Held { note: Some(note) } => said.with("note", note.as_str()),
             _ => said,
         }
@@ -657,6 +662,7 @@ impl fmt::Display for SkipReason {
             }
             SkipReason::Held { note: Some(n) } => write!(f, "held by policy: {n}"),
             SkipReason::Held { note: None } => f.write_str("held by policy"),
+            SkipReason::TakenBack { version } => write!(f, "you took {version} back"),
             SkipReason::Excluded => f.write_str("excluded by configuration"),
             SkipReason::RequiresUnelevated => {
                 f.write_str("Microsoft Store apps cannot be updated from an elevated process")

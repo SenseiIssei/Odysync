@@ -56,7 +56,7 @@ fn system_drive() -> PathBuf {
 }
 
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-fn free_space(path: &Path) -> Option<u64> {
+pub(crate) fn free_space(path: &Path) -> Option<u64> {
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
@@ -99,7 +99,7 @@ fn free_space(path: &Path) -> Option<u64> {
 }
 
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
-fn free_space(_path: &Path) -> Option<u64> {
+pub(crate) fn free_space(_path: &Path) -> Option<u64> {
     None
 }
 

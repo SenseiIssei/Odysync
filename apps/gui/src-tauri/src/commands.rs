@@ -234,6 +234,9 @@ pub struct PolicyDto {
     /// `hold`/`unhold` commands, and a stale copy must not be able to drop one.
     #[serde(skip_deserializing)]
     pub holds: Vec<HoldDto>,
+    /// Versions the user took back; `unhold` releases them as well.
+    #[serde(skip_deserializing)]
+    pub taken_back: Vec<odysync_core::policy::TakenBack>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -281,6 +284,7 @@ impl From<&Config> for ConfigDto {
                         note: h.note.clone(),
                     })
                     .collect(),
+                taken_back: c.policy.taken_back.clone(),
             },
             disabled_backends: c.disabled_backends.clone(),
             enabled_backends: c.enabled_backends.clone(),
@@ -544,7 +548,9 @@ pub(crate) async fn install(
         all: before + part,
     };
 
+    let undo = odysync_auto::undo::Undo::here();
     let mut runner = Runner::new(backends, dry_run)
+        .with_keeper(undo.as_ref().map(|u| u as _))
         .with_max_retries(config.max_retries)
         .with_cancel(state.apply_cancel().flag());
     if let Some(history) = history {
@@ -950,6 +956,12 @@ pub struct HistoryEntryDto {
     pub to_version: String,
     pub status: String,
     pub detail: String,
+    /// The package, as in the list of updates.
+    pub id: String,
+    /// Where it came from. `None` for sources that do not say.
+    pub receipt: Option<odysync_core::Receipt>,
+    pub confirmed_version: Option<String>,
+    pub taken_back: Option<String>,
 }
 
 #[tauri::command]
@@ -975,6 +987,10 @@ pub async fn get_update_history() -> Result<Vec<HistoryEntryDto>, String> {
             }
             .to_string(),
             detail: format!("{} -> {}", e.from_version, e.to_version),
+            id: e.package_id.clone(),
+            receipt: e.receipt.clone(),
+            confirmed_version: e.confirmed_version.clone(),
+            taken_back: e.taken_back.map(|t| t.to_string()),
         })
         .collect())
 }
@@ -2031,7 +2047,13 @@ mod tests {
             );
         }
         let policy = json.get("policy").unwrap();
-        for key in ["stable_only", "require_known_versions", "exclude", "holds"] {
+        for key in [
+            "stable_only",
+            "require_known_versions",
+            "exclude",
+            "holds",
+            "taken_back",
+        ] {
             assert!(
                 policy.get(key).is_some(),
                 "missing `policy.{key}` in the wire format"

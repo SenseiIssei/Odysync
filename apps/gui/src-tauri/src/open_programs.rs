@@ -148,7 +148,7 @@ impl OpenPrograms {
 }
 
 /// The update the user picked. A scan that is newer than the refusal counts.
-fn picked(app: &AppHandle, id: &str) -> Result<UpdateCandidate, Said> {
+pub(crate) fn picked(app: &AppHandle, id: &str) -> Result<UpdateCandidate, Said> {
     let cache = app.state::<AppState>().scan_cache();
     cache
         .into_values()
@@ -163,7 +163,7 @@ fn picked(app: &AppHandle, id: &str) -> Result<UpdateCandidate, Said> {
         })
 }
 
-fn busy<E>(_: E) -> Said {
+pub(crate) fn busy<E>(_: E) -> Said {
     Said::new(
         "apply.otherRun",
         "another Odysync is installing updates right now; wait for it to finish",

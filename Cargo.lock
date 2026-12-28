@@ -2417,11 +2417,13 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "tauri-winres",
  "tempfile",
  "tokio",
  "tracing",
  "windows 0.101.0",
+ "winreg",
 ]
 
 [[package]]

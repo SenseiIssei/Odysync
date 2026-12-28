@@ -19,6 +19,11 @@ on:
       - "crates/odysync-auto/src/open_programs/**"
       - "crates/odysync-auto/tests/open_programs.rs"
       - ".github/scripts/open-program-test.ps1"
+      - "crates/odysync-auto/src/undo.rs"
+      - "crates/odysync-auto/src/undo/**"
+      - "crates/odysync-auto/tests/undo.rs"
+      - "crates/odysync-core/src/kept_versions.rs"
+      - ".github/scripts/undo-test.ps1"
       - "crates/odysync-backends/src/guard.rs"
       - "crates/odysync-backends/src/admin_folder.rs"
       - "crates/odysync-backends/src/cleanup.rs"
@@ -172,6 +177,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./.github/scripts/open-program-test.ps1
 
+  undo:
+    name: an update that is taken back
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Updated and taken back
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/undo-test.ps1
+
   signatures:
     name: who may vouch for a signature
     runs-on: windows-latest
@@ -232,7 +251,7 @@ jobs:
 
   alert:
     name: report a failing weekly run
-    needs: [build, install, helper, open-programs, signatures, rights]
+    needs: [build, install, helper, open-programs, undo, signatures, rights]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

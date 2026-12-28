@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use crate::backend::{Backend, Prepared};
 use crate::error::{Error, Result};
 use crate::history::UpdateHistory;
+use crate::kept_versions::KeepsVersions;
 use crate::model::{ApplyOutcome, BackendKind, PlannedUpdate, SkipReason};
 use crate::report::RunReport;
 use crate::restore::RestorePointGuard;
@@ -105,6 +106,7 @@ pub struct Runner<'a> {
     max_retries: u32,
     cancel: Option<Arc<AtomicBool>>,
     gate: Option<&'a (dyn Fn() -> bool + Sync)>,
+    keeper: Option<&'a dyn KeepsVersions>,
 }
 
 impl<'a> Runner<'a> {
@@ -116,6 +118,7 @@ impl<'a> Runner<'a> {
             max_retries: DEFAULT_MAX_RETRIES,
             cancel: None,
             gate: None,
+            keeper: None,
         }
     }
 
@@ -133,6 +136,12 @@ impl<'a> Runner<'a> {
     /// [`with_cancel`](Self::with_cancel) once it says no.
     pub fn with_gate(mut self, go_on: &'a (dyn Fn() -> bool + Sync)) -> Self {
         self.gate = Some(go_on);
+        self
+    }
+
+    /// Have `keeper` keep what an update replaces.
+    pub fn with_keeper(mut self, keeper: Option<&'a dyn KeepsVersions>) -> Self {
+        self.keeper = keeper;
         self
     }
 
@@ -230,6 +239,10 @@ impl<'a> Runner<'a> {
 
         for (planned, step) in plan.iter().zip(steps) {
             let candidate = &planned.candidate;
+            let receipt = match &step {
+                Step::Install(prepared) => prepared.receipt(),
+                _ => None,
+            };
             let (outcome, why, record) = self.second_pass(planned, step, &bar).await;
 
             if record {
@@ -243,6 +256,7 @@ impl<'a> Runner<'a> {
                         candidate.installed.raw(),
                         candidate.available.raw(),
                         &outcome,
+                        receipt.clone(),
                     );
                     // After every package, not once at the end: a run that is
                     // interrupted half-way must still leave a record of the
@@ -254,6 +268,9 @@ impl<'a> Runner<'a> {
             }
 
             report.push_with(candidate.id.clone(), candidate.name.clone(), outcome, why);
+            if let Some(entry) = report.entries.last_mut().filter(|_| record) {
+                entry.receipt = receipt;
+            }
             if planned.is_actionable() {
                 // Finished ones only, so that the last one does not show 100%
                 // while it is still installing.
@@ -427,10 +444,18 @@ impl<'a> Runner<'a> {
         bar.emit(&candidate.name, "installing", None);
         let result = match prepared {
             // Not repeated: what can fail for a moment is the download.
-            Some(prepared) => prepared.install().await,
+            Some(prepared) => {
+                if let Some(keeper) = self.keeper {
+                    keeper.before(candidate).await;
+                }
+                prepared.install().await
+            }
             None => self.apply_with_retry(*backend, planned).await,
         };
         let (outcome, why) = self.settle(*backend, planned, result).await;
+        if let Some(keeper) = self.keeper {
+            keeper.after(candidate, &outcome).await;
+        }
         (outcome, why, true)
     }
 
@@ -664,6 +689,12 @@ mod tests {
         async fn install(self: Box<Self>) -> Result<()> {
             self.0.lock().unwrap().push(format!("install {}", self.1));
             Ok(())
+        }
+        fn receipt(&self) -> Option<crate::Receipt> {
+            Some(crate::Receipt {
+                url: format!("https://example.org/{}", self.1),
+                ..Default::default()
+            })
         }
     }
 
@@ -942,6 +973,58 @@ mod tests {
             )
             .await;
         assert_eq!(watcher.1.load(Ordering::Relaxed), 2);
+    }
+
+    struct Keeper(Arc<std::sync::Mutex<Vec<String>>>);
+
+    #[async_trait::async_trait]
+    impl KeepsVersions for Keeper {
+        async fn before(&self, c: &UpdateCandidate) {
+            self.0.lock().unwrap().push(format!("keep {}", c.name));
+        }
+        async fn after(&self, c: &UpdateCandidate, outcome: &ApplyOutcome) {
+            let done = outcome.is_success();
+            self.0.lock().unwrap().push(format!("{} {done}", c.name));
+        }
+    }
+
+    /// Kept right before its installer, and only what is installed. Where it
+    /// came from is in the report and in the history.
+    #[tokio::test]
+    async fn the_old_version_is_kept_and_the_receipt_as_well() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        let source = TwoSteps {
+            broken: "b",
+            ..Default::default()
+        };
+        let keeper = Keeper(Arc::clone(&source.log));
+        let mut report = RunReport::new();
+        Runner::new([&source as &dyn Backend], false)
+            .with_history(UpdateHistory::load_from(path.clone()))
+            .with_keeper(Some(&keeper))
+            .run(&["a", "b"].map(planned), &mut report, false)
+            .await;
+        assert_eq!(
+            *source.log.lock().unwrap(),
+            [
+                "load a",
+                "load b",
+                "keep a",
+                "install a",
+                "remove a",
+                "a true"
+            ]
+        );
+        let history = UpdateHistory::load_from(path);
+        let [a, b] = history.entries() else {
+            panic!("{:?}", history.entries());
+        };
+        assert_eq!(a.receipt.as_ref().unwrap().url, "https://example.org/a");
+        assert_eq!(a.confirmed_version.as_deref(), Some("1.1"));
+        assert_eq!(b.receipt, None);
+        assert_eq!(report.entries[0].receipt, a.receipt);
+        assert_eq!(report.entries[1].receipt, None);
     }
 
     /// The gate is asked before each package, never in the middle of one.
