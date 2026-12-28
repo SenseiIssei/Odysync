@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Which program uses this file?** Choose a file or a folder and see the
+  programs that have it open, and ask them to close (Windows). Nothing is
+  forced: a program that stays open is named. Services, Windows itself and
+  consoles are only shown.
+
 ## [3.5.0] - 2026-12-28
 
 ### Added

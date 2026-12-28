@@ -1,5 +1,6 @@
 mod automation;
 mod background;
+mod blocking;
 mod care_state;
 mod commands;
 mod file_finds;
@@ -59,6 +60,7 @@ pub fn run() {
         .manage(state::AppState::new())
         .manage(file_finds::FileFinds::default())
         .manage(open_programs::OpenPrograms::default())
+        .manage(blocking::Blocking::default())
         .setup(|app| {
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
@@ -175,6 +177,10 @@ pub fn run() {
             tools::disk_optimization_run,
             tools::disk_optimization_schedule,
             tools::boot_times,
+            blocking::blocking_pick,
+            blocking::blocking_find,
+            blocking::blocking_close,
+            blocking::blocking_cancel,
             open_programs::open_program,
             open_programs::close_and_update,
             open_programs::wait_and_update,

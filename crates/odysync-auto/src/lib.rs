@@ -4,6 +4,7 @@
 //! milliseconds whether this is a good moment, and ends. Nothing here waits in
 //! the background. `odysync care` plans the same way, see [`care`].
 
+pub mod blocking;
 pub mod care;
 pub mod helper;
 pub mod moment;

@@ -15,7 +15,7 @@ use odysync_core::version::Version;
 use odysync_core::{Error, Result, Said};
 
 #[cfg(windows)]
-mod windows;
+pub(crate) mod windows;
 #[cfg(windows)]
 pub use windows::{Closed, Process, close, is_shutting_down, processes, wait};
 
