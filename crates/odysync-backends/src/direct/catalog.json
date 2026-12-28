@@ -732,21 +732,6 @@
       "signer": "MUSECY SM LTD"
     },
     {
-      "id": "arduino-ide",
-      "name": "Arduino IDE",
-      "homepage": "https://www.arduino.cc/",
-      "match": { "display_name": "^Arduino IDE(?: \\d|$)", "publisher": "^Arduino SA$" },
-      "source": {
-        "type": "github",
-        "repo": "arduino/arduino-ide",
-        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
-        "assets": { "x64": "^arduino-ide_[\\d.]+_Windows_64bit\\.exe$" }
-      },
-      "installer": "nsis",
-      "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
-      "signer": "Arduino SA"
-    },
-    {
       "id": "cryptomator",
       "name": "Cryptomator",
       "homepage": "https://cryptomator.org/",
@@ -776,20 +761,6 @@
       "extra_args": ["SKIPTHANKSPAGE=Yes"],
       "processes": ["pdfsam.exe"],
       "signer": "Sober Lemur S.r.l."
-    },
-    {
-      "id": "rpi-imager",
-      "name": "Raspberry Pi Imager",
-      "homepage": "https://www.raspberrypi.com/software/",
-      "match": { "display_name": "^Raspberry Pi Imager\\b", "publisher": "^Raspberry Pi" },
-      "source": {
-        "type": "github",
-        "repo": "raspberrypi/rpi-imager",
-        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)$",
-        "assets": { "x64": "^imager_[\\d.]+\\.exe$" }
-      },
-      "installer": "inno",
-      "signer": "Raspberry Pi Limited"
     },
     {
       "id": "vlc",

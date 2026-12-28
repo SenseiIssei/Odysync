@@ -131,16 +131,11 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("Joplin 3.7.27", "Laurent Cozic", Other, "joplin"),
         ("MuseScore Studio 4", "MuseScore Limited", Msi, "musescore"),
         ("MuseScore 3", "MuseScore Limited", Msi, ""),
-        ("Arduino IDE 2.3.8", "Arduino SA", Other, "arduino-ide"),
+        ("Arduino IDE 2.3.8", "Arduino SA", Other, ""),
         ("Cryptomator", "Skymatic GmbH", Msi, "cryptomator"),
         ("PDFsam Basic", "Sober Lemur S.r.l.", Msi, "pdfsam"),
         ("PDFsam Visual", "Sober Lemur S.r.l.", Msi, ""),
-        (
-            "Raspberry Pi Imager",
-            "Raspberry Pi Ltd",
-            Inno,
-            "rpi-imager",
-        ),
+        ("Raspberry Pi Imager", "Raspberry Pi Ltd", Inno, ""),
         ("VLC media player", "VideoLAN", Other, "vlc"),
         (
             "LibreOffice 26.8.4.1",

@@ -1131,10 +1131,8 @@ mod tests {
             ("onlyoffice", INNO.to_string()),
             ("joplin", NSIS.to_string()),
             ("musescore", MSI.to_string()),
-            ("arduino-ide", NSIS.to_string()),
             ("cryptomator", MSI.to_string()),
             ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
-            ("rpi-imager", INNO.to_string()),
             ("vlc", NSIS.to_string()),
             ("libreoffice", MSI.to_string()),
             ("gimp", INNO.to_string()),
@@ -1184,13 +1182,13 @@ mod tests {
                 " /ALLUSERS"
             }
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide" | "bruno"
-                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
+                | "trezor-suite" | "podman-desktop" | "rocket-chat",
                 Scope::User,
             ) => " /currentuser",
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide" | "bruno"
-                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
+                | "trezor-suite" | "podman-desktop" | "rocket-chat",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",

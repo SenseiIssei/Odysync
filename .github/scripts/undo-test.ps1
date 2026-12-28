@@ -26,13 +26,31 @@ $catalogFile = Join-Path $PSScriptRoot '..\..\crates\odysync-backends\src\direct
 $catalog = (Get-Content -Raw -Encoding UTF8 $catalogFile | ConvertFrom-Json).apps
 $script = Join-Path $PSScriptRoot 'install-path-test.ps1'
 
-function Get-UserVersion([string] $app) {
+function Get-UserEntry([string] $app) {
     $name = ($catalog | Where-Object { $_.id -eq $app }).match.display_name
     $list = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
     $found = @(Get-ChildItem $list | ForEach-Object { Get-ItemProperty $_.PSPath } |
         Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -match $name })
     if ($found.Count -ne 1) { throw "$app has $($found.Count) entries for this user" }
-    $found[0].DisplayVersion
+    $found[0]
+}
+function Get-UserVersion([string] $app) { (Get-UserEntry $app).DisplayVersion }
+
+# Some start themselves once they are installed, and Odysync does not replace a
+# program that runs. Its user would close it first.
+function Close-Program([string] $app) {
+    $folder = (Get-UserEntry $app).InstallLocation
+    if (-not $folder) { return }
+    $folder = $folder.Trim('"').TrimEnd('\') + '\'
+    foreach ($attempt in 1..6) {
+        Start-Sleep -Seconds 5
+        $running = @(Get-CimInstance Win32_Process | Where-Object {
+            "$($_.ExecutablePath)".StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) })
+        if (-not $running.Count) { return }
+        Write-Host "closing $(@($running | ForEach-Object { $_.Name }) -join ', ')"
+        foreach ($one in $running) { Stop-Process -Id $one.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+    throw "$app cannot be closed"
 }
 
 $failed = @()
@@ -48,6 +66,7 @@ foreach ($app in $apps) {
             continue
         }
         $old = Get-UserVersion $app
+        Close-Program $app
         $env:ODYSYNC_UNDO_TEST = $wanted[0]
         # What cargo says about its progress is no error.
         $ErrorActionPreference = 'Continue'

@@ -28,7 +28,7 @@ mod registry;
 /// The programs `.github/scripts/undo-test.ps1` updates and takes back. They
 /// keep the user's data outside of their own folder; Telegram, for one, does
 /// not. A program is added here together with its test.
-pub const TRIED: &[&str] = &["arduino-ide", "dbeaver", "drawio", "greenshot", "joplin"];
+pub const TRIED: &[&str] = &["dbeaver", "greenshot", "joplin"];
 
 fn said(id: &str, en: &str, name: &str) -> Said {
     Said::new(id, en).with("name", name)

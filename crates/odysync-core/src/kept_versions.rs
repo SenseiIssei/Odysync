@@ -300,9 +300,11 @@ fn remove(version: &KeptVersion) {
     }
 }
 
+/// To the last digit: a file the installer wrote in the same millisecond is
+/// not newer than the update.
 fn at(time: Timestamp) -> SystemTime {
-    let millis = u64::try_from(time.as_millisecond()).unwrap_or(0);
-    SystemTime::UNIX_EPOCH + Duration::from_millis(millis)
+    let nanos = u64::try_from(time.as_nanosecond()).unwrap_or(0);
+    SystemTime::UNIX_EPOCH + Duration::from_nanos(nanos)
 }
 
 fn random_name() -> String {
@@ -490,6 +492,16 @@ mod tests {
         }
         assert!(p.kept.all().is_empty());
         assert_eq!(std::fs::read_dir(&p.kept.root).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_moment_keeps_all_its_digits() {
+        let time = Timestamp::from_nanosecond(1_766_000_000_123_456_789).unwrap();
+        let json = serde_json::to_string(&time).unwrap();
+        let read: Timestamp = serde_json::from_str(&json).unwrap();
+        let since = at(read).duration_since(SystemTime::UNIX_EPOCH).unwrap();
+        // Windows counts in steps of 100 nanoseconds.
+        assert_eq!(since.as_nanos() / 100, 17_660_000_001_234_567);
     }
 
     #[cfg(windows)]

@@ -54,9 +54,13 @@ $inWinget = @{
     'calibre' = @{ Id = 'calibre.calibre'; From = 'https://download.calibre-ebook.com/' }
 }
 # Named differently up to the release before the newest one.
-$formerAssets = @{ 'rpi-imager' = '^imager-v[\d.]+\.exe$' }
+$formerAssets = @{ 'bambu-studio' = '^Bambu_Studio_win-v[\d.]+-\d+\.exe$' }
+# Where the publisher puts what is no longer the newest.
+$archives = @{
+    'libreoffice' = 'https://downloadarchive.documentfoundation.org/libreoffice/old/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi'
+}
 
-if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest' -and
+if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest', 'text' -and
     -not ($entry.source.type -eq 'json' -and $inWinget.ContainsKey($App))) {
     throw "this script cannot find the previous version of $App"
 }
@@ -116,17 +120,68 @@ function Find-JsonRelease {
     New-Release (Get-Field $answer $entry.source.version_field) (Get-Field $answer $entry.source.url_field)
 }
 
+# The page the catalogue reads names the newest version, and the address of a
+# file follows from its version. Which versions there were before is in Windows'
+# own package list; the files come from the publisher.
+function New-TextRelease([string] $version, [string] $address, [string] $again) {
+    $parts = $version -split '\.'
+    $fill = { param($text)
+        $text = $text.Replace('{v}', $version).Replace('{again}', $again).Replace('{line}', ($parts[0..1] -join '.'))
+        $text.Replace('{a}', $parts[0]).Replace('{b}', $parts[1]).Replace('{d}', $parts[-1]) }
+    $release = New-Release $version (& $fill $address)
+    $recorded = Get-Field $entry.source 'recorded'
+    if ($recorded) { $release.Text = & $fill $recorded; $release.Version = ConvertTo-Version $release.Text }
+    $release
+}
+function Test-Address([string] $url) {
+    try { $null = Invoke-WebRequest $url -Method Head -UseBasicParsing -TimeoutSec 60; $true } catch { $false }
+}
+function Find-TextReleases {
+    $source = $entry.source
+    $page = (Invoke-WebRequest $source.page -UseBasicParsing -TimeoutSec 60).Content
+    if ($page -is [byte[]]) { $page = [Text.Encoding]::UTF8.GetString($page) }
+    $match = [regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
+        Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending | Select-Object -First 1
+    if (-not $match) { return }
+    $newest = $match.Groups['v'].Value
+    $release = New-TextRelease $newest $source.files.x64 $match.Groups['again'].Value
+    $release
+
+    $ids = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\winget-ids.json') | ConvertFrom-Json
+    $line = [int] (Get-Field $source 'same_line')
+    $start = if ($line) { (($newest -split '\.')[0..($line - 1)] -join '.') + '.' } else { '' }
+    $before = @(Get-WingetVersions (Get-Field $ids $App) | Where-Object {
+        $_.StartsWith($start) -and (ConvertTo-Version $_) -lt $release.Version } | Select-Object -First 8)
+    foreach ($version in $before) {
+        # The list fills short versions up with zeros, and it knows what is
+        # written into Windows, where one number may be left out.
+        $written = @($version, ($version -replace '(?<=\.\d+)(\.0)+$', ''))
+        if (Get-Field $source 'recorded') { $written = @($version -replace '^(\d+\.\d+)\.(\d+)$', '$1.0.$2') }
+        foreach ($one in $written | Select-Object -Unique) {
+            foreach ($address in @($source.files.x64, $archives[$App] | Where-Object { $_ })) {
+                $release = New-TextRelease $one $address ''
+                if (Test-Address $release.Asset.browser_download_url) { return $release }
+            }
+        }
+    }
+}
+
+# Newest first.
+function Get-WingetVersions([string] $id) {
+    $path = "manifests/$($id.Substring(0, 1).ToLower())/$($id -replace '\.', '/')"
+    $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'odysync-ci' }
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+    $names = Invoke-RestMethod "https://api.github.com/repos/microsoft/winget-pkgs/contents/$path" -Headers $headers -TimeoutSec 60
+    $names | ForEach-Object { $_.name } | Where-Object { $_ -match '^\d+(\.\d+)+$' } |
+        Sort-Object { ConvertTo-Version $_ } -Descending
+}
+
 # The newest version before `$newest` that Windows' package list knows.
 function Find-WingetBefore($newest) {
     $id = $inWinget[$App].Id
     $from = $inWinget[$App].From
     $path = "manifests/$($id.Substring(0, 1).ToLower())/$($id -replace '\.', '/')"
-    $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'odysync-ci' }
-    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
-    $names = Invoke-RestMethod "https://api.github.com/repos/microsoft/winget-pkgs/contents/$path" -Headers $headers -TimeoutSec 60
-    $before = $names | ForEach-Object { $_.name } |
-        Where-Object { $_ -match '^\d+(\.\d+)+$' -and (ConvertTo-Version $_) -lt $newest.Version } |
-        Sort-Object { ConvertTo-Version $_ } -Descending | Select-Object -First 1
+    $before = Get-WingetVersions $id | Where-Object { (ConvertTo-Version $_) -lt $newest.Version } | Select-Object -First 1
     if (-not $before) { return }
     $manifest = Invoke-RestMethod "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/$path/$before/$id.installer.yaml" -TimeoutSec 60
     $kind = if ($entry.installer -eq 'msi') { 'msi' } else { 'exe' }
@@ -239,6 +294,7 @@ function Find-Releases {
         'dotnet-desktop' { Find-DotnetReleases }
         'latest'         { Find-VcReleases }
         'json'           { Find-JsonRelease }
+        'text'           { Find-TextReleases }
     }
 }
 
