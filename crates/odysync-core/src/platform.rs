@@ -40,6 +40,38 @@ pub fn is_elevated() -> bool {
     ok.is_ok() && elevation.TokenIsElevated != 0
 }
 
+/// Return memory that was needed once and is free now to Windows.
+///
+/// The heaps keep it for the next time, and after a scan that is several times
+/// what the app needs while nobody looks at it. Elsewhere this does nothing.
+#[cfg(windows)]
+pub fn give_back_memory() {
+    use windows::Win32::System::Memory::{
+        GetProcessHeap, HEAP_FLAGS, HeapCompact, HeapOptimizeResources, HeapSetInformation,
+    };
+
+    /// `HEAP_OPTIMIZE_RESOURCES_INFORMATION`: the version, and flags of which
+    /// there are none.
+    const CURRENT: [u32; 2] = [1, 0];
+    // SAFETY: without a heap named this is for all of them, and Windows takes
+    // care of their locks. The one compacted by name is the process's own, which
+    // may be used from any thread at any time.
+    unsafe {
+        _ = HeapSetInformation(
+            None,
+            HeapOptimizeResources,
+            Some(CURRENT.as_ptr().cast()),
+            size_of_val(&CURRENT),
+        );
+        if let Ok(heap) = GetProcessHeap() {
+            HeapCompact(heap, HEAP_FLAGS(0));
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn give_back_memory() {}
+
 #[cfg(not(windows))]
 pub fn is_elevated() -> bool {
     // SAFETY: geteuid is always safe to call and cannot fail.
@@ -222,6 +254,22 @@ mod tests {
         // budget.
         assert!(rss > 1024 * 1024, "implausibly small RSS: {rss}");
         assert!(rss < 8 * 1024 * 1024 * 1024, "implausibly large RSS: {rss}");
+    }
+
+    #[test]
+    fn giving_back_memory_leaves_what_is_in_use() {
+        let mut blocks: Vec<Option<Vec<u8>>> =
+            (0..20_000usize).map(|n| Some(vec![n as u8; 900])).collect();
+        // Every hundredth stays, so that the rest is free in between.
+        for (n, block) in blocks.iter_mut().enumerate() {
+            if n % 100 != 0 {
+                *block = None;
+            }
+        }
+        super::give_back_memory();
+        for (n, block) in blocks.iter().enumerate().step_by(100) {
+            assert!(block.as_ref().unwrap().iter().all(|b| *b == n as u8));
+        }
     }
 }
 

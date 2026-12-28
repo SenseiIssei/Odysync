@@ -327,6 +327,9 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         exploited_checked: window.catalog.exploited_checked.clone(),
     };
     state.finish_scan(&result, generation);
+    if crate::window::main(app).is_none() {
+        crate::window::rest(app);
+    }
     Ok(result)
 }
 

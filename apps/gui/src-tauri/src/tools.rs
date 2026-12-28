@@ -429,6 +429,14 @@ pub async fn disk_optimization_run() -> Result<Vec<Said>, String> {
     Ok(odysync_backends::cleanup::run_disk_optimization(&plan).await)
 }
 
+/// How long the last starts of Windows took.
+#[tauri::command]
+pub async fn boot_times() -> Result<odysync_backends::boot_time::StartTimes, String> {
+    tauri::async_runtime::spawn_blocking(odysync_backends::boot_time::read)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 /// Whether Windows optimizes the drives by itself; `None` on other systems.
 #[tauri::command]
 pub async fn disk_optimization_schedule()

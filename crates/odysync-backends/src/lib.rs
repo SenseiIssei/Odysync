@@ -10,6 +10,7 @@
 mod admin_folder;
 pub mod apt;
 pub mod autostart;
+pub mod boot_time;
 pub mod chocolatey;
 pub mod cleanup;
 pub mod components;
