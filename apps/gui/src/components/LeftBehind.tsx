@@ -1,15 +1,19 @@
 /** What an uninstaller left on the disk: folders to look at, moved only when picked. */
 
 import { useEffect, useRef, useState } from "react";
-import { FileSearch, FolderOpen, Trash2 } from "lucide-react";
+import { AlertTriangle, FileSearch, FolderOpen, Trash2 } from "lucide-react";
 import * as api from "../api";
 import { errorText, formatDay, formatSize, joinSentences } from "../format";
 import { t, tn } from "../i18n";
 import { said } from "../i18n/backend";
-import type { LeftoverReport, MovedFileDto } from "../types";
-import { Badge, Button, Checkbox, ErrorBar, SuccessBar, WarningBar } from "./ui";
+import type { Leftover, LeftoverReport, MovedFileDto } from "../types";
+import { Badge, Button, Checkbox, ConfirmBar, ErrorBar, SuccessBar, WarningBar } from "./ui";
 
 const NOTHING: ReadonlySet<number> = new Set();
+
+/** Losing it may lose money, so it is shown louder and asked about. */
+const WALLET = "leftover.caution.wallet";
+const hasWallet = (f: Leftover) => f.cautions.some((c) => c.id === WALLET);
 
 export function LeftBehind({
   programKey,
@@ -28,6 +32,7 @@ export function LeftBehind({
   const [picked, setPicked] = useState(NOTHING);
   const [moved, setMoved] = useState<MovedFileDto[] | null>(null);
   const [busy, setBusy] = useState<"find" | "move" | null>(gone ? "find" : null);
+  const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const ask = async () => {
@@ -49,6 +54,7 @@ export function LeftBehind({
   }, []);
 
   const again = () => {
+    setAsking(false);
     setBusy("find");
     setPicked(NOTHING);
     setMoved(null);
@@ -57,6 +63,7 @@ export function LeftBehind({
   };
 
   const move = async () => {
+    setAsking(false);
     setBusy("move");
     setMoved(null);
     setError(null);
@@ -73,13 +80,16 @@ export function LeftBehind({
     }
   };
 
-  const toggle = (id: number, on: boolean) =>
+  const toggle = (id: number, on: boolean) => {
+    // The question was about another choice.
+    setAsking(false);
     setPicked((before) => {
       const next = new Set(before);
       if (on) next.add(id);
       else next.delete(id);
       return next;
     });
+  };
 
   const show = (path: string) => {
     setError(null);
@@ -142,9 +152,16 @@ export function LeftBehind({
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
-                    {f.cautions.map((c) => (
-                      <p key={c.id} className="text-warning mt-0.5">{said(c)}</p>
-                    ))}
+                    {f.cautions.map((c) =>
+                      c.id === WALLET ? (
+                        <p key={c.id} className="flex items-start gap-2 my-1.5 font-semibold text-danger">
+                          <AlertTriangle aria-hidden className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                          {said(c)}
+                        </p>
+                      ) : (
+                        <p key={c.id} className="text-warning mt-0.5">{said(c)}</p>
+                      ),
+                    )}
                     {f.stays && <p className="text-muted mt-0.5">{said(f.stays)}</p>}
                     {refused && <p className="text-warning mt-0.5">{said(refused)}</p>}
                   </div>
@@ -167,13 +184,25 @@ export function LeftBehind({
               size="sm"
               variant="primary"
               busy={busy === "move"}
-              disabled={picked.size === 0 || busy !== null}
+              disabled={picked.size === 0 || busy !== null || asking}
               icon={<Trash2 className="w-3.5 h-3.5" />}
-              onClick={() => void move()}
+              onClick={() => {
+                if (folders.some((f) => picked.has(f.id) && hasWallet(f))) setAsking(true);
+                else void move();
+              }}
             >
               {picked.size === 0 ? t("files.nonePicked") : t("behind.toBin", { size: formatSize(bytes) })}
             </Button>
           </div>
+          {asking && (
+            <ConfirmBar
+              className="mx-4 mb-4"
+              message={t("behind.walletAsk")}
+              confirmLabel={t("behind.walletGo")}
+              onConfirm={() => void move()}
+              onCancel={() => setAsking(false)}
+            />
+          )}
         </section>
       )}
 

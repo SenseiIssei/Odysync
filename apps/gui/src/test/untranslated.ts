@@ -131,4 +131,6 @@ export const UNTRANSLATED: readonly string[] = [
   "rust.change.privacyDiagnostics",
   "rust.leftover.caution.wallet",
   "rust.app.unreadable",
+  "behind.walletAsk",
+  "behind.walletGo",
 ];

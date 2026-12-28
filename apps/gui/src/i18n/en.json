@@ -814,6 +814,8 @@
   "behind.changed": "last changed {when}",
   "behind.bin": "What you pick goes to the Recycle Bin of Windows. You can get it back from there until you empty it.",
   "behind.toBin": "Move to the Recycle Bin, {size}",
+  "behind.walletAsk": "A folder you picked may contain a wallet or keys. Without them, money or access can be lost for good. Only go on if you have looked inside and need nothing from it.",
+  "behind.walletGo": "Move anyway",
   "behind.moved": "Moved to the Recycle Bin: {size}.",
   "behind.stayed": "Not moved: {n}. The reason is next to the folder.",
   "behind.look": "Uninstalled after all? Look for leftovers",

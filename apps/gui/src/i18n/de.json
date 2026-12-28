@@ -814,6 +814,8 @@
   "behind.changed": "zuletzt geändert {when}",
   "behind.bin": "Was du auswählst, kommt in den Papierkorb von Windows. Dort kannst du es zurückholen, bis du ihn leerst.",
   "behind.toBin": "In den Papierkorb verschieben, {size}",
+  "behind.walletAsk": "Ein ausgewählter Ordner enthält vielleicht eine Geldbörse oder Schlüssel. Ohne sie können Geld oder Zugänge für immer verloren sein. Mach nur weiter, wenn du hineingesehen hast und nichts davon brauchst.",
+  "behind.walletGo": "Trotzdem verschieben",
   "behind.moved": "In den Papierkorb verschoben: {size}.",
   "behind.stayed": "Nicht verschoben: {n}. Der Grund steht beim Ordner.",
   "behind.look": "Doch deinstalliert? Nach Resten suchen",

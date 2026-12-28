@@ -63,6 +63,27 @@ describe("what a program left behind", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(1);
   }, 20_000);
 
+  it("asks again before a folder goes that may hold a wallet", async () => {
+    const one = (id: number, cautions: string[]) => ({
+      id, path: `C:/${id}`, kind: "data" as const, bytes: 1, files: 1, changed: null, stays: null,
+      cautions: cautions.map((c) => ({ id: `leftover.caution.${c}`, args: {}, en: "" })),
+    });
+    vi.mocked(api.findLeftovers).mockResolvedValueOnce({ name: "x", problem: null, folders: [one(1, ["wallet", "recent"]), one(2, ["own"])] });
+    await uninstall("Git for Windows");
+    const boxes = await screen.findAllByRole("checkbox", {}, slow);
+    const move = () => fireEvent.click(screen.getByRole("button", { name: /^Move to the Recycle Bin/ }));
+    fireEvent.click(boxes[0]);
+    move();
+    expect(screen.getByRole("alertdialog").textContent).toContain("money or access can be lost for good");
+    expect(api.trashLeftovers).not.toHaveBeenCalled();
+    // Another choice, another question.
+    fireEvent.click(boxes[1]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    move();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Move anyway" }));
+    await waitFor(() => expect(api.trashLeftovers).toHaveBeenCalledWith([1, 2]));
+  }, 20_000);
+
   it("is not looked for while the program is there, but on a click later", async () => {
     await uninstall("Adobe Photoshop 2026");
     const look = await screen.findByRole("button", { name: /Look for leftovers/ }, slow);
