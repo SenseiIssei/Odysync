@@ -58,9 +58,10 @@ pub struct OptionalDrivers {
     pub notes: Vec<Said>,
 }
 
-/// Ask Windows Update. Takes as long as any search for updates.
+/// Ask Windows Update. Takes as long as any search for updates, but no longer
+/// than [`session::ASKED_TIMEOUT`].
 pub async fn list() -> Result<OptionalDrivers> {
-    let found = session::search_for_scan(CRITERIA_DRIVER).await?;
+    let found = session::search_on_request(CRITERIA_DRIVER).await?;
     if !found.updates.iter().any(is_listed) {
         return Ok(put_together(&found, Ok(&[])));
     }
@@ -178,7 +179,7 @@ pub struct PickedDriver {
 
 /// The driver `id` from [`list`], ready for the usual way to install.
 pub async fn pick(id: &str) -> Result<(PickedDriver, UpdateCandidate)> {
-    let found = session::search_for_scan(CRITERIA_DRIVER).await?;
+    let found = session::search_on_request(CRITERIA_DRIVER).await?;
     picked(found, id)
 }
 

@@ -186,7 +186,15 @@ impl Policy {
             });
         }
 
-        // 3. Elevation constraints. Store apps silently corrupt their install
+        // 3. What is known to be no upgrade is no update at all, so the rules
+        //    below have nothing to say about it: without this, a driver that is
+        //    installed already waited for administrator rights.
+        let known = candidate.installed.is_known() && candidate.available.is_known();
+        if known && !candidate.installed.is_upgrade_to(&candidate.available) {
+            return Some(SkipReason::NotAnUpgrade);
+        }
+
+        // 4. Elevation constraints. Store apps silently corrupt their install
         //    state when driven from an elevated process, so this is a hard no.
         if candidate.id.backend.forbids_elevation() && self.elevated {
             return Some(SkipReason::RequiresUnelevated);
@@ -196,7 +204,7 @@ impl Policy {
             return Some(SkipReason::RequiresElevation);
         }
 
-        // 4. Version sanity. This is the core guard.
+        // 5. Version sanity. This is the core guard.
         if self.require_known_versions {
             if !candidate.installed.is_known() {
                 return Some(SkipReason::UnknownInstalledVersion);
@@ -206,14 +214,14 @@ impl Policy {
             }
         }
 
-        // 5. Never move sideways or backwards. `is_upgrade_to` returns false
-        //    for unknown versions, so this also catches the case where the
-        //    user disabled `require_known_versions`.
+        // 6. Never move sideways or backwards. Known versions were compared
+        //    above; `is_upgrade_to` returns false for unknown ones, so this
+        //    catches the case where the user disabled `require_known_versions`.
         if !candidate.installed.is_upgrade_to(&candidate.available) {
             return Some(SkipReason::NotAnUpgrade);
         }
 
-        // 6. Stable channel enforcement.
+        // 7. Stable channel enforcement.
         if self.stable_only && candidate.available.is_prerelease() {
             return Some(SkipReason::PrereleaseBlocked {
                 version: candidate.available.raw().to_string(),
@@ -552,6 +560,21 @@ mod tests {
             ..Policy::default()
         };
         assert_eq!(elevated.evaluate(&c), None);
+    }
+
+    #[test]
+    fn what_is_installed_already_does_not_wait_for_rights() {
+        let mut c = candidate("552.22", "552.22");
+        c.id = PackageId::new(BackendKind::NvidiaGpu, "geforce-driver");
+        assert!(c.requires_elevation());
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::NotAnUpgrade));
+        c.available = Version::parse("551.86");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::NotAnUpgrade));
+        c.available = Version::parse("560.10");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::RequiresElevation));
+        // Nobody can tell, so it is still said that rights are missing.
+        c.installed = Version::parse("Unknown");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::RequiresElevation));
     }
 
     #[test]

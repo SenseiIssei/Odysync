@@ -12,6 +12,9 @@
 mod devices;
 mod makers;
 
+#[cfg(any(windows, target_os = "linux", test))]
+mod apart;
+
 #[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(windows)]
@@ -102,8 +105,15 @@ pub async fn report() -> HardwareReport {
     let read = tokio::task::spawn_blocking(windows::read).await;
     #[cfg(target_os = "linux")]
     let read = {
-        let firmware = crate::fwupd::updatable().await;
-        tokio::task::spawn_blocking(move || linux::read(std::path::Path::new("/"), &firmware)).await
+        let firmware = tokio::time::timeout(apart::LIMIT, crate::fwupd::updatable()).await;
+        let slow = firmware.is_err();
+        let firmware = firmware.unwrap_or_default();
+        let root = std::path::Path::new("/");
+        let read = tokio::task::spawn_blocking(move || linux::read(root, &firmware)).await;
+        read.map(|mut report| {
+            report.notes.extend(slow.then(too_slow));
+            report
+        })
     };
     #[cfg(not(any(windows, target_os = "linux")))]
     let read = Ok::<_, std::convert::Infallible>(HardwareReport {
@@ -126,6 +136,14 @@ pub async fn report() -> HardwareReport {
 pub async fn page_of(id: &str) -> Option<&'static str> {
     let report = report().await;
     report.items.iter().find(|i| i.id == id)?.update.url
+}
+
+#[cfg(any(windows, target_os = "linux"))]
+fn too_slow() -> Said {
+    Said::new(
+        "hardware.note.slow",
+        "Not everything answered in time, so something may be missing here. Read the list again.",
+    )
 }
 
 fn devices_unreadable(detail: &str) -> Said {

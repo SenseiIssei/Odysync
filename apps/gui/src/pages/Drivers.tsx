@@ -348,12 +348,12 @@ function DeviceProblems() {
             <li key={d.deviceId} className="px-5 py-4">
               <div className="flex items-center gap-2">
                 <AlertTriangle aria-hidden className="w-4 h-4 text-warning flex-shrink-0" />
-                <span className="text-sm font-medium text-fg"><bdi>{d.name}</bdi></span>
+                <span className="text-sm font-medium text-fg"><bdi>{d.name || t("devices.unnamed")}</bdi></span>
                 <Badge>{d.class || t("devices.device")}</Badge>
                 <span className="text-xs text-faint ms-auto">{t("devices.code", { code: String(d.code) })}</span>
               </div>
-              <p className="text-sm text-muted mt-1.5 ms-6"><bdi>{d.meaning}</bdi></p>
-              <p className="text-sm text-fg mt-0.5 ms-6"><bdi>{d.suggestion}</bdi></p>
+              <p className="text-sm text-muted mt-1.5 ms-6">{saidOr(d.meaningSaid, d.meaning)}</p>
+              <p className="text-sm text-fg mt-0.5 ms-6">{saidOr(d.suggestionSaid, d.suggestion)}</p>
             </li>
           ))}
         </ul>

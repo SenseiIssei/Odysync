@@ -366,7 +366,7 @@ const components: ComponentStatus[] = [
 ];
 
 const devices: DeviceProblem[] = [
-  { name: "Unknown USB Device (Device Descriptor Request Failed)", class: "USB", deviceId: "USB\\VID_0000&PID_0002\\5&2A3F", code: 43, meaning: "Windows stopped the device because it reported a problem.", suggestion: "For USB devices: try another port or cable. Otherwise update or reinstall the driver." },
+  { name: "Unknown USB Device (Device Descriptor Request Failed)", class: "USB", deviceId: "USB\\VID_0000&PID_0002\\5&2A3F", code: 43, meaning: "Windows stopped the device because it reported a problem.", meaningSaid: says("device.stopped", "Windows stopped the device because it reported a problem."), suggestion: "For USB devices: try another port or cable. Otherwise update or reinstall the driver.", suggestionSaid: says("device.stopped.try", "For USB devices: try another port or cable. Otherwise update or reinstall the driver.") },
 ];
 
 const driverBackups: DriverBackupDto[] = [

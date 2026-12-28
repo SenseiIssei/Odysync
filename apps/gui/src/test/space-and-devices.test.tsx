@@ -20,6 +20,7 @@ vi.mock("../api", async (original) => {
 import * as api from "../api";
 import { emitLocal } from "../events";
 import { smallerBytes } from "../folder-steps";
+import { setLanguage } from "../i18n";
 import Devices from "../pages/Devices";
 import Drivers from "../pages/Drivers";
 import Folders from "../pages/Folders";
@@ -131,6 +132,34 @@ describe("optional drivers", () => {
     await waitFor(() => expect(api.optionalDrivers).toHaveBeenCalledTimes(2), slow);
     expect(api.installOptionalDriver).toHaveBeenCalledWith("opt-1", true);
     await waitFor(() => expect(screen.queryByRole("button", { name: /^Install the optional/ })).toBeNull(), slow);
+  }, 20_000);
+});
+
+describe("a search for optional drivers that takes too long", () => {
+  it("can be left, says so, and its late answer changes nothing", async () => {
+    let answer: (found: Awaited<ReturnType<typeof api.optionalDrivers>>) => void = () => {};
+    vi.mocked(api.optionalDrivers).mockImplementationOnce(() => new Promise((done) => (answer = done)));
+    withStore(<Drivers />);
+    fireEvent.click(await screen.findByRole("button", { name: "Look for optional drivers" }, slow));
+    const looking = await screen.findByText(/^Asking Windows Update/, {}, slow);
+    fireEvent.click(within(looking.parentElement!).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText(/^Asking Windows Update/)).toBeNull();
+    expect(screen.getByText(/^Cancelled\. Windows may/)).toBeTruthy();
+    await act(async () => answer({ items: [], notes: [] }));
+    expect(screen.queryByText("Windows Update offers no optional drivers.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Look for optional drivers" }));
+    expect(await screen.findByText(/This is firmware/, {}, slow)).toBeTruthy();
+    expect(screen.queryByText(/^Cancelled/)).toBeNull();
+  }, 20_000);
+});
+
+describe("devices with a problem", () => {
+  it("are explained in the language of the app", async () => {
+    await setLanguage("de");
+    withStore(<Drivers />);
+    expect(await screen.findByText(/^Windows hat das Gerät angehalten/, {}, slow)).toBeTruthy();
+    expect(screen.getByText(/^Bei USB-Geräten/)).toBeTruthy();
+    await setLanguage("en");
   }, 20_000);
 });
 

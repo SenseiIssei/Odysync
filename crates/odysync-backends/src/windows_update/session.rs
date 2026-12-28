@@ -278,6 +278,57 @@ pub async fn search_for_scan(criteria: &'static str) -> Result<SearchResult> {
         .map(|all| all.only(criteria))
 }
 
+/// How long somebody who is looking at the screen is kept waiting. On a busy
+/// computer a search was seen to take 80 s.
+pub const ASKED_TIMEOUT: Duration = Duration::from_secs(3 * 60);
+
+/// [`search_for_scan`] for somebody who waits for just this answer.
+///
+/// Whoever stops waiting does not stop Windows, which cannot be interrupted.
+/// So the search goes on by itself, and who asks again gets its answer
+/// instead of putting a second one in the queue.
+pub async fn search_on_request(criteria: &'static str) -> Result<SearchResult> {
+    static GOES_ON: AtomicBool = AtomicBool::new(false);
+    patiently(ASKED_TIMEOUT, &GOES_ON, move || search_for_scan(criteria)).await
+}
+
+/// Wait for `search` for at most `limit`. Only one goes on by itself.
+async fn patiently<T, F, Fut>(limit: Duration, goes_on: &'static AtomicBool, search: F) -> Result<T>
+where
+    T: Send + 'static,
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<T>> + Send + 'static,
+{
+    struct Ended(&'static AtomicBool);
+    impl Drop for Ended {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::Release);
+        }
+    }
+    let search = search();
+    let answer = async {
+        if goes_on.swap(true, Ordering::AcqRel) {
+            // Waits for that one's answer, see `SharedSearch`.
+            return search.await;
+        }
+        let ended = Ended(goes_on);
+        let task = tokio::spawn(async move {
+            let _ended = ended;
+            search.await
+        });
+        task.await
+            .unwrap_or_else(|e| Err(Error::parse("Windows Update Agent", e.to_string())))
+    };
+    match tokio::time::timeout(limit, answer).await {
+        Ok(answer) => answer,
+        Err(_) => Err(Error::Said(Said::new(
+            "optionalDrivers.slow",
+            "Windows Update did not answer in time. It is slow while Windows installs updates. \
+             Try again later.",
+        ))),
+    }
+}
+
 /// Install, then forget the shared results: what is pending has changed.
 pub async fn install_and_forget(criteria: &'static str, key: String) -> Result<InstallOutcome> {
     let outcome = install(criteria, key).await;
@@ -1049,6 +1100,25 @@ mod tests {
                 .unwrap(),
             3
         );
+    }
+
+    #[tokio::test]
+    async fn who_waited_too_long_is_told_so_and_gets_the_answer_later() {
+        static GOES_ON: AtomicBool = AtomicBool::new(false);
+        static SHARED: LazyLock<SharedSearch<u32>> = LazyLock::new(SharedSearch::new);
+        static RUNS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let search = || {
+            SHARED.get_or_run(Duration::from_secs(60), || async {
+                tokio::time::sleep(Duration::from_millis(300)).await;
+                Ok(RUNS.fetch_add(1, Ordering::SeqCst) + 1)
+            })
+        };
+        let late = patiently(Duration::from_millis(20), &GOES_ON, search).await;
+        assert_eq!(late.unwrap_err().said().id, "optionalDrivers.slow");
+        assert!(GOES_ON.load(Ordering::Acquire));
+        let again = patiently(Duration::from_secs(30), &GOES_ON, search).await;
+        assert_eq!(again.unwrap(), 1, "the first search has answered both");
+        assert_eq!(RUNS.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

@@ -67,6 +67,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fewer threads. It needs about a third less than before.
 
 ### Fixed
+- **What is installed already is no longer listed as an update.** Without
+  administrator rights a driver of the same version was shown, and counted, as
+  waiting for them.
+- **Problems with devices are explained in the language of the app**, and when
+  Windows cannot be asked, the page says so instead of "every device is working".
+- **A slow answer no longer holds up everything.** The hardware list shows after
+  at most 10 seconds what it has and says that something is missing. A search
+  for optional drivers ends after 3 minutes with an explanation and can be
+  cancelled.
 - Texts in 34 languages were proofread again and corrected: wrong or overly
   literal wording, mixed forms of address and terms that differed between pages.
 
