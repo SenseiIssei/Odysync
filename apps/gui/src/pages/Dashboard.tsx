@@ -564,7 +564,10 @@ function Done({
               <div className="min-w-0 flex-1">
                 <span className="text-fg"><bdi>{e.package}</bdi></span>
                 {/* Windows Update has no versions, only "not there" and "there". */}
-                {e.status === "updated" && e.from_version !== "0" && (
+                {e.status === "updated" && e.from_version === "" && (
+                  <span className="text-muted"> {t("history.fresh", { version: e.to_version })}</span>
+                )}
+                {e.status === "updated" && e.from_version !== "0" && e.from_version !== "" && (
                   <span className="text-muted">
                     {" "}
                     {t("home.versionJump", { from: e.from_version, to: e.to_version })}

@@ -12,6 +12,10 @@ vi.mock("../api", async (original) => {
     setPrivacySwitch: vi.fn(real.setPrivacySwitch),
     openPrivacySettings: vi.fn(real.openPrivacySettings),
     getSystemInfo: vi.fn(real.getSystemInfo),
+    installablePrograms: vi.fn(real.installablePrograms),
+    planInstalls: vi.fn(real.planInstalls),
+    installPrograms: vi.fn(real.installPrograms),
+    readProgramList: vi.fn(real.readProgramList),
     blockingFind: vi.fn(real.blockingFind),
     blockingClose: vi.fn(real.blockingClose),
     blockingCancel: vi.fn(real.blockingCancel),
@@ -72,6 +76,56 @@ describe("what a program left behind", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Uninstall: Adobe Photoshop 2026" })).toBeNull());
     expect(api.findLeftovers).toHaveBeenCalledTimes(2);
   }, 20_000);
+});
+
+describe("installing new programs", () => {
+  const open = async () => {
+    vi.mocked(api.getSystemInfo).mockResolvedValue({ os: "", platform: "windows", elevated: false, version: "0", config_error: null });
+    const { container } = withStore(<Packages />);
+    const choose = await screen.findByRole("radio", { name: "Install new" }, slow);
+    expect(api.installablePrograms).not.toHaveBeenCalled();
+    fireEvent.click(choose);
+    await screen.findByText("Example Mail", {}, slow);
+    return container;
+  };
+  const listFile = (container: HTMLElement, content: string) =>
+    fireEvent.change(container.querySelector('input[type="file"]') as HTMLInputElement, {
+      target: { files: [new File([content], "odysync-programs.json")] },
+    });
+
+  it("takes a list, shows what would happen, and installs exactly that", async () => {
+    const container = await open();
+    // Nothing picked beforehand, and no box for what is there or not possible.
+    const boxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes).toHaveLength(4);
+    expect(boxes.some((b) => b.checked)).toBe(false);
+    expect(screen.getByText(/Nobody has checked yet how Example Vault/)).toBeTruthy();
+
+    listFile(container, JSON.stringify({ odysync_programs: 1, programs: ["example-mail", "example-paint", "example-editor", "secret-tool"] }));
+    await screen.findByText(/2 programs from the list are picked\. 1 is installed already .* does not know 1 entry\./, {}, slow);
+    expect(screen.queryByText(/secret-tool/)).toBeNull();
+    expect(api.planInstalls).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Look at 2 programs" }));
+    await screen.findByText("This would be installed", {}, slow);
+    expect(screen.getByText(/offers no installer for this computer/)).toBeTruthy();
+    expect(screen.getByText("https://example-mail.example")).toBeTruthy();
+    expect(screen.getByText(/by installing you accept it/)).toBeTruthy();
+    expect(api.installPrograms).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Install 1" }));
+    await screen.findByText("Result", {}, slow);
+    expect(vi.mocked(api.installPrograms).mock.calls[0][0]).toEqual([{ id: "example-mail", version: "3.2.1" }]);
+    await screen.findByText("3.2.1 installed", {}, slow);
+  }, 20_000);
+
+  it("refuses a file that is too large before it is read", async () => {
+    const container = await open();
+    listFile(container, "x".repeat(64 * 1024 + 1));
+    await screen.findByText("This file is too large for a list of programs.");
+    expect(api.readProgramList).not.toHaveBeenCalled();
+    listFile(container, "no list");
+    await screen.findByText("This file is not a list of programs from Odysync.", {}, slow);
+  });
 });
 
 describe("files in use", () => {

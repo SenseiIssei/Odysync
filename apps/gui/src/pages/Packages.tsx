@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from
 import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
 import { LeftBehind } from "../components/LeftBehind";
 import { More } from "../components/More";
+import { NewPrograms } from "../components/NewPrograms";
 import { WindowsApps } from "../components/WindowsApps";
 import { useOnDemand, useStore } from "../store-context";
 import {
@@ -33,26 +34,42 @@ const SHOW: [Show, Key][] = [
   ["uncared", "packages.uncared"],
 ];
 
-/** Programs, and on Windows its apps, which are only asked for when chosen. */
+type View = "programs" | "apps" | "fresh";
+
+/** Programs, and on Windows its apps and what could be installed, each only read when chosen. */
 export default function Packages() {
   const { sysInfo } = useStore();
-  const [apps, setApps] = useState(false);
+  const [view, setView] = useState<View>("programs");
+  // Kept once opened: an installation takes minutes, and its result is shown there.
+  const [fresh, setFresh] = useState(false);
   const choice = sysInfo.data?.platform === "windows" && (
     <Segmented
       label={t("nav.installed")}
-      value={apps ? "apps" : "programs"}
-      onChange={(v) => setApps(v === "apps")}
+      value={view}
+      onChange={(v: View) => {
+        setView(v);
+        if (v === "fresh") setFresh(true);
+      }}
       options={[
         { value: "programs", label: t("apps.programs") },
         { value: "apps", label: t("apps.title") },
+        { value: "fresh", label: t("fresh.tab") },
       ]}
     />
   );
-  if (!apps) return <Programs choice={choice} />;
   return (
     <>
-      <PageHeader title={t("nav.installed")} actions={choice} />
-      <WindowsApps />
+      {view === "programs" ? (
+        <Programs choice={choice} />
+      ) : (
+        <PageHeader title={t("nav.installed")} actions={choice} />
+      )}
+      {view === "apps" && <WindowsApps />}
+      {fresh && (
+        <div hidden={view !== "fresh"} className="space-y-5">
+          <NewPrograms />
+        </div>
+      )}
     </>
   );
 }

@@ -62,6 +62,8 @@ import type {
   WindowsApp,
   Blocker,
   BlockingFound,
+  InstallChoice,
+  InstallPlan,
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
@@ -514,6 +516,51 @@ function findLeftovers(key: string): LeftoverReport {
       folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
     ],
   };
+}
+
+// ── New programs ─────────────────────────────────────────────────────────────
+
+const choice = (id: string, name: string, over: Partial<InstallChoice> = {}): InstallChoice => ({
+  id, name, homepage: `https://${id}.example`, installed: null, for_everyone: false, blocked: null, ...over,
+});
+let choices: InstallChoice[] = [
+  choice("example-browser", "Example Browser", { for_everyone: true }),
+  choice("example-editor", "Example Editor", { installed: "4.1.0" }),
+  choice("example-mail", "Example Mail"),
+  choice("example-paint", "Example Paint"),
+  choice("example-player", "Example Player", { for_everyone: true }),
+  choice("example-vault", "Example Vault", {
+    blocked: says("install.noProof", "Nobody has checked yet how {name} behaves on a computer without it. Odysync only updates it.", { name: "Example Vault" }),
+  }),
+];
+
+const planInstalls = (ids: string[]): InstallPlan[] =>
+  ids.flatMap((id) => choices.filter((c) => c.id === id)).map(({ id, name, for_everyone }, i) => {
+    const blocked = id === "example-paint"
+      ? says("install.notForThisComputer", "The publisher of {name} offers no installer for this computer.", { name })
+      : null;
+    return { id, name, for_everyone, version: blocked ? null : `${i + 3}.2.1`, size_bytes: blocked || i === 1 ? null : (64 + i * 40) * MB, blocked };
+  });
+
+async function installPrograms(items: { id: string; version: string }[]) {
+  for (const [i, { id }] of items.entries()) {
+    const name = choices.find((c) => c.id === id)?.name ?? id;
+    for (const phase of ["downloading", "installing"]) {
+      emitLocal("apply-progress", { current: i + 1, total: items.length, package: name, phase, percent: null, downloaded: null, size: null });
+      await wait(500);
+    }
+  }
+  const name = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
+  const entries = items.map(({ id }) => ({ id: `direct:user:${id}`, name: name(id), status: "updated", detail: "" }));
+  for (const { id, version } of items) {
+    history.unshift({
+      ...history[0], timestamp: new Date().toISOString(), package: name(id), backend: "direct", from_version: "", to_version: version,
+      status: "updated", detail: "", id: `direct:user:${id}`, confirmed_version: version, receipt: null, taken_back: null,
+    });
+  }
+  choices = choices.map((c) => ({ ...c, installed: items.find((i) => i.id === c.id)?.version ?? c.installed }));
+  emitLocal("apply-finished", null);
+  return { updated: entries.length, failed: 0, skipped: 0, reboot_required: false, exit_code: 0, entries };
 }
 
 // ── Files in use ─────────────────────────────────────────────────────────────
@@ -1184,6 +1231,29 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
           stays: WARN ? says("leftover.stays.changed", "This folder is no longer what the search found, so it stays. Search again.") : null,
         })),
       );
+    }
+    case "installable_programs":
+      return answer(choices);
+    case "plan_installs":
+      await wait(700);
+      return answer(planInstalls((args as { ids: string[] }).ids));
+    case "install_programs":
+      return answer(await installPrograms((args as { items: { id: string; version: string }[] }).items));
+    case "export_program_list": {
+      const there = choices.filter((c) => c.installed !== null).map((c) => c.id);
+      return answer({ fileName: "odysync-programs.json", text: JSON.stringify({ odysync_programs: 1, programs: there }), count: there.length });
+    }
+    case "read_program_list": {
+      const refused = says("programList.notAList", "This file is not a list of programs from Odysync.");
+      let listed: unknown;
+      try {
+        listed = (JSON.parse((args as { text: string }).text) as { programs?: unknown }).programs;
+      } catch {
+        throw refused;
+      }
+      if (!Array.isArray(listed)) throw refused;
+      const ids = choices.map((c) => c.id).filter((id) => listed.includes(id));
+      return answer({ ids, unknown: listed.length - ids.length });
     }
     case "blocking_pick":
       return answer(args?.folder ? "C:\\Users\\demo\\Documents\\Project" : "C:\\Users\\demo\\Documents\\Letter.docx");

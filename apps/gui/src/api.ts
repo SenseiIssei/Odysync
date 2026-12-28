@@ -61,6 +61,8 @@ import type {
   WindowsApp,
   BlockingFound,
   ClosingResult,
+  InstallChoice,
+  InstallPlan,
 } from "./types";
 
 /**
@@ -224,6 +226,33 @@ export async function findLeftovers(key: string): Promise<LeftoverReport> {
 /** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
 export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
   return invoke<MovedFileDto[]>("trash_leftovers", { ids });
+}
+
+/** What the catalogue has. Asks nobody online. */
+export async function installablePrograms(): Promise<InstallChoice[]> {
+  return invoke<InstallChoice[]>("installable_programs");
+}
+
+/** Asks the publishers what would be installed. */
+export async function planInstalls(ids: string[]): Promise<InstallPlan[]> {
+  return invoke<InstallPlan[]>("plan_installs", { ids });
+}
+
+/** Exactly the versions shown before; another one is refused. */
+export async function installPrograms(
+  items: { id: string; version: string }[],
+  restorePoint: boolean,
+): Promise<ApplyResultDto> {
+  return invoke<ApplyResultDto>("install_programs", { items, restorePoint });
+}
+
+export async function exportProgramList(): Promise<{ fileName: string; text: string; count: number }> {
+  return invoke<{ fileName: string; text: string; count: number }>("export_program_list");
+}
+
+/** `unknown` is how many entries the catalogue does not have. */
+export async function readProgramList(text: string): Promise<{ ids: string[]; unknown: number }> {
+  return invoke<{ ids: string[]; unknown: number }>("read_program_list", { text });
 }
 
 /** The dialog of Windows for a file or a folder; null when it was cancelled. */

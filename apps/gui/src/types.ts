@@ -559,6 +559,28 @@ export interface LeftoverReport {
   problem: Said | null;
 }
 
+/** A program of the built-in catalogue. */
+export interface InstallChoice {
+  id: string;
+  name: string;
+  homepage: string;
+  /** The version that is there, or null. */
+  installed: string | null;
+  /** Windows asks for administrator rights. */
+  for_everyone: boolean;
+  blocked: Said | null;
+}
+
+/** What would be installed; `version` is the one that then has to be asked for. */
+export interface InstallPlan {
+  id: string;
+  name: string;
+  version: string | null;
+  for_everyone: boolean;
+  size_bytes: number | null;
+  blocked: Said | null;
+}
+
 /** A program that uses the chosen file, or something in the chosen folder. */
 export interface Blocker {
   /** Counts for the last search only, and only once. */

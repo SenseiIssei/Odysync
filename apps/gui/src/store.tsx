@@ -355,6 +355,12 @@ function useApply(onChanged: () => void): ApplyState {
     [during],
   );
 
+  const newPrograms = useCallback(
+    (items: { id: string; version: string }[], restorePoint: boolean) =>
+      during({}, () => api.installPrograms(items, restorePoint), () => true),
+    [during],
+  );
+
   const cancel = useCallback(async () => {
     if (!running.current) return;
     cancelRequested.current = true;
@@ -368,7 +374,10 @@ function useApply(onChanged: () => void): ApplyState {
     }
   }, []);
 
-  return useMemo(() => ({ ...state, run, close, optionalDriver, cancel }), [state, run, close, optionalDriver, cancel]);
+  return useMemo(
+    () => ({ ...state, run, close, optionalDriver, newPrograms, cancel }),
+    [state, run, close, optionalDriver, newPrograms, cancel],
+  );
 }
 
 const NOTHING_KEPT: KeptVersions = { entries: [], bytes: 0, limit_bytes: 0, days: 0 };

@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only folders that carry exactly the name of the program, with their size and
   what to look out for. Nothing is picked beforehand, and what you pick goes to
   the Recycle Bin.
+- **Programs can be installed for the first time** (Windows), from the built-in
+  catalogue and with the same checks as an update. Odysync shows the exact
+  version, the size and for whom before anything happens. The list of programs
+  can be saved to a file and opened on a new PC; it holds only program names.
 - **Which program is using this file?** (Windows) Choose a file or folder that
   cannot be deleted or moved, and Odysync names the programs that hold it. It can
   ask them to close, one at a time and only when you say so; nothing is forced.
