@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Texts in 34 languages were proofread again and corrected: wrong or overly
+  literal wording, mixed forms of address and terms that differed between pages.
+
 ## [3.4.1] - 2026-12-28
 
 ### Fixed
