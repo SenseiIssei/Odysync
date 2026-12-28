@@ -9,6 +9,7 @@
 //! where it is. Nothing is ever deleted for good.
 
 mod duplicates;
+pub mod folders;
 #[cfg(windows)]
 mod recycle_bin;
 

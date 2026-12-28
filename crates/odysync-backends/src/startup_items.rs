@@ -14,6 +14,8 @@
 //! Every switch is written down in the [`ChangeLog`] before it is made, and
 //! can be put back from there.
 
+#[path = "startup_items/background.rs"]
+pub mod background;
 #[path = "startup_items/measure.rs"]
 mod measure;
 

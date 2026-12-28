@@ -308,6 +308,25 @@ enum Command {
     #[cfg(windows)]
     Leftovers,
 
+    /// List the folders that take up the most space. Reports only.
+    Folders {
+        /// Where to look. Your home folder when left out.
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+
+        /// How many levels to show.
+        #[arg(long, default_value_t = 2)]
+        depth: usize,
+
+        /// How many folders to show in each.
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+    },
+
+    /// List tasks and services that start with Windows. Reports only.
+    #[cfg(windows)]
+    Background,
+
     /// List files with the same content. Reports only; deletes nothing.
     Duplicates {
         /// Where to look. Your home folder when left out.
@@ -1154,6 +1173,44 @@ async fn run(cli: Cli) -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&orphans)?);
             } else {
                 print!("{}", render::leftovers(&orphans, &style));
+            }
+            Ok(0)
+        }
+
+        Command::Folders {
+            folder,
+            depth,
+            limit,
+        } => {
+            use odysync_backends::files;
+            let Some(folder) = folder.or_else(files::home) else {
+                anyhow::bail!("your home folder was not found; name one with --folder");
+            };
+            let folder = std::path::absolute(folder)?;
+            let report = tokio::task::spawn_blocking(move || {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                files::folders::sizes(&folder, files::Until::stopped(&stop), &|_, _| {})
+            })
+            .await?;
+            if let Some(problem) = &report.problem {
+                anyhow::bail!("{}", problem.en);
+            }
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::folders(&report, depth, limit, &style));
+            }
+            Ok(0)
+        }
+
+        #[cfg(windows)]
+        Command::Background => {
+            use odysync_backends::startup_items::background::background_items;
+            let report = tokio::task::spawn_blocking(background_items).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::background(&report, &style));
             }
             Ok(0)
         }

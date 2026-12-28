@@ -76,6 +76,10 @@ windows = { version = "0.101", features = [
     # `programs`: start an uninstaller, and hear when its entry goes.
     "Win32_System_Registry",
     "Win32_UI_WindowsAndMessaging",
+    # `startup_items::background`: the services, and the memory they take.
+    "Win32_System_Services",
+    "Win32_System_WindowsProgramming",
+    "Wdk_System_SystemInformation",
 ] }
 
 [dev-dependencies]

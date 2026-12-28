@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Which folders take up the space**: every folder with all that is in it,
+  largest first. Counted is the space on the disk, files with several names
+  once, and nothing is fetched from the cloud. `odysync folders` lists them.
+- **Tasks and services that start with Windows**, with their publisher and the
+  memory they take right now. Microsoft's own are left out, and nothing is
+  switched. `odysync background` lists them.
+
 ## [3.4.1] - 2026-12-28
 
 ### Fixed
