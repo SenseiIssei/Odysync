@@ -49,6 +49,7 @@ code { font-family: var(--mono); font-size: .9em; }
   width: max-content; max-width: calc(100vw - 2.5rem); columns: 2; column-gap: .25rem;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px;
 }
+.languages .few { columns: 1; }
 .languages li { break-inside: avoid; }
 .languages li a { display: block; padding: .3rem .7rem; }
 .languages [aria-current] { font-weight: 600; }
@@ -95,6 +96,18 @@ figcaption { margin-top: .75rem; color: var(--muted); font-size: .9375rem; }
 .files div { display: grid; grid-template-columns: 11rem 1fr; gap: .25rem 1.5rem; padding-block: .95rem; border-top: 1px solid var(--line); }
 .files dt { font-weight: 600; }
 .files dd { margin: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.fits div { grid-template-columns: 1fr 1fr; }
+.fits dt { font-weight: 400; }
+.fits dd { display: block; }
+.fits b { display: block; font-weight: 600; }
+.fits span { color: var(--muted); }
+.source { font-size: .8125rem; text-decoration: none; }
+.source:hover { text-decoration: underline; }
+.plain :target { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+.versus { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .9375rem; line-height: 1.5; }
+.versus th, .versus td { text-align: start; vertical-align: top; padding: .8rem 1rem .8rem 0; border-top: 1px solid var(--line); overflow-wrap: break-word; hyphens: auto; }
+.versus thead :is(th, td) { border-top: 0; padding-top: 0; }
+.versus th { font-weight: 600; }
 .command { margin: 0; padding: .9rem 1.1rem; background: var(--surface); border: 1px solid var(--line); overflow-x: auto; font-family: var(--mono); font-size: .9rem; }
 .questions h3 { margin-bottom: .35rem; }
 .questions > div { max-width: 66ch; }
@@ -114,5 +127,14 @@ footer div.wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.75rem; }
   .check td { border: 0; padding: .1rem 0; }
   .check td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-family: "Segoe UI", system-ui, sans-serif; font-weight: 400; }
   .files div { grid-template-columns: 1fr; }
+}
+@media (max-width: 52rem) {
+  .versus thead { display: none; }
+  .versus, .versus tbody, .versus tr, .versus th, .versus td { display: block; }
+  .versus tr { border-top: 1px solid var(--line); padding-block: 1.1rem; }
+  .versus th, .versus td { border: 0; padding: 0; }
+  .versus th { font-size: 1.125rem; }
+  .versus td { margin-top: .6rem; }
+  .versus td::before { content: attr(data-label); display: block; color: var(--muted); font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
