@@ -1,11 +1,11 @@
 use crate::state::AppState;
-#[cfg(windows)]
 use odysync_backends::exploited::ClosedHole;
 use odysync_backends::security;
 use odysync_core::Said;
 use odysync_core::config::Config;
 use odysync_core::history::HistoryOutcome;
 use odysync_core::maintenance::MaintenanceKind;
+#[cfg(windows)]
 use odysync_core::model::PlannedUpdate;
 use odysync_core::model::{ApplyOutcome, BackendKind, PackageId, UpdateCandidate};
 // Every `proc::powershell` call site is inside a `cfg(windows)` block, so on

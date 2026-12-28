@@ -55,7 +55,7 @@ Most "PC optimizer" suites mix a few genuinely useful tools with features that o
 <td width="50%" valign="top">
 
 ### 📦 Straight from the publisher
-On Windows, 41 catalog entries such as Firefox, Chrome, VS Code, OBS and KeePassXC are updated from their publishers' own GitHub releases and update feeds. **winget is not required**: for everything else, winget, Chocolatey and Scoop are optional extra sources.
+On Windows, 71 catalog entries such as Firefox, Chrome, VS Code, OBS and KeePassXC are updated from their publishers' own GitHub releases and update feeds. **winget is not required**: for everything else, winget, Chocolatey and Scoop are optional extra sources.
 
 </td>
 <td width="50%" valign="top">
@@ -94,7 +94,7 @@ Odysync is young and made by one person. Depending on what you need, something e
 
 **Where Odysync is weaker today**
 
-- **Few programs of its own.** The catalog has [41 entries](crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
+- **Few programs of its own.** The catalog has [71 entries](crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
 - **No code signature**, and because of that no updates of Odysync itself: you install new versions by hand.
 - **Windows is the best tested system.** Real installs run on Windows test machines before a release. Updating other apps on macOS has only been tested with made-up app bundles, and most Linux package managers only against their documented output.
 - **No way back for program updates.** Drivers are saved first. For programs there is at most a Windows restore point, and only when Odysync runs as administrator and System Protection is on.
@@ -107,7 +107,7 @@ Odysync is young and made by one person. Depending on what you need, something e
 | **Automatic care**: the same, daily or weekly, on its own (`odysync care`) | ✅ | ✅ | ✅ |
 | **Automatic care without a console window**, with a pause and a report of the last runs | ✅ | no | no |
 | **Disk and battery health**: SMART/NVMe status, wear, temperature, battery capacity | ✅ | ✅ | ✅ (smartctl) |
-| **Programs, direct from the publisher**: signature-pinned installers from GitHub releases and vendor feeds | ✅ 41 entries | ✅ Sparkle apps | no |
+| **Programs, direct from the publisher**: signature-pinned installers from GitHub releases and vendor feeds | ✅ 71 entries | ✅ Sparkle apps | no |
 | **System package managers**: Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | ✅ | ✅ | ✅ |
 | **Language ecosystems**: pip, npm, cargo and Go tools; PowerShell modules on Windows | ✅ | ✅ | ✅ |
 | **OS updates**: Windows Update (security, quality, Defender), `softwareupdate` | ✅ | ✅ | via package manager |

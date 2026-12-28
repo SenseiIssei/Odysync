@@ -49,11 +49,11 @@ Odysync memeriksa setiap penginstal yang diunduhnya. Kalau salah satu poin ini t
 4. **Checksum**: Cocok dengan yang diterbitkan pembuatnya, kalau ada.
 5. **Tanda tangan**: Sah dan milik pembuat yang diharapkan Odysync. Tanda tangan sah dari pihak lain tidak cukup.
 
-## 41 program, langsung dari pembuatnya
+## 71 program, langsung dari pembuatnya
 
 Di Windows, Odysync mengenal program-program ini tanpa pengelola paket apa pun. Kalau Anda memakai winget, Chocolatey, atau Scoop, ia juga bisa memperbarui program dari sana. Di macOS dan Linux, ia bekerja dengan Homebrew, apt, dnf, pacman, Flatpak, dan lainnya.
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+.NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 [Ada program yang kurang? Beri tahu saya di GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 

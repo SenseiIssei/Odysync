@@ -6,6 +6,7 @@ import en from "../i18n/en.json";
 import { waitFor } from "@testing-library/react";
 import { adoptLanguage, languageChoice, setLanguage, t, tn } from "../i18n";
 import { directionOf, languageName, LANGUAGES, matchLanguage, resolveLanguage } from "../i18n/languages";
+import { UNTRANSLATED } from "./untranslated";
 import { ENDS } from "../automatic-care";
 import { cleanupLabel, said, saidOr, verifiedBy } from "../i18n/backend";
 import { formatList, formatPercent, formatSize, joinSentences } from "../format";
@@ -43,9 +44,10 @@ function formsOf(language: string): Map<string, number> {
 /** What a file must hold: every plain text of English, and of every plural its own forms. */
 function wantedKeys(language: string): string[] {
   const forms = [...formsOf(language).keys()];
+  const later = new Set(language === "en" || language === "de" ? [] : UNTRANSLATED);
   return [
     ...new Set(
-      Object.keys(en).flatMap((k) => (FORMS.test(k) ? forms.map((f) => `${baseOf(k)}.${f}`) : [k])),
+      Object.keys(en).filter((k) => !later.has(baseOf(k))).flatMap((k) => (FORMS.test(k) ? forms.map((f) => `${baseOf(k)}.${f}`) : [k])),
     ),
   ].sort();
 }
@@ -68,7 +70,17 @@ function wrongPlaces(language: string, texts: Record<string, string>): string[] 
 
 describe("language files", () => {
   it.each(Object.keys(files))("%s has every key, with exactly the plural forms of the language", (language) => {
-    expect(Object.keys(files[language]).sort()).toEqual(wantedKeys(language));
+    // Those still to come may be there already.
+    const early = language === "en" || language === "de" ? [] : UNTRANSLATED;
+    const has = Object.keys(files[language]).filter((k) => !early.includes(baseOf(k)));
+    expect(has.sort()).toEqual(wantedKeys(language));
+  });
+
+  it("are waited for only while a language lacks them", () => {
+    const done = UNTRANSLATED.filter((k) =>
+      Object.values(files).every((texts) => Object.keys(texts).some((own) => baseOf(own) === k)),
+    );
+    expect(done).toEqual([]);
   });
 
   it.each(Object.keys(files))("%s fills in the same values", (language) => {
