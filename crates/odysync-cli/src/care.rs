@@ -1,9 +1,13 @@
 //! `odysync care` on the terminal.
 
+use std::path::Path;
+
 use anyhow::Result;
-use odysync_auto::care::CarePlan;
+use jiff::Timestamp;
+use odysync_auto::care::{self, CarePlan};
 #[cfg(windows)]
 use odysync_auto::store::Store;
+use odysync_core::Backend;
 use odysync_core::config::Config;
 use odysync_core::report::RunReport;
 
@@ -17,12 +21,13 @@ use crate::{run_updates, scan_all, select_backends};
 /// has no window.
 pub async fn run(
     config: &Config,
+    config_path: &Path,
     yes: bool,
     dry_run: bool,
     json: bool,
     style: &Style,
 ) -> Result<u8> {
-    let done = work(config, yes, dry_run, json, style).await;
+    let done = work(config, config_path, yes, dry_run, json, style).await;
     // This is what the task of 3.1.1 starts. Its last run with a window sees
     // to it that the next one has none, also when nobody opens the app.
     #[cfg(windows)]
@@ -39,13 +44,27 @@ pub async fn run(
     done
 }
 
-async fn work(config: &Config, yes: bool, dry_run: bool, json: bool, style: &Style) -> Result<u8> {
+async fn work(
+    config: &Config,
+    config_path: &Path,
+    yes: bool,
+    dry_run: bool,
+    json: bool,
+    style: &Style,
+) -> Result<u8> {
     // ── Look ──
     let backends = select_backends(config, &[]).await?;
     let scan = scan_all(config, &backends).await;
     let nothing_answered = scan.nothing_answered;
     let findings = odysync_backends::cleanup::scan().await;
-    let care = CarePlan::new(config, scan.candidates, &findings);
+    let sources: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
+    let dir = config_path.parent().unwrap_or(config_path);
+    let ages = care::learn_ages(dir, &sources, &scan.failed, &scan.candidates, !dry_run);
+    let mut care = CarePlan::new(config, scan.candidates, &findings);
+    // With `--yes` nobody is asked, so it counts as a run by itself.
+    if yes {
+        care.wait_for_new(config, &ages, Timestamp::now());
+    }
     let actionable = care.actionable();
     let CarePlan {
         updates: plan,

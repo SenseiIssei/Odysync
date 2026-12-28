@@ -21,6 +21,7 @@ pub mod policy;
 pub mod proc;
 #[cfg(windows)]
 pub mod protected;
+pub mod release_age;
 pub mod report;
 pub mod restore;
 pub mod runner;
@@ -42,6 +43,7 @@ pub use model::{
     UpdateCandidate,
 };
 pub use policy::{Hold, Policy};
+pub use release_age::{ReleaseAges, ReleaseFacts};
 pub use report::RunReport;
 pub use restore::RestorePointGuard;
 pub use runner::{ProgressEmitter, ProgressEvent, Runner};

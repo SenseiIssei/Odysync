@@ -966,7 +966,9 @@ async fn run(cli: Cli) -> Result<u8> {
 
         Command::Clean { apply, only, yes } => run_clean(apply, only, yes, cli.json, &style).await,
 
-        Command::Care { yes, dry_run } => care::run(&config, yes, dry_run, cli.json, &style).await,
+        Command::Care { yes, dry_run } => {
+            care::run(&config, &config_path, yes, dry_run, cli.json, &style).await
+        }
 
         Command::Health => {
             let report = odysync_backends::device_health::report().await;
@@ -1620,6 +1622,8 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
 /// What a scan of several sources came to.
 pub(crate) struct Scan {
     pub candidates: Vec<UpdateCandidate>,
+    /// Those that could not be asked.
+    pub failed: Vec<odysync_core::BackendKind>,
     /// Sources were asked and not one of them answered.
     pub nothing_answered: bool,
 }
@@ -1640,14 +1644,19 @@ pub(crate) async fn scan_all(config: &Config, backends: &[Box<dyn Backend>]) -> 
 
     let nothing_answered = !results.is_empty() && results.iter().all(|r| r.result.is_err());
     let mut candidates = Vec::new();
+    let mut failed = Vec::new();
     for source in results {
         match source.result {
             Ok(found) => candidates.extend(found),
-            Err(e) => eprintln!("warning: {} could not be checked: {e}", source.name),
+            Err(e) => {
+                eprintln!("warning: {} could not be checked: {e}", source.name);
+                failed.push(source.kind);
+            }
         }
     }
     Scan {
         candidates,
+        failed,
         nothing_answered,
     }
 }

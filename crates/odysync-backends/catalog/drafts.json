@@ -215,7 +215,7 @@
       "homepage": "https://go.dev/",
       "match": {
         "display_name": "^Go(?: Programming Language (?:amd64|386|arm64) go[\\d.]+)?$",
-        "publisher": "^https://go\\.dev$|^https://golang\\.org$"
+        "publisher": "^https://go\\.dev$"
       },
       "source": {
         "type": "text",

@@ -67,11 +67,25 @@ pub async fn run(opts: &DaemonOpts, config_path: &std::path::Path) -> Result<u8>
         config.policy.elevated = platform::is_elevated();
 
         let backends = odysync_backends::detect_backends(&config).await;
-        let mut candidates = crate::scan_all(&config, &backends).await.candidates;
+        let scan = crate::scan_all(&config, &backends).await;
+        let sources: Vec<&dyn odysync_core::Backend> =
+            backends.iter().map(|b| b.as_ref()).collect();
+        let dir = config_path.parent().unwrap_or(config_path);
+        let ages = odysync_auto::care::learn_ages(
+            dir,
+            &sources,
+            &scan.failed,
+            &scan.candidates,
+            opts.auto_apply,
+        );
+        let mut candidates = scan.candidates;
         if opts.auto_apply {
             candidates.retain(|c| c.id.backend.in_unattended_care());
         }
-        let plan = config.policy.plan(candidates);
+        let mut plan = config.policy.plan(candidates);
+        if opts.auto_apply && !opts.once {
+            ages.hold_back(&config.policy, &mut plan, jiff::Timestamp::now());
+        }
         let actionable = plan.iter().filter(|p| p.is_actionable()).count();
 
         let mut failed_count = 0u8;

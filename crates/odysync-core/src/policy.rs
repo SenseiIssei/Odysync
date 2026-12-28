@@ -28,6 +28,10 @@ pub struct Policy {
     /// Turning this off is what `winget --include-unknown` effectively does,
     /// so it stays on unless the user knowingly opts out per package.
     pub require_known_versions: bool,
+    /// How many days a new version has to be out before automatic care
+    /// installs it, see [`crate::release_age`]. Never holds back an update that
+    /// somebody starts by hand. 0 switches it off.
+    pub minimum_age: u32,
     /// Packages never to touch, by `backend:id` or bare id.
     pub exclude: Vec<String>,
     /// Packages pinned to a specific version, or held at their current one.
@@ -47,6 +51,7 @@ impl Default for Policy {
         Self {
             stable_only: true,
             require_known_versions: true,
+            minimum_age: 3,
             exclude: Vec::new(),
             holds: Vec::new(),
             elevated: false,

@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "exploited_checked": "2026-12-23",
   "apps": [
     {
       "id": "notepad-plus-plus",
@@ -17,7 +18,14 @@
         }
       },
       "installer": "nsis",
-      "signer": "NOTEPAD++"
+      "signer": "NOTEPAD++",
+      "exploited": [
+        {
+          "cve": "CVE-2025-15556",
+          "fixed_in": "8.8.9",
+          "source": "https://notepad-plus-plus.org/news/hijacked-incident-info-update/"
+        }
+      ]
     },
     {
       "id": "git",
@@ -388,7 +396,14 @@
         "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
         "\\Mozilla\\updates\\"
       ],
-      "signer": "Mozilla Corporation"
+      "signer": "Mozilla Corporation",
+      "exploited": [
+        {
+          "cve": "CVE-2024-9680",
+          "fixed_in": "131.0.2",
+          "source": "https://www.mozilla.org/en-US/security/advisories/mfsa2024-51/"
+        }
+      ]
     },
     {
       "id": "firefox-esr",
@@ -419,7 +434,21 @@
         "\\Mozilla-1de4eec8-1241-4177-a864-e594e8d1fb38\\",
         "\\Mozilla\\updates\\"
       ],
-      "signer": "Mozilla Corporation"
+      "signer": "Mozilla Corporation",
+      "exploited": [
+        {
+          "cve": "CVE-2024-9680",
+          "from": "116.0",
+          "fixed_in": "128.3.1",
+          "source": "https://www.mozilla.org/en-US/security/advisories/mfsa2024-51/"
+        },
+        {
+          "cve": "CVE-2024-9680",
+          "from": "115.0",
+          "fixed_in": "115.16.1",
+          "source": "https://www.mozilla.org/en-US/security/advisories/mfsa2024-51/"
+        }
+      ]
     },
     {
       "id": "thunderbird",
@@ -495,7 +524,39 @@
       "extra_args": ["--do-not-launch-chrome", "--channel=stable"],
       "scope_args": { "machine": ["--system-level"] },
       "updaters": ["\\Google\\GoogleUpdater\\", "\\Google\\Update\\"],
-      "signer": "Google LLC"
+      "signer": "Google LLC",
+      "exploited": [
+        {
+          "cve": "CVE-2026-125350",
+          "fixed_in": "157.0.8103.50",
+          "source": "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"
+        },
+        {
+          "cve": "CVE-2026-87491",
+          "fixed_in": "153.0.8010.36",
+          "source": "https://chromereleases.googleblog.com/2026/09/stable-channel-update-for-desktop_0808145027.html"
+        },
+        {
+          "cve": "CVE-2026-85046",
+          "fixed_in": "152.0.7977.82",
+          "source": "https://chromereleases.googleblog.com/2026/09/stable-channel-update-for-desktop_01882797386.html"
+        },
+        {
+          "cve": "CVE-2026-11645",
+          "fixed_in": "149.0.7827.102",
+          "source": "https://chromereleases.googleblog.com/2026/06/stable-channel-update-for-desktop_0153744567.html"
+        },
+        {
+          "cve": "CVE-2026-3910",
+          "fixed_in": "146.0.7680.75",
+          "source": "https://chromereleases.googleblog.com/2026/03/stable-channel-update-for-desktop_12.html"
+        },
+        {
+          "cve": "CVE-2026-2441",
+          "fixed_in": "145.0.7632.75",
+          "source": "https://chromereleases.googleblog.com/2026/02/stable-channel-update-for-desktop_13.html"
+        }
+      ]
     },
     {
       "id": "vc-redist",

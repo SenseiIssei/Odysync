@@ -37,6 +37,9 @@ const EMBEDDED: &str = include_str!("catalog.json");
 #[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
     pub schema: u32,
+    /// The day of CISA's list that the `exploited` entries were checked with.
+    #[serde(default)]
+    pub exploited_checked: String,
     pub apps: Vec<CatalogApp>,
 }
 
@@ -117,6 +120,9 @@ pub struct CatalogApp {
     /// for itself. The named groups `line` and `arch` tell them apart.
     #[serde(default)]
     pub side_by_side: bool,
+    /// Holes attackers use, with the version that closes each.
+    #[serde(default)]
+    pub exploited: Vec<crate::exploited::ExploitedHole>,
 }
 
 impl CatalogApp {
@@ -508,6 +514,8 @@ pub struct Release {
     pub size_bytes: Option<u64>,
     /// When the publisher released it, where it says so.
     pub published: Option<jiff::Timestamp>,
+    /// The publisher calls it a security update.
+    pub security: bool,
 }
 
 // ── Pure helpers used by the resolvers ──────────────────────────────────────
@@ -993,7 +1001,7 @@ mod tests {
                 .matcher
                 .publisher
                 .as_ref()
-                .map(|p| p.trim_start_matches('^').trim_end_matches('$').to_string());
+                .map(|p| p.trim_matches(['^', '$']).replace('\\', ""));
             assert!(entry.recognise(example).is_some(), "{}", entry.id);
         }
     }

@@ -1,10 +1,11 @@
 use crate::state::AppState;
+#[cfg(windows)]
+use odysync_backends::exploited::ClosedHole;
 use odysync_backends::security;
 use odysync_core::Said;
 use odysync_core::config::Config;
 use odysync_core::history::HistoryOutcome;
 use odysync_core::maintenance::MaintenanceKind;
-#[cfg(windows)]
 use odysync_core::model::PlannedUpdate;
 use odysync_core::model::{ApplyOutcome, BackendKind, PackageId, UpdateCandidate};
 // Every `proc::powershell` call site is inside a `cfg(windows)` block, so on
@@ -91,6 +92,8 @@ pub struct ScanResult {
     /// Backends whose scan returned an error, so a partial result is not
     /// mistaken for "nothing to update".
     pub failed_backends: Vec<BackendErrorDto>,
+    /// The day of the list behind every `exploited`: `2026-12-23`.
+    pub exploited_checked: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -109,6 +112,15 @@ pub struct UpdateDto {
     pub installed: String,
     pub available: String,
     pub size_bytes: Option<u64>,
+    /// The day the publisher released it, ISO 8601, where it says so.
+    #[serde(default)]
+    pub released: Option<String>,
+    /// Otherwise the first time Odysync saw it.
+    #[serde(default)]
+    pub first_seen: Option<String>,
+    /// Holes attackers use that this update closes. Empty if none is proven.
+    #[serde(default)]
+    pub exploited: Vec<ClosedHole>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -122,6 +134,8 @@ pub struct SkippedDto {
     pub available: String,
     /// `reason`, translatable.
     pub said: Said,
+    /// As in [`UpdateDto`]: what stays open while it is held back.
+    pub exploited: Vec<ClosedHole>,
 }
 
 #[derive(Serialize)]
@@ -229,6 +243,10 @@ pub struct HoldDto {
 pub struct PolicyDto {
     pub stable_only: bool,
     pub require_known_versions: bool,
+    /// Days a new version has to be out for automatic care, 0 to 30. `default`
+    /// so a front-end that does not know it leaves it as it is.
+    #[serde(default)]
+    pub minimum_age: Option<u32>,
     pub exclude: Vec<String>,
     /// Shown in the UI but never written back — holds are managed through the
     /// `hold`/`unhold` commands, and a stale copy must not be able to drop one.
@@ -270,6 +288,7 @@ impl From<&Config> for ConfigDto {
             policy: PolicyDto {
                 stable_only: c.policy.stable_only,
                 require_known_versions: c.policy.require_known_versions,
+                minimum_age: Some(c.policy.minimum_age),
                 exclude: c.policy.exclude.clone(),
                 holds: c
                     .policy
@@ -309,6 +328,9 @@ impl ConfigDto {
     fn apply_to(self, config: &mut Config) {
         config.policy.stable_only = self.policy.stable_only;
         config.policy.require_known_versions = self.policy.require_known_versions;
+        if let Some(days) = self.policy.minimum_age {
+            config.policy.minimum_age = days.min(30);
+        }
         config.policy.exclude = self
             .policy
             .exclude
@@ -1994,7 +2016,10 @@ mod tests {
         .unwrap();
 
         config.set_language(Some("de".into())).unwrap();
+        config.policy.minimum_age = 7;
         dto.apply_to(&mut config);
+
+        assert_eq!(config.policy.minimum_age, 7, "the form did not name it");
 
         assert_eq!(config.language.as_deref(), Some("de"), "not the form's");
         assert_eq!(config.policy.holds.len(), 1, "holds must survive a save");
@@ -2031,7 +2056,13 @@ mod tests {
             );
         }
         let policy = json.get("policy").unwrap();
-        for key in ["stable_only", "require_known_versions", "exclude", "holds"] {
+        for key in [
+            "stable_only",
+            "require_known_versions",
+            "minimum_age",
+            "exclude",
+            "holds",
+        ] {
             assert!(
                 policy.get(key).is_some(),
                 "missing `policy.{key}` in the wire format"

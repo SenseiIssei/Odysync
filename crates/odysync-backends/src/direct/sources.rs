@@ -90,6 +90,35 @@ fn mozilla_version(versions: &Value, product: &str, channel: &str) -> Option<Str
     is_plain_version(numbers).then(|| version.to_string())
 }
 
+/// When the first computers got `version`.
+fn chrome_published(releases: &Value, version: &str) -> Option<jiff::Timestamp> {
+    releases
+        .get("releases")?
+        .as_array()?
+        .iter()
+        .filter(|r| r.get("version").and_then(Value::as_str) == Some(version))
+        .filter_map(|r| r.pointer("/serving/startTime")?.as_str()?.parse().ok())
+        .min()
+}
+
+/// The day of the newest release on `line`, and whether Microsoft calls it a
+/// security update.
+fn dotnet_facts(index: &Value, line: &str) -> (Option<jiff::Timestamp>, bool) {
+    let channels = index.get("releases-index").and_then(Value::as_array);
+    let Some(channel) = channels
+        .into_iter()
+        .flatten()
+        .find(|c| c.get("channel-version").and_then(Value::as_str) == Some(line))
+    else {
+        return (None, false);
+    };
+    let day = channel.get("latest-release-date").and_then(Value::as_str);
+    (
+        day.and_then(|d| format!("{d}T00:00:00Z").parse().ok()),
+        channel.get("security").and_then(Value::as_bool) == Some(true),
+    )
+}
+
 fn is_plain_version(version: &str) -> bool {
     version
         .split('.')
@@ -252,6 +281,7 @@ pub async fn chrome(
         .ok_or_else(|| Error::parse("chrome versions", "no version that everybody gets"))?;
     if purpose == Purpose::Scan {
         return Ok(Some(Release {
+            published: chrome_published(&releases, &version),
             version,
             ..Release::default()
         }));
@@ -313,7 +343,10 @@ pub async fn dotnet_desktop(
         return Ok(None);
     }
     if purpose == Purpose::Scan {
+        let (published, security) = dotnet_facts(&index, &line);
         return Ok(Some(Release {
+            published,
+            security,
             version: channel.latest_runtime,
             ..Release::default()
         }));
@@ -674,6 +707,32 @@ mod tests {
         let wrong = json!({ "LATEST_FIREFOX_VERSION": "163.0b7", "FIREFOX_ESR": "162.0.2" });
         assert_eq!(mozilla_version(&wrong, "firefox", "release"), None);
         assert_eq!(mozilla_version(&wrong, "firefox", "esr"), None);
+    }
+
+    #[test]
+    fn the_day_of_a_release_is_read_where_the_publisher_names_it() {
+        let at = |text: &str| Some(text.parse::<jiff::Timestamp>().unwrap());
+        let chrome = json!({ "releases": [
+            { "version": "159.0.1.2", "serving": { "startTime": "2026-12-21T18:42:19.454611Z" } },
+            { "version": "159.0.1.2", "serving": { "startTime": "2026-12-17T19:37:00Z" } },
+            { "version": "158.0.1.2", "serving": { "startTime": "2026-12-01T19:37:00Z" } }
+        ]});
+        assert_eq!(
+            chrome_published(&chrome, "159.0.1.2"),
+            at("2026-12-17T19:37:00Z")
+        );
+        assert_eq!(chrome_published(&chrome, "160.0.1.2"), None);
+
+        let dotnet = json!({ "releases-index": [
+            { "channel-version": "10.0", "latest-release-date": "2026-12-08", "security": true },
+            { "channel-version": "9.0", "latest-release-date": "soon" }
+        ]});
+        assert_eq!(
+            dotnet_facts(&dotnet, "10.0"),
+            (at("2026-12-08T00:00:00Z"), true)
+        );
+        assert_eq!(dotnet_facts(&dotnet, "9.0"), (None, false));
+        assert_eq!(dotnet_facts(&dotnet, "8.0"), (None, false));
     }
 
     fn text_source(value: Value) -> TextSource {

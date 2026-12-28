@@ -395,6 +395,7 @@ mod tests {
             skipped: Vec::new(),
             total,
             failed_backends: Vec::new(),
+            exploited_checked: String::new(),
         }
     }
 
