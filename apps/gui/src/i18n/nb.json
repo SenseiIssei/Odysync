@@ -911,7 +911,7 @@
   "rust.driverBackup.unprotected": "Denne sikkerhetskopien ligger i {path}, der andre programmer kan endre den. Derfor installerer ikke Odysync drivere fra den. Den blir beholdt, og du kan fortsatt velge mappen for en driver i Enhetsbehandling.",
   "rust.cleanup.note.unreadable.one": "{n} mappe kunne ikke leses uten administratorrettigheter.",
   "rust.cleanup.note.unreadable.other": "{n} mapper kunne ikke leses uten administratorrettigheter.",
-  "rust.cleanup.note.previousWindows": "Vises bare her. Du kan fjerne den under Innstillinger → System → Lagring → Midlertidige filer.",
+  "rust.cleanup.note.previousWindows": "Her vises den bare. Du kan fjerne den under Innstillinger → System → Lagring → Midlertidige filer.",
   "rust.cleanup.note.browsers": "{names}. En nettleser som kjører, hoppes over.",
   "rust.cleanup.note.apps": "{names}. Et program som kjører, hoppes over.",
   "rust.cleanup.part.cache": "Pålogginger og innstillinger blir værende. Det lastes saktere én gang.",

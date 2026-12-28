@@ -984,7 +984,7 @@
   "rust.openProgram.shuttingDown": "Windows sa vypína, preto sa {name} neaktualizoval.",
   "rust.openProgram.failed": "Windows nedokázal zavrieť {name}: {detail}",
   "rust.uninstall.noUninstaller": "Tento program jasne neuvádza, ako sa odstraňuje. Použite nastavenia systému Windows.",
-  "rust.uninstall.notWithAdmin": "Odysync beží s právami správcu a tomuto odinštalačnému programu ich neodovzdáva. Spustite Odysync normálne a skúste to znova.",
+  "rust.uninstall.notWithAdmin": "Odysync beží s oprávneniami správcu a tomuto odinštalačnému programu ich neodovzdáva. Spustite Odysync normálne a skúste to znova.",
   "rust.uninstall.notStarted": "Odinštalačný program sa nepodarilo spustiť: {detail}",
   "rust.signature.missing": "Inštalátor programu {name} nie je podpísaný, takže zaň nikto neručí.",
   "rust.signature.otherSigner": "Inštalátor programu {name} podpísal {subject}, ale očakával sa {expected}.",

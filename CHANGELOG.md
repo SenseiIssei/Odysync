@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With the window closed the app gives free memory back to Windows and runs with
   fewer threads. It needs about a third less than before.
 
+### Fixed
+- Texts in 34 languages were proofread again and corrected: wrong or overly
+  literal wording, mixed forms of address and terms that differed between pages.
+
 ## [3.4.2] - 2026-12-28
 
 ### Security

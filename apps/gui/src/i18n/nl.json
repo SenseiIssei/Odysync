@@ -866,7 +866,7 @@
   "rust.openProgram.shuttingDown": "Windows wordt afgesloten, daarom is {name} niet bijgewerkt.",
   "rust.openProgram.failed": "Windows kon {name} niet sluiten: {detail}",
   "rust.uninstall.noUninstaller": "Dit programma geeft niet duidelijk aan hoe je het verwijdert. Gebruik de instellingen van Windows.",
-  "rust.uninstall.notWithAdmin": "Odysync draait met beheerdersrechten en geeft die niet door aan dit verwijderprogramma. Start Odysync gewoon en probeer het opnieuw.",
+  "rust.uninstall.notWithAdmin": "Odysync draait met administratorrechten en geeft die niet door aan dit verwijderprogramma. Start Odysync gewoon en probeer het opnieuw.",
   "rust.uninstall.notStarted": "Het verwijderprogramma kon niet worden gestart: {detail}",
   "rust.signature.missing": "Het installatieprogramma van {name} is niet ondertekend, dus niemand staat ervoor in.",
   "rust.signature.otherSigner": "Het installatieprogramma van {name} is ondertekend door {subject}, maar {expected} werd verwacht.",

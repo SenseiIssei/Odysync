@@ -491,7 +491,7 @@
   "settings.auditHint": "Recherche les démarrages automatiques suspects, les falsifications et les réglages trop faibles à chaque démarrage d’Odysync.",
   "settings.autostartFailed": "Impossible de savoir si Odysync démarre à l’ouverture de session : {error}",
   "about.tagline": "Des mises à jour sûres de vos programmes et pilotes pour Windows, macOS et Linux.",
-  "about.version": "Version {version} · libre et open source (MIT)",
+  "about.version": "Version {version} · gratuit et open source (MIT)",
   "about.does": "Ce que fait Odysync",
   "about.does.publishers": "Met à jour les programmes installés directement auprès de leurs éditeurs ; winget est facultatif",
   "about.does.signature": "Chaque programme d’installation téléchargé par Odysync doit porter la signature de son éditeur",

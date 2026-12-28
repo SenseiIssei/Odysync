@@ -919,7 +919,7 @@
   "rust.apply.windowsBusy": "Windows todavía está instalando una actualización en segundo plano. Vuelve a comprobar después.",
   "rust.openProgram.staysOpen": "{name} sigue abierto, quizá por trabajo sin guardar. No se instaló nada.",
   "rust.openProgram.noWindow": "{name} no tiene ninguna ventana que Odysync pueda pedir que se cierre. Ciérralo tú.",
-  "rust.openProgram.notYours": "{name} se ejecuta con otros permisos que Odysync. Ciérralo tú.",
+  "rust.openProgram.notYours": "{name} se ejecuta con permisos distintos a los de Odysync. Ciérralo tú.",
   "rust.openProgram.cannotWait": "Odysync no puede saber cuándo se cierra {name}. Ciérralo y vuelve a actualizar.",
   "rust.openProgram.unknownUpdate": "Esta actualización ya no se conoce. Busca actualizaciones de nuevo.",
   "rust.openProgram.shuttingDown": "Windows se está apagando, por eso no se actualizó {name}.",
