@@ -1056,8 +1056,8 @@ mod tests {
     use catalog::Technology;
 
     /// Every entry still resolves against its publisher to a stable version,
-    /// an installer of that publisher and a published
-    /// SHA-256 — the three things `lock_and_verify` will insist on. Run it
+    /// an installer of that publisher and, where the entry names a field for
+    /// it, a published SHA-256. Run it
     /// after editing the catalog: `cargo test -p odysync-backends -- --ignored
     /// catalog_entries_resolve`.
     #[tokio::test]
@@ -1067,9 +1067,25 @@ mod tests {
         let catalog = Catalog::embedded();
         let mut problems = Vec::new();
         for entry in &catalog.apps {
-            let app = entry.example(Scope::Machine, "x64");
+            // Slack hands out one installer, for one user, without a checksum.
+            let (scope, unhashed) = match &entry.source {
+                Source::Json {
+                    endpoints,
+                    sha256_field,
+                    ..
+                } => (
+                    if endpoints.contains_key("machine-x64") {
+                        Scope::Machine
+                    } else {
+                        Scope::User
+                    },
+                    sha256_field.is_none(),
+                ),
+                _ => (Scope::Machine, false),
+            };
+            let app = entry.example(scope, "x64");
             match resolve(&client, entry, &app, Purpose::Install).await {
-                Ok(Some(r)) if r.sha256.is_some() || r.sha512.is_some() => {
+                Ok(Some(r)) if unhashed || r.sha256.is_some() || r.sha512.is_some() => {
                     println!("{:<20} {:<14} {}", entry.id, r.version, r.url);
                 }
                 Ok(Some(r)) => problems.push(format!("{}: {} has no checksum", entry.id, r.url)),
