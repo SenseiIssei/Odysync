@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "libreoffice",
+  "version": "26.8.4",
+  "checked_at": "2026-12-28T14:26:57.8988868Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.documentfoundation.org/libreoffice/stable/26.8.4/win/x86_64/LibreOffice_26.8.4_Win_x86-64.msi",
+      "size_bytes": 376360960,
+      "sha256": "ee44cbdb322e78eb730ccc4f6a3363443f71918b8ac7970dd3297a44da4588db",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=The Document Foundation, O=The Document Foundation, L=Berlin, S=Berlin, C=DE",
+      "kind": "msi",
+      "file_version": "26.8.4.1",
+      "product_name": "LibreOffice 26.8.4.1"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "yubico-authenticator",
+  "version": "7.5.2",
+  "checked_at": "2026-12-28T14:30:37.6429142Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/Yubico/yubioath-flutter/releases/download/7.5.2/yubico-authenticator-7.5.2-win-arm64.msi",
+      "size_bytes": 21684224,
+      "sha256": "6eae722e29cc06d36f576066d1166e67e474f92cc88a008c164f6639662fa782",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Yubico AB, O=Yubico AB, L=STOCKHOLM, S=Stockholms län, C=SE",
+      "kind": "msi",
+      "file_version": "7.5.2",
+      "product_name": "Yubico Authenticator"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/Yubico/yubioath-flutter/releases/download/7.5.2/yubico-authenticator-7.5.2-win-x64.msi",
+      "size_bytes": 22724608,
+      "sha256": "73e1a06ca4bbcec317398f342a4509dc3b4b75ece5db107d86bc7d9ee11e55d3",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Yubico AB, O=Yubico AB, L=STOCKHOLM, S=Stockholms län, C=SE",
+      "kind": "msi",
+      "file_version": "7.5.2",
+      "product_name": "Yubico Authenticator"
+    }
+  ]
+}

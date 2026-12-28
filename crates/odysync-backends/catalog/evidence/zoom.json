@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "zoom",
+  "version": "7.3.55624",
+  "checked_at": "2026-12-28T14:28:35.9499755Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://cdn.zoom.us/prod/7.3.0.55624/x64/ZoomInstallerFull.msi",
+      "size_bytes": 222436864,
+      "sha256": "04b389e4f8bff57d3894878d12d380f41cdb31021e1c57e29403f2d0c5d2093b",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=\"Zoom Communications, Inc.\", O=\"Zoom Communications, Inc.\", L=San Jose, S=California, C=US, SERIALNUMBER=4969967, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "msi",
+      "file_version": "7.3.55624",
+      "product_name": "Zoom Workplace (64-bit)"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "gimp",
+  "version": "3.2.8",
+  "checked_at": "2026-12-28T14:27:04.8889001Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.8-setup.exe",
+      "size_bytes": 185816224,
+      "sha256": "1d78874295661d791eaf149982e9b3564888631ea29186da5ff99e8114020a5b",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Jernej Simončič, O=Jernej Simončič, L=Ljubljana, C=SI",
+      "kind": "inno",
+      "file_version": "3.2.8.0",
+      "product_name": "GIMP"
+    }
+  ]
+}

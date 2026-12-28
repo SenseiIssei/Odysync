@@ -719,7 +719,12 @@ mod tests {
                 assert!(!app.processes.is_empty(), "{} names no program", app.id);
             }
             for p in &app.processes {
-                assert!(p.to_ascii_lowercase().ends_with(".exe"), "{p}");
+                // LibreOffice itself runs as a `.bin`; its `.exe` only starts it.
+                let program = p.to_ascii_lowercase();
+                assert!(
+                    program.ends_with(".exe") || program == "program\\soffice.bin",
+                    "{p}"
+                );
                 assert!(!p.starts_with('\\'), "{p}");
             }
         }
@@ -1130,24 +1135,72 @@ mod tests {
             ("cryptomator", MSI.to_string()),
             ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
             ("rpi-imager", INNO.to_string()),
+            ("vlc", NSIS.to_string()),
+            ("libreoffice", MSI.to_string()),
+            ("gimp", INNO.to_string()),
+            ("putty", MSI.to_string()),
+            ("signal", NSIS.to_string()),
+            ("notion", NSIS.to_string()),
+            ("wireshark", NSIS.to_string()),
+            ("krita", NSIS.to_string()),
+            ("go", MSI.to_string()),
+            ("zoom", MSI.to_string()),
+            ("bruno", NSIS.to_string()),
+            (
+                "moonlight",
+                "file.bin /install /quiet /norestart".to_string(),
+            ),
+            ("mattermost", MSI.to_string()),
+            ("beekeeper-studio", NSIS.to_string()),
+            ("mongodb-compass", MSI.to_string()),
+            ("bambu-studio", NSIS.to_string()),
+            ("orcaslicer", NSIS.to_string()),
+            ("openshot", INNO.to_string()),
+            ("yubico-authenticator", MSI.to_string()),
+            ("trezor-suite", NSIS.to_string()),
+            ("podman-desktop", NSIS.to_string()),
+            ("zed", INNO.to_string()),
+            ("rocket-chat", NSIS.to_string()),
+            ("git-lfs", INNO.to_string()),
+            ("azure-cli", MSI.to_string()),
+            ("azure-storage-explorer", INNO.to_string()),
+            ("heidisql", INNO.to_string()),
+            ("anki", MSI.to_string()),
+            (
+                "zotero",
+                "file.bin /S /InstallDirectoryPath={install_dir}".to_string(),
+            ),
+            (
+                "vivaldi",
+                "file.bin --vivaldi-silent --do-not-launch-chrome".to_string(),
+            ),
         ]);
         // These ask who the program is for unless they are told.
         let for_whom = |id: &str, scope: Scope| match (id, scope) {
-            ("greenshot", Scope::User) => " /CURRENTUSER",
-            ("greenshot", Scope::Machine) => " /ALLUSERS",
-            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::User) => {
-                " /currentuser"
+            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::User) => {
+                " /CURRENTUSER"
             }
-            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::Machine) => {
-                " /allusers"
+            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::Machine) => {
+                " /ALLUSERS"
             }
+            (
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide" | "bruno"
+                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                Scope::User,
+            ) => " /currentuser",
+            (
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide" | "bruno"
+                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                Scope::Machine,
+            ) => " /allusers",
+            ("vivaldi", Scope::Machine) => " --system-level",
             _ => "",
         };
         let catalog = Catalog::embedded();
         for entry in &catalog.apps {
             if !matches!(
                 entry.source,
-                Source::Github { .. } | Source::Json { .. } | Source::Nodejs
+                Source::Github { .. } | Source::Json { .. } | Source::Nodejs | Source::Text(_)
             ) {
                 continue; // see `the_large_programs_start_exactly_these_commands`
             }
@@ -1197,7 +1250,7 @@ mod tests {
                 Technology::Other,
                 None,
             ),
-            ("Git LFS", None, Technology::Inno, None),
+            ("Git LFS", None, Technology::Inno, Some("git-lfs")),
             (
                 "Telegram Desktop",
                 Some("Telegram FZ-LLC"),

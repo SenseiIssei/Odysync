@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "podman-desktop",
+  "version": "1.31.0",
+  "checked_at": "2026-12-28T14:30:54.7205342Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/podman-desktop/podman-desktop/releases/download/v1.31.0/podman-desktop-1.31.0-setup-arm64.exe",
+      "size_bytes": 159180496,
+      "sha256": "1d6f10519d93f0535609315d28fe7af4188b94732daa113e85d777c1cd771f35",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=\"Red Hat, LLC\", OU=Podman, O=\"Red Hat, LLC\", L=Raleigh, S=North Carolina, C=US, SERIALNUMBER=2945436, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "1.31.0",
+      "product_name": "Podman Desktop"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/podman-desktop/podman-desktop/releases/download/v1.31.0/podman-desktop-1.31.0-setup-x64.exe",
+      "size_bytes": 166615536,
+      "sha256": "ede10a7e779c166bc7332ca790c82e17e2a74a249c40dedee145700d547254b1",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=\"Red Hat, LLC\", OU=Podman, O=\"Red Hat, LLC\", L=Raleigh, S=North Carolina, C=US, SERIALNUMBER=2945436, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "1.31.0",
+      "product_name": "Podman Desktop"
+    }
+  ]
+}

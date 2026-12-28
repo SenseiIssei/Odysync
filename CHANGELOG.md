@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Thirty more programs are updated straight from their publisher:** VLC,
+  LibreOffice, GIMP, PuTTY, Signal, Notion, Wireshark, Krita, Go, Zoom, Vivaldi,
+  Zotero, Bruno, Moonlight, Mattermost, Beekeeper Studio, MongoDB Compass, Bambu
+  Studio, OrcaSlicer, OpenShot, Yubico Authenticator, Trezor Suite, Podman
+  Desktop, Zed, Rocket.Chat, Git LFS, Azure CLI, Azure Storage Explorer, HeidiSQL
+  and Anki. Zoom, Vivaldi and Zotero publish no checksum; for them the signature
+  is the only proof. LibreOffice and Krita stay on the line that is installed as
+  long as the publisher offers it.
 - **Automatic care waits three days before it installs a new version**, so that
   a release that is withdrawn or was tampered with does not reach you first.
   Windows and Defender updates, .NET security updates and updates that close an

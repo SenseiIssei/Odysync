@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "mattermost",
+  "version": "6.4.3",
+  "checked_at": "2026-12-28T14:29:31.0473699Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/mattermost/desktop/releases/download/v6.4.3/mattermost-desktop-6.4.3-win-arm64.msi",
+      "size_bytes": 127254528,
+      "sha256": "638b9c5c241cc32e0c4c82f8b2dc3502991be226920c8912872da858584b7d09",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Mattermost, Inc.\", O=\"Mattermost, Inc.\", L=Palo Alto, S=California, C=US",
+      "kind": "msi",
+      "file_version": "6.4.3.0",
+      "product_name": "Mattermost"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/mattermost/desktop/releases/download/v6.4.3/mattermost-desktop-6.4.3-win-x64.msi",
+      "size_bytes": 132718592,
+      "sha256": "58071accbfcd0a504f269b34e9adfc05243122570b4d9b44b03308010a53af1a",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Mattermost, Inc.\", O=\"Mattermost, Inc.\", L=Palo Alto, S=California, C=US",
+      "kind": "msi",
+      "file_version": "6.4.3.0",
+      "product_name": "Mattermost"
+    }
+  ]
+}
