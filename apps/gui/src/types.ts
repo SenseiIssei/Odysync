@@ -559,6 +559,22 @@ export interface LeftoverReport {
   problem: Said | null;
 }
 
+export interface PrivacySwitch {
+  id: "advertising_id" | "tailored_experiences" | "diagnostic_data";
+  /** The protection is on, so what it is about is off. */
+  on: boolean;
+  can_switch: boolean;
+  /** It cannot be switched now, but an administrator could. */
+  needs_admin: boolean;
+  /** Why it cannot be switched. */
+  why: Said | null;
+}
+
+export interface PrivacyReport {
+  supported: boolean;
+  switches: PrivacySwitch[];
+}
+
 /** What can be done about a program that has to be closed for its update. */
 export interface OpenProgram {
   id: string;

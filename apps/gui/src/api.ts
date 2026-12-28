@@ -31,6 +31,8 @@ import type {
   WaitingUpdate,
   LogEntryDto,
   MaintenanceResultDto,
+  PrivacyReport,
+  PrivacySwitch,
   ProfileDto,
   OfflineCacheStatusDto,
   OfflineManifestEntryDto,
@@ -219,6 +221,20 @@ export async function findLeftovers(key: string): Promise<LeftoverReport> {
 /** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
 export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
   return invoke<MovedFileDto[]>("trash_leftovers", { ids });
+}
+
+export async function privacySwitches(): Promise<PrivacyReport> {
+  return invoke<PrivacyReport>("privacy_switches");
+}
+
+/** Off brings back what was set before. The answer is how it is afterwards. */
+export async function setPrivacySwitch(id: PrivacySwitch["id"], on: boolean): Promise<PrivacyReport> {
+  return invoke<PrivacyReport>("set_privacy_switch", { id, on });
+}
+
+/** Opens the page of the Windows settings the switch belongs to. */
+export async function openPrivacySettings(id: PrivacySwitch["id"]): Promise<void> {
+  return invoke<void>("open_privacy_settings", { id });
 }
 
 export async function openProgram(id: string): Promise<OpenProgram> {

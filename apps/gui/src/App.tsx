@@ -21,7 +21,7 @@ import {
 import * as api from "./api";
 import { StoreProvider } from "./store";
 import { PageActiveContext, useStore } from "./store-context";
-import { AREAS, PAGE_LABELS, TABS, areaOf, isTab, type Area, type Tab } from "./nav";
+import { AREAS, PAGE_LABELS, TABS, WINDOWS_ONLY, areaOf, isTab, type Area, type Tab } from "./nav";
 import { safeListen } from "./events";
 import { inTauri } from "./bridge";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -41,6 +41,7 @@ const PAGES: Record<Exclude<Tab, "dashboard">, ComponentType> = {
   folders: lazy(() => import("./pages/Folders")),
   startup: lazy(() => import("./pages/Startup")),
   security: lazy(() => import("./pages/Security")),
+  privacy: lazy(() => import("./pages/Privacy")),
   backup: lazy(() => import("./pages/Backup")),
   hardware: lazy(() => import("./pages/Hardware")),
   devices: lazy(() => import("./pages/Devices")),
@@ -232,7 +233,12 @@ function Shell() {
         <Sidebar open={sidebarOpen} tab={tab} onNavigate={navigate} updates={updateCount} />
 
         <main className="flex-1 min-w-0 flex flex-col">
-          <AreaPages tab={tab} onNavigate={navigate} counts={counts} />
+          <AreaPages
+            tab={tab}
+            onNavigate={navigate}
+            counts={counts}
+            windows={!["macos", "linux"].includes(platform)}
+          />
           {/*
             A page is mounted when it is first opened and stays mounted, which
             keeps its scroll position, filters and in-flight work. Pages nobody
@@ -453,10 +459,12 @@ function AreaPages({
   tab,
   onNavigate,
   counts,
+  windows,
 }: {
   tab: Tab;
   onNavigate: (t: Tab) => void;
   counts: Partial<Record<Tab, number>>;
+  windows: boolean;
 }) {
   const area = areaOf(tab);
   if (area.pages.length === 1) return null;
@@ -466,7 +474,7 @@ function AreaPages({
       className="flex-shrink-0 border-b border-line"
     >
       <div className="mx-auto max-w-[1040px] px-8 flex flex-wrap gap-x-6">
-        {area.pages.map((id) => {
+        {area.pages.filter((id) => windows || !WINDOWS_ONLY.includes(id)).map((id) => {
           const active = id === tab;
           const label = t(PAGE_LABELS[id]);
           const count = counts[id] ?? 0;

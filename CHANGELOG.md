@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only folders that carry exactly the name of the program, with their size and
   what to look out for. Nothing is picked beforehand, and what you pick goes to
   the Recycle Bin.
+- **Three privacy settings of Windows as switches**: advertising ID off, no
+  tailored experiences, only required diagnostic data. Each shows how it is now,
+  and switching it off brings back what was set before. Needs administrator
+  rights.
 
 ## [3.5.0] - 2026-12-28
 

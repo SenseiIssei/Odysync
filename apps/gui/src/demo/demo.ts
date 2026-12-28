@@ -51,6 +51,8 @@ import type {
   Leftover,
   LeftoverReport,
   OrphansDto,
+  PrivacyReport,
+  PrivacySwitch,
   Said,
   ScanProgressEvent,
   SourceAnswer,
@@ -511,6 +513,45 @@ function findLeftovers(key: string): LeftoverReport {
   };
 }
 
+// ── Privacy ──────────────────────────────────────────────────────────────────
+
+/** `?warn` runs as administrator, where two can be switched. `?home` is Windows Home. */
+const HOME = new URLSearchParams(window.location.search).has("home");
+const protectedNow = new Set<PrivacySwitch["id"]>(["tailored_experiences"]);
+const PRIVACY_NAMES: Record<PrivacySwitch["id"], string> = {
+  advertising_id: "Advertising ID off",
+  tailored_experiences: "No tailored experiences",
+  diagnostic_data: "Only required diagnostic data",
+};
+
+function privacy(): PrivacyReport {
+  const why = (id: PrivacySwitch["id"]) =>
+    HOME
+      ? says("privacy.home", "Microsoft does not list this for Windows Home. Use the settings of Windows.")
+      : !WARN
+        ? says("privacy.needsAdmin", "This needs administrator rights.")
+        : id === "tailored_experiences"
+          ? says("privacy.setElsewhere", "This was already set, but not by Odysync, so it stays.")
+          : null;
+  return {
+    supported: true,
+    switches: (["advertising_id", "tailored_experiences", "diagnostic_data"] as const).map((id) => ({
+      id, on: protectedNow.has(id), can_switch: why(id) === null, needs_admin: !WARN && !HOME, why: why(id),
+    })),
+  };
+}
+
+function setPrivacy(id: PrivacySwitch["id"], on: boolean) {
+  const said = says("change.privacyOn", "Privacy: {name} switched on", { name: PRIVACY_NAMES[id] });
+  if (on) {
+    protectedNow.add(id);
+    changes.unshift({ id: `privacy-${id}-${changes.length}`, at: new Date().toISOString(), title: said.en, said, undoable: true, undone: false, changed_since: false });
+  } else {
+    protectedNow.delete(id);
+    for (const c of changes) if (c.said.args.name === said.args.name) Object.assign(c, { undoable: false, undone: true });
+  }
+}
+
 // ── Open programs ────────────────────────────────────────────────────────────
 
 /** With `?open` these are open when their update is due. */
@@ -652,6 +693,9 @@ function undo(id: string) {
   const change = changes.find((c) => c.id === id);
   if (!change) throw `there is no change ${id}`;
   Object.assign(change, { undoable: false, changed_since: false, undone: true });
+  for (const [key, name] of Object.entries(PRIVACY_NAMES)) {
+    if (name === change.said.args.name) protectedNow.delete(key as PrivacySwitch["id"]);
+  }
   const program = startup.find((p) => (p.label ?? p.name) === change.said.args.name);
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
 }
@@ -1089,6 +1133,15 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         })),
       );
     }
+    case "privacy_switches":
+      return answer(privacy());
+    case "set_privacy_switch": {
+      const { id, on } = args as { id: PrivacySwitch["id"]; on: boolean };
+      setPrivacy(id, on);
+      return answer(privacy());
+    }
+    case "open_privacy_settings":
+      return answer(undefined);
     case "open_program":
       return answer(openProgram((args as { id: string }).id));
     case "close_and_update":

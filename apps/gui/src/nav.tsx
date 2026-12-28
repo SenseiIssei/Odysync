@@ -22,6 +22,7 @@ export const TABS = [
   "folders",
   "startup",
   "security",
+  "privacy",
   "backup",
   "hardware",
   "devices",
@@ -50,6 +51,7 @@ export const PAGE_LABELS: Record<Tab, Key> = {
   folders: "nav.folders",
   startup: "nav.startup",
   security: "nav.security",
+  privacy: "nav.privacy",
   backup: "nav.restorePoints",
   hardware: "nav.health",
   devices: "nav.devices",
@@ -62,6 +64,9 @@ export const PAGE_LABELS: Record<Tab, Key> = {
   logs: "nav.logs",
   about: "nav.about",
 };
+
+/** What only Windows has. Elsewhere these pages are not offered at all. */
+export const WINDOWS_ONLY: readonly Tab[] = ["privacy"];
 
 export interface Area {
   id: string;
@@ -84,7 +89,7 @@ export const AREAS: Area[] = [
     pages: ["updates", "drivers", "packages", "profiles", "offline"],
   },
   { id: "cleanup", label: "nav.cleanup", icon: Brush, pages: ["maintenance", "folders"] },
-  { id: "protection", label: "nav.protection", icon: ShieldCheck, pages: ["security", "backup"] },
+  { id: "protection", label: "nav.protection", icon: ShieldCheck, pages: ["security", "privacy", "backup"] },
   { id: "system", label: "nav.system", icon: MonitorCog, pages: ["hardware", "devices", "startup"] },
   { id: "history", label: "nav.history", icon: History, pages: ["history", "logs"] },
   {
