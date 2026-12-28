@@ -3,7 +3,8 @@
 #
 #   1. installs the release before the newest one of each app;
 #   2. has the helper bring all of them up to date over one connection;
-#   3. reads the versions back from the registry, without asking Odysync.
+#   3. has it install a program that is not there;
+#   4. reads the versions back from the registry, without asking Odysync.
 #
 # The runner is elevated already, so Windows' own question is the one step that
 # is not exercised here.
@@ -27,7 +28,12 @@ cargo test --locked -p odysync-auto --test helper
 if ($LASTEXITCODE -ne 0) { throw "the refusals ended with $LASTEXITCODE" }
 cargo test --locked -p odysync-auto --test helper -- --ignored --nocapture --exact it_updates_several_programs_in_one_go
 if ($LASTEXITCODE -ne 0) { throw "the helper test ended with $LASTEXITCODE" }
+# The test says which version it has installed.
+$env:ODYSYNC_HELPER_FRESH = Join-Path $env:RUNNER_TEMP 'helper-fresh.txt'
+cargo test --locked -p odysync-auto --test helper -- --ignored --nocapture --exact it_installs_a_program_that_is_not_there
+if ($LASTEXITCODE -ne 0) { throw "the first install ended with $LASTEXITCODE" }
 $ErrorActionPreference = 'Stop'
+$wanted += @(Get-Content $env:ODYSYNC_HELPER_FRESH)
 
 foreach ($pair in $wanted) {
     $app, $version = $pair -split '=', 2
