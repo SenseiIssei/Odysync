@@ -332,8 +332,8 @@ jobs:
   # every entry is resolved against its publisher.
   catalog:
     name: catalog
-    # Not on a manual run: the lockfile refresh starts one, and a publisher
-    # renaming a file is no reason to hold back dependency updates.
+    # Pull requests that change the catalogue ask in catalog.yml. Not in the
+    # others: a publisher renaming a file is no reason to hold them back.
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
@@ -349,7 +349,10 @@ jobs:
   # The oldest Rust the project says it builds with.
   msrv:
     name: minimum Rust version
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Also when the weekly refresh raises what the project is built from.
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      github.head_ref == 'chore/lockfiles'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

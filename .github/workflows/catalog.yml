@@ -15,7 +15,7 @@ on:
     paths:
       - "crates/odysync-backends/catalog/**"
       - "crates/odysync-backends/examples/catalog_tool/**"
-      - "crates/odysync-backends/src/direct/catalog.json"
+      - "crates/odysync-backends/src/direct/**"
       - ".github/workflows/catalog.yml"
   workflow_dispatch:
     inputs:
@@ -34,6 +34,26 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Whether every entry still finds its newest installer. Rust CI asks once a
+  # week; a new or changed entry has to show it before it is merged.
+  resolve:
+    name: resolve every entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Resolve
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p odysync-backends --lib -- --ignored --nocapture catalog_entries_resolve | tee resolve.log
+          # A renamed test would run nothing and pass.
+          grep -q "test result: ok. 1 passed" resolve.log
+
   prove:
     name: prove the drafts
     runs-on: windows-latest
