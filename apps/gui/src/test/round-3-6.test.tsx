@@ -12,6 +12,8 @@ vi.mock("../api", async (original) => {
     setPrivacySwitch: vi.fn(real.setPrivacySwitch),
     openPrivacySettings: vi.fn(real.openPrivacySettings),
     getSystemInfo: vi.fn(real.getSystemInfo),
+    windowsApps: vi.fn(real.windowsApps),
+    removeWindowsApp: vi.fn(real.removeWindowsApp),
   };
 });
 
@@ -65,6 +67,28 @@ describe("what a program left behind", () => {
     expect(screen.getByText("Adobe Photoshop 2026 is uninstalled.")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Uninstall: Adobe Photoshop 2026" })).toBeNull());
     expect(api.findLeftovers).toHaveBeenCalledTimes(2);
+  }, 20_000);
+});
+
+describe("Windows apps", () => {
+  it("are only read when chosen, and removed only after a question", async () => {
+    vi.mocked(api.getSystemInfo).mockResolvedValue({ os: "", platform: "windows", elevated: false, version: "0", config_error: null });
+    withStore(<Packages />);
+    const choose = await screen.findByRole("radio", { name: "Windows apps" }, slow);
+    expect(api.windowsApps).not.toHaveBeenCalled();
+    fireEvent.click(choose);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Uninstall: Weather" }, slow));
+    expect(screen.getByRole("alertdialog").textContent).toMatch(/what the app has saved is deleted.*again from the Store/);
+    expect(api.removeWindowsApp).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Uninstall" }));
+    await screen.findByText("Weather is uninstalled.", {}, slow);
+    expect(screen.queryByRole("button", { name: "Uninstall: Weather" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Uninstall: Example Chess" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Uninstall" }));
+    await screen.findByText("Windows did not remove the app: 0x80073CFA", {}, slow);
+    expect(screen.getByRole("button", { name: "Uninstall: Example Chess" })).toBeTruthy();
   }, 20_000);
 });
 

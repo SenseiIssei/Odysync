@@ -1,7 +1,8 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
 import { LeftBehind } from "../components/LeftBehind";
 import { More } from "../components/More";
+import { WindowsApps } from "../components/WindowsApps";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -13,6 +14,7 @@ import {
   InfoBar,
   PageHeader,
   SearchInput,
+  Segmented,
   SuccessBar,
   WarningBar,
 } from "../components/ui";
@@ -31,7 +33,31 @@ const SHOW: [Show, Key][] = [
   ["uncared", "packages.uncared"],
 ];
 
+/** Programs, and on Windows its apps, which are only asked for when chosen. */
 export default function Packages() {
+  const { sysInfo } = useStore();
+  const [apps, setApps] = useState(false);
+  const choice = sysInfo.data?.platform === "windows" && (
+    <Segmented
+      label={t("nav.installed")}
+      value={apps ? "apps" : "programs"}
+      onChange={(v) => setApps(v === "apps")}
+      options={[
+        { value: "programs", label: t("apps.programs") },
+        { value: "apps", label: t("apps.title") },
+      ]}
+    />
+  );
+  if (!apps) return <Programs choice={choice} />;
+  return (
+    <>
+      <PageHeader title={t("nav.installed")} actions={choice} />
+      <WindowsApps />
+    </>
+  );
+}
+
+function Programs({ choice }: { choice: ReactNode }) {
   const { packages, programs, backends, uninstall, apply } = useStore();
   useOnDemand(packages);
   useOnDemand(programs);
@@ -120,14 +146,17 @@ export default function Packages() {
               })
         }
         actions={
-          <Button
-            onClick={refresh}
-            busy={loading}
-            disabled={removing !== null}
-            icon={<RefreshCw className="w-4 h-4" />}
-          >
-            {t("action.refresh")}
-          </Button>
+          <>
+            {choice}
+            <Button
+              onClick={refresh}
+              busy={loading}
+              disabled={removing !== null}
+              icon={<RefreshCw className="w-4 h-4" />}
+            >
+              {t("action.refresh")}
+            </Button>
+          </>
         }
       />
 

@@ -58,6 +58,7 @@ import type {
   VolumeOptimization,
   DriveScheduleDto,
   Said,
+  WindowsApp,
 } from "./types";
 
 /**
@@ -221,6 +222,16 @@ export async function findLeftovers(key: string): Promise<LeftoverReport> {
 /** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
 export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
   return invoke<MovedFileDto[]>("trash_leftovers", { ids });
+}
+
+/** Those of the user who is signed in, by name, without the parts of Windows. */
+export async function windowsApps(): Promise<WindowsApp[]> {
+  return invoke<WindowsApp[]>("windows_apps");
+}
+
+/** Removes at once and with all data of the app; Windows asks nothing. Ask first. */
+export async function removeWindowsApp(key: string): Promise<UninstallResult> {
+  return invoke<UninstallResult>("remove_windows_app", { key });
 }
 
 export async function privacySwitches(): Promise<PrivacyReport> {

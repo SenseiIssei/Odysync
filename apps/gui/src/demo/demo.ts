@@ -59,6 +59,7 @@ import type {
   ScanReport,
   ScanResult,
   StartupProgramDto,
+  WindowsApp,
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
@@ -511,6 +512,28 @@ function findLeftovers(key: string): LeftoverReport {
       folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
     ],
   };
+}
+
+// ── Windows apps ─────────────────────────────────────────────────────────────
+
+const windowsApp = (name: string, publisher: string | null, version: string, installed_on: string | null, from_store = true): WindowsApp => ({
+  key: `app:${name}`, name, publisher, version, installed_on, from_store,
+});
+let windowsApps: WindowsApp[] = [
+  windowsApp("Example Chess", "Example Games", "4.2.0.0", "2026-08-19"),
+  windowsApp("Example Notes", "Example Software", "11.2609.1.0", "2026-09-22"),
+  windowsApp("Example Remote Control", null, "2.0.7.0", null, false),
+  windowsApp("Weather", "Microsoft Corporation", "4.54.63029.0", "2026-10-02"),
+];
+
+/** The chess cannot be removed, and the remote control stays; the others go. */
+function removeWindowsApp(key: string): UninstallResult {
+  if (key === "app:Example Chess") {
+    return { outcome: "failed", detail: says("app.notRemoved", "Windows did not remove the app: {detail}", { detail: "0x80073CFA" }) };
+  }
+  if (key === "app:Example Remote Control") return { outcome: "still_there", detail: null };
+  windowsApps = windowsApps.filter((a) => a.key !== key);
+  return { outcome: "gone", detail: null };
 }
 
 // ── Privacy ──────────────────────────────────────────────────────────────────
@@ -1133,6 +1156,12 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         })),
       );
     }
+    case "windows_apps":
+      await wait(400);
+      return answer(windowsApps);
+    case "remove_windows_app":
+      await wait(1200);
+      return answer(removeWindowsApp((args as { key: string }).key));
     case "privacy_switches":
       return answer(privacy());
     case "set_privacy_switch": {

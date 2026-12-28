@@ -559,6 +559,18 @@ export interface LeftoverReport {
   problem: Said | null;
 }
 
+export interface WindowsApp {
+  /** Only to be handed back, not shown. */
+  key: string;
+  name: string;
+  publisher: string | null;
+  version: string;
+  /** YYYY-MM-DD */
+  installed_on: string | null;
+  /** It can be had again from the Store. */
+  from_store: boolean;
+}
+
 export interface PrivacySwitch {
   id: "advertising_id" | "tailored_experiences" | "diagnostic_data";
   /** The protection is on, so what it is about is off. */

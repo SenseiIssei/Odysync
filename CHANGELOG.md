@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only folders that carry exactly the name of the program, with their size and
   what to look out for. Nothing is picked beforehand, and what you pick goes to
   the Recycle Bin.
+- **Windows apps can be uninstalled**, from the Store and those that came with
+  Windows, for the user who is signed in. Parts of Windows are not listed, and
+  Odysync asks before each one.
 - **Three privacy settings of Windows as switches**: advertising ID off, no
   tailored experiences, only required diagnostic data. Each shows how it is now,
   and switching it off brings back what was set before. Needs administrator
