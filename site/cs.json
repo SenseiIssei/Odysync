@@ -1,0 +1,57 @@
+{
+"title": "Odysync: aktualizace programů a ovladačů, zdarma a bez reklam",
+"description": "Aktualizuje programy a ovladače Windows přímo od výrobců, kontroluje, kdo podepsal každý instalátor, a maže nepotřebné soubory. Zdarma, open source, bez reklam a bez účtu.",
+"skip": "Přejít na obsah", "language": "Jazyk", "download": "Stažení",
+"head": "Udržuje vaše programy aktuální.", "head2": "A kontroluje, od koho aktualizace pochází.",
+"lead": "Odysync aktualizuje programy a ovladače a maže nepotřebné soubory, když chcete, tak úplně sám. Aktualizace bere přímo od výrobců.",
+"get": "Stáhnout pro Windows", "others": "macOS, Linux a příkazový řádek",
+"free": "Zdarma a open source. Žádné reklamy, žádný účet, žádná telemetrie.",
+"caption": "Oba soubory mají platný podpis. Jen jeden je od Mozilly.",
+"columns": ["Soubor", "Očekáváno", "Podepsal", "Výsledek"],
+"yes": "Nainstalováno", "no": "Odmítnuto", "wrong": "někdo jiný",
+"does_head": "O co se postará",
+"does": [
+["Programy", "Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat."],
+["Ovladače", "Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje."],
+["Nepotřebné soubory", "Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí."],
+["Všechno samo", "Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci."]
+],
+"home_alt": "Úvodní stránka Odysync: tři aktualizace jsou připravené a lze uvolnit 7 GB",
+"home_note": "Úvodní stránka říká, jak je na tom počítač a co na vás čeká. Zde s ukázkovými daty.",
+"updates_alt": "Seznam aktualizací se zdrojem, starou a novou verzí", "updates_note": "U každé aktualizace je zdroj a obě verze.",
+"cleanup_alt": "Stránka úklidu s velikostí každé mezipaměti", "cleanup_note": "Nejdřív změřit, pak smazat.",
+"steps_head": "Než se smí spustit instalátor",
+"steps_lead": "Odysync kontroluje každý instalátor, který stáhne. Pokud některý z těchto bodů nesedí, instalaci zastaví.",
+"steps": [
+["Verze", "Je to přesně ta, se kterou jste souhlasili, ne jiná, která mezitím vyšla."],
+["Adresa", "Soubor je od výrobce a celou cestu jde šifrovaným spojením."],
+["Soubor", "Během kontroly je uzamčený, aby ho nikdo nemohl vyměnit."],
+["Kontrolní součet", "Odpovídá součtu od výrobce, pokud ho zveřejňuje."],
+["Podpis", "Je platný a patří výrobci, kterého Odysync očekává. Platný podpis někoho jiného nestačí."]
+],
+"programs_head": "Programy přímo od výrobce: {count}",
+"programs_lead": "Ve Windows zná Odysync tyto programy bez jakéhokoli správce balíčků. Pokud používáte winget, Chocolatey nebo Scoop, umí aktualizovat i jejich programy. V macOS a Linuxu pracuje s Homebrew, apt, dnf, pacman, Flatpak a dalšími.",
+"missing": "Chybí nějaký program? Napište mi na GitHubu.",
+"leaves_head": "Čeho se nedotkne",
+"leaves": [
+"Žádný čistič registru. Nepřináší nic měřitelného a může poškodit Windows.",
+"Žádný zrychlovač RAM. Vyprazdňování paměti počítač zpomaluje, ne zrychluje.",
+"Žádné ovladače z cizích sbírek.",
+"Historie prohlížeče a cookies zůstanou. Mažou se jen mezipaměti."
+],
+"version": "Verze {version}.", "changes": "Co je nového",
+"setup": "Instalátor", "cli": "Příkazový řádek",
+"warn_head": "Windows a macOS zobrazí varování",
+"warn": "Samotný Odysync zatím není podepsaný, proto oba systémy při instalaci varují. Ve Windows zvolte „Další informace“ a pak „Přesto spustit“. V macOS ho povolte v části „Soukromí a zabezpečení“. GitHub sestavuje každý soubor z veřejného zdrojového kódu. Ověřit si to můžete příkazovým řádkem GitHubu:",
+"questions_head": "Dobré vědět",
+"questions": [
+["Potřebuje práva správce?", "Aplikace běží bez nich. Windows se zeptají, když se aktualizace instaluje pro všechny uživatele počítače."],
+["Co Odysync odesílá?", "Mně nic. Aby našel aktualizace, ptá se výrobců vašich programů a ti vidí vaši IP adresu jako u každé webové stránky."],
+["Můžu se nejdřív jen podívat?", "Ano. Příkazový řádek není třeba instalovat: „odysync scan“ vypíše aktualizace a „odysync clean“ změří nepotřebné soubory. Ani jeden nic nezmění."],
+["Který systém je nejlépe vyzkoušený?", "Windows. Před každou verzí probíhají skutečné instalace na testovacích strojích. Na macOS a Linuxu je vyzkoušeno méně."]
+],
+"source": "Zdrojový kód", "privacy": "Soukromí",
+"names": "Názvy programů patří jejich výrobcům.",
+"short": "Toto je krátká verze. Úplný seznam funkcí, všechny příkazy a postup sestavení najdete v anglickém README.",
+"unchecked": "Tento překlad zatím nezkontroloval žádný rodilý mluvčí. Pokud něco zní divně, napište mi na GitHubu."
+}

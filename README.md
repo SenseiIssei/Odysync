@@ -11,6 +11,8 @@
 **Updates your programs and drivers, clears junk files, and leaves the rest of your computer alone.**<br>
 Free and open source, for Windows, macOS and Linux. No ads, no account, no telemetry.
 
+**English** · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português](docs/readme/README.pt.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Čeština](docs/readme/README.cs.md) · [Русский](docs/readme/README.ru.md) · [Українська](docs/readme/README.uk.md) · [Türkçe](docs/readme/README.tr.md) · [العربية](docs/readme/README.ar.md) · [简体中文](docs/readme/README.zh.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [हिन्दी](docs/readme/README.hi.md) · [Bahasa Indonesia](docs/readme/README.id.md)
+
 ### [⬇ Download the latest release](https://github.com/SenseiIssei/Odysync/releases/latest)
 
 Windows: `x64-setup.exe` · macOS (Apple Silicon): `.dmg` · Linux: `.deb`, `.rpm`, `.AppImage`<br>

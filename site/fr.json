@@ -1,0 +1,57 @@
+{
+"title": "Odysync : mettre à jour programmes et pilotes, gratuit et sans publicité",
+"description": "Met à jour les programmes et pilotes Windows directement depuis leurs éditeurs, vérifie qui a signé chaque installeur et supprime les fichiers inutiles. Gratuit, open source, sans publicité ni compte.",
+"skip": "Aller au contenu", "language": "Langue", "download": "Télécharger",
+"head": "Garde vos programmes à jour.", "head2": "Et vérifie d’où vient la mise à jour.",
+"lead": "Odysync met à jour vos programmes et pilotes et supprime les fichiers inutiles, tout seul si vous le souhaitez. Les mises à jour viennent directement des éditeurs.",
+"get": "Télécharger pour Windows", "others": "macOS, Linux et ligne de commande",
+"free": "Gratuit et open source. Pas de publicité, pas de compte, pas de télémétrie.",
+"caption": "Les deux fichiers ont une signature valide. Un seul vient de Mozilla.",
+"columns": ["Fichier", "Attendu", "Signé par", "Résultat"],
+"yes": "Installé", "no": "Refusé", "wrong": "quelqu’un d’autre",
+"does_head": "Ce dont il s’occupe",
+"does": [
+["Programmes", "Trouve les nouvelles versions et les installe. Si un programme est ouvert, Odysync lui demande de se fermer ou attend que vous ayez fini. Vous pouvez aussi désinstaller des programmes ici."],
+["Pilotes", "Depuis Windows Update ou directement chez NVIDIA. Le pilote actuel est d’abord sauvegardé, et rien n’est installé sans votre accord."],
+["Fichiers inutiles", "Fichiers temporaires, caches, gros fichiers et doublons. Vous voyez d’abord la taille, puis vous choisissez ce qui part."],
+["Le tout sans vous", "Chaque jour ou chaque semaine, quand personne n’utilise l’ordinateur. Jamais sur batterie, ni pendant un jeu, un film ou une présentation."]
+],
+"home_alt": "Page d’accueil d’Odysync : trois mises à jour sont prêtes et 7 Go peuvent être libérés",
+"home_note": "La page d’accueil dit comment va l’ordinateur et ce qui vous attend. Ici avec des données d’exemple.",
+"updates_alt": "Liste des mises à jour avec la source, l’ancienne et la nouvelle version", "updates_note": "Chaque mise à jour indique sa source et les deux versions.",
+"cleanup_alt": "Page de nettoyage avec la taille de chaque cache", "cleanup_note": "D’abord mesurer, ensuite supprimer.",
+"steps_head": "Avant qu’un installeur puisse démarrer",
+"steps_lead": "Odysync vérifie chaque installeur qu’il télécharge. Si un seul de ces points ne va pas, il s’arrête.",
+"steps": [
+["La version", "C’est exactement celle que vous avez acceptée, pas une autre sortie entre-temps."],
+["L’adresse", "Le fichier vient de l’éditeur, toujours par une connexion chiffrée."],
+["Le fichier", "Il est verrouillé pendant la vérification, pour que personne ne puisse le remplacer."],
+["La somme de contrôle", "Elle correspond à celle de l’éditeur, s’il en publie une."],
+["La signature", "Elle est valide et appartient à l’éditeur attendu. Une signature valide de quelqu’un d’autre ne suffit pas."]
+],
+"programs_head": "{count} programmes, directement de l’éditeur",
+"programs_lead": "Sous Windows, Odysync connaît ces programmes sans aucun gestionnaire de paquets. Si vous utilisez winget, Chocolatey ou Scoop, il peut aussi mettre à jour les leurs. Sous macOS et Linux, il fonctionne avec Homebrew, apt, dnf, pacman, Flatpak et d’autres.",
+"missing": "Il manque un programme ? Dites-le-moi sur GitHub.",
+"leaves_head": "Ce qu’il laisse tranquille",
+"leaves": [
+"Pas de nettoyeur de registre. Il n’apporte rien de mesurable et peut endommager Windows.",
+"Pas d’accélérateur de mémoire. Vider la mémoire ralentit l’ordinateur au lieu de l’accélérer.",
+"Pas de pilotes issus de collections tierces.",
+"Votre historique et vos cookies restent. Seuls les caches sont vidés."
+],
+"version": "Version {version}.", "changes": "Nouveautés",
+"setup": "Installeur", "cli": "Ligne de commande",
+"warn_head": "Windows et macOS afficheront un avertissement",
+"warn": "Odysync n’est pas encore signé, c’est pourquoi les deux systèmes affichent un avertissement à l’installation. Sous Windows, choisissez « Informations complémentaires » puis « Exécuter quand même ». Sous macOS, autorisez-le dans « Confidentialité et sécurité ». GitHub construit chaque fichier à partir du code source public. Vous pouvez le vérifier avec la ligne de commande de GitHub :",
+"questions_head": "Bon à savoir",
+"questions": [
+["Faut-il des droits d’administrateur ?", "L’application s’en passe. Windows pose la question quand une mise à jour est installée pour tous les utilisateurs de l’ordinateur."],
+["Qu’envoie Odysync ?", "À moi, rien. Pour trouver les mises à jour, il interroge les éditeurs de vos programmes, qui voient votre adresse IP, comme pour n’importe quel site web."],
+["Puis-je d’abord regarder sans rien changer ?", "Oui. La ligne de commande ne demande aucune installation : « odysync scan » liste les mises à jour et « odysync clean » mesure les fichiers inutiles. Aucune des deux ne change quoi que ce soit."],
+["Quel système est le mieux testé ?", "Windows. Avant chaque version, de vraies installations ont lieu sur des machines de test. Sous macOS et Linux, les tests sont moins poussés."]
+],
+"source": "Code source", "privacy": "Confidentialité",
+"names": "Les noms des programmes appartiennent à leurs éditeurs.",
+"short": "Ceci est la version courte. La liste complète des fonctions, toutes les commandes et la compilation sont décrites dans le README en anglais.",
+"unchecked": "Aucun locuteur natif n’a encore relu cette traduction. Si une phrase sonne faux, dites-le-moi sur GitHub."
+}

@@ -1,0 +1,95 @@
+<!-- Written by site/build.py from site/es.json. Change it there. -->
+<div>
+
+# Odysync
+
+**Mantiene tus programas al día. Y comprueba de quién viene la actualización.**
+
+Odysync actualiza programas y controladores y limpia archivos basura, por su cuenta si quieres. Obtiene las actualizaciones directamente de los fabricantes.<br>
+Gratis y de código abierto. Sin anuncios, sin cuenta, sin telemetría.
+
+### [⬇ Descargar para Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[macOS, Linux y línea de comandos](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/es/) · [Novedades](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[English](../../README.md) · [Deutsch](README.de.md) · **Español** · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
+
+> Esta es la versión corta. La lista completa de funciones, todos los comandos y cómo compilarlo están en el README en inglés. [English README](../../README.md)
+
+> Ningún hablante nativo ha revisado todavía esta traducción. Si algo suena mal, dímelo en GitHub.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-es-dark.webp">
+  <img src="../../site/img/home-es-light.webp" alt="Página de inicio de Odysync: hay tres actualizaciones listas y se pueden liberar 7 GB" width="900">
+</picture>
+
+<sub>La página de inicio dice cómo está el equipo y qué tienes pendiente. Aquí con datos de ejemplo.</sub>
+
+## De qué se encarga
+
+- **Programas**: Busca versiones nuevas y las instala. Si un programa está abierto, Odysync le pide que se cierre o espera a que termines. También puedes desinstalar programas aquí.
+- **Controladores**: Desde Windows Update o directamente de NVIDIA. Antes se guarda el controlador actual, y no se instala nada hasta que lo apruebes.
+- **Archivos basura**: Archivos temporales, cachés, archivos grandes y duplicados. Primero ves cuánto ocupan y luego decides qué se borra.
+- **Todo por sí solo**: Cada día o cada semana, cuando no hay nadie delante del equipo. No con batería, ni durante un juego, una película o una presentación.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-es-dark.webp">
+  <img src="../../site/img/updates-es-light.webp" alt="Lista de actualizaciones con origen, versión antigua y versión nueva" width="900">
+</picture>
+
+<sub>Cada actualización muestra su origen y las dos versiones.</sub>
+
+## Antes de que se ejecute un instalador
+
+Odysync comprueba cada instalador que descarga. Si falla uno de estos puntos, se detiene.
+
+1. **La versión**: Es exactamente la que aprobaste, no otra que haya salido entretanto.
+2. **La dirección**: El archivo viene del fabricante, siempre por una conexión cifrada.
+3. **El archivo**: Queda bloqueado mientras se comprueba, para que nadie pueda cambiarlo.
+4. **La suma de comprobación**: Coincide con la que publica el fabricante, si publica una.
+5. **La firma**: Es válida y pertenece al fabricante que Odysync espera. Una firma válida de cualquier otro no basta.
+
+## 41 programas, directos del fabricante
+
+En Windows, Odysync conoce estos programas sin necesidad de un gestor de paquetes. Si usas winget, Chocolatey o Scoop, también puede actualizar los suyos. En macOS y Linux trabaja con Homebrew, apt, dnf, pacman, Flatpak y otros.
+
+.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+
+[¿Falta un programa? Dímelo en GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
+
+## Lo que no toca
+
+- Sin limpiador del registro. No aporta nada medible y puede estropear Windows.
+- Sin acelerador de RAM. Vaciar la memoria hace el equipo más lento, no más rápido.
+- Sin controladores de colecciones de terceros.
+- Tu historial y tus cookies se quedan. Solo se borran las cachés.
+
+## Windows y macOS mostrarán un aviso
+
+Odysync todavía no está firmado, por eso ambos sistemas avisan al instalarlo. En Windows, elige «Más información» y luego «Ejecutar de todas formas». En macOS, permítelo en «Privacidad y seguridad». GitHub genera cada archivo a partir del código fuente público. Puedes comprobarlo con la línea de comandos de GitHub:
+
+```sh
+gh attestation verify <file> -R SenseiIssei/Odysync
+```
+
+## Conviene saber
+
+**¿Necesita permisos de administrador?**<br>
+La aplicación funciona sin ellos. Windows pregunta cuando una actualización se instala para todos los usuarios del equipo.
+
+**¿Qué envía Odysync?**<br>
+A mí, nada. Para encontrar actualizaciones pregunta a los fabricantes de tus programas, y ellos ven tu dirección IP, como con cualquier página web.
+
+**¿Puedo mirar primero sin cambiar nada?**<br>
+Sí. La línea de comandos no necesita instalación: «odysync scan» muestra las actualizaciones y «odysync clean» mide los archivos basura. Ninguno cambia nada.
+
+**¿Qué sistema está mejor probado?**<br>
+Windows. Antes de cada versión se hacen instalaciones reales en equipos de prueba. En macOS y Linux se ha probado menos.
+
+---
+
+[Privacidad](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Los nombres de los programas pertenecen a sus fabricantes.</sub>
+
+</div>

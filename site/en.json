@@ -1,7 +1,7 @@
 {
 "title": "Odysync: free program and driver updater without ads",
 "description": "Updates Windows programs and drivers straight from their makers, checks who signed each installer, and clears junk files. Free, open source, no ads, no account.",
-"skip": "Skip to content", "other": "Deutsch",
+"skip": "Skip to content", "language": "Language", "download": "Download",
 "head": "Keeps your programs up to date.", "head2": "And checks who the update is from.",
 "lead": "Odysync updates programs and drivers and clears junk files, on its own if you like. It gets updates straight from the makers.",
 "get": "Download for Windows", "others": "macOS, Linux and command line",
@@ -51,5 +51,7 @@
 ["Which system is tested best?", "Windows. Real installations run on test machines before every release. On macOS and Linux less has been tried out."]
 ],
 "source": "Source code", "privacy": "Privacy",
-"names": "Program names belong to their makers."
+"names": "Program names belong to their makers.",
+"short": "This is the short version. The full list of features, every command and how to build it are in the English README.",
+"unchecked": "No native speaker has checked this translation yet. If something sounds wrong, please tell me on GitHub."
 }

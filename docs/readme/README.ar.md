@@ -1,0 +1,95 @@
+<!-- Written by site/build.py from site/ar.json. Change it there. -->
+<div dir="rtl">
+
+# Odysync
+
+**يبقي برامجك محدّثة. ويتحقق من مصدر كل تحديث.**
+
+يحدّث Odysync البرامج وبرامج التشغيل ويحذف الملفات غير الضرورية، ومن تلقاء نفسه إن أردت. ويجلب التحديثات مباشرة من الشركات المنتجة.<br>
+مجاني ومفتوح المصدر. بلا إعلانات، بلا حساب، بلا جمع لبيانات الاستخدام.
+
+### [⬇ تنزيل لنظام Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[macOS وLinux وسطر الأوامر](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ar/) · [ما الجديد](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · **العربية** · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
+
+> هذه هي النسخة المختصرة. القائمة الكاملة للوظائف وكل الأوامر وطريقة البناء موجودة في ملف README بالإنجليزية. [English README](../../README.md)
+
+> لم يراجع هذه الترجمة أي متحدث أصلي بعد. إذا بدا شيء غير سليم، فأخبرني على GitHub.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-ar-dark.webp">
+  <img src="../../site/img/home-ar-light.webp" alt="الصفحة الرئيسية في Odysync: ثلاثة تحديثات جاهزة ويمكن تحرير 7 غيغابايت" width="900">
+</picture>
+
+<sub>تخبرك الصفحة الرئيسية بحال الحاسوب وبما ينتظرك. هنا ببيانات تجريبية.</sub>
+
+## ما الذي يتولاه
+
+- **البرامج**: يعثر على الإصدارات الجديدة ويثبّتها. إذا كان البرنامج مفتوحًا، يطلب منه Odysync أن يُغلق أو ينتظر حتى تنتهي. ويمكنك أيضًا إلغاء تثبيت البرامج من هنا.
+- **برامج التشغيل**: من Windows Update أو مباشرة من NVIDIA. يُحفظ برنامج التشغيل الحالي أولًا، ولا يُثبَّت شيء قبل موافقتك.
+- **الملفات غير الضرورية**: الملفات المؤقتة وذاكرة التخزين المؤقت والملفات الكبيرة والمكررة. ترى الحجم أولًا، ثم تختار ما يُحذف.
+- **كل ذلك تلقائيًا**: يوميًا أو أسبوعيًا حين لا يكون أحد أمام الحاسوب. ليس عند العمل على البطارية، ولا أثناء لعبة أو فيلم أو عرض تقديمي.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-ar-dark.webp">
+  <img src="../../site/img/updates-ar-light.webp" alt="قائمة التحديثات مع المصدر والإصدار القديم والجديد" width="900">
+</picture>
+
+<sub>يظهر مع كل تحديث مصدره وكلا الإصدارين.</sub>
+
+## قبل أن يُسمح لملف تثبيت بالعمل
+
+يتحقق Odysync من كل ملف تثبيت ينزّله. وإذا لم تصحّ إحدى هذه النقاط، يتوقف.
+
+1. **الإصدار**: هو بالضبط الإصدار الذي وافقت عليه، لا إصدار آخر صدر في هذه الأثناء.
+2. **العنوان**: يأتي الملف من الشركة المنتجة عبر اتصال مشفّر في جميع المراحل.
+3. **الملف**: يبقى مقفلًا أثناء الفحص كي لا يستطيع أحد استبداله.
+4. **المجموع الاختباري**: يطابق ما تنشره الشركة المنتجة، إن كانت تنشره.
+5. **التوقيع**: صالح ويعود إلى الشركة التي يتوقعها Odysync. ولا يكفي توقيع صالح من جهة أخرى.
+
+## برامج مباشرة من الشركة المنتجة: 41
+
+على Windows يعرف Odysync هذه البرامج دون أي مدير حزم. وإذا كنت تستخدم winget أو Chocolatey أو Scoop، فيمكنه تحديث برامجها أيضًا. وعلى macOS وLinux يعمل مع Homebrew وapt وdnf وpacman وFlatpak وغيرها.
+
+<bdi dir="ltr">.NET Desktop Runtime</bdi>، <bdi dir="ltr">Arduino IDE</bdi>، <bdi dir="ltr">Audacity</bdi>، <bdi dir="ltr">calibre</bdi>، <bdi dir="ltr">CMake</bdi>، <bdi dir="ltr">Cryptomator</bdi>، <bdi dir="ltr">DBeaver Community</bdi>، <bdi dir="ltr">draw.io</bdi>، <bdi dir="ltr">Git for Windows</bdi>، <bdi dir="ltr">GitHub CLI</bdi>، <bdi dir="ltr">Google Chrome</bdi>، <bdi dir="ltr">Greenshot</bdi>، <bdi dir="ltr">HandBrake</bdi>، <bdi dir="ltr">Joplin</bdi>، <bdi dir="ltr">KeePassXC</bdi>، <bdi dir="ltr">LocalSend</bdi>، <bdi dir="ltr">Microsoft Visual C++ v14 Redistributable</bdi>، <bdi dir="ltr">Mozilla Firefox</bdi>، <bdi dir="ltr">Mozilla Firefox ESR</bdi>، <bdi dir="ltr">Mozilla Thunderbird</bdi>، <bdi dir="ltr">Mozilla Thunderbird ESR</bdi>، <bdi dir="ltr">MuseScore Studio</bdi>، <bdi dir="ltr">Nextcloud Desktop</bdi>، <bdi dir="ltr">Node.js</bdi>، <bdi dir="ltr">Notepad++</bdi>، <bdi dir="ltr">OBS Studio</bdi>، <bdi dir="ltr">Obsidian</bdi>، <bdi dir="ltr">Ollama</bdi>، <bdi dir="ltr">ONLYOFFICE Desktop Editors</bdi>، <bdi dir="ltr">PDFsam Basic</bdi>، <bdi dir="ltr">PowerShell 7</bdi>، <bdi dir="ltr">PowerToys</bdi>، <bdi dir="ltr">Proton VPN</bdi>، <bdi dir="ltr">Raspberry Pi Imager</bdi>، <bdi dir="ltr">RustDesk</bdi>، <bdi dir="ltr">Shotcut</bdi>، <bdi dir="ltr">Slack</bdi>، <bdi dir="ltr">Telegram Desktop</bdi>، <bdi dir="ltr">Visual Studio Code</bdi>، <bdi dir="ltr">WinDirStat</bdi>، <bdi dir="ltr">WinMerge</bdi>
+
+[هل ينقص برنامج؟ أخبرني على GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
+
+## ما الذي لا يمسّه
+
+- لا منظّف للسجل. لا فائدة ملموسة منه، وقد يُعطب Windows.
+- لا مسرّع للذاكرة. تفريغ الذاكرة يبطئ الحاسوب ولا يسرّعه.
+- لا برامج تشغيل من مجموعات أطراف أخرى.
+- يبقى سجل المتصفح وملفات تعريف الارتباط. ولا تُفرَّغ إلا ذاكرة التخزين المؤقت.
+
+## سيعرض Windows وmacOS تحذيرًا
+
+لم يُوقَّع Odysync نفسه بعد، لذلك يعرض كلا النظامين تحذيرًا عند التثبيت. على Windows اختر «مزيد من المعلومات» ثم «تشغيل على أي حال» (Run anyway). وعلى macOS اسمح به في «الخصوصية والأمن». يبني GitHub كل ملف من الشيفرة المصدرية العلنية، ويمكنك التحقق من ذلك بسطر أوامر GitHub:
+
+```sh
+gh attestation verify <file> -R SenseiIssei/Odysync
+```
+
+## من المفيد أن تعرف
+
+**هل يحتاج إلى صلاحيات المسؤول؟**<br>
+يعمل التطبيق من دونها. ويسألك Windows عندما يُثبَّت تحديث لكل مستخدمي الحاسوب.
+
+**ماذا يرسل Odysync؟**<br>
+لا شيء إليّ. للعثور على التحديثات يسأل الشركات المنتجة لبرامجك، وهي ترى عنوان IP الخاص بك كما في أي موقع.
+
+**هل يمكنني أن أنظر أولًا دون تغيير شيء؟**<br>
+نعم. لا يحتاج سطر الأوامر إلى تثبيت: يعرض «odysync scan» التحديثات، ويقيس «odysync clean» الملفات غير الضرورية. ولا يغيّر أي منهما شيئًا.
+
+**ما النظام الأكثر اختبارًا؟**<br>
+Windows. قبل كل إصدار تُجرى عمليات تثبيت حقيقية على أجهزة اختبار. أما على macOS وLinux فالاختبارات أقل.
+
+---
+
+[الخصوصية](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>أسماء البرامج ملك لأصحابها.</sub>
+
+</div>

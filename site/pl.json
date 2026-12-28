@@ -1,0 +1,57 @@
+{
+"title": "Odysync: aktualizacja programów i sterowników, za darmo i bez reklam",
+"description": "Aktualizuje programy i sterowniki Windows prosto od producentów, sprawdza, kto podpisał każdy instalator, i usuwa zbędne pliki. Za darmo, open source, bez reklam i bez konta.",
+"skip": "Przejdź do treści", "language": "Język", "download": "Pobieranie",
+"head": "Dba o aktualność twoich programów.", "head2": "I sprawdza, od kogo jest aktualizacja.",
+"lead": "Odysync aktualizuje programy i sterowniki oraz usuwa zbędne pliki, a jeśli chcesz, robi to sam. Aktualizacje pobiera prosto od producentów.",
+"get": "Pobierz dla Windows", "others": "macOS, Linux i wiersz poleceń",
+"free": "Za darmo i open source. Bez reklam, bez konta, bez telemetrii.",
+"caption": "Oba pliki mają ważny podpis. Tylko jeden pochodzi od Mozilli.",
+"columns": ["Plik", "Oczekiwano", "Podpisał", "Wynik"],
+"yes": "Zainstalowano", "no": "Odrzucono", "wrong": "ktoś inny",
+"does_head": "Czym się zajmuje",
+"does": [
+["Programy", "Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy."],
+["Sterowniki", "Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje."],
+["Zbędne pliki", "Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć."],
+["Wszystko automatycznie", "Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji."]
+],
+"home_alt": "Strona główna Odysync: trzy aktualizacje są gotowe, można zwolnić 7 GB",
+"home_note": "Strona główna mówi, w jakim stanie jest komputer i co na ciebie czeka. Tu z przykładowymi danymi.",
+"updates_alt": "Lista aktualizacji ze źródłem, starą i nową wersją", "updates_note": "Każda aktualizacja pokazuje źródło i obie wersje.",
+"cleanup_alt": "Strona czyszczenia z rozmiarem każdej pamięci podręcznej", "cleanup_note": "Najpierw mierzy, potem czyści.",
+"steps_head": "Zanim instalator może się uruchomić",
+"steps_lead": "Odysync sprawdza każdy instalator, który pobiera. Jeśli coś z tej listy się nie zgadza, przerywa.",
+"steps": [
+["Wersja", "To dokładnie ta, na którą się zgadzasz, a nie inna, która wyszła w międzyczasie."],
+["Adres", "Plik pochodzi od producenta i przez całą drogę idzie szyfrowanym połączeniem."],
+["Plik", "Na czas sprawdzania jest zablokowany, żeby nikt nie mógł go podmienić."],
+["Suma kontrolna", "Zgadza się z sumą producenta, jeśli ją publikuje."],
+["Podpis", "Jest ważny i należy do oczekiwanego producenta. Ważny podpis kogoś innego nie wystarczy."]
+],
+"programs_head": "Programy prosto od producenta: {count}",
+"programs_lead": "W systemie Windows Odysync zna te programy bez żadnego menedżera pakietów. Jeśli używasz winget, Chocolatey lub Scoop, może aktualizować także ich programy. W macOS i Linuksie współpracuje z Homebrew, apt, dnf, pacman, Flatpak i innymi.",
+"missing": "Brakuje programu? Napisz do mnie na GitHubie.",
+"leaves_head": "Czego nie rusza",
+"leaves": [
+"Żadnego czyszczenia rejestru. Nie daje nic mierzalnego, a może uszkodzić Windows.",
+"Żadnego przyspieszania RAM. Opróżnianie pamięci spowalnia komputer, zamiast go przyspieszać.",
+"Żadnych sterowników z kolekcji innych firm.",
+"Historia przeglądarki i ciasteczka zostają. Czyszczona jest tylko pamięć podręczna."
+],
+"version": "Wersja {version}.", "changes": "Co nowego",
+"setup": "Instalator", "cli": "Wiersz poleceń",
+"warn_head": "Windows i macOS pokażą ostrzeżenie",
+"warn": "Sam Odysync nie jest jeszcze podpisany, dlatego oba systemy ostrzegają przy instalacji. W Windows wybierz „Więcej informacji”, a potem „Uruchom mimo to”. W macOS zezwól na to w ustawieniach „Prywatność i ochrona”. GitHub buduje każdy plik z publicznego kodu źródłowego. Możesz to sprawdzić wierszem poleceń GitHuba:",
+"questions_head": "Warto wiedzieć",
+"questions": [
+["Czy potrzebne są uprawnienia administratora?", "Aplikacja działa bez nich. Windows pyta, gdy aktualizacja jest instalowana dla wszystkich użytkowników komputera."],
+["Co wysyła Odysync?", "Do mnie nic. Żeby znaleźć aktualizacje, pyta producentów twoich programów, a oni widzą twój adres IP, jak przy każdej stronie internetowej."],
+["Czy mogę najpierw tylko popatrzeć?", "Tak. Wiersz poleceń nie wymaga instalacji: „odysync scan” pokazuje aktualizacje, a „odysync clean” mierzy zbędne pliki. Żadne z nich niczego nie zmienia."],
+["Który system jest najlepiej przetestowany?", "Windows. Przed każdą wersją na maszynach testowych odbywają się prawdziwe instalacje. W macOS i Linuksie sprawdzono mniej."]
+],
+"source": "Kod źródłowy", "privacy": "Prywatność",
+"names": "Nazwy programów należą do ich producentów.",
+"short": "To jest krótka wersja. Pełna lista funkcji, wszystkie polecenia i opis budowania są w angielskim README.",
+"unchecked": "Tego tłumaczenia nie sprawdził jeszcze nikt, dla kogo polski jest językiem ojczystym. Jeśli coś brzmi źle, napisz do mnie na GitHubie."
+}

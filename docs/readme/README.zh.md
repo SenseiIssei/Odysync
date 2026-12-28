@@ -1,0 +1,95 @@
+<!-- Written by site/build.py from site/zh.json. Change it there. -->
+<div>
+
+# Odysync
+
+**让你的软件保持最新。 并确认更新来自谁。**
+
+Odysync 更新软件和驱动，清理垃圾文件，也可以全部自动完成。更新直接来自厂商。<br>
+免费开源。没有广告，不用账号，不收集使用数据。
+
+### [⬇ 下载 Windows 版](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[macOS、Linux 和命令行](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/zh/) · [更新内容](https://github.com/SenseiIssei/Odysync/releases/latest)
+
+[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
+
+> 这是简短版本。完整的功能列表、所有命令和构建方法请见英文版 README。 [English README](../../README.md)
+
+> 此翻译尚未经母语者校对。如有不通顺之处，请在 GitHub 上告诉我。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-zh-dark.webp">
+  <img src="../../site/img/home-zh-light.webp" alt="Odysync 首页：三个更新已就绪，可清理 7 GB" width="900">
+</picture>
+
+<sub>首页会告诉你电脑的状况和待处理的事项。图中为示例数据。</sub>
+
+## 它负责什么
+
+- **软件**: 查找并安装新版本。如果软件正在运行，Odysync 会请它关闭，或者等你用完。也可以在这里卸载软件。
+- **驱动**: 来自 Windows Update，或直接来自 NVIDIA。会先保存当前驱动，未经你同意不会安装任何东西。
+- **垃圾文件**: 临时文件、缓存、大文件和重复文件。先看大小，再决定删除什么。
+- **全部自动**: 每天或每周，在没人使用电脑时进行。使用电池时不运行，玩游戏、看电影或演示时也不运行。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-zh-dark.webp">
+  <img src="../../site/img/updates-zh-light.webp" alt="更新列表，显示来源、旧版本和新版本" width="900">
+</picture>
+
+<sub>每个更新都会显示来源和新旧两个版本。</sub>
+
+## 安装程序运行之前
+
+Odysync 会检查它下载的每个安装程序。只要有一项不符，就会停止。
+
+1. **版本**: 正是你同意安装的那个版本，而不是这期间新发布的其他版本。
+2. **地址**: 文件来自厂商，全程使用加密连接。
+3. **文件**: 检查期间会被锁定，谁也无法替换。
+4. **校验和**: 如果厂商公布了校验和，必须与之一致。
+5. **签名**: 签名有效，并且属于 Odysync 预期的厂商。其他人的有效签名不算数。
+
+## 41 款软件，直接来自厂商
+
+在 Windows 上，Odysync 无需任何包管理器就能更新这些软件。如果你使用 winget、Chocolatey 或 Scoop，它也能更新其中的软件。在 macOS 和 Linux 上，它支持 Homebrew、apt、dnf、pacman、Flatpak 等。
+
+.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+
+[缺少某款软件？请在 GitHub 上告诉我。](https://github.com/SenseiIssei/Odysync/issues/new/choose)
+
+## 它不会做的事
+
+- 不清理注册表。没有可测量的好处，还可能损坏 Windows。
+- 不做内存加速。清空内存只会让电脑变慢，不会变快。
+- 不使用第三方驱动合集。
+- 保留浏览记录和 Cookie，只清理缓存。
+
+## Windows 和 macOS 会显示警告
+
+Odysync 本身还没有签名，所以两个系统在安装时都会显示警告。在 Windows 上，点击“更多信息”，再点“仍要运行”。在 macOS 上，请在“隐私与安全性”中允许。每个文件都由 GitHub 从公开的源代码构建，你可以用 GitHub 命令行核实：
+
+```sh
+gh attestation verify <file> -R SenseiIssei/Odysync
+```
+
+## 你可能想知道
+
+**需要管理员权限吗？**<br>
+应用本身不需要。如果某个更新要为电脑上的所有用户安装，Windows 会询问你。
+
+**Odysync 会发送什么？**<br>
+不会向我发送任何内容。为了查找更新，它会访问你所用软件的厂商，对方会看到你的 IP 地址，和访问任何网站一样。
+
+**可以先看看、不做任何更改吗？**<br>
+可以。命令行版无需安装：“odysync scan”列出更新，“odysync clean”统计垃圾文件的大小，两者都不会更改任何东西。
+
+**哪个系统测试得最充分？**<br>
+Windows。每次发布前都会在测试机上进行真实安装。macOS 和 Linux 上测试得较少。
+
+---
+
+[隐私](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>软件名称归各自厂商所有。</sub>
+
+</div>

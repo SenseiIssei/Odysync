@@ -1,0 +1,57 @@
+{
+"title": "Odysync: program ve sürücü güncelleyici, ücretsiz ve reklamsız",
+"description": "Windows programlarını ve sürücülerini doğrudan üreticilerinden günceller, her kurulum dosyasını kimin imzaladığını denetler ve gereksiz dosyaları temizler. Ücretsiz, açık kaynaklı, reklamsız, hesapsız.",
+"skip": "İçeriğe geç", "language": "Dil", "download": "İndir",
+"head": "Programlarınızı güncel tutar.", "head2": "Güncellemenin kimden geldiğini de denetler.",
+"lead": "Odysync programları ve sürücüleri günceller, gereksiz dosyaları temizler; isterseniz hepsini kendi başına yapar. Güncellemeleri doğrudan üreticilerden alır.",
+"get": "Windows için indir", "others": "macOS, Linux ve komut satırı",
+"free": "Ücretsiz ve açık kaynaklı. Reklam yok, hesap yok, telemetri yok.",
+"caption": "İki dosyanın da imzası geçerli. Ama yalnızca biri Mozilla’dan geliyor.",
+"columns": ["Dosya", "Beklenen", "İmzalayan", "Sonuç"],
+"yes": "Kuruldu", "no": "Reddedildi", "wrong": "başka biri",
+"does_head": "Nelerle ilgilenir",
+"does": [
+["Programlar", "Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca programları buradan kaldırabilirsiniz."],
+["Sürücüler", "Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz."],
+["Gereksiz dosyalar", "Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar. Önce boyutu görür, sonra neyin silineceğini seçersiniz."],
+["Hepsi kendiliğinden", "Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil."]
+],
+"home_alt": "Odysync ana sayfası: üç güncelleme hazır, 7 GB boşaltılabilir",
+"home_note": "Ana sayfa bilgisayarın durumunu ve sizi neyin beklediğini söyler. Burada örnek verilerle.",
+"updates_alt": "Kaynağı, eski ve yeni sürümüyle güncelleme listesi", "updates_note": "Her güncellemede kaynak ve iki sürüm de görünür.",
+"cleanup_alt": "Her önbelleğin boyutunu gösteren temizlik sayfası", "cleanup_note": "Önce ölçer, sonra temizler.",
+"steps_head": "Bir kurulum dosyası çalışmadan önce",
+"steps_lead": "Odysync indirdiği her kurulum dosyasını denetler. Bunlardan biri tutmazsa durur.",
+"steps": [
+["Sürüm", "Tam olarak onayladığınız sürümdür, o arada çıkan başka bir sürüm değil."],
+["Adres", "Dosya üreticiden gelir ve yol boyunca şifreli bağlantı kullanılır."],
+["Dosya", "Denetim sırasında kilitlidir, böylece kimse onu değiştiremez."],
+["Sağlama toplamı", "Üretici yayımlıyorsa onunkiyle aynıdır."],
+["İmza", "Geçerlidir ve Odysync’in beklediği üreticiye aittir. Başka birinin geçerli imzası yetmez."]
+],
+"programs_head": "Doğrudan üreticisinden {count} program",
+"programs_lead": "Windows’ta Odysync bu programları hiçbir paket yöneticisi olmadan tanır. winget, Chocolatey ya da Scoop kullanıyorsanız onların programlarını da güncelleyebilir. macOS ve Linux’ta Homebrew, apt, dnf, pacman, Flatpak ve diğerleriyle çalışır.",
+"missing": "Eksik bir program mı var? GitHub’da bana yazın.",
+"leaves_head": "Nelere dokunmaz",
+"leaves": [
+"Kayıt defteri temizleyicisi yok. Ölçülebilir bir yararı yoktur ve Windows’u bozabilir.",
+"RAM hızlandırıcı yok. Belleği boşaltmak bilgisayarı hızlandırmaz, yavaşlatır.",
+"Üçüncü taraf derlemelerinden sürücü yok.",
+"Tarayıcı geçmişiniz ve çerezleriniz kalır. Yalnızca önbellekler temizlenir."
+],
+"version": "Sürüm {version}.", "changes": "Yenilikler",
+"setup": "Kurulum dosyası", "cli": "Komut satırı",
+"warn_head": "Windows ve macOS uyarı gösterecek",
+"warn": "Odysync’in kendisi henüz imzalı değil, bu yüzden iki sistem de kurulum sırasında uyarı gösterir. Windows’ta “Ek bilgi”yi, ardından “Yine de çalıştır”ı seçin. macOS’te “Gizlilik ve Güvenlik” bölümünden izin verin. GitHub her dosyayı herkese açık kaynak kodundan üretir. Bunu GitHub komut satırıyla denetleyebilirsiniz:",
+"questions_head": "Bilmekte yarar var",
+"questions": [
+["Yönetici hakları gerekiyor mu?", "Uygulama bunlar olmadan çalışır. Bir güncelleme bilgisayarın tüm kullanıcıları için kuruluyorsa Windows sorar."],
+["Odysync ne gönderir?", "Bana hiçbir şey. Güncellemeleri bulmak için programlarınızın üreticilerine sorar; onlar da her web sitesinde olduğu gibi IP adresinizi görür."],
+["Önce hiçbir şeyi değiştirmeden bakabilir miyim?", "Evet. Komut satırı kurulum gerektirmez: “odysync scan” güncellemeleri listeler, “odysync clean” gereksiz dosyaları ölçer. İkisi de hiçbir şeyi değiştirmez."],
+["En iyi hangi sistemde denendi?", "Windows. Her sürümden önce test makinelerinde gerçek kurulumlar yapılır. macOS ve Linux’ta daha azı denendi."]
+],
+"source": "Kaynak kodu", "privacy": "Gizlilik",
+"names": "Program adları üreticilerine aittir.",
+"short": "Bu kısa sürümdür. Tüm işlevlerin listesi, bütün komutlar ve derleme bilgisi İngilizce README’de.",
+"unchecked": "Bu çeviriyi henüz ana dili Türkçe olan biri gözden geçirmedi. Kulağa yanlış gelen bir şey varsa GitHub’da bana yazın."
+}
