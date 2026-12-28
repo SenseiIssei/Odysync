@@ -134,15 +134,23 @@ const KOFI_URL: &str = "https://ko-fi.com/senseiissei";
 /// so the web view cannot use this command to open anything else.
 #[tauri::command]
 pub async fn open_kofi() -> Result<(), String> {
-    #[cfg(windows)]
-    let result = std::process::Command::new("explorer.exe")
-        .arg(KOFI_URL)
-        .spawn();
-    #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(KOFI_URL).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(KOFI_URL).spawn();
-    result.map(|_| ()).map_err(|e| e.to_string())
+    browse(KOFI_URL).map_err(|e| e.to_string())
+}
+
+/// `address` in the default browser. One that is part of this program, never
+/// one that somebody passed in.
+fn browse(address: &'static str) -> std::io::Result<()> {
+    let opener = if cfg!(windows) {
+        "explorer.exe"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(address)
+        .spawn()
+        .map(|_| ())
 }
 
 #[tauri::command]
@@ -167,6 +175,27 @@ pub async fn component_install(
 #[tauri::command]
 pub async fn device_health() -> Result<odysync_backends::device_health::HealthReport, String> {
     Ok(odysync_backends::device_health::report().await)
+}
+
+#[tauri::command]
+pub async fn hardware() -> Result<odysync_backends::hardware::HardwareReport, String> {
+    Ok(odysync_backends::hardware::report().await)
+}
+
+/// Open the maker's page for one item of [`hardware`]. The web view names the
+/// item, not the address.
+#[tauri::command]
+pub async fn open_hardware_page(id: String) -> Result<(), Said> {
+    let Some(page) = odysync_backends::hardware::page_of(&id).await else {
+        return Err(Said::new(
+            "hardware.page.unknown",
+            "This device is no longer there, or its manufacturer has no page. Read the list again.",
+        ));
+    };
+    browse(page).map_err(|e| {
+        let en = "The page could not be opened: {detail}";
+        Said::new("hardware.page.failed", en).with("detail", e.to_string())
+    })
 }
 
 #[tauri::command]

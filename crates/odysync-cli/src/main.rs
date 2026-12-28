@@ -277,6 +277,10 @@ enum Command {
     /// Devices Windows reports as not working, with what each problem means.
     Devices,
 
+    /// What is built in or plugged in: maker, model, driver or firmware version,
+    /// and who has updates for it.
+    Hardware,
+
     /// Processor, memory, graphics and disks of this machine.
     Sysinfo,
 
@@ -1128,6 +1132,16 @@ async fn run(cli: Cli) -> Result<u8> {
                     println!("    {}", d.meaning);
                     println!("    {}\n", style.dim(&d.suggestion));
                 }
+            }
+            Ok(0)
+        }
+
+        Command::Hardware => {
+            let report = odysync_backends::hardware::report().await;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::hardware(&report, &style));
             }
             Ok(0)
         }

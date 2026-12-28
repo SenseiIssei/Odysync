@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A list of the hardware** with `odysync hardware`: BIOS or UEFI, mainboard,
+  graphics, chipset, network, sound, drives, printers and USB devices, each with
+  maker, model, the installed driver or firmware version, its date, and who has
+  updates for it. Where Odysync knows no official way it says so. It only reads,
+  asks nobody on the internet and leaves serial numbers out. AI agents get the
+  same list with `list_hardware`. For Windows and Linux.
+
 ## [3.4.1] - 2026-12-28
 
 ### Fixed

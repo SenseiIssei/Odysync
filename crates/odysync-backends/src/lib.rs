@@ -31,6 +31,7 @@ mod com;
 #[cfg(windows)]
 pub mod gpu;
 mod guard;
+pub mod hardware;
 pub mod homebrew;
 pub mod inactive;
 pub mod lang_backends;

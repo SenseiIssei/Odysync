@@ -144,6 +144,8 @@ pub fn run() {
             tools::component_install,
             tools::device_problems,
             tools::device_health,
+            tools::hardware,
+            tools::open_hardware_page,
             tools::driver_backups,
             tools::driver_backup_create,
             tools::driver_backup_restore,

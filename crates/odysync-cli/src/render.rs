@@ -318,6 +318,67 @@ fn truncate(s: &str, max: usize) -> String {
 }
 
 /// `odysync health`.
+pub fn hardware(report: &odysync_backends::hardware::HardwareReport, style: &Style) -> String {
+    use odysync_backends::hardware::{HardwareKind, VersionOf};
+    use std::fmt::Write;
+
+    let heading = |kind: HardwareKind| match kind {
+        HardwareKind::Firmware => "BIOS/UEFI",
+        HardwareKind::Mainboard => "Mainboard",
+        HardwareKind::Graphics => "Graphics",
+        HardwareKind::Chipset => "Chipset",
+        HardwareKind::Network => "Network",
+        HardwareKind::Sound => "Sound",
+        HardwareKind::Drive => "Drives",
+        HardwareKind::Printer => "Printers",
+        HardwareKind::Usb => "USB devices",
+    };
+
+    let mut out = String::new();
+    let mut last = None;
+    for item in &report.items {
+        if last != Some(item.kind) {
+            let gap = if last.is_some() { "\n" } else { "" };
+            let _ = writeln!(out, "{gap}{}\n", style.bold(heading(item.kind)));
+            last = Some(item.kind);
+        }
+        let mut facts = Vec::new();
+        // Most names begin with their maker already.
+        if let Some(maker) = &item.manufacturer
+            && !item.name.to_lowercase().starts_with(&maker.to_lowercase())
+        {
+            facts.push(maker.clone());
+        }
+        if let Some(of) = item.version_of {
+            let of = match of {
+                VersionOf::Driver => "driver",
+                VersionOf::Firmware => "firmware",
+            };
+            let version = item.version.as_deref().unwrap_or("version unknown");
+            facts.push(format!("{of} {version}"));
+        }
+        facts.extend(item.date.clone());
+        let count = match item.count {
+            0 | 1 => String::new(),
+            n => format!("{n} x "),
+        };
+        let _ = writeln!(
+            out,
+            "  {count}{}  {}",
+            style.bold(&item.name),
+            style.dim(&facts.join(" · "))
+        );
+        let _ = writeln!(out, "    {}", item.update.said);
+        if let Some(url) = item.update.url {
+            let _ = writeln!(out, "    {}", style.dim(url));
+        }
+    }
+    for note in &report.notes {
+        let _ = writeln!(out, "\n{}", style.dim(&note.en));
+    }
+    out
+}
+
 pub fn health(report: &odysync_backends::device_health::HealthReport, style: &Style) -> String {
     use odysync_backends::device_health::HealthState;
     use std::fmt::Write;
