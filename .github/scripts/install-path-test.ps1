@@ -140,27 +140,30 @@ function Find-TextReleases {
     $source = $entry.source
     $page = (Invoke-WebRequest $source.page -UseBasicParsing -TimeoutSec 60).Content
     if ($page -is [byte[]]) { $page = [Text.Encoding]::UTF8.GetString($page) }
-    $match = [regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
-        Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending | Select-Object -First 1
-    if (-not $match) { return }
-    $newest = $match.Groups['v'].Value
-    $release = New-TextRelease $newest $source.files.x64 $match.Groups['again'].Value
-    $release
-
+    $found = @([regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
+        Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending)
     $ids = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\winget-ids.json') | ConvertFrom-Json
+    $known = @(Get-WingetVersions (Get-Field $ids $App))
+    # Odysync stays on the line that is installed. The newest one may have had
+    # a single release so far, then the one below it is updated.
     $line = [int] (Get-Field $source 'same_line')
-    $start = if ($line) { (($newest -split '\.')[0..($line - 1)] -join '.') + '.' } else { '' }
-    $before = @(Get-WingetVersions (Get-Field $ids $App) | Where-Object {
-        $_.StartsWith($start) -and (ConvertTo-Version $_) -lt $release.Version } | Select-Object -First 8)
-    foreach ($version in $before) {
-        # The list fills short versions up with zeros, and it knows what is
-        # written into Windows, where one number may be left out.
-        $written = @($version, ($version -replace '(?<=\.\d+)(\.0)+$', ''))
-        if (Get-Field $source 'recorded') { $written = @($version -replace '^(\d+\.\d+)\.(\d+)$', '$1.0.$2') }
-        foreach ($one in $written | Select-Object -Unique) {
-            foreach ($address in @($source.files.x64, $archives[$App] | Where-Object { $_ })) {
-                $release = New-TextRelease $one $address ''
-                if (Test-Address $release.Asset.browser_download_url) { return $release }
+    $starts = @($found | ForEach-Object {
+        if ($line) { (($_.Groups['v'].Value -split '\.')[0..($line - 1)] -join '.') + '.' } else { '' } } | Select-Object -Unique)
+    foreach ($start in $starts) {
+        $match = $found | Where-Object { $_.Groups['v'].Value.StartsWith($start) } | Select-Object -First 1
+        $newest = New-TextRelease $match.Groups['v'].Value $source.files.x64 $match.Groups['again'].Value
+        $before = @($known | Where-Object {
+            $_.StartsWith($start) -and (ConvertTo-Version $_) -lt $newest.Version } | Select-Object -First 8)
+        foreach ($version in $before) {
+            # The list fills short versions up with zeros, and it knows what is
+            # written into Windows, where one number may be left out.
+            $written = @($version, ($version -replace '(?<=\.\d+)(\.0)+$', ''))
+            if (Get-Field $source 'recorded') { $written = @($version -replace '^(\d+\.\d+)\.(\d+)$', '$1.0.$2') }
+            foreach ($one in $written | Select-Object -Unique) {
+                foreach ($address in @($source.files.x64, $archives[$App] | Where-Object { $_ })) {
+                    $release = New-TextRelease $one $address ''
+                    if (Test-Address $release.Asset.browser_download_url) { return $newest, $release }
+                }
             }
         }
     }
