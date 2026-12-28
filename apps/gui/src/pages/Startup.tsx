@@ -4,7 +4,7 @@ import * as api from "../api";
 import { BootTimes } from "../components/BootTimes";
 import { Background } from "../components/Background";
 import { Changes } from "../components/Changes";
-import { isRemoval } from "../removals";
+import { isPrivacy, isRemoval } from "../removals";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -188,7 +188,7 @@ export default function Startup() {
 
       <Background />
 
-      <Changes only={(c) => !isRemoval(c)} onUndone={startup.reload} />
+      <Changes only={(c) => !isRemoval(c) && !isPrivacy(c)} onUndone={startup.reload} />
     </>
   );
 }

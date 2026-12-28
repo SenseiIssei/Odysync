@@ -31,6 +31,8 @@ import type {
   WaitingUpdate,
   LogEntryDto,
   MaintenanceResultDto,
+  PrivacyReport,
+  PrivacySwitch,
   ProfileDto,
   OfflineCacheStatusDto,
   OfflineManifestEntryDto,
@@ -43,6 +45,7 @@ import type {
   CleanupItemDto,
   CleanupResultDto,
   LargeFileReport,
+  LeftoverReport,
   DuplicateReport,
   FileListName,
   MovedFileDto,
@@ -55,6 +58,11 @@ import type {
   VolumeOptimization,
   DriveScheduleDto,
   Said,
+  WindowsApp,
+  BlockingFound,
+  ClosingResult,
+  InstallChoice,
+  InstallPlan,
 } from "./types";
 
 /**
@@ -208,6 +216,97 @@ export async function installedDetails(): Promise<InstalledProgramDto[]> {
 /** Opens the program's own uninstaller and answers when that is done. */
 export async function uninstallProgram(key: string): Promise<UninstallResult> {
   return invoke<UninstallResult>("uninstall_program", { key });
+}
+
+/** What a program left on the disk. Only after `uninstallProgram`, with the same key. */
+export async function findLeftovers(key: string): Promise<LeftoverReport> {
+  return invoke<LeftoverReport>("find_leftovers", { key });
+}
+
+/** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
+export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
+  return invoke<MovedFileDto[]>("trash_leftovers", { ids });
+}
+
+/** What the catalogue has. Asks nobody online. */
+export async function installablePrograms(): Promise<InstallChoice[]> {
+  return invoke<InstallChoice[]>("installable_programs");
+}
+
+/** Asks the publishers what would be installed. */
+export async function planInstalls(ids: string[]): Promise<InstallPlan[]> {
+  return invoke<InstallPlan[]>("plan_installs", { ids });
+}
+
+/** The page of the publisher, by id: the address comes from the catalogue, never from here. */
+export async function openProgramPage(id: string): Promise<void> {
+  return invoke<void>("open_program_page", { id });
+}
+
+/** Exactly the versions shown before; another one is refused. */
+export async function installPrograms(
+  items: { id: string; version: string }[],
+  restorePoint: boolean,
+): Promise<ApplyResultDto> {
+  return invoke<ApplyResultDto>("install_programs", { items, restorePoint });
+}
+
+export async function exportProgramList(): Promise<{ file_name: string; text: string; count: number }> {
+  return invoke<{ file_name: string; text: string; count: number }>("export_program_list");
+}
+
+/** `unknown` is how many entries the catalogue does not have. */
+export async function readProgramList(text: string): Promise<{ ids: string[]; unknown: number }> {
+  return invoke<{ ids: string[]; unknown: number }>("read_program_list", { text });
+}
+
+/** The dialog of Windows for a file or a folder; null when it was cancelled. */
+export async function blockingPick(folder: boolean): Promise<string | null> {
+  return invoke<string | null>("blocking_pick", { folder });
+}
+
+/** Who uses it. A new search ends the one before. */
+export async function blockingFind(path: string): Promise<BlockingFound> {
+  return invoke<BlockingFound>("blocking_find", { path });
+}
+
+/**
+ * Ask programs to close, which may take a minute each. `now` is who uses it
+ * afterwards, or null when that could not be found out.
+ */
+export async function blockingClose(
+  numbers: number[],
+): Promise<{ results: ClosingResult[]; now: BlockingFound | null }> {
+  return invoke<{ results: ClosingResult[]; now: BlockingFound | null }>("blocking_close", { numbers });
+}
+
+/** Stop the search or the closing that is going on. */
+export async function blockingCancel(): Promise<void> {
+  return invoke<void>("blocking_cancel");
+}
+
+/** Those of the user who is signed in, by name, without the parts of Windows. */
+export async function windowsApps(): Promise<WindowsApp[]> {
+  return invoke<WindowsApp[]>("windows_apps");
+}
+
+/** Removes at once and with all data of the app; Windows asks nothing. Ask first. */
+export async function removeWindowsApp(key: string): Promise<UninstallResult> {
+  return invoke<UninstallResult>("remove_windows_app", { key });
+}
+
+export async function privacySwitches(): Promise<PrivacyReport> {
+  return invoke<PrivacyReport>("privacy_switches");
+}
+
+/** Off brings back what was set before. The answer is how it is afterwards. */
+export async function setPrivacySwitch(id: PrivacySwitch["id"], on: boolean): Promise<PrivacyReport> {
+  return invoke<PrivacyReport>("set_privacy_switch", { id, on });
+}
+
+/** Opens the page of the Windows settings the switch belongs to. */
+export async function openPrivacySettings(id: PrivacySwitch["id"]): Promise<void> {
+  return invoke<void>("open_privacy_settings", { id });
 }
 
 export async function openProgram(id: string): Promise<OpenProgram> {

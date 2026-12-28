@@ -1,6 +1,9 @@
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
+import { LeftBehind } from "../components/LeftBehind";
 import { More } from "../components/More";
+import { NewPrograms } from "../components/NewPrograms";
+import { WindowsApps } from "../components/WindowsApps";
 import { useOnDemand, useStore } from "../store-context";
 import {
   Badge,
@@ -12,6 +15,7 @@ import {
   InfoBar,
   PageHeader,
   SearchInput,
+  Segmented,
   SuccessBar,
   WarningBar,
 } from "../components/ui";
@@ -30,7 +34,47 @@ const SHOW: [Show, Key][] = [
   ["uncared", "packages.uncared"],
 ];
 
+type View = "programs" | "apps" | "fresh";
+
+/** Programs, and on Windows its apps and what could be installed, each only read when chosen. */
 export default function Packages() {
+  const { sysInfo } = useStore();
+  const [view, setView] = useState<View>("programs");
+  // Kept once opened: an installation takes minutes, and its result is shown there.
+  const [fresh, setFresh] = useState(false);
+  const choice = sysInfo.data?.platform === "windows" && (
+    <Segmented
+      label={t("nav.installed")}
+      value={view}
+      onChange={(v: View) => {
+        setView(v);
+        if (v === "fresh") setFresh(true);
+      }}
+      options={[
+        { value: "programs", label: t("apps.programs") },
+        { value: "apps", label: t("apps.title") },
+        { value: "fresh", label: t("fresh.tab") },
+      ]}
+    />
+  );
+  return (
+    <>
+      {view === "programs" ? (
+        <Programs choice={choice} />
+      ) : (
+        <PageHeader title={t("nav.installed")} actions={choice} />
+      )}
+      {view === "apps" && <WindowsApps />}
+      {fresh && (
+        <div hidden={view !== "fresh"} className="space-y-5">
+          <NewPrograms />
+        </div>
+      )}
+    </>
+  );
+}
+
+function Programs({ choice }: { choice: ReactNode }) {
   const { packages, programs, backends, uninstall, apply } = useStore();
   useOnDemand(packages);
   useOnDemand(programs);
@@ -119,14 +163,17 @@ export default function Packages() {
               })
         }
         actions={
-          <Button
-            onClick={refresh}
-            busy={loading}
-            disabled={removing !== null}
-            icon={<RefreshCw className="w-4 h-4" />}
-          >
-            {t("action.refresh")}
-          </Button>
+          <>
+            {choice}
+            <Button
+              onClick={refresh}
+              busy={loading}
+              disabled={removing !== null}
+              icon={<RefreshCw className="w-4 h-4" />}
+            >
+              {t("action.refresh")}
+            </Button>
+          </>
         }
       />
 
@@ -263,7 +310,19 @@ export default function Packages() {
                             <InfoBar message={t("uninstall.running", { name: r.name })} />
                           </div>
                         )}
-                        {result?.row === r.row && <Outcome name={r.name} result={result.result} />}
+                        {result?.row === r.row && (
+                          <>
+                            <Outcome name={r.name} result={result.result} />
+                            {r.key !== null && ["gone", "still_there"].includes(result.result.outcome) && (
+                              <LeftBehind
+                                programKey={r.key}
+                                name={r.name}
+                                gone={result.result.outcome === "gone"}
+                                onGone={() => uninstall.confirmGone(r)}
+                              />
+                            )}
+                          </>
+                        )}
                       </td>
                     </tr>
                   )}

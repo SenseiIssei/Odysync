@@ -534,6 +534,115 @@ export interface UninstallResult {
   detail: Said | string | null;
 }
 
+/** A folder that carries the name of a program that was just uninstalled. */
+export interface Leftover {
+  id: number;
+  path: string;
+  /** The folder of the program, or its settings and data. */
+  kind: "program" | "data";
+  bytes: number;
+  files: number;
+  /** When its newest file was changed. */
+  changed: string | null;
+  /** To be read before it is picked. */
+  cautions: Said[];
+  /** Why it cannot be picked here. */
+  stays: Said | null;
+}
+
+export interface LeftoverReport {
+  /** Empty with a `problem`. */
+  name: string;
+  /** Largest first; empty is the normal case. */
+  folders: Leftover[];
+  /** Why nothing was searched. */
+  problem: Said | null;
+}
+
+/** A program of the built-in catalogue. */
+export interface InstallChoice {
+  id: string;
+  name: string;
+  homepage: string;
+  /** The version that is there, or null. */
+  installed: string | null;
+  /** Windows asks for administrator rights. */
+  for_everyone: boolean;
+  blocked: Said | null;
+}
+
+/** What would be installed; `version` is the one that then has to be asked for. */
+export interface InstallPlan {
+  id: string;
+  name: string;
+  version: string | null;
+  for_everyone: boolean;
+  size_bytes: number | null;
+  blocked: Said | null;
+}
+
+/** A program that uses the chosen file, or something in the chosen folder. */
+export interface Blocker {
+  /** Counts for the last search only, and only once. */
+  number: number;
+  name: string;
+  exe: string | null;
+  kind: "program" | "console" | "service" | "explorer" | "system";
+  processes: number;
+  /** A few examples; `file_count` is how many there are. */
+  files: string[];
+  file_count: number;
+  can_close: boolean;
+  /** Why Odysync does not close it. */
+  why: Said | null;
+}
+
+export interface BlockingFound {
+  path: string;
+  folder: boolean;
+  checked: number;
+  /** Could not be checked for lack of rights. */
+  unchecked: number;
+  /** False when there was too much, it took too long, or it was stopped. */
+  complete: boolean;
+  programs: Blocker[];
+}
+
+export interface ClosingResult {
+  number: number;
+  name: string;
+  closed: boolean;
+  why: Said | null;
+}
+
+export interface WindowsApp {
+  /** Only to be handed back, not shown. */
+  key: string;
+  name: string;
+  publisher: string | null;
+  version: string;
+  /** YYYY-MM-DD */
+  installed_on: string | null;
+  /** It can be had again from the Store. */
+  from_store: boolean;
+}
+
+export interface PrivacySwitch {
+  id: "advertising_id" | "tailored_experiences" | "diagnostic_data";
+  /** The protection is on, so what it is about is off. */
+  on: boolean;
+  can_switch: boolean;
+  /** It cannot be switched now, but an administrator could. */
+  needs_admin: boolean;
+  /** Why it cannot be switched. */
+  why: Said | null;
+}
+
+export interface PrivacyReport {
+  supported: boolean;
+  switches: PrivacySwitch[];
+}
+
 /** What can be done about a program that has to be closed for its update. */
 export interface OpenProgram {
   id: string;

@@ -23,8 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again and then puts back exactly what was there before. They need
   administrator rights. What somebody else has set stays, and on Windows Home
   and on computers of an organization they are only shown.
-- **Odysync installs programs that are not there yet**, on Windows and from the
-  command line for now: `odysync install vlc firefox`. Installers come straight
+- **Odysync installs programs that are not there yet** (Windows), in the app
+  or with `odysync install vlc firefox`. Installers come straight
   from the publisher and pass the same checks as an update: checksum, signer
   and version. Before anything is installed Odysync shows what, in which
   version and for whom. A program that is there already is left alone. Offered

@@ -48,13 +48,22 @@ import type {
   WaitingUpdate,
   DuplicateReport,
   LargeFileReport,
+  Leftover,
+  LeftoverReport,
   OrphansDto,
+  PrivacyReport,
+  PrivacySwitch,
   Said,
   ScanProgressEvent,
   SourceAnswer,
   ScanReport,
   ScanResult,
   StartupProgramDto,
+  WindowsApp,
+  Blocker,
+  BlockingFound,
+  InstallChoice,
+  InstallPlan,
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
@@ -474,6 +483,178 @@ function uninstall(key: string): UninstallResult {
   }
 }
 
+/** The first time the uninstaller is left open; at the second look it is done. */
+const lookedAgain = new Set<string>();
+
+/** Notepad++ leaves something of every kind, the others nothing. */
+function findLeftovers(key: string): LeftoverReport {
+  const program = programs.find((p) => p.key === key);
+  if (program && !lookedAgain.has(key)) {
+    lookedAgain.add(key);
+    return {
+      name: "", folders: [],
+      problem: says("leftover.stillThere", "{name} is still in the list of programs, so nothing was searched.", { name: program.name }),
+    };
+  }
+  const folder = (id: number, path: string, kind: Leftover["kind"], mb: number, files: number, over: Partial<Leftover> = {}): Leftover => ({
+    id, path, kind, bytes: mb * MB, files, changed: at("2026-09-30T10:00:00Z"), cautions: [], stays: null, ...over,
+  });
+  return {
+    name: key,
+    problem: null,
+    folders: key !== "Notepad++" ? [] : [
+      folder(1, "C:\\Users\\demo\\AppData\\Roaming\\Notepad++", "data", 38, 214, {
+        changed: at("2026-10-15T18:00:00Z"),
+        cautions: [
+          says("leftover.caution.own", "May contain your own files, such as saved games or documents."),
+          says("leftover.caution.recent", "Something in it was changed today."),
+        ],
+      }),
+      folder(2, "C:\\Program Files\\Notepad++", "program", 12, 31, {
+        stays: says("leftover.stays.admin", "Only administrators can remove this folder. Start Odysync as administrator for it."),
+      }),
+      folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
+    ].concat(new URLSearchParams(window.location.search).has("wallet") ? [
+      folder(4, "C:\\Users\\demo\\Documents\\Notepad++", "data", 1, 3, {
+        cautions: [says("leftover.caution.wallet", "May contain a wallet or keys. Without them, what they give access to is lost.")],
+      }),
+    ] : []),
+  };
+}
+
+// ── New programs ─────────────────────────────────────────────────────────────
+
+const choice = (id: string, name: string, over: Partial<InstallChoice> = {}): InstallChoice => ({
+  id, name, homepage: `https://${id}.example`, installed: null, for_everyone: false, blocked: null, ...over,
+});
+let choices: InstallChoice[] = [
+  choice("example-browser", "Example Browser", { for_everyone: true }),
+  choice("example-editor", "Example Editor", { installed: "4.1.0" }),
+  choice("example-mail", "Example Mail"),
+  choice("example-paint", "Example Paint"),
+  choice("example-player", "Example Player", { for_everyone: true }),
+  choice("example-vault", "Example Vault", {
+    blocked: says("install.noProof", "Nobody has checked yet how {name} behaves on a computer without it. Odysync only updates it.", { name: "Example Vault" }),
+  }),
+];
+
+const planInstalls = (ids: string[]): InstallPlan[] =>
+  ids.flatMap((id) => choices.filter((c) => c.id === id)).map(({ id, name, for_everyone }, i) => {
+    const blocked = id === "example-paint"
+      ? says("install.notForThisComputer", "The publisher of {name} offers no installer for this computer.", { name })
+      : null;
+    return { id, name, for_everyone, version: blocked ? null : `${i + 3}.2.1`, size_bytes: blocked || i === 1 ? null : (64 + i * 40) * MB, blocked };
+  });
+
+async function installPrograms(items: { id: string; version: string }[]) {
+  for (const [i, { id }] of items.entries()) {
+    const name = choices.find((c) => c.id === id)?.name ?? id;
+    for (const phase of ["downloading", "installing"]) {
+      emitLocal("apply-progress", { current: i + 1, total: items.length, package: name, phase, percent: null, downloaded: null, size: null });
+      await wait(500);
+    }
+  }
+  const name = (id: string) => choices.find((c) => c.id === id)?.name ?? id;
+  const entries = items.map(({ id }) => ({ id, name: name(id), status: "updated", detail: "" }));
+  for (const { id, version } of items) {
+    history.unshift({
+      ...history[0], timestamp: new Date().toISOString(), package: name(id), backend: "direct", from_version: "", to_version: version,
+      status: "updated", detail: "", id: `direct:user:${id}`, confirmed_version: version, receipt: null, taken_back: null,
+    });
+  }
+  choices = choices.map((c) => ({ ...c, installed: items.find((i) => i.id === c.id)?.version ?? c.installed }));
+  emitLocal("apply-finished", null);
+  return { updated: entries.length, failed: 0, skipped: 0, reboot_required: false, exit_code: 0, entries };
+}
+
+// ── Files in use ─────────────────────────────────────────────────────────────
+
+const blocker = (number: number, name: string, over: Partial<Blocker> = {}): Blocker => ({
+  number, name, exe: `C:\\Program Files\\${name}\\${name.replaceAll(" ", "")}.exe`, kind: "program",
+  processes: 1, files: [], file_count: 1, can_close: true, why: null, ...over,
+});
+let blockers: Blocker[] = [];
+let blockingStopped = false;
+
+function whoBlocks(path: string): BlockingFound {
+  const folder = !/\.\w+$/.test(path);
+  return { path, folder, checked: folder ? 1840 : 1, unchecked: folder ? 3 : 0, complete: !blockingStopped, programs: blockers };
+}
+
+/** The writer closes, the player asks about something and stays. */
+function closeBlockers(numbers: number[]) {
+  const results = blockers.filter((b) => numbers.includes(b.number)).map((b) => {
+    const closed = b.name !== "Example Player" && !blockingStopped;
+    const why = says("blocked.staysOpen", "{name} stayed open, perhaps because of unsaved work.", { name: b.name });
+    return { number: b.number, name: b.name, closed, why: closed ? null : why };
+  });
+  const gone = new Set(results.filter((r) => r.closed).map((r) => r.number));
+  // Every search numbers anew.
+  blockers = blockers.filter((b) => !gone.has(b.number)).map((b) => ({ ...b, number: b.number + 10 }));
+  return results;
+}
+
+// ── Windows apps ─────────────────────────────────────────────────────────────
+
+const windowsApp = (name: string, publisher: string | null, version: string, installed_on: string | null, from_store = true): WindowsApp => ({
+  key: `app:${name}`, name, publisher, version, installed_on, from_store,
+});
+let windowsApps: WindowsApp[] = [
+  windowsApp("Example Chess", "Example Games", "4.2.0.0", "2026-08-19"),
+  windowsApp("Example Notes", "Example Software", "11.2609.1.0", "2026-09-22"),
+  windowsApp("Example Remote Control", null, "2.0.7.0", null, false),
+  windowsApp("Weather", "Microsoft Corporation", "4.54.63029.0", "2026-10-02"),
+];
+
+/** The chess cannot be removed, and the remote control stays; the others go. */
+function removeWindowsApp(key: string): UninstallResult {
+  if (key === "app:Example Chess") {
+    return { outcome: "failed", detail: says("app.notRemoved", "Windows did not remove the app: {detail}", { detail: "0x80073CFA" }) };
+  }
+  if (key === "app:Example Remote Control") return { outcome: "still_there", detail: null };
+  windowsApps = windowsApps.filter((a) => a.key !== key);
+  return { outcome: "gone", detail: null };
+}
+
+// ── Privacy ──────────────────────────────────────────────────────────────────
+
+/** `?warn` runs as administrator, where two can be switched. `?home` is Windows Home. */
+const HOME = new URLSearchParams(window.location.search).has("home");
+const protectedNow = new Set<PrivacySwitch["id"]>(["tailored_experiences"]);
+const PRIVACY_CHANGES: Record<PrivacySwitch["id"], Said> = {
+  advertising_id: says("change.privacyAdvertising", "Privacy: advertising ID switched off"),
+  tailored_experiences: says("change.privacyExperiences", "Privacy: tailored experiences switched off"),
+  diagnostic_data: says("change.privacyDiagnostics", "Privacy: only required diagnostic data"),
+};
+
+function privacy(): PrivacyReport {
+  const why = (id: PrivacySwitch["id"]) =>
+    HOME
+      ? says("privacy.home", "Microsoft does not list this for Windows Home. Use the settings of Windows.")
+      : !WARN
+        ? says("privacy.needsAdmin", "This needs administrator rights.")
+        : id === "tailored_experiences"
+          ? says("privacy.setElsewhere", "This was already set, but not by Odysync, so it stays.")
+          : null;
+  return {
+    supported: true,
+    switches: (["advertising_id", "tailored_experiences", "diagnostic_data"] as const).map((id) => ({
+      id, on: protectedNow.has(id), can_switch: why(id) === null, needs_admin: !WARN && !HOME, why: why(id),
+    })),
+  };
+}
+
+function setPrivacy(id: PrivacySwitch["id"], on: boolean) {
+  const said = PRIVACY_CHANGES[id];
+  if (on) {
+    protectedNow.add(id);
+    changes.unshift({ id: `privacy-${id}-${changes.length}`, at: new Date().toISOString(), title: said.en, said, undoable: true, undone: false, changed_since: false });
+  } else {
+    protectedNow.delete(id);
+    for (const c of changes) if (c.said.id === said.id) Object.assign(c, { undoable: false, undone: true });
+  }
+}
+
 // ── Open programs ────────────────────────────────────────────────────────────
 
 /** With `?open` these are open when their update is due. */
@@ -615,6 +796,9 @@ function undo(id: string) {
   const change = changes.find((c) => c.id === id);
   if (!change) throw `there is no change ${id}`;
   Object.assign(change, { undoable: false, changed_since: false, undone: true });
+  for (const [key, said] of Object.entries(PRIVACY_CHANGES)) {
+    if (said.id === change.said.id) protectedNow.delete(key as PrivacySwitch["id"]);
+  }
   const program = startup.find((p) => (p.label ?? p.name) === change.said.args.name);
   if (program) switched.set(program.name, change.said.id === "change.startupOff");
 }
@@ -1039,6 +1223,86 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "uninstall_program":
       await wait(1500);
       return answer(uninstall((args as { key: string }).key));
+    case "find_leftovers":
+      await wait(500);
+      return answer(findLeftovers((args as { key: string }).key));
+    case "trash_leftovers": {
+      const found = findLeftovers("Notepad++").folders;
+      return answer(
+        (args as { ids: number[] }).ids.map((id) => ({
+          id,
+          bytes: found.find((f) => f.id === id)?.bytes ?? 0,
+          stays: WARN ? says("leftover.stays.changed", "This folder is no longer what the search found, so it stays. Search again.") : null,
+        })),
+      );
+    }
+    case "installable_programs":
+      return answer(choices);
+    case "plan_installs":
+      await wait(700);
+      return answer(planInstalls((args as { ids: string[] }).ids));
+    case "install_programs":
+      return answer(await installPrograms((args as { items: { id: string; version: string }[] }).items));
+    case "export_program_list": {
+      const there = choices.filter((c) => c.installed !== null).map((c) => c.id);
+      return answer({ file_name: "odysync-programs.json", text: JSON.stringify({ odysync_programs: 1, programs: there }), count: there.length });
+    }
+    case "read_program_list": {
+      const refused = says("programList.notAList", "This file is not a list of programs from Odysync.");
+      let listed: unknown;
+      try {
+        listed = (JSON.parse((args as { text: string }).text) as { programs?: unknown }).programs;
+      } catch {
+        throw refused;
+      }
+      if (!Array.isArray(listed)) throw refused;
+      const ids = choices.map((c) => c.id).filter((id) => listed.includes(id));
+      return answer({ ids, unknown: listed.length - ids.length });
+    }
+    case "blocking_pick":
+      return answer(args?.folder ? "C:\\Users\\demo\\Documents\\Project" : "C:\\Users\\demo\\Documents\\Letter.docx");
+    case "blocking_find": {
+      const path = (args as { path: string }).path;
+      blockingStopped = false;
+      const file = (name: string) => `C:\\Users\\demo\\Documents\\Project\\${name}`;
+      blockers = path.endsWith(".docx")
+        ? [blocker(1, "Example Writer")]
+        : [
+            blocker(1, "Example Writer", { processes: 2, files: ["Plan.docx", "Budget.xlsx", "Notes.txt", "Old/Plan 1.docx", "Old/Plan 2.docx"].map((n) => file(n.replace("/", "\\"))), file_count: 9 }),
+            blocker(2, "Example Player", { files: [file("Intro.mp4")] }),
+            blocker(3, "Windows Explorer", { exe: "C:\\Windows\\explorer.exe", kind: "explorer", files: ["C:\\Users\\demo\\Documents\\Project"], can_close: false, why: says("blocked.explorer", "Windows Explorer uses it. Close its window, or choose another folder there.") }),
+            blocker(4, "Example Sync", { kind: "service", files: [file("Plan.docx")], can_close: false, why: says("blocked.service", "{name} is a service. Odysync does not stop services.", { name: "Example Sync" }) }),
+          ];
+      for (let i = 0; i < 10 && !blockingStopped; i++) await wait(90);
+      return answer(whoBlocks(path));
+    }
+    case "blocking_close": {
+      const before = blockers.length > 1 ? "C:\\Users\\demo\\Documents\\Project" : "C:\\Users\\demo\\Documents\\Letter.docx";
+      blockingStopped = false;
+      for (let i = 0; i < 10 && !blockingStopped; i++) await wait(150);
+      const results = closeBlockers((args as { numbers: number[] }).numbers);
+      blockingStopped = false;
+      return answer({ results, now: whoBlocks(before) });
+    }
+    case "blocking_cancel":
+      blockingStopped = true;
+      return answer(undefined);
+    case "windows_apps":
+      await wait(400);
+      return answer(windowsApps);
+    case "remove_windows_app":
+      await wait(1200);
+      return answer(removeWindowsApp((args as { key: string }).key));
+    case "privacy_switches":
+      return answer(privacy());
+    case "set_privacy_switch": {
+      const { id, on } = args as { id: PrivacySwitch["id"]; on: boolean };
+      setPrivacy(id, on);
+      return answer(privacy());
+    }
+    case "open_privacy_settings":
+    case "open_program_page":
+      return answer(undefined);
     case "open_program":
       return answer(openProgram((args as { id: string }).id));
     case "close_and_update":
