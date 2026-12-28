@@ -149,8 +149,8 @@ function rustSources(): Map<string, string> {
   return found;
 }
 
-/** Looks like an id and is none: the names of files, programs and settings. */
-const NO_ID = /^(?:com|org|io)\.|\.(?:json|exe|dll|toml|log|lnk|desktop|conf|sqlite|db|rs|ps1|plist|tmp|lock|bin)$/;
+/** Looks like an id and is none: the names of files, programs and settings, and what makers leave in for a name. */
+const NO_ID = /^(?:com|org|io)\.|^o\.e\.m$|\.(?:json|exe|dll|toml|log|lnk|desktop|conf|sqlite|db|rs|ps1|plist|tmp|lock|bin)$/;
 
 describe("words from the Rust side", () => {
   const sources = rustSources();
