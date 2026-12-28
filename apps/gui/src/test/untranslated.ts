@@ -129,4 +129,6 @@ export const UNTRANSLATED: readonly string[] = [
   "rust.change.privacyAdvertising",
   "rust.change.privacyExperiences",
   "rust.change.privacyDiagnostics",
+  "rust.leftover.caution.wallet",
+  "rust.app.unreadable",
 ];
