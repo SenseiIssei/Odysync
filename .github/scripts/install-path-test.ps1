@@ -46,7 +46,18 @@ if (-not $entry -and $PlanOnly) {
     $entry = (Get-Content -Raw -Encoding UTF8 $draftFile | ConvertFrom-Json).apps | Where-Object { $_.id -eq $App }
 }
 if (-not $entry) { throw "$App is not in the catalogue" }
-if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest') {
+# These publishers offer only their newest version for download, or keep the
+# others elsewhere. Windows' own package list names the address and the
+# checksum of each; the file still comes from the publisher.
+$inWinget = @{
+    'slack'   = @{ Id = 'SlackTechnologies.Slack'; From = 'https://downloads.slack-edge.com/desktop-releases/windows/x64/' }
+    'calibre' = @{ Id = 'calibre.calibre'; From = 'https://download.calibre-ebook.com/' }
+}
+# Named differently up to the release before the newest one.
+$formerAssets = @{ 'rpi-imager' = '^imager-v[\d.]+\.exe$' }
+
+if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest' -and
+    -not ($entry.source.type -eq 'json' -and $inWinget.ContainsKey($App))) {
     throw "this script cannot find the previous version of $App"
 }
 
@@ -80,6 +91,9 @@ function Find-GithubReleases {
         $rev = $match.Groups['rev'].Value
         if ($rev -and $rev -ne '1') { $version = "$version.$rev" }
         $asset = $release.assets | Where-Object { $_.name -match $entry.source.assets.x64 } | Select-Object -First 1
+        if (-not $asset -and $formerAssets.ContainsKey($App)) {
+            $asset = $release.assets | Where-Object { $_.name -match $formerAssets[$App] } | Select-Object -First 1
+        }
         [pscustomobject]@{
             Text = $version; Version = ConvertTo-Version $version; Asset = $asset
         }
@@ -93,6 +107,40 @@ function New-Release([string] $version, [string] $url, [string] $digest, [string
         Text = $version; Version = ConvertTo-Version $version
         Asset = [pscustomobject]@{ name = $name; browser_download_url = $url; digest = $digest }
     }
+}
+
+# What the catalogue itself asks. It names only the newest version.
+function Find-JsonRelease {
+    $endpoint = $entry.source.endpoints.PSObject.Properties | Where-Object { $_.Name -like '*-x64' } | Select-Object -First 1
+    $answer = Invoke-RestMethod $endpoint.Value -TimeoutSec 60
+    New-Release (Get-Field $answer $entry.source.version_field) (Get-Field $answer $entry.source.url_field)
+}
+
+# The newest version before `$newest` that Windows' package list knows.
+function Find-WingetBefore($newest) {
+    $id = $inWinget[$App].Id
+    $from = $inWinget[$App].From
+    $path = "manifests/$($id.Substring(0, 1).ToLower())/$($id -replace '\.', '/')"
+    $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'odysync-ci' }
+    if ($env:GITHUB_TOKEN) { $headers.Authorization = "Bearer $env:GITHUB_TOKEN" }
+    $names = Invoke-RestMethod "https://api.github.com/repos/microsoft/winget-pkgs/contents/$path" -Headers $headers -TimeoutSec 60
+    $before = $names | ForEach-Object { $_.name } |
+        Where-Object { $_ -match '^\d+(\.\d+)+$' -and (ConvertTo-Version $_) -lt $newest.Version } |
+        Sort-Object { ConvertTo-Version $_ } -Descending | Select-Object -First 1
+    if (-not $before) { return }
+    $manifest = Invoke-RestMethod "https://raw.githubusercontent.com/microsoft/winget-pkgs/master/$path/$before/$id.installer.yaml" -TimeoutSec 60
+    $kind = if ($entry.installer -eq 'msi') { 'msi' } else { 'exe' }
+    # One block for each installer; the checksum follows its address.
+    foreach ($block in $manifest -split '(?m)^- ' | Select-Object -Skip 1) {
+        if ($block -notmatch '(?m)^\s*Architecture: x64\s*$') { continue }
+        $url = [regex]::Match($block, "(?m)^\s*InstallerUrl: (\S+\.$kind)\s*$").Groups[1].Value
+        $hash = [regex]::Match($block, '(?m)^\s*InstallerSha256: ([0-9A-Fa-f]{64})\s*$').Groups[1].Value
+        if ($url -and $hash) {
+            if (-not $url.StartsWith($from)) { throw "$url is not from the publisher" }
+            return New-Release $before $url "sha256:$hash"
+        }
+    }
+    throw "the package list names no x64 $kind of $App $before"
 }
 
 # The newest release and the one before it, x64 and in English.
@@ -190,6 +238,7 @@ function Find-Releases {
         'chrome'         { Find-ChromeReleases }
         'dotnet-desktop' { Find-DotnetReleases }
         'latest'         { Find-VcReleases }
+        'json'           { Find-JsonRelease }
     }
 }
 
@@ -227,7 +276,8 @@ function Get-Listed {
             Msi = (Get-Field $key 'WindowsInstaller') -eq 1
             Bundle = Get-Field $key 'BundleCachePath'
             Uninstall = "$(Get-Field $key 'UninstallString')"
-            Folder = "$(Get-Field $key 'InstallLocation')"
+            Folder = "$(Get-Field $key 'InstallLocation')".Trim('"')
+            Icon = "$(Get-Field $key 'DisplayIcon')"
             Text = "$(Get-Field $key 'DisplayVersion')"
             Version = ConvertTo-Version "$(Get-Field $key 'DisplayVersion')"
         }
@@ -554,6 +604,7 @@ if (-not $sameLine -and -not $releases[0].Asset) {
 
 $usable = @($releases | Where-Object { $_.Asset } | Sort-Object Version -Descending)
 $newest = $usable[0]
+if ($inWinget.ContainsKey($App)) { $usable += @(Find-WingetBefore $newest) }
 $previous = $usable | Where-Object { $_.Version -lt $newest.Version } | Select-Object -First 1
 if (-not $previous) { throw "no earlier release of $App with an installer" }
 Write-Host "$App ($($entry.installer)): $($previous.Text) -> $($newest.Text)"
@@ -630,8 +681,45 @@ if ($runs.ContainsKey($App)) {
     if (Get-Process -Name $names -ErrorAction SilentlyContinue) { throw "$App cannot be closed" }
 }
 
-# A program that brings its own updater is left to it while that one works.
 $updaters = @(Get-Field $entry 'updaters' | Where-Object { $_ })
+
+# Others may start themselves as well, which nobody knows beforehand. What runs
+# has to be the reason for a refusal, and is closed then.
+function Get-OwnFolder {
+    $installed = @(Get-Installed)[0]
+    # Without a folder of its own: where its icon or its uninstaller is.
+    $file = [regex]::Match("$($installed.Icon)`n$($installed.Uninstall)", '(?im)^"?([a-z]:\\[^"\r\n]+?\.(exe|ico))').Groups[1].Value
+    $folder = if ($installed.Folder) { $installed.Folder } elseif ($file) { Split-Path $file }
+    # A folder that is not its own would say that half of Windows runs.
+    if ($folder -and $folder.TrimEnd('\') -notin $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA -and
+        $folder -notlike "$env:SystemRoot*") { $folder.TrimEnd('\') + '\' }
+}
+function Get-OwnRunning([string] $folder) {
+    @(Get-CimInstance Win32_Process | Where-Object {
+        "$($_.ExecutablePath)".StartsWith($folder, [StringComparison]::OrdinalIgnoreCase) })
+}
+$own = if (-not $runs.ContainsKey($App) -and -not $updaters.Count) { Get-OwnFolder }
+if ($own) {
+    Start-Sleep -Seconds 5
+    $running = Get-OwnRunning $own
+    if ($running.Count) {
+        Write-Processes "$App started itself" $running @(Get-CimInstance Win32_Process)
+        Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running' 'a running program'
+        Assert-Installed $previous 'after the refused running program'
+        foreach ($attempt in 1..6) {
+            Get-CimInstance Win32_Service | Where-Object {
+                $_.State -ne 'Stopped' -and "$($_.PathName)".Trim('"').StartsWith($own, [StringComparison]::OrdinalIgnoreCase)
+            } | ForEach-Object { Stop-Service -Name $_.Name -Force -ErrorAction SilentlyContinue }
+            foreach ($one in Get-OwnRunning $own) { Stop-Process -Id $one.ProcessId -Force -ErrorAction SilentlyContinue }
+            Start-Sleep -Seconds 5
+            $running = Get-OwnRunning $own
+            if (-not $running.Count) { break }
+        }
+        if ($running.Count) { throw "$App cannot be closed: $($running.Name -join ', ')" }
+    }
+}
+
+# A program that brings its own updater is left to it while that one works.
 function Get-Updaters {
     Get-Process | Where-Object {
         $path = $_.Path

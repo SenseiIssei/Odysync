@@ -4,31 +4,46 @@ name: Lockfile maintenance
 # not what they pull in. A security fix in a transitive crate (rustls-webpki
 # under reqwest, October 2026) therefore sat unapplied while every pull request
 # failed the audit. Once a week this refreshes both lockfiles within the ranges
-# the manifests allow, runs the full CI on the result and merges it only when
-# everything is green. It is also what raises Tauri, whose Rust and npm halves
+# the manifests allow and opens a pull request, which is merged as soon as the
+# full CI is green. It is also what raises Tauri, whose Rust and npm halves
 # must move together; .github/scripts/refresh-lockfiles.sh sees to that.
 #
-# Opening a pull request from a workflow needs one repository setting:
-# Settings > Actions > General > "Allow GitHub Actions to create and approve
-# pull requests". Without it the branch is still refreshed and checked, and an
-# issue with a link to open the pull request says so. It used to fail silently,
-# four weeks in a row.
+# One click a week stays with a person. GitHub holds the CI of a pull request
+# that a workflow opened until somebody with write access presses "Approve
+# workflows to run". This used to start the CI itself with workflow_dispatch,
+# but such a run does not count for a pull request: on 28 December 2026 every
+# required check was green on the commit and the merge was still refused.
+#
+# Opening the pull request needs one repository setting: Settings > Actions >
+# General > "Allow GitHub Actions to create and approve pull requests". Without
+# it an issue with a link to open it by hand says so.
 
 on:
   schedule:
     # An hour before the weekly CI run, so that run already sees the result.
     - cron: "0 5 * * 1"
   workflow_dispatch:
+  # The CI of that pull request has ended.
+  workflow_run:
+    workflows: ["Rust CI"]
+    types: [completed]
+    branches: ["chore/lockfiles"]
 
 permissions:
-  contents: write
-  pull-requests: write
-  actions: write
-  issues: write
+  contents: read
+
+env:
+  BRANCH: chore/lockfiles
+  ISSUE: The weekly lockfile refresh needs a look
 
 jobs:
   refresh:
+    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     steps:
       - uses: actions/checkout@v7
 
@@ -41,7 +56,7 @@ jobs:
       - name: Refresh the lockfiles
         run: bash .github/scripts/refresh-lockfiles.sh
 
-      - name: Check the refreshed lockfiles and merge them
+      - name: Open the pull request
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -53,67 +68,95 @@ jobs:
           fi
 
           # One branch, replaced every week: dated ones piled up.
-          branch="chore/lockfiles"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -c "$branch"
+          git switch -c "$BRANCH"
           git commit -am "chore(deps): refresh lockfiles"
-          git push --force -u origin "$branch"
-          sha=$(git rev-parse HEAD)
+          git push --force -u origin "$BRANCH"
 
-          title="chore(deps): refresh lockfiles"
-          pr=$(gh pr list -R "$REPO" --head "$branch" --base main --state open --json number --jq '.[0].number // empty')
+          find_pr() {
+            gh pr list -R "$REPO" --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty'
+          }
+          pr=$(find_pr)
           if [ -z "$pr" ]; then
-            if gh pr create -R "$REPO" --base main --head "$branch" --title "$title" \
-                 --body "Weekly refresh of Cargo.lock and package-lock.json within the ranges the manifests allow. Merged automatically when the full CI passes." 2> pr.err; then
-              pr=$(gh pr list -R "$REPO" --head "$branch" --base main --state open --json number --jq '.[0].number')
+            if gh pr create -R "$REPO" --base main --head "$BRANCH" --title "chore(deps): refresh lockfiles" \
+                 --body "Weekly refresh of Cargo.lock and package-lock.json within the ranges the manifests allow. Press \"Approve workflows to run\"; it is merged by itself when the full CI passes." 2> pr.err; then
+              pr=$(find_pr)
             else
               cat pr.err
             fi
           fi
 
-          # A pull request opened with GITHUB_TOKEN starts no workflows, so the
-          # CI is dispatched on the branch explicitly and awaited here.
-          gh workflow run rust.yml -R "$REPO" --ref "$branch"
-          run_id=""
-          for _ in 1 2 3 4 5 6; do
-            sleep 20
-            run_id=$(gh run list -R "$REPO" --workflow rust.yml --branch "$branch" --event workflow_dispatch -L 5 \
-                       --json databaseId,headSha --jq ".[] | select(.headSha == \"$sha\") | .databaseId" | head -n1)
-            [ -n "$run_id" ] && break
-          done
-          if [ -z "$run_id" ]; then
-            echo "The CI run on $branch did not start."
-            exit 1
-          fi
-
-          if gh run watch "$run_id" -R "$REPO" --exit-status --interval 60 > /dev/null; then
-            ci=passed
+          # Someone has to act: say so where it is seen.
+          if [ -n "$pr" ]; then
+            body="#$pr waits for \"Approve workflows to run\". It is merged by itself when the CI is green."
           else
-            ci=failed
-          fi
-
-          if [ -n "$pr" ] && [ "$ci" = passed ]; then
-            if gh pr merge "$pr" -R "$REPO" --squash --match-head-commit "$sha" --delete-branch; then
-              echo "Merged #$pr."
-              exit 0
-            fi
-            ci="passed, but the merge was refused"
-          fi
-
-          # Someone has to look: say so where it is seen.
-          issue_title="The weekly lockfile refresh needs a look"
-          body="CI on \`$branch\` $ci: ${{ github.server_url }}/$REPO/actions/runs/$run_id"
-          if [ -z "$pr" ]; then
-            body="$body
-
-          This workflow may not open pull requests. Either open it here: ${{ github.server_url }}/$REPO/compare/main...$branch?expand=1
+            body="This workflow may not open pull requests. Either open it here: ${{ github.server_url }}/$REPO/compare/main...$BRANCH?expand=1
           or allow it in Settings > Actions > General > Allow GitHub Actions to create and approve pull requests."
           fi
-          existing=$(gh issue list -R "$REPO" --state open --search "\"$issue_title\" in:title" --json number --jq '.[0].number // empty')
+          existing=$(gh issue list -R "$REPO" --state open --search "\"$ISSUE\" in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             gh issue comment "$existing" -R "$REPO" --body "$body"
           else
-            gh issue create -R "$REPO" --title "$issue_title" --body "$body"
+            gh issue create -R "$REPO" --title "$ISSUE" --body "$body"
           fi
-          exit 1
+          [ -n "$pr" ]
+
+  # Merges like anybody else: the branch protection decides, and nothing here
+  # goes around it. Nothing of the pull request is checked out or run.
+  merge:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Merge it, or say why not
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CI: ${{ github.event.workflow_run.conclusion }}
+          RUN: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list -R "$REPO" --head "$BRANCH" --base main --state open \
+                 --json number,headRefOid --jq ".[] | select(.headRefOid == \"$SHA\") | .number")
+          if [ -z "$pr" ]; then
+            echo "No open pull request at $SHA: it moved on or was closed."
+            exit 0
+          fi
+          issue=$(gh issue list -R "$REPO" --state open --search "\"$ISSUE\" in:title" --json number --jq '.[0].number // empty')
+          tell() {
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" -R "$REPO" --body "$1"
+            else
+              gh issue create -R "$REPO" --title "$ISSUE" --body "$1"
+            fi
+          }
+
+          if [ "$CI" != success ]; then
+            tell "The CI of #$pr failed: $RUN"
+            exit 1
+          fi
+          # Only what the refresh itself wrote: anything else is for a person.
+          others=$(gh pr view "$pr" -R "$REPO" --json commits,files --jq '
+            [.commits[].authors[].login | select(. != "github-actions[bot]" and . != "github-actions")] +
+            [.files[].path | select(. != "Cargo.lock" and . != "apps/gui/package-lock.json")] | length')
+          if [ "$others" != 0 ]; then
+            tell "#$pr is green, but holds more than the refreshed lockfiles. Please merge it by hand."
+            exit 0
+          fi
+          if ! gh pr merge "$pr" -R "$REPO" --squash --match-head-commit "$SHA" --delete-branch; then
+            tell "#$pr is green, but the merge was refused: $RUN"
+            exit 1
+          fi
+          echo "Merged #$pr."
+          if [ -n "$issue" ]; then
+            gh issue close "$issue" -R "$REPO" --comment "Merged with #$pr."
+          fi
