@@ -11,9 +11,10 @@ use odysync_core::config::Config;
 use odysync_core::model::{ApplyOutcome, PlannedUpdate, SkipReason};
 use odysync_core::{ApplyLock, Backend, RunReport, Runner, UpdateHistory};
 
-use crate::care::CarePlan;
+use crate::care::{self, CarePlan};
 use crate::moment::{End, Surroundings, before_start, may_go_on};
 use crate::store::{AutoReport, Left, Store, Updated};
+use crate::undo::Undo;
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -33,14 +34,18 @@ struct Computer<'a> {
     surroundings: &'a (dyn Fn() -> Surroundings + Sync),
     /// One lock for the whole computer, whichever Odysync asks.
     lock: &'a (dyn Fn() -> odysync_core::Result<ApplyLock> + Sync),
+    /// Keeps what an update replaces.
+    undo: Option<&'a Undo>,
 }
 
 /// Run once. Decides on the spot whether to work at all; that part starts no
 /// thread, no process and no connection.
 pub fn run(options: &Options) -> Result<(End, Option<AutoReport>)> {
+    let undo = Undo::here();
     let computer = Computer {
         surroundings: &Surroundings::read,
         lock: &ApplyLock::acquire,
+        undo: undo.as_ref(),
     };
     run_on(&computer, options)
 }
@@ -128,7 +133,7 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
     let work = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
-        .block_on(work(computer, &config, &store, options.dry_run, &go_on));
+        .block_on(work(computer, &config, &store, options, keep, &go_on));
 
     let stopped = stopped.into_inner().unwrap_or_else(|e| e.into_inner());
     let end = match (stopped, work.end) {
@@ -156,9 +161,11 @@ async fn work(
     computer: &Computer<'_>,
     config: &Config,
     store: &Store,
-    dry_run: bool,
+    options: &Options,
+    keep: bool,
     go_on: &(dyn Fn() -> bool + Sync),
 ) -> Work {
+    let dry_run = options.dry_run;
     let mut backends = odysync_backends::detect_backends(config).await;
     backends.retain(|b| b.kind().in_unattended_care());
     let sources: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
@@ -167,14 +174,18 @@ async fn work(
     let answers = scan_sources(&sources, limit, &ScanCancel::new(), &|_| {}).await;
     let mut candidates = Vec::new();
     let mut unreachable = Vec::new();
+    let mut failed = Vec::new();
     let asked = answers.len();
     for source in answers {
         match source.result {
             Ok(found) => candidates.extend(found),
-            Err(e) => unreachable.push(Left {
-                name: source.name,
-                reason: e.said().into(),
-            }),
+            Err(e) => {
+                failed.push(source.kind);
+                unreachable.push(Left {
+                    name: source.name,
+                    reason: e.said().into(),
+                });
+            }
         }
     }
     let mut end = if asked > 0 && unreachable.len() == asked {
@@ -183,8 +194,20 @@ async fn work(
         End::Complete
     };
 
+    // Also on days without an update, or old versions would stay for ever.
+    if !dry_run
+        && let Some(undo) = computer.undo
+        && let Ok(_lock) = (computer.lock)()
+    {
+        undo.kept().tidy(0);
+    }
+
     let findings = odysync_backends::cleanup::scan().await;
-    let plan = CarePlan::new(config, candidates, &findings);
+    let ages = care::learn_ages(store.dir(), &sources, &failed, &candidates, keep);
+    let mut plan = CarePlan::new(config, candidates, &findings);
+    if !options.now {
+        plan.wait_for_new(config, &ages, Timestamp::now());
+    }
 
     let report = match install(
         computer,
@@ -238,6 +261,7 @@ async fn install(
         Runner::new(sources.iter().copied(), dry_run).with_max_retries(config.max_retries);
     if real {
         runner = runner
+            .with_keeper(computer.undo.map(|u| u as _))
             .with_gate(go_on)
             .with_history(UpdateHistory::load_from(store.dir().join("history.json")));
     }
@@ -287,7 +311,8 @@ fn summarise(started: Timestamp, end: End, dry_run: bool, work: Work) -> AutoRep
             // What the user decided, and what is no update, is no news.
             (
                 ApplyOutcome::Skipped {
-                    reason: SkipReason::Excluded | SkipReason::NotAnUpgrade,
+                    reason:
+                        SkipReason::Excluded | SkipReason::NotAnUpgrade | SkipReason::TakenBack { .. },
                 },
                 _,
             )
@@ -445,6 +470,7 @@ mod tests {
         let computer = Computer {
             surroundings: &|| QUIET,
             lock: &|| ApplyLock::acquire_at(&file),
+            undo: None,
         };
         let options = Options {
             dry_run: true,

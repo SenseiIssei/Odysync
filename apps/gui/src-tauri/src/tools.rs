@@ -104,6 +104,17 @@ pub async fn cleanup_run(
         .collect())
 }
 
+/// Tasks and services that start with Windows. Only looks.
+#[tauri::command]
+pub async fn background_items()
+-> Result<odysync_backends::startup_items::background::BackgroundReport, String> {
+    tauri::async_runtime::spawn_blocking(
+        odysync_backends::startup_items::background::background_items,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Show a file in the platform's file manager.
 ///
 /// Only an existing file is accepted, and it is passed as a single argument
@@ -134,15 +145,23 @@ const KOFI_URL: &str = "https://ko-fi.com/senseiissei";
 /// so the web view cannot use this command to open anything else.
 #[tauri::command]
 pub async fn open_kofi() -> Result<(), String> {
-    #[cfg(windows)]
-    let result = std::process::Command::new("explorer.exe")
-        .arg(KOFI_URL)
-        .spawn();
-    #[cfg(target_os = "macos")]
-    let result = std::process::Command::new("open").arg(KOFI_URL).spawn();
-    #[cfg(all(unix, not(target_os = "macos")))]
-    let result = std::process::Command::new("xdg-open").arg(KOFI_URL).spawn();
-    result.map(|_| ()).map_err(|e| e.to_string())
+    browse(KOFI_URL).map_err(|e| e.to_string())
+}
+
+/// `address` in the default browser. One that is part of this program, never
+/// one that somebody passed in.
+fn browse(address: &'static str) -> std::io::Result<()> {
+    let opener = if cfg!(windows) {
+        "explorer.exe"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener)
+        .arg(address)
+        .spawn()
+        .map(|_| ())
 }
 
 #[tauri::command]
@@ -170,8 +189,30 @@ pub async fn device_health() -> Result<odysync_backends::device_health::HealthRe
 }
 
 #[tauri::command]
-pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DeviceProblem>, String> {
-    Ok(odysync_backends::devices::problems().await)
+pub async fn hardware() -> Result<odysync_backends::hardware::HardwareReport, String> {
+    Ok(odysync_backends::hardware::report().await)
+}
+
+/// Open the maker's page for one item of [`hardware`]. The web view names the
+/// item, not the address.
+#[tauri::command]
+pub async fn open_hardware_page(id: String) -> Result<(), Said> {
+    let Some(page) = odysync_backends::hardware::page_of(&id).await else {
+        return Err(Said::new(
+            "hardware.page.unknown",
+            "This device is no longer there, or its manufacturer has no page. Read the list again.",
+        ));
+    };
+    browse(page).map_err(|e| {
+        let en = "The page could not be opened: {detail}";
+        Said::new("hardware.page.failed", en).with("detail", e.to_string())
+    })
+}
+
+#[tauri::command]
+pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DeviceProblem>, Said> {
+    let found = odysync_backends::devices::problems().await;
+    found.map_err(|e| e.said())
 }
 
 #[cfg(windows)]
@@ -387,6 +428,14 @@ pub async fn disk_optimization_run() -> Result<Vec<Said>, String> {
         .await
         .map_err(|e| e.to_string())?;
     Ok(odysync_backends::cleanup::run_disk_optimization(&plan).await)
+}
+
+/// How long the last starts of Windows took.
+#[tauri::command]
+pub async fn boot_times() -> Result<odysync_backends::boot_time::StartTimes, String> {
+    tauri::async_runtime::spawn_blocking(odysync_backends::boot_time::read)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// Whether Windows optimizes the drives by itself; `None` on other systems.

@@ -53,6 +53,8 @@ pub mod sparkle;
 #[cfg(test)]
 mod catalog_evidence;
 
+use std::collections::HashMap;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -63,8 +65,10 @@ use odysync_core::model::{
     BackendKind, DIRECT_MACHINE_SCOPE, DIRECT_USER_SCOPE, InstalledPackage, PackageId,
     UpdateCandidate,
 };
+use odysync_core::release_age::ReleaseFacts;
 use odysync_core::version::Version;
 
+use crate::exploited;
 use catalog::{Catalog, CatalogApp, InstalledApp, Release, Scope, Source};
 use http::Purpose;
 
@@ -72,27 +76,27 @@ use http::Purpose;
 #[cfg(windows)]
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
+#[derive(Default)]
 pub struct DirectBackend {
     proxy_url: Option<String>,
+    /// Of the updates the last scan found, by native id and with the version.
+    facts: Mutex<HashMap<String, (String, ReleaseFacts)>>,
 }
 
 impl DirectBackend {
     pub fn new() -> Self {
-        Self { proxy_url: None }
+        Self::default()
     }
 
     pub fn with_proxy(proxy_url: Option<String>) -> Self {
-        Self { proxy_url }
+        Self {
+            proxy_url,
+            ..Self::default()
+        }
     }
 
     fn client(&self, timeout: Duration) -> Result<reqwest::Client> {
         http::client(self.proxy_url.as_deref(), timeout)
-    }
-}
-
-impl Default for DirectBackend {
-    fn default() -> Self {
-        Self::new()
     }
 }
 
@@ -287,6 +291,10 @@ pub async fn resolve(
                 url,
                 sha256: catalog::sha256_from_digest(asset.get("digest").and_then(|v| v.as_str())),
                 size_bytes: asset.get("size").and_then(|v| v.as_u64()),
+                published: release
+                    .get("published_at")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| v.parse().ok()),
                 ..Release::default()
             }))
         }
@@ -359,6 +367,7 @@ pub async fn resolve(
         Source::Chrome => sources::chrome(client, app, purpose).await,
         Source::DotnetDesktop => sources::dotnet_desktop(client, entry, app, purpose).await,
         Source::Latest { .. } => sources::latest(client, entry, app, purpose).await,
+        Source::Text(text) => sources::text(client, entry, text, app, purpose).await,
     }
 }
 
@@ -421,9 +430,20 @@ impl Backend for DirectBackend {
         let asked = results.len();
         let mut out = Vec::new();
         let mut failures = Vec::new();
+        let mut facts = HashMap::new();
         for (app, entry, result) in results {
             match result {
-                Ok(Some(release)) => out.push(candidate_for(app, entry, &release)),
+                Ok(Some(release)) => {
+                    let candidate = candidate_for(app, entry, &release);
+                    let closes =
+                        exploited::closed_by(entry, &candidate.installed, &candidate.available);
+                    let known = ReleaseFacts {
+                        published: release.published,
+                        security: release.security || !closes.is_empty(),
+                    };
+                    facts.insert(candidate.id.native.clone(), (release.version, known));
+                    out.push(candidate);
+                }
                 Ok(None) => {}
                 // One publisher being unreachable must not hide the others,
                 // and must not make its app look up to date either: it is
@@ -435,6 +455,7 @@ impl Backend for DirectBackend {
                 }
             }
         }
+        *self.facts.lock().unwrap_or_else(|e| e.into_inner()) = facts;
         // No publisher answered: that is being offline, not being up to date.
         if failures.len() == asked
             && mac.is_empty()
@@ -444,6 +465,15 @@ impl Backend for DirectBackend {
         }
         out.extend(mac);
         Ok(out)
+    }
+
+    fn release_facts(&self, candidate: &UpdateCandidate) -> ReleaseFacts {
+        let facts = self.facts.lock().unwrap_or_else(|e| e.into_inner());
+        facts
+            .get(&candidate.id.native)
+            .filter(|(version, _)| version == candidate.available.raw())
+            .map(|(_, facts)| *facts)
+            .unwrap_or_default()
     }
 
     async fn list_installed(&self) -> Result<Vec<InstalledPackage>> {
@@ -552,7 +582,7 @@ async fn installed_apps() -> Vec<InstalledApp> {
 
 #[cfg(windows)]
 pub mod windows_apply {
-    use odysync_core::Said;
+    use odysync_core::{Receipt, Said};
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
 
@@ -623,14 +653,14 @@ pub mod windows_apply {
             .open(file)
     }
 
-    /// Check `file`, which `lock` holds.
+    /// Check `file`, which `lock` holds. Returns who signed it.
     async fn verify(
         lock: &std::fs::File,
         file: &Path,
         expected_digest: Option<ExpectedDigest<'_>>,
         expected_signer: Signer<'_>,
         name: &str,
-    ) -> Result<()> {
+    ) -> Result<String> {
         let reader = lock.try_clone()?;
         let (sha256, sha512) =
             tokio::task::spawn_blocking(move || -> std::io::Result<(String, String)> {
@@ -690,7 +720,7 @@ pub mod windows_apply {
                     ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
-                Ok(())
+                Ok(subject)
             }
             odysync_verify::SignatureStatus::Unsigned => {
                 let en = "the installer is not signed";
@@ -715,6 +745,9 @@ pub mod windows_apply {
         file: PathBuf,
         /// Of the bytes as they came from the publisher.
         pub(super) sha256: String,
+        url: String,
+        /// The certificate, as it was when the file was checked.
+        subject: String,
         candidate: UpdateCandidate,
         entry: CatalogApp,
         scope: Scope,
@@ -731,6 +764,8 @@ pub mod windows_apply {
                 dir,
                 file: file.to_path_buf(),
                 sha256: hex::encode(Sha256::digest(std::fs::read(file).unwrap())),
+                url: "https://example.org/installer.exe".into(),
+                subject: signer.into(),
                 candidate: UpdateCandidate {
                     id: PackageId::new(BackendKind::Direct, "user:git"),
                     name: "Git".into(),
@@ -754,6 +789,7 @@ pub mod windows_apply {
                 &self.entry.name,
             )
             .await
+            .map(drop)
         }
     }
 
@@ -772,6 +808,14 @@ pub mod windows_apply {
             self.check().await?;
             refuse_if_running(&self.entry, &app).await?;
             run(&self, &app).await
+        }
+
+        fn receipt(&self) -> Option<Receipt> {
+            Some(Receipt {
+                url: self.url.clone(),
+                sha256: self.sha256.clone(),
+                signer: self.subject.clone(),
+            })
         }
     }
 
@@ -838,12 +882,15 @@ pub mod windows_apply {
             (None, named) => ExpectedDigest::Sha256(named.as_deref().unwrap_or(&sha256)),
         };
         let expected = Some(expected);
-        let lock = lock_and_verify(&file, expected, entry.signer(), &entry.name).await?;
+        let lock = lock(&file)?;
+        let subject = verify(&lock, &file, expected, entry.signer(), &entry.name).await?;
         Ok(Loaded {
             lock,
             dir,
             file,
             sha256,
+            url: release.url,
+            subject,
             candidate: candidate.clone(),
             entry,
             scope,
@@ -974,6 +1021,9 @@ mod verify_tests {
         for _ in 0..2 {
             rt().block_on(loaded.check()).expect("still the same file");
         }
+        let receipt = odysync_core::Prepared::receipt(&loaded).unwrap();
+        assert_eq!(receipt.sha256, loaded.sha256);
+        assert!(receipt.url.starts_with("https://"));
         loaded.sha256 = "0".repeat(64);
         let err = rt().block_on(loaded.check()).expect_err("not what came");
         assert_eq!(err.said().id, "signature.checksum");
@@ -1081,6 +1131,7 @@ mod tests {
                     },
                     sha256_field.is_none(),
                 ),
+                Source::Text(text) => (Scope::Machine, text.checksum.is_none()),
                 _ => (Scope::Machine, false),
             };
             let app = entry.example(scope, "x64");

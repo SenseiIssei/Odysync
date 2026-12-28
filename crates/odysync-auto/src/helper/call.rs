@@ -10,7 +10,7 @@ use tokio::sync::Notify;
 use odysync_core::model::{
     ApplyOutcome, BackendKind, DIRECT_MACHINE_SCOPE, SkipReason, UpdateCandidate,
 };
-use odysync_core::{ProgressEmitter, ProgressEvent, RunReport, Said, UpdateHistory};
+use odysync_core::{ProgressEmitter, ProgressEvent, Receipt, RunReport, Said, UpdateHistory};
 
 use super::protocol::{Event, Item, Lines, MAX_ITEMS, Message, Scope, is_version, send};
 
@@ -130,6 +130,7 @@ type Results = HashMap<String, (ApplyOutcome, Option<Said>)>;
 #[derive(Default)]
 struct Heard {
     results: Results,
+    receipts: HashMap<String, Receipt>,
     /// Whether it got to its end, and wants a restart then.
     end: Option<bool>,
 }
@@ -174,7 +175,11 @@ async fn converse<S: AsyncRead + AsyncWrite>(
                 entry,
                 outcome,
                 why,
+                receipt,
             } => {
+                if let Some(receipt) = receipt {
+                    heard.receipts.insert(entry.clone(), receipt);
+                }
                 heard.results.insert(entry, (outcome, why));
             }
             Event::End { restart } => {
@@ -249,6 +254,7 @@ pub async fn update<S, F>(
 
     for (candidate, settled) in candidates.iter().zip(settled) {
         let entry = candidate.id.native.strip_prefix(DIRECT_MACHINE_SCOPE);
+        let receipt = entry.and_then(|e| heard.receipts.remove(e));
         let (outcome, why) = settled
             .or_else(|| heard.results.remove(entry.unwrap_or_default()))
             .unwrap_or_else(|| otherwise.clone());
@@ -261,12 +267,16 @@ pub async fn update<S, F>(
                 candidate.installed.raw(),
                 candidate.available.raw(),
                 &outcome,
+                receipt.clone(),
             );
             if let Err(e) = history.save() {
                 tracing::warn!(error = %e, "failed to save update history");
             }
         }
         report.push_with(candidate.id.clone(), candidate.name.clone(), outcome, why);
+        if let Some(entry) = report.entries.last_mut() {
+            entry.receipt = receipt;
+        }
     }
     report.reboot_required |= heard.end == Some(true);
 }

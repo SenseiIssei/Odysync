@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "vlc",
+  "version": "3.0.24",
+  "checked_at": "2026-12-28T14:26:37.5846132Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.videolan.org/pub/videolan/vlc/3.0.24/win64/vlc-3.0.24-win64.exe",
+      "size_bytes": 46269360,
+      "sha256": "d711e1e1fe52052748c39080c7dce63f6b7e4c315efedf1774a3f1957b782ff3",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=VideoLAN, O=VideoLAN, L=Paris, C=FR",
+      "kind": "nsis",
+      "file_version": null,
+      "product_name": null
+    }
+  ]
+}

@@ -19,6 +19,7 @@ path = "src/main.rs"
 odysync-core.workspace = true
 odysync-backends.workspace = true
 anyhow.workspace = true
+async-trait.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -29,6 +30,8 @@ tracing.workspace = true
 [target.'cfg(windows)'.dependencies]
 # The definition of a scheduled task is XML.
 roxmltree = "0.21"
+# `undo`: every value of an entry in the list of programs, as it is.
+winreg = "0.56"
 windows = { version = "0.101", features = [
     "Win32_Foundation",
     # Is anybody at the computer?
@@ -68,8 +71,9 @@ windows = { version = "0.101", features = [
 tauri-winres = "0.3"
 
 [dev-dependencies]
-async-trait.workspace = true
 tempfile = "3"
+# `tests/undo.rs`: every file as it was.
+sha2.workspace = true
 
 # The program `tests/open_programs.rs` closes.
 [target.'cfg(windows)'.dev-dependencies]

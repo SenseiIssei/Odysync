@@ -5,32 +5,39 @@
 
 **आपके प्रोग्राम अपडेट रखता है। और जाँचता है कि अपडेट किसका है।**
 
-Odysync प्रोग्राम और ड्राइवर अपडेट करता है और जंक फ़ाइलें हटाता है, आप चाहें तो अपने आप। अपडेट सीधे निर्माताओं से आते हैं।<br>
+Odysync प्रोग्राम और ड्राइवर अपडेट करता है और जंक फ़ाइलें हटाता है, आप चाहें तो अपने आप। अपडेट सीधे निर्माताओं से आते हैं।
+
 मुफ़्त और ओपन सोर्स। न विज्ञापन, न खाता, न टेलीमेट्री।
 
-### [⬇ Windows के लिए डाउनलोड करें](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Windows के लिए डाउनलोड करें](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux और कमांड लाइन](https://github.com/SenseiIssei/Odysync/releases/latest) · [नया क्या है](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/hi/)
 
-[macOS, Linux और कमांड लाइन](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/hi/) · [नया क्या है](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **हिन्दी** · [Bahasa Indonesia](README.id.md)
-
-> यह छोटा संस्करण है। सुविधाओं की पूरी सूची, सभी कमांड और बिल्ड करने का तरीका अंग्रेज़ी README में है। [English README](../../README.md)
-
-> इस अनुवाद को अभी किसी हिंदी मातृभाषी ने नहीं जाँचा है। कुछ अटपटा लगे तो मुझे GitHub पर बताइए।
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **हिन्दी** · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-hi-dark.webp">
-  <img src="../../site/img/home-hi-light.webp" alt="Odysync का होम पेज: तीन अपडेट तैयार हैं और 7 GB जगह खाली हो सकती है" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-hi-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-hi-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-hi-dark.webp">
+  <img src="../../site/img/care-hi-light.webp" alt="Odysync सब संभालता है: एक क्लिक, चार अपडेट इंस्टॉल होते हैं और 7 GB बेकार फ़ाइलें हटती हैं" width="900">
 </picture>
 
 <sub>होम पेज बताता है कि कंप्यूटर कैसा चल रहा है और क्या बाकी है। यहाँ नमूना डेटा दिखाया गया है।</sub>
 
 ## यह क्या सँभालता है
 
-- **प्रोग्राम**: नए वर्शन ढूँढकर इंस्टॉल करता है। प्रोग्राम खुला हो तो Odysync उसे बंद होने को कहता है या आपका काम पूरा होने तक रुकता है। यहाँ से प्रोग्राम हटाए भी जा सकते हैं।
-- **ड्राइवर**: Windows Update से या सीधे NVIDIA से। पहले मौजूदा ड्राइवर सहेजा जाता है, और आपकी हाँ के बिना कुछ इंस्टॉल नहीं होता।
-- **जंक फ़ाइलें**: अस्थायी फ़ाइलें, कैश, बड़ी और डुप्लिकेट फ़ाइलें। पहले आकार देखिए, फिर चुनिए कि क्या हटाना है।
-- **सब कुछ अपने आप**: हर दिन या हर हफ़्ते, जब कंप्यूटर पर कोई न हो। बैटरी पर नहीं, और गेम, फ़िल्म या प्रेज़ेंटेशन के दौरान भी नहीं।
+**प्रोग्राम**<br>
+नए वर्शन ढूँढकर इंस्टॉल करता है। प्रोग्राम खुला हो तो Odysync उसे बंद होने को कहता है या आपका काम पूरा होने तक रुकता है। यहाँ से प्रोग्राम हटाए भी जा सकते हैं।
+
+**ड्राइवर**<br>
+Windows Update से या सीधे NVIDIA से। पहले मौजूदा ड्राइवर सहेजा जाता है, और आपकी हाँ के बिना कुछ इंस्टॉल नहीं होता।
+
+**जंक फ़ाइलें**<br>
+अस्थायी फ़ाइलें, कैश, बड़ी और डुप्लिकेट फ़ाइलें। पहले आकार देखिए, फिर चुनिए कि क्या हटाना है।
+
+**सब कुछ अपने आप**<br>
+हर दिन या हर हफ़्ते, जब कंप्यूटर पर कोई न हो। बैटरी पर नहीं, और गेम, फ़िल्म या प्रेज़ेंटेशन के दौरान भी नहीं।
+
+**एक नज़र में**<br>
+कंप्यूटर में कौन से डिवाइस हैं और वे कौन सा ड्राइवर इस्तेमाल करते हैं, कौन से फ़ोल्डर जगह घेरते हैं, और Windows के साथ क्या शुरू होता है।
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-hi-dark.webp">
@@ -41,6 +48,13 @@ Odysync प्रोग्राम और ड्राइवर अपडेट
 
 ## इंस्टॉलर चलने से पहले
 
+दोनों फ़ाइलों के हस्ताक्षर मान्य हैं। लेकिन Mozilla की सिर्फ़ एक है।
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-hi-dark.svg">
+  <img src="../../site/img/signatures-hi-light.svg" alt="दोनों फ़ाइलों के हस्ताक्षर मान्य हैं। लेकिन Mozilla की सिर्फ़ एक है।" width="900">
+</picture>
+
 Odysync अपने डाउनलोड किए हर इंस्टॉलर को जाँचता है। इनमें से एक भी बात ग़लत हो तो रुक जाता है।
 
 1. **वर्शन**: ठीक वही है जिस पर आपने हाँ कही थी, बीच में आया कोई दूसरा नहीं।
@@ -49,11 +63,16 @@ Odysync अपने डाउनलोड किए हर इंस्टॉ�
 4. **चेकसम**: निर्माता ने प्रकाशित किया हो तो उससे मेल खाता है।
 5. **हस्ताक्षर**: मान्य है और उसी निर्माता का है जिसकी Odysync को उम्मीद है। किसी और का मान्य हस्ताक्षर काफ़ी नहीं है।
 
-## 41 प्रोग्राम, सीधे निर्माता से
+## 66 प्रोग्राम, सीधे निर्माता से
 
 Windows पर Odysync इन प्रोग्रामों को बिना किसी पैकेज मैनेजर के पहचानता है। आप winget, Chocolatey या Scoop इस्तेमाल करते हैं तो यह उनके प्रोग्राम भी अपडेट कर सकता है। macOS और Linux पर यह Homebrew, apt, dnf, pacman, Flatpak और दूसरों के साथ काम करता है।
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+<details>
+<summary>सभी प्रोग्राम दिखाएँ</summary>
+
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [कोई प्रोग्राम छूट गया? मुझे GitHub पर बताइए।](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **सबसे ज़्यादा जाँचा हुआ सिस्टम कौन-सा है?**<br>
 Windows। हर वर्शन से पहले टेस्ट मशीनों पर असली इंस्टॉलेशन चलते हैं। macOS और Linux पर कम आज़माया गया है।
 
----
+## और जानकारी (अंग्रेज़ी में)
 
-[गोपनीयता](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[सभी सुविधाएँ](../../docs/features.md) · [सभी कमांड](../../docs/command-line.md) · [खुद बिल्ड करें](../../docs/building.md) · [गोपनीयता](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>इस अनुवाद को अभी किसी हिंदी मातृभाषी ने नहीं जाँचा है। कुछ अटपटा लगे तो मुझे GitHub पर बताइए।</sub>
 
 <sub>प्रोग्रामों के नाम उनके निर्माताओं के हैं।</sub>
 

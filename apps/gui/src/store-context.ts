@@ -25,6 +25,10 @@ import type {
   DeviceProblem,
   DriverBackupDto,
   HardwareInfoDto,
+  HardwareReport,
+  StartTimes,
+  BackgroundReport,
+  KeptVersions,
   HealthReportDto,
   HistoryEntryDto,
   InstalledPackageDto,
@@ -100,6 +104,8 @@ export interface ScanProgress {
 
 export interface ScanResource extends Resource<ScanResult | null> {
   health: ScanHealth;
+  /** Sources asked in the running check; rows of the others are from before. */
+  asked: ReadonlySet<string>;
   /** Null until the first source reports in. */
   progress: ScanProgress | null;
   /** A cancel was asked for and has not taken effect yet. */
@@ -127,6 +133,8 @@ export interface ApplyState {
   cancelling: boolean;
   /** Close a program and update it, as the one run that may be going. */
   close: (program: OpenProgram, restorePoint: boolean) => Promise<OpenProgramResult>;
+  /** Install one optional driver, as the one run that may be going. */
+  optionalDriver: (id: string, restorePoint: boolean) => Promise<ApplyResultDto>;
   /** Rejects with "apply-running" when a run is already going. */
   run: (request: ApplyRequest) => Promise<ApplyOutcome>;
   cancel: () => Promise<void>;
@@ -142,6 +150,8 @@ export interface AppStore {
   scan: ScanResource;
   apply: ApplyState;
   hardware: Resource<HardwareInfoDto | null>;
+  /** Every device with its version and the official way to a newer one. */
+  parts: Resource<HardwareReport | null>;
   packages: Resource<InstalledPackageDto[]>;
   /** Windows' own list of programs. */
   programs: Resource<InstalledProgramDto[]>;
@@ -152,6 +162,12 @@ export interface AppStore {
   profiles: Resource<ProfileDto[]>;
   offline: Resource<OfflineData>;
   startup: Resource<StartupProgramDto[]>;
+  /** How long Windows takes to start. */
+  boot: Resource<StartTimes | null>;
+  /** Tasks and services that start along. */
+  background: Resource<BackgroundReport | null>;
+  /** Old versions an update can go back to. */
+  kept: Resource<KeptVersions>;
   /** What Odysync changed on this machine and can take back. */
   changes: Resource<ChangeDto[]>;
   backup: Resource<BackupData>;

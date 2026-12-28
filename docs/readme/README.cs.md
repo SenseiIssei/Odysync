@@ -5,32 +5,39 @@
 
 **Udržuje vaše programy aktuální. A kontroluje, od koho aktualizace pochází.**
 
-Odysync aktualizuje programy a ovladače a maže nepotřebné soubory, když chcete, tak úplně sám. Aktualizace bere přímo od výrobců.<br>
+Odysync aktualizuje programy a ovladače a maže nepotřebné soubory, když chcete, tak úplně sám. Aktualizace bere přímo od výrobců.
+
 Zdarma a open source. Žádné reklamy, žádný účet, žádná telemetrie.
 
-### [⬇ Stáhnout pro Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Stáhnout pro Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux a příkazový řádek](https://github.com/SenseiIssei/Odysync/releases/latest) · [Co je nového](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/cs/)
 
-[macOS, Linux a příkazový řádek](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/cs/) · [Co je nového](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · **Čeština** · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> Toto je krátká verze. Úplný seznam funkcí, všechny příkazy a postup sestavení najdete v anglickém README. [English README](../../README.md)
-
-> Tento překlad zatím nezkontroloval žádný rodilý mluvčí. Pokud něco zní divně, napište mi na GitHubu.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · **Čeština** · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-cs-dark.webp">
-  <img src="../../site/img/home-cs-light.webp" alt="Úvodní stránka Odysync: tři aktualizace jsou připravené a lze uvolnit 7 GB" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-cs-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-cs-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-cs-dark.webp">
+  <img src="../../site/img/care-cs-light.webp" alt="Odysync se postará: jedno kliknutí, nainstalují se čtyři aktualizace a smaže se 7 GB zbytečných souborů" width="900">
 </picture>
 
 <sub>Úvodní stránka říká, jak je na tom počítač a co na vás čeká. Zde s ukázkovými daty.</sub>
 
 ## O co se postará
 
-- **Programy**: Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat.
-- **Ovladače**: Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje.
-- **Nepotřebné soubory**: Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí.
-- **Všechno samo**: Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci.
+**Programy**<br>
+Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat.
+
+**Ovladače**<br>
+Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje.
+
+**Nepotřebné soubory**<br>
+Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí.
+
+**Všechno samo**<br>
+Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci.
+
+**Přehled**<br>
+Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo a co se spouští s Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-cs-dark.webp">
@@ -41,6 +48,13 @@ Zdarma a open source. Žádné reklamy, žádný účet, žádná telemetrie.
 
 ## Než se smí spustit instalátor
 
+Oba soubory mají platný podpis. Jen jeden je od Mozilly.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-cs-dark.svg">
+  <img src="../../site/img/signatures-cs-light.svg" alt="Oba soubory mají platný podpis. Jen jeden je od Mozilly." width="900">
+</picture>
+
 Odysync kontroluje každý instalátor, který stáhne. Pokud některý z těchto bodů nesedí, instalaci zastaví.
 
 1. **Verze**: Je to přesně ta, se kterou jste souhlasili, ne jiná, která mezitím vyšla.
@@ -49,11 +63,16 @@ Odysync kontroluje každý instalátor, který stáhne. Pokud některý z těcht
 4. **Kontrolní součet**: Odpovídá součtu od výrobce, pokud ho zveřejňuje.
 5. **Podpis**: Je platný a patří výrobci, kterého Odysync očekává. Platný podpis někoho jiného nestačí.
 
-## Programy přímo od výrobce: 41
+## Programy přímo od výrobce: 66
 
 Ve Windows zná Odysync tyto programy bez jakéhokoli správce balíčků. Pokud používáte winget, Chocolatey nebo Scoop, umí aktualizovat i jejich programy. V macOS a Linuxu pracuje s Homebrew, apt, dnf, pacman, Flatpak a dalšími.
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+<details>
+<summary>Zobrazit všechny programy</summary>
+
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Chybí nějaký program? Napište mi na GitHubu.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ Ano. Příkazový řádek není třeba instalovat: „odysync scan“ vypíše a
 **Který systém je nejlépe vyzkoušený?**<br>
 Windows. Před každou verzí probíhají skutečné instalace na testovacích strojích. Na macOS a Linuxu je vyzkoušeno méně.
 
----
+## Více v angličtině
 
-[Soukromí](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Všechny funkce](../../docs/features.md) · [Všechny příkazy](../../docs/command-line.md) · [Sestavit si ho sám](../../docs/building.md) · [Soukromí](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Tento překlad zatím nezkontroloval žádný rodilý mluvčí. Pokud něco zní divně, napište mi na GitHubu.</sub>
 
 <sub>Názvy programů patří jejich výrobcům.</sub>
 

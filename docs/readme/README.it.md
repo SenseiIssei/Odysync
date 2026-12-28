@@ -5,32 +5,39 @@
 
 **Tiene aggiornati i tuoi programmi. E controlla da chi arriva l’aggiornamento.**
 
-Odysync aggiorna programmi e driver ed elimina i file inutili, anche da solo se vuoi. Prende gli aggiornamenti direttamente dai produttori.<br>
+Odysync aggiorna programmi e driver ed elimina i file inutili, anche da solo se vuoi. Prende gli aggiornamenti direttamente dai produttori.
+
 Gratis e open source. Niente pubblicità, niente account, niente telemetria.
 
-### [⬇ Scarica per Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Scarica per Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux e riga di comando](https://github.com/SenseiIssei/Odysync/releases/latest) · [Novità](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/it/)
 
-[macOS, Linux e riga di comando](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/it/) · [Novità](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · **Italiano** · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> Questa è la versione breve. L’elenco completo delle funzioni, tutti i comandi e la compilazione sono nel README in inglese. [English README](../../README.md)
-
-> Nessun madrelingua ha ancora controllato questa traduzione. Se qualcosa suona male, scrivimelo su GitHub.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · **Italiano** · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-it-dark.webp">
-  <img src="../../site/img/home-it-light.webp" alt="Pagina iniziale di Odysync: tre aggiornamenti pronti e 7 GB che si possono liberare" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-it-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-it-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-it-dark.webp">
+  <img src="../../site/img/care-it-light.webp" alt="Odysync se ne occupa: un clic, quattro aggiornamenti vengono installati e 7 GB di file inutili eliminati" width="900">
 </picture>
 
 <sub>La pagina iniziale dice come sta il computer e cosa ti aspetta. Qui con dati di esempio.</sub>
 
 ## Di cosa si occupa
 
-- **Programmi**: Trova le nuove versioni e le installa. Se un programma è aperto, Odysync gli chiede di chiudersi o aspetta che tu abbia finito. Da qui puoi anche disinstallare i programmi.
-- **Driver**: Da Windows Update o direttamente da NVIDIA. Prima viene salvato il driver attuale, e niente si installa finché non lo dici tu.
-- **File inutili**: File temporanei, cache, file grandi e duplicati. Prima vedi quanto occupano, poi scegli cosa eliminare.
-- **Tutto da solo**: Ogni giorno o ogni settimana, quando nessuno è al computer. Non a batteria, e non durante un gioco, un film o una presentazione.
+**Programmi**<br>
+Trova le nuove versioni e le installa. Se un programma è aperto, Odysync gli chiede di chiudersi o aspetta che tu abbia finito. Da qui puoi anche disinstallare i programmi.
+
+**Driver**<br>
+Da Windows Update o direttamente da NVIDIA. Prima viene salvato il driver attuale, e niente si installa finché non lo dici tu.
+
+**File inutili**<br>
+File temporanei, cache, file grandi e duplicati. Prima vedi quanto occupano, poi scegli cosa eliminare.
+
+**Tutto da solo**<br>
+Ogni giorno o ogni settimana, quando nessuno è al computer. Non a batteria, e non durante un gioco, un film o una presentazione.
+
+**Una panoramica**<br>
+Quali dispositivi ci sono nel computer e quale driver usano, quali cartelle occupano spazio e che cosa si avvia con Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-it-dark.webp">
@@ -41,6 +48,13 @@ Gratis e open source. Niente pubblicità, niente account, niente telemetria.
 
 ## Prima che un’installazione possa partire
 
+Entrambi i file hanno una firma valida. Solo uno arriva da Mozilla.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-it-dark.svg">
+  <img src="../../site/img/signatures-it-light.svg" alt="Entrambi i file hanno una firma valida. Solo uno arriva da Mozilla." width="900">
+</picture>
+
 Odysync controlla ogni programma di installazione che scarica. Se uno di questi punti non torna, si ferma.
 
 1. **La versione**: È esattamente quella che hai approvato, non un’altra uscita nel frattempo.
@@ -49,11 +63,16 @@ Odysync controlla ogni programma di installazione che scarica. Se uno di questi 
 4. **Il checksum**: Corrisponde a quello del produttore, se ne pubblica uno.
 5. **La firma**: È valida e appartiene al produttore che Odysync si aspetta. Una firma valida di qualcun altro non basta.
 
-## 41 programmi, direttamente dal produttore
+## 66 programmi, direttamente dal produttore
 
 Su Windows, Odysync conosce questi programmi senza alcun gestore di pacchetti. Se usi winget, Chocolatey o Scoop, può aggiornare anche i loro. Su macOS e Linux funziona con Homebrew, apt, dnf, pacman, Flatpak e altri.
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+<details>
+<summary>Mostra tutti i programmi</summary>
+
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Manca un programma? Scrivimelo su GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ Sì. La riga di comando non richiede installazione: «odysync scan» elenca gli 
 **Quale sistema è testato meglio?**<br>
 Windows. Prima di ogni versione si fanno installazioni reali su macchine di prova. Su macOS e Linux è stato provato meno.
 
----
+## Altro, in inglese
 
-[Privacy](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Tutte le funzioni](../../docs/features.md) · [Tutti i comandi](../../docs/command-line.md) · [Compilarlo da sé](../../docs/building.md) · [Privacy](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Nessun madrelingua ha ancora controllato questa traduzione. Se qualcosa suona male, scrivimelo su GitHub.</sub>
 
 <sub>I nomi dei programmi appartengono ai rispettivi produttori.</sub>
 

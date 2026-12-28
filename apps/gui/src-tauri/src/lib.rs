@@ -10,11 +10,15 @@ mod state;
 mod texts;
 mod tools;
 mod tray;
+mod undo;
 mod window;
 
 use tauri::Manager;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
+
+/// Threads for everything that waits. What computes or blocks has its own.
+const MAX_THREADS: usize = 4;
 
 pub fn run() {
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync");
@@ -40,6 +44,16 @@ pub fn run() {
         .with(console_layer)
         .with(file_layer)
         .init();
+
+    // Nearly all of the work is waiting, for other programs and the network.
+    // One thread for every processor would only cost memory.
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_THREADS));
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(threads)
+        .enable_all()
+        .build()
+        .expect("error while starting the runtime");
+    tauri::async_runtime::set(runtime.handle().clone());
 
     tauri::Builder::default()
         .manage(state::AppState::new())
@@ -136,6 +150,10 @@ pub fn run() {
             file_finds::trash_files,
             file_finds::find_orphans,
             file_finds::remove_orphans,
+            file_finds::folder_places,
+            file_finds::folder_sizes,
+            file_finds::stop_folder_sizes,
+            tools::background_items,
             programs::installed_details,
             programs::uninstall_program,
             tools::reveal_path,
@@ -144,6 +162,10 @@ pub fn run() {
             tools::component_install,
             tools::device_problems,
             tools::device_health,
+            tools::hardware,
+            tools::open_hardware_page,
+            commands::optional_drivers,
+            commands::install_optional_driver,
             tools::driver_backups,
             tools::driver_backup_create,
             tools::driver_backup_restore,
@@ -152,11 +174,16 @@ pub fn run() {
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
             tools::disk_optimization_schedule,
+            tools::boot_times,
             open_programs::open_program,
             open_programs::close_and_update,
             open_programs::wait_and_update,
             open_programs::waiting_updates,
             open_programs::stop_waiting,
+            undo::undo_outlook,
+            undo::kept_versions,
+            undo::undo_update,
+            undo::forget_kept_version,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Odysync GUI")
@@ -165,7 +192,10 @@ pub fn run() {
             // only `exit`, which gives a code, ends it.
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..
-            } => api.prevent_exit(),
+            } => {
+                api.prevent_exit();
+                window::rest(app);
+            }
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => {
                 window::show(app, None);

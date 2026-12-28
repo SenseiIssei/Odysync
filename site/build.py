@@ -1,5 +1,4 @@
-"""Builds the website into a folder, and the translated READMEs from the same
-texts. Standard library only.
+"""Builds the website into a folder, and the READMEs from the same texts. Standard library only.
 
     python site/build.py --out _site [--version 3.4.0]
     python site/build.py --readmes [--check]
@@ -47,23 +46,63 @@ def counted(text, programs):
             for key, value in text.items()}
 
 
+def signatures(lang, t, dark):
+    """Two files with a valid signature, and why only one of them may run."""
+    text, muted, line, good, bad = (("#e6edf3", "#9198a1", "#3d444d", "#3fb950", "#f85149") if dark else
+                                    ("#1f2328", "#59636e", "#d1d9e0", "#1a7f37", "#d1242f"))
+    flip = bool(direction(lang))
+    at = lambda x: f'x="{900 - x}" text-anchor="end"' if flip else f'x="{x}"'
+    cell = lambda x, y, body, more="": f'<text {at(x)} y="{y}"{more}>{html.escape(body)}</text>'
+    head = "".join(cell(x, 26, name, f' fill="{muted}" font-size="14"')
+                   for x, name in zip((8, 220, 450, 700), t["columns"]))
+    rows = ""
+    for y, signer, result, colour, name in ((78, "Mozilla Corporation", t["yes"], good, "a"),
+                                            (134, t["wrong"], t["no"], bad, "b")):
+        rows += (f'<path d="M0 {y - 34}H900" stroke="{line}"/>' + cell(8, y, "Firefox Setup.exe", ' font-weight="600"')
+                 + cell(220, y, "Mozilla Corporation")
+                 + cell(450, y, signer, f' class="{name}1"' + (f' fill="{bad}"' if name == "b" else ""))
+                 + cell(700, y, result, f' class="{name}2" font-weight="600" fill="{colour}"'))
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="900" height="160" viewBox="0 0 900 160" role="img">
+<title>{html.escape(t["caption"])}</title>
+<style>
+text {{ font: 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif }}
+text[font-size] {{ font-size: 14px }}
+text[font-weight] {{ font-weight: 600 }}
+.a1, .a2, .b1, .b2 {{ animation: 9s ease-out infinite }}
+.a1 {{ animation-name: a1 }} .a2 {{ animation-name: a2 }} .b1 {{ animation-name: b1 }} .b2 {{ animation-name: b2 }}
+@keyframes a1 {{ 0%, 6% {{ opacity: 0 }} 10%, 96% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}
+@keyframes a2 {{ 0%, 16% {{ opacity: 0 }} 20%, 96% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}
+@keyframes b1 {{ 0%, 30% {{ opacity: 0 }} 34%, 96% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}
+@keyframes b2 {{ 0%, 40% {{ opacity: 0 }} 44%, 96% {{ opacity: 1 }} 100% {{ opacity: 0 }} }}
+@media (prefers-reduced-motion: reduce) {{ .a1, .a2, .b1, .b2 {{ animation: none }} }}
+</style>
+<g fill="{text}">{head}{rows}</g>
+</svg>
+"""
+
+
 def readme(lang, text, programs):
-    """The short README of one language. The English one is written by hand."""
+    """The README of one language, all from the texts of the website."""
     t = counted(text, programs)
-    img = "../../site/img"
-    links = " · ".join(f"[{name}]({readme_link(code)})" if code != lang else f"**{name}**"
+    root = "" if lang == "en" else "../../"
+    img = f"{root}site/img"
+    links = " · ".join(f"[{name}]({readme_link(lang, code)})" if code != lang else f"**{name}**"
                        for code, name in LANGUAGES.items())
-    does = "\n".join(f"- **{head}**: {body}" for head, body in t["does"])
+    does = "\n\n".join(f"**{head}**<br>\n{body}" for head, body in t["does"])
     steps = "\n".join(f"{number}. **{head}**: {body}" for number, (head, body) in enumerate(t["steps"], 1))
     leaves = "\n".join(f"- {item}" for item in t["leaves"])
     questions = "\n\n".join(f"**{head}**<br>\n{body}" for head, body in t["questions"])
-    shot = lambda name, alt: (
-        f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="{img}/{name}-{lang}-dark.webp">\n'
-        f'  <img src="{img}/{name}-{lang}-light.webp" alt="{html.escape(alt)}" width="900">\n</picture>')
+
+    def shown(name, alt, kind="webp", still=None):
+        # A film is not played to anyone who asked their system for less motion.
+        calm = "".join(f'  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: {theme})" '
+                       f'srcset="{img}/{still}-{lang}-{theme}.webp">\n' for theme in ("dark", "light")) if still else ""
+        return (f'<picture>\n{calm}  <source media="(prefers-color-scheme: dark)" srcset="{img}/{name}-{lang}-dark.{kind}">\n'
+                f'  <img src="{img}/{name}-{lang}-light.{kind}" alt="{html.escape(alt)}" width="900">\n</picture>')
     # Right to left, a leading dot or trailing plus would change sides.
     listed = ("، ".join(f'<bdi dir="ltr">{name}</bdi>' for name in programs) if direction(lang)
               else ", ".join(programs))
-    unchecked = f'\n> {t["unchecked"]}\n' if t["unchecked"] else ""
+    unchecked = f'\n<sub>{t["unchecked"]}</sub>\n' if t["unchecked"] and lang != "en" else ""
     return f"""<!-- Written by site/build.py from site/{lang}.json. Change it there. -->
 <div{direction(lang)}>
 
@@ -71,18 +110,15 @@ def readme(lang, text, programs):
 
 **{t["head"]} {t["head2"]}**
 
-{t["lead"]}<br>
+{t["lead"]}
+
 {t["free"]}
 
-### [⬇ {t["get"]}]({REPO}/releases/latest)
+**[{t["get"]}]({REPO}/releases/latest)** · [{t["others"]}]({REPO}/releases/latest) · [{t["changes"]}]({REPO}/releases/latest) · [Website]({URL}{PAGES[lang]})
 
-[{t["others"]}]({REPO}/releases/latest) · [Website]({URL}{PAGES[lang]}) · [{t["changes"]}]({REPO}/releases/latest)
+<sub>{links}</sub>
 
-{links}
-
-> {t["short"]} [English README](../../README.md)
-{unchecked}
-{shot("home", t["home_alt"])}
+{shown("care", t["care_alt"], still="home")}
 
 <sub>{t["home_note"]}</sub>
 
@@ -90,11 +126,15 @@ def readme(lang, text, programs):
 
 {does}
 
-{shot("updates", t["updates_alt"])}
+{shown("updates", t["updates_alt"])}
 
 <sub>{t["updates_note"]}</sub>
 
 ## {t["steps_head"]}
+
+{t["caption"]}
+
+{shown("signatures", t["caption"], "svg")}
 
 {t["steps_lead"]}
 
@@ -104,7 +144,12 @@ def readme(lang, text, programs):
 
 {t["programs_lead"]}
 
+<details>
+<summary>{t["all"]}</summary>
+
 {listed}
+
+</details>
 
 [{t["missing"]}]({REPO}/issues/new/choose)
 
@@ -124,17 +169,23 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 
 {questions}
 
----
+## {t["more"]}
 
-[{t["privacy"]}](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
-
+[{t["functions"]}]({root}docs/features.md) · [{t["commands"]}]({root}docs/command-line.md) · [{t["build"]}]({root}docs/building.md) · [{t["privacy"]}]({root}docs/PRIVACY.md) · [MIT]({root}LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+{unchecked}
 <sub>{t["names"]}</sub>
 
 </div>
 """
 
 
-def readme_link(code):
+def readme_file(code):
+    return ROOT / "README.md" if code == "en" else READMES / f"README.{code}.md"
+
+
+def readme_link(here, code):
+    if here == "en":
+        return f"docs/readme/README.{code}.md"
     return "../../README.md" if code == "en" else f"README.{code}.md"
 
 
@@ -385,18 +436,19 @@ def main():
     if given.readmes:
         stale = []
         for lang in LANGUAGES:
-            if lang == "en":
-                continue
-            file, wanted = READMES / f"README.{lang}.md", readme(lang, texts[lang], programs)
-            if file.exists() and file.read_text("utf-8") == wanted:
-                continue
-            stale.append(file.name)
-            if not given.check:
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_text(wanted, "utf-8", newline="\n")
+            wanted = {readme_file(lang): readme(lang, texts[lang], programs)}
+            for theme in ("light", "dark"):
+                wanted[HERE / f"img/signatures-{lang}-{theme}.svg"] = signatures(lang, texts[lang], theme == "dark")
+            for file, content in wanted.items():
+                if file.exists() and file.read_text("utf-8") == content:
+                    continue
+                stale.append(file.name)
+                if not given.check:
+                    file.parent.mkdir(parents=True, exist_ok=True)
+                    file.write_text(content, "utf-8", newline="\n")
         if given.check and stale:
             sys.exit(f"not current, run python site/build.py --readmes: {', '.join(stale)}")
-        print(f"{len(LANGUAGES) - 1} READMEs, {len(stale)} written")
+        print(f"{len(LANGUAGES)} READMEs with their pictures, {len(stale)} files written")
     if not given.out:
         return
 
@@ -411,7 +463,9 @@ def main():
         (out / path / "index.html").write_text(comparison(lang, texts[lang], compare, programs), "utf-8", newline="\n")
     shutil.copy(HERE / "style.css", out)
     for image in (HERE / "img").iterdir():
-        shutil.copy(image, out / "img")
+        # The films and tables are only for the READMEs.
+        if not image.name.startswith(("care-", "signatures-")):
+            shutil.copy(image, out / "img")
     shutil.copy(ROOT / "apps/gui/src-tauri/icons/app-icon.svg", out / "img/icon.svg")
     shutil.copy(ROOT / "docs/screenshots/home-light.png", out / "img/preview.png")
     places = "".join(f"<url><loc>{URL}{path}</loc></url>" for path in [*PAGES.values(), *COMPARISONS.values()])

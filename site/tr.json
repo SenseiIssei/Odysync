@@ -14,7 +14,8 @@
 ["Programlar", "Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca programları buradan kaldırabilirsiniz."],
 ["Sürücüler", "Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz."],
 ["Gereksiz dosyalar", "Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar. Önce boyutu görür, sonra neyin silineceğini seçersiniz."],
-["Hepsi kendiliğinden", "Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil."]
+["Hepsi kendiliğinden", "Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil."],
+["Genel bakış", "Bilgisayarda hangi aygıtların olduğu ve hangi sürücüyü kullandıkları, hangi klasörlerin yer kapladığı ve Windows ile birlikte nelerin başladığı."]
 ],
 "home_alt": "Odysync ana sayfası: üç güncelleme hazır, 7 GB boşaltılabilir",
 "home_note": "Ana sayfa bilgisayarın durumunu ve sizi neyin beklediğini söyler. Burada örnek verilerle.",
@@ -52,6 +53,7 @@
 ],
 "source": "Kaynak kodu", "privacy": "Gizlilik",
 "names": "Program adları üreticilerine aittir.",
-"short": "Bu kısa sürümdür. Tüm işlevlerin listesi, bütün komutlar ve derleme bilgisi İngilizce README’de.",
+"all": "Tüm programları göster", "more": "Daha fazlası (İngilizce)", "functions": "Tüm işlevler", "commands": "Tüm komutlar", "build": "Kendin derle",
+"care_alt": "Odysync ilgileniyor: tek tıkla dört güncelleme kurulur ve 7 GB gereksiz dosya silinir",
 "unchecked": "Bu çeviriyi henüz ana dili Türkçe olan biri gözden geçirmedi. Kulağa yanlış gelen bir şey varsa GitHub’da bana yazın."
 }

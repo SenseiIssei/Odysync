@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { History as HistoryIcon, RefreshCw, Trash2 } from "lucide-react";
 import * as api from "../api";
+import { KeptVersions } from "../components/KeptVersions";
+import { Receipt } from "../components/Receipt";
 import { OutcomeIcon } from "../components/OutcomeIcon";
 import { useStore } from "../store-context";
 import {
+  Badge,
   Button,
   Card,
   ConfirmBar,
@@ -98,6 +101,8 @@ export default function History() {
       {error && <ErrorBar message={error} />}
       {history.error && <ErrorBar message={history.error} />}
 
+      <KeptVersions />
+
       <Card padded={false}>
         {entries.length > 0 && (
           <div className="px-5 py-3 border-b border-line">
@@ -123,7 +128,10 @@ export default function History() {
               <li key={`${e.timestamp}-${e.package}-${i}`} className="flex items-start gap-3 px-5 py-3">
                 <OutcomeIcon status={e.status} />
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-fg"><bdi>{e.package}</bdi></div>
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-fg">
+                    <bdi>{e.package}</bdi>
+                    {e.taken_back && <Badge>{t("history.takenBack")}</Badge>}
+                  </div>
                   <div className="text-sm text-muted">
                     {/* Windows Update has no versions, only "not there" and "there". */}
                     {e.from_version !== "0" && (
@@ -136,6 +144,7 @@ export default function History() {
                   {e.status !== "updated" && e.detail && (
                     <div className="text-sm text-danger mt-0.5 selectable"><bdi>{e.detail}</bdi></div>
                   )}
+                  {e.status === "updated" && <Receipt entry={e} />}
                 </div>
               </li>
             ))}

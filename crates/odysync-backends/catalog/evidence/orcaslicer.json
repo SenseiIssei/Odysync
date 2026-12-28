@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "orcaslicer",
+  "version": "2.5.5",
+  "checked_at": "2026-12-28T14:30:18.7302703Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.5/OrcaSlicer_Windows_Installer_V2.5.5_arm64.exe",
+      "size_bytes": 145186408,
+      "sha256": "3951bc8a577fa2c7854eae5d3a47535f15cd9b1661abd5af68883a33f5344117",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=ORCASLICER PTE. LTD., O=ORCASLICER PTE. LTD., S=Central Singapore, C=SG",
+      "kind": "nsis",
+      "file_version": null,
+      "product_name": null
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.5/OrcaSlicer_Windows_Installer_V2.5.5_x64.exe",
+      "size_bytes": 160428704,
+      "sha256": "96f934c60e491f22b98055bd8685e90ce39e9728c5c09a43f244b924c56e2258",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=ORCASLICER PTE. LTD., O=ORCASLICER PTE. LTD., S=Central Singapore, C=SG",
+      "kind": "nsis",
+      "file_version": null,
+      "product_name": null
+    }
+  ]
+}

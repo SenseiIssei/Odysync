@@ -391,7 +391,7 @@ mod tests {
         let cancel = ScanCancel::new();
         let refs = refs(&all);
         let scan = scan_live(&refs, Duration::from_secs(60), &cancel, None, &heard);
-        let still_running = tokio::time::timeout(300 * MS, scan).await.is_err();
+        let still_running = tokio::time::timeout(2_000 * MS, scan).await.is_err();
         assert!(still_running);
         assert_eq!(
             *heard.answers.lock().unwrap(),

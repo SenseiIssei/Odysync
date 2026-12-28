@@ -74,7 +74,7 @@ pub fn parse_cpuinfo(text: &str) -> Option<String> {
 /// Graphics devices from `lspci -mm`, which quotes every field.
 ///
 /// Lines look like:
-/// `01:00.0 "VGA compatible controller" "NVIDIA Corporation" "AD103 [GeForce RTX 4080]" -ra1 "Micro-Star" "Device 5112"`
+/// `01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA106 [GeForce RTX 3060]" -ra1 "Example Maker" "Device 1234"`
 pub fn parse_lspci_mm(text: &str) -> Vec<Gpu> {
     text.lines()
         .filter_map(|line| {
@@ -448,10 +448,10 @@ mod tests {
 
     #[test]
     fn cpu_model_from_x86_and_arm_cpuinfo() {
-        let x86 = "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 9 9950X3D 16-Core Processor\n";
+        let x86 = "processor\t: 0\nvendor_id\t: AuthenticAMD\nmodel name\t: AMD Ryzen 5 5600X 6-Core Processor\n";
         assert_eq!(
             parse_cpuinfo(x86).as_deref(),
-            Some("AMD Ryzen 9 9950X3D 16-Core Processor")
+            Some("AMD Ryzen 5 5600X 6-Core Processor")
         );
         let pi =
             "processor\t: 0\nBogoMIPS\t: 108.00\n\nModel\t\t: Raspberry Pi 5 Model B Rev 1.0\n";
@@ -465,12 +465,12 @@ mod tests {
     fn lspci_display_devices_only() {
         let text = concat!(
             "00:00.0 \"Host bridge\" \"Advanced Micro Devices, Inc. [AMD]\" \"Root Complex\" \"\" \"\"\n",
-            "01:00.0 \"VGA compatible controller\" \"NVIDIA Corporation\" \"AD103 [GeForce RTX 4080]\" -ra1 \"Micro-Star International Co., Ltd. [MSI]\" \"Device 5112\"\n",
+            "01:00.0 \"VGA compatible controller\" \"NVIDIA Corporation\" \"GA106 [GeForce RTX 3060]\" -ra1 \"Example Maker\" \"Device 1234\"\n",
             "02:00.0 \"3D controller\" \"NVIDIA Corporation\" \"GA107M [GeForce RTX 3050 Mobile]\" -ra1 \"\" \"\"\n",
         );
         let gpus = parse_lspci_mm(text);
         assert_eq!(gpus.len(), 2);
-        assert_eq!(gpus[0].name, "AD103 [GeForce RTX 4080]");
+        assert_eq!(gpus[0].name, "GA106 [GeForce RTX 3060]");
         assert_eq!(gpus[0].vendor, "NVIDIA Corporation");
     }
 

@@ -7,6 +7,8 @@
 //! * **Microsoft** keeps the same address for the newest Visual C++ runtime.
 //!   Which version lies there is read from the first kilobytes of the file.
 //! * **.NET** stays on the installed line, as the components page does.
+//! * **Everybody else** writes the newest version on some page of their own.
+//!   The entry says where, and what the address of the installer is made of.
 //!
 //! All of them name a checksum. It is asked for only when something is going
 //! to be installed; a scan reads versions.
@@ -19,7 +21,7 @@ use odysync_core::version::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::catalog::{self, CatalogApp, InstalledApp, Release, Scope, Source};
+use super::catalog::{self, CatalogApp, InstalledApp, Release, Scope, Source, TextSource};
 use super::http::{self, Purpose};
 use crate::components;
 
@@ -86,6 +88,35 @@ fn mozilla_version(versions: &Value, product: &str, channel: &str) -> Option<Str
         version
     };
     is_plain_version(numbers).then(|| version.to_string())
+}
+
+/// When the first computers got `version`.
+fn chrome_published(releases: &Value, version: &str) -> Option<jiff::Timestamp> {
+    releases
+        .get("releases")?
+        .as_array()?
+        .iter()
+        .filter(|r| r.get("version").and_then(Value::as_str) == Some(version))
+        .filter_map(|r| r.pointer("/serving/startTime")?.as_str()?.parse().ok())
+        .min()
+}
+
+/// The day of the newest release on `line`, and whether Microsoft calls it a
+/// security update.
+fn dotnet_facts(index: &Value, line: &str) -> (Option<jiff::Timestamp>, bool) {
+    let channels = index.get("releases-index").and_then(Value::as_array);
+    let Some(channel) = channels
+        .into_iter()
+        .flatten()
+        .find(|c| c.get("channel-version").and_then(Value::as_str) == Some(line))
+    else {
+        return (None, false);
+    };
+    let day = channel.get("latest-release-date").and_then(Value::as_str);
+    (
+        day.and_then(|d| format!("{d}T00:00:00Z").parse().ok()),
+        channel.get("security").and_then(Value::as_bool) == Some(true),
+    )
 }
 
 fn is_plain_version(version: &str) -> bool {
@@ -250,6 +281,7 @@ pub async fn chrome(
         .ok_or_else(|| Error::parse("chrome versions", "no version that everybody gets"))?;
     if purpose == Purpose::Scan {
         return Ok(Some(Release {
+            published: chrome_published(&releases, &version),
             version,
             ..Release::default()
         }));
@@ -311,7 +343,10 @@ pub async fn dotnet_desktop(
         return Ok(None);
     }
     if purpose == Purpose::Scan {
+        let (published, security) = dotnet_facts(&index, &line);
         return Ok(Some(Release {
+            published,
+            security,
             version: channel.latest_runtime,
             ..Release::default()
         }));
@@ -339,6 +374,130 @@ fn outside(entry: &CatalogApp, prefix: &str) -> Error {
         "direct",
         format!("{}: download URL is outside {prefix}", entry.id),
     )
+}
+
+// ── A page that names the newest version ────────────────────────────────────
+
+/// `template` with the groups `found` in the publisher's page filled in.
+///
+/// What a page says ends up in an address, so only what a version is made of
+/// gets through: nothing that could lead to another folder or another host.
+fn filled(template: &str, found: &regex::Captures, names: &[&str]) -> Option<String> {
+    let mut out = template.to_string();
+    for name in names {
+        let value = found.name(name).map_or("", |m| m.as_str());
+        let plain = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_');
+        if !value.bytes().all(plain) || value.contains("..") {
+            return None;
+        }
+        out = out.replace(&format!("{{{name}}}"), value);
+    }
+    (!out.contains(['{', '}'])).then_some(out)
+}
+
+/// What the page of `source` offers an install of `installed`: the version as
+/// the installer records it, its address and where the checksum is.
+fn offered(
+    source: &TextSource,
+    body: &str,
+    installed: &str,
+    arch: &str,
+) -> Option<(String, String, Option<String>)> {
+    let file = source.files.get(arch)?;
+    let pattern = regex::Regex::new(&source.version).ok()?;
+    let names: Vec<&str> = pattern.capture_names().flatten().collect();
+    let line = |v: &str| -> Option<Vec<u64>> {
+        let parts = source.same_line?;
+        let numbers = v.split('.').take(parts).map(|n| n.parse().ok());
+        let numbers: Option<Vec<u64>> = numbers.collect();
+        numbers.filter(|n| n.len() == parts)
+    };
+    let own = line(installed.trim());
+    let newest = |same_line: bool| {
+        pattern
+            .captures_iter(body)
+            .filter_map(|found| {
+                let v = found.name("v")?.as_str();
+                (!same_line || line(v) == own).then(|| (Version::parse(v), found))
+            })
+            .reduce(|best, next| match best.0.is_upgrade_to(&next.0) {
+                true => next,
+                false => best,
+            })
+    };
+    let (_, found) = own
+        .is_some()
+        .then(|| newest(true))
+        .flatten()
+        .or_else(|| newest(false))?;
+    let fill = |template: &str| filled(template, &found, &names);
+    let checksum = match &source.checksum {
+        Some(checksum) => Some(fill(&checksum.page)?),
+        None => None,
+    };
+    Some((
+        fill(source.recorded.as_deref().unwrap_or("{v}"))?,
+        fill(file)?,
+        checksum,
+    ))
+}
+
+/// A checksum in hex or, as Electron's update feeds have it, in base64.
+fn digest(text: &str, bytes: usize) -> Option<String> {
+    use base64::Engine;
+    if text.len() == bytes * 2 && text.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Some(text.to_ascii_lowercase());
+    }
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(text)
+        .ok()?;
+    (raw.len() == bytes).then(|| hex::encode(raw))
+}
+
+/// The SHA-256 and SHA-512 that `body` names for the installer at `url`.
+fn named_checksums(
+    pattern: &str,
+    body: &str,
+    url: &str,
+) -> Option<(Option<String>, Option<String>)> {
+    let file = url.rsplit('/').next()?.replace("%20", " ");
+    let pattern = pattern.replace("{file}", &regex::escape(&file));
+    let found = regex::Regex::new(&pattern).ok()?.captures(body)?;
+    let of = |name: &str, bytes| digest(found.name(name)?.as_str(), bytes);
+    let both = (of("sha256", 32), of("sha512", 64));
+    (both.0.is_some() || both.1.is_some()).then_some(both)
+}
+
+pub async fn text(
+    client: &reqwest::Client,
+    entry: &CatalogApp,
+    source: &TextSource,
+    app: &InstalledApp,
+    purpose: Purpose,
+) -> Result<Option<Release>> {
+    if !source.files.contains_key(app.arch) {
+        return Ok(None);
+    }
+    let unreadable = |why: &str| Error::parse(format!("{} versions", entry.id), why);
+    let body = http::get_text_for(client, &source.page, purpose).await?;
+    let installed = app.display_version.as_deref().unwrap_or_default();
+    let (version, url, checksum) = offered(source, &body, installed, app.arch)
+        .ok_or_else(|| unreadable("the publisher's page names no version"))?;
+    let mut release = Release {
+        version,
+        url,
+        ..Release::default()
+    };
+    if let (Purpose::Install, Some(checksum), Some(page)) = (purpose, &source.checksum, checksum) {
+        let body = if page == source.page {
+            body
+        } else {
+            http::get_text_for(client, &page, purpose).await?
+        };
+        (release.sha256, release.sha512) = named_checksums(&checksum.pattern, &body, &release.url)
+            .ok_or_else(|| unreadable("the publisher names no checksum for the installer"))?;
+    }
+    Ok(Some(release))
 }
 
 // ── One address for whatever is newest ──────────────────────────────────────
@@ -548,6 +707,130 @@ mod tests {
         let wrong = json!({ "LATEST_FIREFOX_VERSION": "163.0b7", "FIREFOX_ESR": "162.0.2" });
         assert_eq!(mozilla_version(&wrong, "firefox", "release"), None);
         assert_eq!(mozilla_version(&wrong, "firefox", "esr"), None);
+    }
+
+    #[test]
+    fn the_day_of_a_release_is_read_where_the_publisher_names_it() {
+        let at = |text: &str| Some(text.parse::<jiff::Timestamp>().unwrap());
+        let chrome = json!({ "releases": [
+            { "version": "159.0.1.2", "serving": { "startTime": "2026-12-21T18:42:19.454611Z" } },
+            { "version": "159.0.1.2", "serving": { "startTime": "2026-12-17T19:37:00Z" } },
+            { "version": "158.0.1.2", "serving": { "startTime": "2026-12-01T19:37:00Z" } }
+        ]});
+        assert_eq!(
+            chrome_published(&chrome, "159.0.1.2"),
+            at("2026-12-17T19:37:00Z")
+        );
+        assert_eq!(chrome_published(&chrome, "160.0.1.2"), None);
+
+        let dotnet = json!({ "releases-index": [
+            { "channel-version": "10.0", "latest-release-date": "2026-12-08", "security": true },
+            { "channel-version": "9.0", "latest-release-date": "soon" }
+        ]});
+        assert_eq!(
+            dotnet_facts(&dotnet, "10.0"),
+            (at("2026-12-08T00:00:00Z"), true)
+        );
+        assert_eq!(dotnet_facts(&dotnet, "9.0"), (None, false));
+        assert_eq!(dotnet_facts(&dotnet, "8.0"), (None, false));
+    }
+
+    fn text_source(value: Value) -> TextSource {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_page_names_the_version_and_the_address_is_made_from_it() {
+        let gimp = text_source(json!({
+            "page": "https://www.gimp.org/gimp_versions.json",
+            "version": r#""gimp-(?P<v>(?P<line>\d+\.\d+)\.\d+)-setup(?P<again>-\d+)?\.exe""#,
+            "files": { "x64": "https://download.gimp.org/gimp/v{line}/windows/gimp-{v}-setup{again}.exe" }
+        }));
+        let page = r#""gimp-3.2.8-setup.exe" "gimp-3.2.10-setup-1.exe" "gimp-3.4.0-RC1-setup.exe""#;
+        let (version, url, checksum) = offered(&gimp, page, "3.0.4", "x64").unwrap();
+        assert_eq!(version, "3.2.10");
+        assert_eq!(
+            url,
+            "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.10-setup-1.exe"
+        );
+        assert_eq!(checksum, None);
+        assert_eq!(offered(&gimp, page, "3.0.4", "arm64"), None);
+        assert_eq!(offered(&gimp, "maintenance", "3.0.4", "x64"), None);
+
+        // Zoom's package leaves out the third number.
+        let zoom = text_source(json!({
+            "page": "https://zoom.us/x",
+            "version": r"(?P<v>(?P<a>\d+)\.(?P<b>\d+)\.\d+\.(?P<d>\d+))",
+            "recorded": "{a}.{b}.{d}",
+            "files": { "x64": "https://cdn.zoom.us/prod/{v}/x64/Z.msi" }
+        }));
+        let (version, url, _) = offered(&zoom, "7.3.0.55624", "7.2.1", "x64").unwrap();
+        assert_eq!(version, "7.3.55624");
+        assert_eq!(url, "https://cdn.zoom.us/prod/7.3.0.55624/x64/Z.msi");
+    }
+
+    #[test]
+    fn a_line_is_kept_only_while_the_publisher_lists_it() {
+        let office = text_source(json!({
+            "page": "https://download.documentfoundation.org/libreoffice/stable/",
+            "version": r#"href="(?P<v>\d+\.\d+\.\d+)/""#,
+            "files": { "x64": "https://download.documentfoundation.org/{v}/L.msi" },
+            "same_line": 2
+        }));
+        let page = r#"href="26.2.7/" href="26.8.3/" href="26.8.4/""#;
+        let of = |installed: &str| offered(&office, page, installed, "x64").unwrap().0;
+        assert_eq!(of("26.2.3.2"), "26.2.7");
+        assert_eq!(of("26.8.1.1"), "26.8.4");
+        assert_eq!(of("25.2.7.2"), "26.8.4", "that line is gone");
+        assert_eq!(of("unknown"), "26.8.4");
+    }
+
+    #[test]
+    fn a_page_cannot_lead_anywhere_else() {
+        let source = text_source(json!({
+            "page": "https://example.org/",
+            "version": r"version=(?P<v>\S+)",
+            "files": { "x64": "https://example.org/files/{v}/setup.exe" }
+        }));
+        let of = |page: &str| offered(&source, page, "1.0", "x64").map(|o| o.1);
+        assert_eq!(
+            of("version=1.2").as_deref(),
+            Some("https://example.org/files/1.2/setup.exe")
+        );
+        for bad in ["1/../../evil", "1..2", "1@evil.org", "1?x=", "1%2f", "1{v}"] {
+            assert_eq!(of(&format!("version={bad}")), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn the_checksum_belongs_to_the_very_file() {
+        let (a, b) = ("a".repeat(64), "b".repeat(64));
+        let sums =
+            format!("{a}  w64/putty-64bit-0.85-installer.msi\n{b}  w32/putty-0.85-installer.msi\n");
+        let pattern = r"(?P<sha256>[0-9a-f]{64})\s+\S*/{file}\n";
+        let of = |url: &str| named_checksums(pattern, &sums, url);
+        assert_eq!(
+            of("https://the.earth.li/0.85/w32/putty-0.85-installer.msi"),
+            Some((Some(b), None))
+        );
+        assert_eq!(
+            of("https://the.earth.li/0.85/w32/putty-0.86-installer.msi"),
+            None
+        );
+
+        // Electron's feeds: base64, and names with spaces.
+        let sha512 = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 64]);
+        let feed = format!("files:\n  - url: Notion Setup 7.48.0.exe\n    sha512: {sha512}\n");
+        let pattern = r"url: {file}\s+sha512: (?P<sha512>\S+)";
+        let url = "https://desktop-release.notion-static.com/Notion%20Setup%207.48.0.exe";
+        assert_eq!(
+            named_checksums(pattern, &feed, url),
+            Some((None, Some("07".repeat(64))))
+        );
+        assert_eq!(
+            named_checksums(pattern, &feed.replace(&sha512, "c2hvcnQ="), url),
+            None
+        );
     }
 
     #[test]

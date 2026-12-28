@@ -193,12 +193,57 @@ fn never_retry(candidate: &UpdateCandidate, error: Error) -> Error {
     }
 }
 
+/// A device fwupd can bring new firmware to.
+#[cfg(any(target_os = "linux", test))]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Updatable {
+    pub name: String,
+    pub plugin: String,
+}
+
+#[cfg(any(target_os = "linux", test))]
+impl Updatable {
+    /// The firmware the computer starts with.
+    pub fn is_system(&self) -> bool {
+        self.plugin == "uefi_capsule" && self.name == "System Firmware"
+    }
+}
+
+/// Empty without fwupd. Asks nobody on the internet.
+#[cfg(target_os = "linux")]
+pub(crate) async fn updatable() -> Vec<Updatable> {
+    let devices = FwupdBackend::devices("get-devices").await;
+    devices.map(only_updatable).unwrap_or_default()
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn only_updatable(devices: Vec<FwupdDevice>) -> Vec<Updatable> {
+    devices
+        .into_iter()
+        .filter(|d| d.flags.iter().any(|f| f == "updatable"))
+        .filter_map(|d| {
+            Some(Updatable {
+                name: d.name?,
+                plugin: d.plugin,
+            })
+        })
+        .collect()
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "PascalCase")]
+#[cfg_attr(
+    not(any(target_os = "linux", test)),
+    expect(dead_code, reason = "only the list of hardware on Linux asks for all")
+)]
 struct FwupdDevice {
     name: Option<String>,
     device_id: String,
     version: Option<String>,
+    #[serde(default)]
+    plugin: String,
+    #[serde(default)]
+    flags: Vec<String>,
     #[serde(default)]
     releases: Vec<FwupdRelease>,
 }
@@ -261,6 +306,20 @@ fn parse_devices(json: &str) -> Result<Vec<FwupdDevice>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_fwupd_can_update_is_called_updatable() {
+        let json = r#"{"Devices":[
+            {"Name":"System Firmware","DeviceId":"a","Plugin":"uefi_capsule","Version":"1.67",
+             "Flags":["internal","updatable","require-ac"]},
+            {"Name":"UEFI dbx","DeviceId":"b","Plugin":"uefi_dbx","Flags":["updatable"]},
+            {"Name":"TPM","DeviceId":"c","Plugin":"tpm","Flags":["internal"]},
+            {"DeviceId":"d"}]}"#;
+        let found = only_updatable(parse_devices(json).unwrap());
+        assert_eq!(found.len(), 2);
+        assert!(found[0].is_system());
+        assert!(!found[1].is_system());
+    }
     use crate::lang_backends::assert_refuses_bad_input;
 
     /// Keys as `fwupd_device_to_json_full` writes them

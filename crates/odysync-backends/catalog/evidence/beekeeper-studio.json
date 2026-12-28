@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "beekeeper-studio",
+  "version": "6.3.7",
+  "checked_at": "2026-12-28T14:29:49.0880623Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/beekeeper-studio/beekeeper-studio/releases/download/v6.3.7/Beekeeper-Studio-Setup-6.3.7-arm64.exe",
+      "size_bytes": 286066544,
+      "sha256": "ff479c81547cc7fdebf7cc7e836b885f7e0f66d581c2d83c205fc30c7c93772b",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Beekeeper Studio, Inc\", O=\"Beekeeper Studio, Inc\", S=Texas, C=US, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US, SERIALNUMBER=4754116",
+      "kind": "nsis",
+      "file_version": "6.3.7",
+      "product_name": "Beekeeper Studio"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/beekeeper-studio/beekeeper-studio/releases/download/v6.3.7/Beekeeper-Studio-Setup-6.3.7.exe",
+      "size_bytes": 282406600,
+      "sha256": "ab6ef81927c03de13c858fe4de49dbd09b5b1c7a89762e5d103c0b088a0b7793",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Beekeeper Studio, Inc\", O=\"Beekeeper Studio, Inc\", S=Texas, C=US, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US, SERIALNUMBER=4754116",
+      "kind": "nsis",
+      "file_version": "6.3.7",
+      "product_name": "Beekeeper Studio"
+    }
+  ]
+}

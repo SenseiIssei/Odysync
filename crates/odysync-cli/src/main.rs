@@ -277,6 +277,10 @@ enum Command {
     /// Devices Windows reports as not working, with what each problem means.
     Devices,
 
+    /// What is built in or plugged in: maker, model, driver or firmware version,
+    /// and who has updates for it.
+    Hardware,
+
     /// Processor, memory, graphics and disks of this machine.
     Sysinfo,
 
@@ -307,6 +311,25 @@ enum Command {
     /// Reports only; removes nothing.
     #[cfg(windows)]
     Leftovers,
+
+    /// List the folders that take up the most space. Reports only.
+    Folders {
+        /// Where to look. Your home folder when left out.
+        #[arg(long)]
+        folder: Option<std::path::PathBuf>,
+
+        /// How many levels to show.
+        #[arg(long, default_value_t = 2)]
+        depth: usize,
+
+        /// How many folders to show in each.
+        #[arg(long, default_value_t = 10)]
+        limit: usize,
+    },
+
+    /// List tasks and services that start with Windows. Reports only.
+    #[cfg(windows)]
+    Background,
 
     /// List files with the same content. Reports only; deletes nothing.
     Duplicates {
@@ -397,6 +420,28 @@ enum DriverAction {
 
     /// List the backups on disk, newest first.
     List,
+
+    /// Drivers that Windows Update has but does not install on its own.
+    ///
+    /// No other command installs them, and automatic care never does. Firmware
+    /// is listed as well, but Odysync does not install it.
+    Optional,
+
+    /// Install one driver from `odysync drivers optional`.
+    ///
+    /// The current driver is saved first. Needs administrator rights.
+    Install {
+        /// Its id, as shown by `odysync drivers optional`.
+        id: String,
+
+        /// Do not ask before installing.
+        #[arg(long, short)]
+        yes: bool,
+
+        /// Show what would happen, and install nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
 
     /// Re-add a backup's driver packages and install them.
     ///
@@ -723,12 +768,18 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         Command::Unhold { package } => {
-            let before = config.policy.holds.len();
+            let count = |p: &odysync_core::Policy| p.holds.len() + p.taken_back.len();
+            let before = count(&config.policy);
             config
                 .policy
                 .holds
                 .retain(|h| !h.package.eq_ignore_ascii_case(&package));
-            if config.policy.holds.len() == before {
+            // A version taken back in the app is released the same way.
+            config
+                .policy
+                .taken_back
+                .retain(|t| !t.package.eq_ignore_ascii_case(&package));
+            if count(&config.policy) == before {
                 println!("{package} was not held.");
             } else {
                 config.save(&config_path)?;
@@ -962,11 +1013,13 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         #[cfg(windows)]
-        Command::Drivers { action } => run_driver_action(action, cli.json, &style).await,
+        Command::Drivers { action } => run_driver_action(action, &config, cli.json, &style).await,
 
         Command::Clean { apply, only, yes } => run_clean(apply, only, yes, cli.json, &style).await,
 
-        Command::Care { yes, dry_run } => care::run(&config, yes, dry_run, cli.json, &style).await,
+        Command::Care { yes, dry_run } => {
+            care::run(&config, &config_path, yes, dry_run, cli.json, &style).await
+        }
 
         Command::Health => {
             let report = odysync_backends::device_health::report().await;
@@ -1112,7 +1165,7 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         Command::Devices => {
-            let problems = odysync_backends::devices::problems().await;
+            let problems = odysync_backends::devices::problems().await?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&problems)?);
             } else if problems.is_empty() {
@@ -1120,14 +1173,29 @@ async fn run(cli: Cli) -> Result<u8> {
             } else {
                 println!("{}", style.bold("Devices with problems\n"));
                 for d in &problems {
+                    let name = if d.name.is_empty() {
+                        "Unnamed device"
+                    } else {
+                        &d.name
+                    };
                     println!(
                         "  {}  {}",
-                        style.bold(&d.name),
+                        style.bold(name),
                         style.dim(&format!("({}, code {})", d.class, d.code))
                     );
                     println!("    {}", d.meaning);
                     println!("    {}\n", style.dim(&d.suggestion));
                 }
+            }
+            Ok(0)
+        }
+
+        Command::Hardware => {
+            let report = odysync_backends::hardware::report().await;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::hardware(&report, &style));
             }
             Ok(0)
         }
@@ -1154,6 +1222,44 @@ async fn run(cli: Cli) -> Result<u8> {
                 println!("{}", serde_json::to_string_pretty(&orphans)?);
             } else {
                 print!("{}", render::leftovers(&orphans, &style));
+            }
+            Ok(0)
+        }
+
+        Command::Folders {
+            folder,
+            depth,
+            limit,
+        } => {
+            use odysync_backends::files;
+            let Some(folder) = folder.or_else(files::home) else {
+                anyhow::bail!("your home folder was not found; name one with --folder");
+            };
+            let folder = std::path::absolute(folder)?;
+            let report = tokio::task::spawn_blocking(move || {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                files::folders::sizes(&folder, files::Until::stopped(&stop), &|_, _| {})
+            })
+            .await?;
+            if let Some(problem) = &report.problem {
+                anyhow::bail!("{}", problem.en);
+            }
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::folders(&report, depth, limit, &style));
+            }
+            Ok(0)
+        }
+
+        #[cfg(windows)]
+        Command::Background => {
+            use odysync_backends::startup_items::background::background_items;
+            let report = tokio::task::spawn_blocking(background_items).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::background(&report, &style));
             }
             Ok(0)
         }
@@ -1495,7 +1601,12 @@ fn print_restore(
 
 /// `odysync drivers <action>`.
 #[cfg(windows)]
-async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> Result<u8> {
+async fn run_driver_action(
+    action: DriverAction,
+    config: &Config,
+    json: bool,
+    style: &Style,
+) -> Result<u8> {
     use odysync_backends::driver_backup;
 
     match action {
@@ -1560,6 +1671,49 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
             Ok(0)
         }
 
+        DriverAction::Optional => {
+            if !json {
+                eprintln!("Asking Windows Update. This can take a minute or two.");
+            }
+            let found = odysync_backends::optional_drivers::list().await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&found)?);
+            } else {
+                print!("{}", render::optional_drivers(&found, style));
+            }
+            Ok(0)
+        }
+
+        DriverAction::Install { id, yes, dry_run } => {
+            let (source, candidate) = odysync_backends::optional_drivers::pick(&id).await?;
+            let plan = config.policy.plan(vec![candidate]);
+            if !json {
+                print!("{}", render::plan_table(&plan, style, true));
+            }
+            let ready = plan.iter().any(|p| p.is_actionable());
+            if ready && !dry_run {
+                if !json {
+                    driver_backup_notice(config, 1, style).await;
+                }
+                if !yes && !confirm(1)? {
+                    eprintln!("Cancelled.");
+                    return Ok(0);
+                }
+            }
+            let sources: [Box<dyn Backend>; 1] = [Box::new(source)];
+            let restore = config.restore_point;
+            let report = run_updates(config, &sources, &plan, dry_run, restore).await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::summary(&report, style));
+                if dry_run {
+                    println!("{}", style.dim("Dry run: nothing was installed."));
+                }
+            }
+            Ok(if ready { report.exit_code() as u8 } else { 1 })
+        }
+
         DriverAction::List => {
             let backups = driver_backup::list_backups()?;
             if json {
@@ -1620,6 +1774,8 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
 /// What a scan of several sources came to.
 pub(crate) struct Scan {
     pub candidates: Vec<UpdateCandidate>,
+    /// Those that could not be asked.
+    pub failed: Vec<odysync_core::BackendKind>,
     /// Sources were asked and not one of them answered.
     pub nothing_answered: bool,
 }
@@ -1640,14 +1796,19 @@ pub(crate) async fn scan_all(config: &Config, backends: &[Box<dyn Backend>]) -> 
 
     let nothing_answered = !results.is_empty() && results.iter().all(|r| r.result.is_err());
     let mut candidates = Vec::new();
+    let mut failed = Vec::new();
     for source in results {
         match source.result {
             Ok(found) => candidates.extend(found),
-            Err(e) => eprintln!("warning: {} could not be checked: {e}", source.name),
+            Err(e) => {
+                eprintln!("warning: {} could not be checked: {e}", source.name);
+                failed.push(source.kind);
+            }
         }
     }
     Scan {
         candidates,
+        failed,
         nothing_answered,
     }
 }
@@ -1674,7 +1835,9 @@ pub(crate) async fn run_updates(
     let _installing = interrupt::Installing::begin(Arc::clone(&cancel));
 
     let refs: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
+    let undo = odysync_auto::undo::Undo::here();
     let mut runner = Runner::new(refs, dry_run)
+        .with_keeper(undo.as_ref().map(|u| u as _))
         .with_max_retries(config.max_retries)
         .with_cancel(cancel);
     if !dry_run {

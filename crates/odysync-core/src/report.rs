@@ -3,6 +3,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use crate::history::Receipt;
 use crate::model::{ApplyOutcome, PackageId};
 use crate::said::Said;
 
@@ -23,6 +24,9 @@ pub struct ReportEntry {
     /// Why it did not work, when the outcome only has a sentence for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<Said>,
+    /// Where it came from, if its source says so.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<Receipt>,
 }
 
 impl ReportEntry {
@@ -81,6 +85,7 @@ impl RunReport {
             name,
             outcome,
             why,
+            receipt: None,
         });
     }
 

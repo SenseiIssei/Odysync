@@ -123,6 +123,101 @@ pub fn leftovers(found: &odysync_backends::orphans::Orphans, style: &Style) -> S
     out
 }
 
+/// `odysync folders`.
+pub fn folders(
+    report: &odysync_backends::files::folders::FolderReport,
+    depth: usize,
+    limit: usize,
+    style: &Style,
+) -> String {
+    use odysync_backends::files::folders::Folder;
+    use std::fmt::Write;
+
+    fn below(out: &mut String, folder: &Folder, level: usize, depth: usize, limit: usize) {
+        if level > depth {
+            return;
+        }
+        for folder in folder.folders.iter().take(limit) {
+            let size = human_bytes(folder.bytes);
+            let _ = writeln!(out, "{size:>12}  {}{}", "  ".repeat(level - 1), folder.name);
+            below(out, folder, level + 1, depth, limit);
+        }
+    }
+
+    let mut out = style.bold("Largest folders\n\n");
+    let Some(root) = &report.root else {
+        return out;
+    };
+    let _ = writeln!(
+        out,
+        "{:>12}  {}",
+        human_bytes(root.bytes),
+        root.path.display()
+    );
+    below(&mut out, root, 1, depth, limit);
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} files counted, {} folders could not be read.{}",
+            root.files,
+            report.unreadable,
+            if report.truncated {
+                " There is more."
+            } else {
+                ""
+            }
+        ))
+    );
+    out
+}
+
+/// `odysync background`.
+#[cfg(windows)]
+pub fn background(
+    report: &odysync_backends::startup_items::background::BackgroundReport,
+    style: &Style,
+) -> String {
+    use odysync_backends::startup_items::background::{BackgroundKind, When};
+    use std::fmt::Write;
+
+    let mut out = style.bold("Tasks and services that start with Windows\n\n");
+    if report.items.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    for item in &report.items {
+        let kind = match item.kind {
+            BackgroundKind::Task => "task",
+            BackgroundKind::Service => "service",
+        };
+        let when = match item.when {
+            When::Boot => "with Windows",
+            When::SignIn => "at sign-in",
+            When::Delayed => "shortly after the start",
+        };
+        let memory = match item.memory_bytes {
+            Some(bytes) => human_bytes(bytes),
+            None if item.running => "running".into(),
+            None => "-".into(),
+        };
+        let publisher = item.publisher.as_deref().unwrap_or("unknown publisher");
+        let _ = writeln!(
+            out,
+            "{memory:>12}  {} ({kind}, {when}, {publisher})",
+            item.name
+        );
+    }
+    if let Some(problem) = &report.problem {
+        let _ = writeln!(out, "\n  {}", problem.en);
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!("{} from Microsoft are not listed.", report.hidden))
+    );
+    out
+}
+
 /// `odysync duplicates`.
 pub fn duplicates(report: &odysync_backends::files::DuplicateReport, style: &Style) -> String {
     use std::fmt::Write;
@@ -317,7 +412,111 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
+/// What Windows Update has but does not install on its own.
+#[cfg(windows)]
+pub fn optional_drivers(
+    found: &odysync_backends::optional_drivers::OptionalDrivers,
+    style: &Style,
+) -> String {
+    use std::fmt::Write;
+
+    let mut out = String::new();
+    if found.items.is_empty() {
+        out.push_str("Windows Update offers no optional drivers for this computer.\n");
+    }
+    for item in &found.items {
+        let date = item.date.as_deref().unwrap_or("date unknown");
+        let _ = writeln!(out, "  {}  {}", style.bold(&item.name), style.dim(date));
+        for device in &item.devices {
+            let version = device.version.as_deref().unwrap_or("no driver");
+            let date = device.date.as_deref().map(|d| format!(" · {d}"));
+            let away = match device.connected {
+                true => "",
+                false => " · not plugged in",
+            };
+            let facts = format!("now {version}{}{away}", date.unwrap_or_default());
+            let _ = writeln!(out, "    {}  {}", device.name, style.dim(&facts));
+        }
+        if item.older == Some(true) {
+            let _ = writeln!(
+                out,
+                "    Its date is earlier than that of the driver in use."
+            );
+        }
+        let _ = writeln!(out, "    {}", item.said);
+        if item.installable {
+            let command = format!("odysync drivers install {}", item.id);
+            let _ = writeln!(out, "    {}", style.dim(&command));
+        }
+    }
+    for note in &found.notes {
+        let _ = writeln!(out, "\n{}", style.dim(&note.to_string()));
+    }
+    out
+}
+
 /// `odysync health`.
+pub fn hardware(report: &odysync_backends::hardware::HardwareReport, style: &Style) -> String {
+    use odysync_backends::hardware::{HardwareKind, VersionOf};
+    use std::fmt::Write;
+
+    let heading = |kind: HardwareKind| match kind {
+        HardwareKind::Firmware => "BIOS/UEFI",
+        HardwareKind::Mainboard => "Mainboard",
+        HardwareKind::Graphics => "Graphics",
+        HardwareKind::Chipset => "Chipset",
+        HardwareKind::Network => "Network",
+        HardwareKind::Sound => "Sound",
+        HardwareKind::Drive => "Drives",
+        HardwareKind::Printer => "Printers",
+        HardwareKind::Usb => "USB devices",
+    };
+
+    let mut out = String::new();
+    let mut last = None;
+    for item in &report.items {
+        if last != Some(item.kind) {
+            let gap = if last.is_some() { "\n" } else { "" };
+            let _ = writeln!(out, "{gap}{}\n", style.bold(heading(item.kind)));
+            last = Some(item.kind);
+        }
+        let mut facts = Vec::new();
+        // Most names begin with their maker already.
+        if let Some(maker) = &item.manufacturer
+            && !item.name.to_lowercase().starts_with(&maker.to_lowercase())
+        {
+            facts.push(maker.clone());
+        }
+        if let Some(of) = item.version_of {
+            let of = match of {
+                VersionOf::Driver => "driver",
+                VersionOf::Firmware => "firmware",
+            };
+            let version = item.version.as_deref().unwrap_or("version unknown");
+            facts.push(format!("{of} {version}"));
+        }
+        facts.extend(item.date.clone());
+        let count = match item.count {
+            0 | 1 => String::new(),
+            n => format!("{n} x "),
+        };
+        let _ = writeln!(
+            out,
+            "  {count}{}  {}",
+            style.bold(&item.name),
+            style.dim(&facts.join(" · "))
+        );
+        let _ = writeln!(out, "    {}", item.update.said);
+        if let Some(url) = item.update.url {
+            let _ = writeln!(out, "    {}", style.dim(url));
+        }
+    }
+    for note in &report.notes {
+        let _ = writeln!(out, "\n{}", style.dim(&note.to_string()));
+    }
+    out
+}
+
 pub fn health(report: &odysync_backends::device_health::HealthReport, style: &Style) -> String {
     use odysync_backends::device_health::HealthState;
     use std::fmt::Write;

@@ -8,7 +8,7 @@ use tokio::io::{
 };
 
 use odysync_core::model::ApplyOutcome;
-use odysync_core::{ProgressEvent, Said};
+use odysync_core::{ProgressEvent, Receipt, Said};
 
 pub const VERSION: u8 = 1;
 /// The longest line, without its end.
@@ -134,6 +134,9 @@ pub enum Event {
         entry: String,
         outcome: ApplyOutcome,
         why: Option<Said>,
+        /// For the history, which the app keeps.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        receipt: Option<Receipt>,
     },
     /// The last one. `restart`: Windows wants one to finish.
     End {
@@ -370,18 +373,30 @@ mod tests {
     #[test]
     fn an_answer_arrives_as_it_was_sent() {
         let said = Said::new("apply.running", "{name} is running").with("name", "Git");
+        let receipt = Receipt {
+            url: "https://example.org/git.exe".into(),
+            sha256: "ab".into(),
+            signer: "CN=Git".into(),
+        };
         let line = Event::Result {
             entry: "git".into(),
             outcome: ApplyOutcome::Failed {
                 detail: "a\nb".into(),
             },
             why: Some(said.clone()),
+            receipt: Some(receipt.clone()),
         }
         .to_line();
         assert_eq!(line.matches('\n').count(), 1, "{line}");
         match Event::parse(line.trim_end().as_bytes()) {
-            Some(Event::Result { entry, why, .. }) => {
+            Some(Event::Result {
+                entry,
+                why,
+                receipt: came,
+                ..
+            }) => {
                 assert_eq!((entry.as_str(), why), ("git", Some(said)));
+                assert_eq!(came, Some(receipt));
             }
             other => panic!("{other:?}"),
         }

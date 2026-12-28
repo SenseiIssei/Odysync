@@ -28,10 +28,17 @@ pub struct Policy {
     /// Turning this off is what `winget --include-unknown` effectively does,
     /// so it stays on unless the user knowingly opts out per package.
     pub require_known_versions: bool,
+    /// How many days a new version has to be out before automatic care
+    /// installs it, see [`crate::release_age`]. Never holds back an update that
+    /// somebody starts by hand. 0 switches it off.
+    pub minimum_age: u32,
     /// Packages never to touch, by `backend:id` or bare id.
     pub exclude: Vec<String>,
     /// Packages pinned to a specific version, or held at their current one.
     pub holds: Vec<Hold>,
+    /// Versions the user took back. Only something newer is offered again.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub taken_back: Vec<TakenBack>,
     /// Whether the running process currently has admin/root rights.
     #[serde(skip)]
     pub elevated: bool,
@@ -47,8 +54,10 @@ impl Default for Policy {
         Self {
             stable_only: true,
             require_known_versions: true,
+            minimum_age: 3,
             exclude: Vec::new(),
             holds: Vec::new(),
+            taken_back: Vec::new(),
             elevated: false,
             asks_for_rights: false,
         }
@@ -68,7 +77,25 @@ pub struct Hold {
     pub note: Option<String>,
 }
 
+/// An update that was undone, see [`crate::kept_versions`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenBack {
+    /// `backend:id`.
+    pub package: String,
+    pub version: String,
+}
+
 impl Policy {
+    /// Do not offer `version` of `package` again. Replaces an earlier one.
+    pub fn take_back(&mut self, package: &str, version: &str) {
+        self.taken_back
+            .retain(|t| !t.package.eq_ignore_ascii_case(package));
+        self.taken_back.push(TakenBack {
+            package: package.into(),
+            version: version.into(),
+        });
+    }
+
     /// Drop every hold that applies to `id`, whichever way it was written
     /// down. Returns how many there were.
     ///
@@ -84,10 +111,12 @@ impl Policy {
             size_bytes: None,
             expected_sha256: None,
         };
-        let before = self.holds.len();
+        let before = self.holds.len() + self.taken_back.len();
         self.holds
             .retain(|h| !Self::matches(&h.package, &candidate));
-        before - self.holds.len()
+        self.taken_back
+            .retain(|t| !Self::matches(&t.package, &candidate));
+        before - self.holds.len() - self.taken_back.len()
     }
 
     /// Does `pattern` refer to this candidate? Matches either the fully
@@ -145,7 +174,27 @@ impl Policy {
             }
         }
 
-        // 3. Elevation constraints. Store apps silently corrupt their install
+        // Taken back: neither that version nor one that cannot be shown to be
+        // newer than it.
+        let taken_back = self.taken_back.iter().find(|t| {
+            Self::matches(&t.package, candidate)
+                && !Version::parse(&t.version).is_upgrade_to(&candidate.available)
+        });
+        if let Some(taken_back) = taken_back {
+            return Some(SkipReason::TakenBack {
+                version: taken_back.version.clone(),
+            });
+        }
+
+        // 3. What is known to be no upgrade is no update at all, so the rules
+        //    below have nothing to say about it: without this, a driver that is
+        //    installed already waited for administrator rights.
+        let known = candidate.installed.is_known() && candidate.available.is_known();
+        if known && !candidate.installed.is_upgrade_to(&candidate.available) {
+            return Some(SkipReason::NotAnUpgrade);
+        }
+
+        // 4. Elevation constraints. Store apps silently corrupt their install
         //    state when driven from an elevated process, so this is a hard no.
         if candidate.id.backend.forbids_elevation() && self.elevated {
             return Some(SkipReason::RequiresUnelevated);
@@ -155,7 +204,7 @@ impl Policy {
             return Some(SkipReason::RequiresElevation);
         }
 
-        // 4. Version sanity. This is the core guard.
+        // 5. Version sanity. This is the core guard.
         if self.require_known_versions {
             if !candidate.installed.is_known() {
                 return Some(SkipReason::UnknownInstalledVersion);
@@ -165,14 +214,14 @@ impl Policy {
             }
         }
 
-        // 5. Never move sideways or backwards. `is_upgrade_to` returns false
-        //    for unknown versions, so this also catches the case where the
-        //    user disabled `require_known_versions`.
+        // 6. Never move sideways or backwards. Known versions were compared
+        //    above; `is_upgrade_to` returns false for unknown ones, so this
+        //    catches the case where the user disabled `require_known_versions`.
         if !candidate.installed.is_upgrade_to(&candidate.available) {
             return Some(SkipReason::NotAnUpgrade);
         }
 
-        // 6. Stable channel enforcement.
+        // 7. Stable channel enforcement.
         if self.stable_only && candidate.available.is_prerelease() {
             return Some(SkipReason::PrereleaseBlocked {
                 version: candidate.available.raw().to_string(),
@@ -238,6 +287,27 @@ mod tests {
             assert_eq!(p.holds.len(), 1);
             assert_eq!(p.release(&id), 0);
         }
+    }
+
+    #[test]
+    fn a_version_that_was_taken_back_waits_for_a_newer_one() {
+        let mut p = policy();
+        p.take_back("winget:Mozilla.Firefox", "1.1.0");
+        p.take_back("winget:mozilla.firefox", "1.2.0");
+        for (offered, blocked) in [("1.1.0", true), ("1.2.0", true), ("1.2.1", false)] {
+            let reason = p.evaluate(&candidate("1.0.0", offered));
+            let version = "1.2.0".to_string();
+            assert_eq!(
+                reason,
+                blocked.then_some(SkipReason::TakenBack { version }),
+                "{offered}"
+            );
+        }
+        let json = serde_json::to_string(&p).unwrap();
+        let mut read: Policy = serde_json::from_str(&json).unwrap();
+        assert_eq!(read.taken_back, p.taken_back);
+        assert_eq!(read.release(&candidate("1", "2").id), 1);
+        assert_eq!(read.evaluate(&candidate("1.0.0", "1.2.0")), None);
     }
 
     /// A Windows update: native id is `<guid>.<revision>`, but the name a user
@@ -490,6 +560,21 @@ mod tests {
             ..Policy::default()
         };
         assert_eq!(elevated.evaluate(&c), None);
+    }
+
+    #[test]
+    fn what_is_installed_already_does_not_wait_for_rights() {
+        let mut c = candidate("552.22", "552.22");
+        c.id = PackageId::new(BackendKind::NvidiaGpu, "geforce-driver");
+        assert!(c.requires_elevation());
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::NotAnUpgrade));
+        c.available = Version::parse("551.86");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::NotAnUpgrade));
+        c.available = Version::parse("560.10");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::RequiresElevation));
+        // Nobody can tell, so it is still said that rights are missing.
+        c.installed = Version::parse("Unknown");
+        assert_eq!(policy().evaluate(&c), Some(SkipReason::RequiresElevation));
     }
 
     #[test]

@@ -15,6 +15,14 @@ import type {
   Config,
   HistoryEntryDto,
   HardwareInfoDto,
+  HardwareReport,
+  StartTimes,
+  OptionalDriversDto,
+  BackgroundReport,
+  FolderPlace,
+  FolderReport,
+  KeptVersions,
+  UndoOutlookDto,
   InstalledPackageDto,
   InstalledProgramDto,
   OpenProgram,
@@ -417,6 +425,75 @@ export async function removeOrphans(ids: number[]): Promise<RemovedOrphanDto[]> 
 /** Show a file in Explorer, Finder or the Linux file manager. */
 export async function revealPath(path: string): Promise<void> {
   return invoke<void>("reveal_path", { path });
+}
+
+/** What is built in and plugged in. Only reads, and asks nothing online. */
+export async function hardwareReport(): Promise<HardwareReport> {
+  return invoke<HardwareReport>("hardware");
+}
+
+/**
+ * Open the manufacturer's page of one device in the default browser. Takes the
+ * id: the address comes from the Rust side, never from the page.
+ */
+export async function openHardwarePage(id: string): Promise<void> {
+  return invoke<void>("open_hardware_page", { id });
+}
+
+/** What Windows Update offers only by choice. As slow as an update scan. */
+export async function optionalDrivers(): Promise<OptionalDriversDto> {
+  return invoke<OptionalDriversDto>("optional_drivers");
+}
+
+/** Install one of them. Always ask the user first. */
+export async function installOptionalDriver(id: string, restorePoint: boolean): Promise<ApplyResultDto> {
+  return invoke<ApplyResultDto>("install_optional_driver", { id, restorePoint });
+}
+
+/** Where looking for large folders can begin. */
+export async function folderPlaces(): Promise<FolderPlace[]> {
+  return invoke<FolderPlace[]>("folder_places");
+}
+
+/**
+ * What the folders below `path` take up. Seconds to minutes, with
+ * `folders-progress` events; a new call ends the one before.
+ */
+export async function folderSizes(path: string): Promise<FolderReport> {
+  return invoke<FolderReport>("folder_sizes", { path });
+}
+
+export async function stopFolderSizes(): Promise<void> {
+  return invoke<void>("stop_folder_sizes");
+}
+
+/** How long the last starts of Windows took, from its own log. */
+export async function bootTimes(): Promise<StartTimes> {
+  return invoke<StartTimes>("boot_times");
+}
+
+/** Tasks and services that start with Windows or after signing in. Only looks. */
+export async function backgroundItems(): Promise<BackgroundReport> {
+  return invoke<BackgroundReport>("background_items");
+}
+
+/** Whether these updates could be taken back, in the same order. */
+export async function undoOutlook(ids: string[]): Promise<UndoOutlookDto[]> {
+  return invoke<UndoOutlookDto[]>("undo_outlook", { ids });
+}
+
+export async function keptVersions(): Promise<KeptVersions> {
+  return invoke<KeptVersions>("kept_versions");
+}
+
+/** Put the kept version back. Always ask the user first. */
+export async function undoUpdate(id: string): Promise<{ id: string; name: string; from: string; to: string }> {
+  return invoke("undo_update", { id });
+}
+
+/** Delete a kept version; the program itself stays as it is. */
+export async function forgetKeptVersion(id: string): Promise<KeptVersions> {
+  return invoke<KeptVersions>("forget_kept_version", { id });
 }
 
 /** Open the Ko-fi page in the default browser. */

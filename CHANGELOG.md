@@ -7,6 +7,91 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-28
+
+### Added
+- **Twenty-seven more programs are updated straight from their publisher:**
+  VLC, LibreOffice, GIMP, PuTTY, Signal, Notion, Wireshark, Krita, Go, Zoom,
+  Vivaldi, Zotero, Mattermost, Beekeeper Studio, MongoDB Compass, Bambu Studio,
+  OrcaSlicer, Yubico Authenticator, Trezor Suite, Podman Desktop, Zed,
+  Rocket.Chat, Git LFS, Azure CLI, Azure Storage Explorer, HeidiSQL and Anki.
+  Each was installed in an older version and updated by Odysync on a test
+  machine, and from now on that happens every week. Zoom, Vivaldi and Zotero
+  publish no checksum; for them the signature is the only proof. LibreOffice
+  and Krita stay on the line that is installed as long as the publisher offers
+  it.
+- **Automatic care waits three days before it installs a new version**, so that
+  a release that is withdrawn or was tampered with does not reach you first.
+  Windows and Defender updates, .NET security updates and updates that close an
+  exploited hole do not wait, and after 14 days the newest version is taken in
+  any case. What you start by hand is never held back. `minimum-age` in the
+  configuration changes the number of days, 0 switches it off.
+- **Updates that close a hole attackers are known to use are marked**, for
+  Chrome, Firefox and Notepad++ so far. Only where the publisher itself names
+  the hole and the version that closes it; no mark is no promise.
+- **The history says where every update came from**: the address, the checksum
+  of the file, who signed it, and the version read back afterwards. For now for
+  programs that come directly from their publisher.
+- **Updates can be taken back** (Windows, programs installed for one user only;
+  at first DBeaver, Greenshot and Joplin). Odysync keeps
+  the old version for up to 7 days and 2 GB in all, and offers the version that
+  was taken back only once there is a newer one. Before an update it says
+  whether that will be possible. What goes back is the program, not its data.
+- **Which folders take up the space**: every folder with all that is in it,
+  largest first. Counted is the space on the disk, files with several names
+  once, and nothing is fetched from the cloud. `odysync folders` lists them.
+- **Tasks and services that start with Windows**, with their publisher and the
+  memory they take right now. Microsoft's own are left out, and nothing is
+  switched. `odysync background` lists them.
+- **A list of the hardware** with `odysync hardware`: BIOS or UEFI, mainboard,
+  graphics, chipset, network, sound, drives, printers and USB devices, each with
+  maker, model, the installed driver or firmware version, its date, and who has
+  updates for it. Where Odysync knows no official way it says so. It only reads,
+  asks nobody on the internet and leaves serial numbers out. AI agents get the
+  same list with `list_hardware`. For Windows and Linux.
+- **Optional drivers from Windows Update**, on a list of their own with
+  `odysync drivers optional`, together with the driver each device runs on now.
+  They are installed one at a time and only when you pick one, with
+  `odysync drivers install`. The current driver is saved first, and afterwards
+  Odysync checks which one the device uses.
+- **Updates appear as soon as their source has answered**, not only when the whole
+  check is finished. What is still from the last check says so.
+- **New pages in the app:** "Devices" under System and "Disk space" under Clean up.
+  The startup page also shows tasks and services that start along and how long
+  Windows takes to start, full and fast starts apart, from the log of Windows
+  itself. The history shows the receipt of each update and puts kept old versions
+  back.
+- Each update says when it was released.
+
+### Changed
+- Drivers that Windows would not install on its own no longer appear among the
+  usual updates, so "update everything" leaves them alone.
+- Firmware that Windows Update offers as a driver is shown but never installed.
+- The README is short and the same in all 18 languages, with a film of the app in
+  each. The full lists moved to `docs/features.md`, `docs/command-line.md` and
+  `docs/building.md`.
+- With the window closed the app gives free memory back to Windows and runs with
+  fewer threads. It needs about a third less than before.
+
+### Fixed
+- **What is installed already is no longer listed as an update.** Without
+  administrator rights a driver of the same version was shown, and counted, as
+  waiting for them.
+- **Problems with devices are explained in the language of the app**, and when
+  Windows cannot be asked, the page says so instead of "every device is working".
+- **A slow answer no longer holds up everything.** The hardware list shows after
+  at most 10 seconds what it has and says that something is missing. A search
+  for optional drivers ends after 3 minutes with an explanation and can be
+  cancelled.
+- Texts in 34 languages were proofread again and corrected: wrong or overly
+  literal wording, mixed forms of address and terms that differed between pages.
+
+### Removed
+- **Arduino IDE and Raspberry Pi Imager are no longer updated by Odysync
+  itself.** Their installers can wait for an answer although they were told to
+  be silent: the update of Arduino IDE stopped after half an hour each time,
+  and Raspberry Pi Imager brings a driver Windows asks about.
+
 ## [3.4.2] - 2026-12-28
 
 ### Security

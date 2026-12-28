@@ -158,16 +158,16 @@ mod tests {
 
     /// Captured from a German Windows 11 machine with two adapters. The old
     /// pnputil parser returned nothing for this machine.
-    const REAL: &str = r#"[{"Name":"NVIDIA GeForce RTX 4080","PNPDeviceID":"PCI\\VEN_10DE&DEV_2704&SUBSYS_51121462&REV_A1\\4&8FC2AB9&0&0009","DriverVersion":"32.0.16.1692"},{"Name":"AMD Radeon(TM) Graphics","PNPDeviceID":"PCI\\VEN_1002&DEV_13C0&SUBSYS_7E261462&REV_CB\\4&16ADCFD2&0&0041","DriverVersion":"32.0.21042.62"}]"#;
+    const REAL: &str = r#"[{"Name":"NVIDIA GeForce RTX 3060","PNPDeviceID":"PCI\\VEN_10DE&DEV_2504&SUBSYS_12345678&REV_A1\\4&1A2B3C4&0&0009","DriverVersion":"32.0.16.1692"},{"Name":"AMD Radeon(TM) Graphics","PNPDeviceID":"PCI\\VEN_1002&DEV_13C0&SUBSYS_7E261462&REV_CB\\4&16ADCFD2&0&0041","DriverVersion":"32.0.21042.62"}]"#;
 
     #[test]
     fn video_controllers_are_parsed_whatever_the_os_language() {
         let adapters = parse_video_controllers(REAL);
         assert_eq!(adapters.len(), 2);
         assert_eq!(adapters[0].vendor, GpuVendor::Nvidia);
-        assert_eq!(adapters[0].device_id, "2704");
+        assert_eq!(adapters[0].device_id, "2504");
         assert_eq!(adapters[0].driver_version, "32.0.16.1692");
-        assert_eq!(adapters[0].name, "NVIDIA GeForce RTX 4080");
+        assert_eq!(adapters[0].name, "NVIDIA GeForce RTX 3060");
         assert_eq!(adapters[1].vendor, GpuVendor::Amd);
         assert_eq!(adapters[1].device_id, "13C0");
     }

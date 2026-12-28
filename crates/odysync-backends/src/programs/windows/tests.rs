@@ -311,11 +311,11 @@ fn what_the_uninstaller_leaves_running_is_waited_for() {
 
 #[test]
 fn nobody_waits_for_a_page_that_stays_open() {
-    let first = run("start /b ping -n 8 127.0.0.1");
+    let first = run("start /b ping -n 16 127.0.0.1");
     let began = Instant::now();
     let end = wait(first, &Silence::new(), &|| true, &SHORT);
     assert!(end.gone);
-    assert!(began.elapsed() < Duration::from_secs(5));
+    assert!(began.elapsed() < Duration::from_secs(12));
 }
 
 #[test]

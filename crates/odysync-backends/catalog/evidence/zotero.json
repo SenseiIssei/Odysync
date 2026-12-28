@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "zotero",
+  "version": "11.0",
+  "checked_at": "2026-12-28T14:29:09.3048732Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.zotero.org/client/release/11.0/Zotero-11.0_x64_setup.exe",
+      "size_bytes": 125239016,
+      "sha256": "76d3fffa1f9442a8919b0075504f78d3e53d355e2a9cd090abf472a533edba0b",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=Corporation for Digital Scholarship, O=Corporation for Digital Scholarship, L=Falls Church, S=Virginia, C=US",
+      "kind": "other",
+      "file_version": "7.0",
+      "product_name": "Zotero"
+    }
+  ]
+}

@@ -6,12 +6,16 @@
 //! window does not stop it, and a new window joins it.
 
 use std::path::PathBuf;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
+use odysync_backends::direct::catalog::Catalog;
+use odysync_backends::exploited;
 use odysync_backends::scan::{EarlyAnswer, Reuse, ScanProgress, ScanWatcher, SourceScan};
 use odysync_backends::scan_cache::{self, ScanCache};
 use odysync_core::config::Config;
-use odysync_core::model::{BackendKind, UpdateCandidate};
+use odysync_core::model::{BackendKind, SkipReason, UpdateCandidate};
+use odysync_core::{Backend, ReleaseAges};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
@@ -44,15 +48,23 @@ pub struct SourceAnswerDto {
 }
 
 /// Sort candidates into what can be installed and what is held back, and why.
+/// What is known to be no newer is neither: it is no update, and is not counted.
 fn sorted(
     config: &Config,
     kind: BackendKind,
     candidates: Vec<UpdateCandidate>,
+    ages: &ReleaseAges,
+    catalog: &Catalog,
 ) -> (Vec<UpdateDto>, Vec<SkippedDto>) {
     let mut actionable = Vec::new();
     let mut skipped = Vec::new();
     for entry in config.policy.plan(candidates) {
         let c = &entry.candidate;
+        let known = c.installed.is_known() && c.available.is_known();
+        if known && entry.blocked_by == Some(SkipReason::NotAnUpgrade) {
+            continue;
+        }
+        let exploited = exploited::closed_by_update(catalog, c);
         match &entry.blocked_by {
             Some(reason) => skipped.push(SkippedDto {
                 backend: kind.id().to_string(),
@@ -62,15 +74,26 @@ fn sorted(
                 installed: c.installed.raw().to_string(),
                 available: c.available.raw().to_string(),
                 said: reason.said(),
+                exploited,
             }),
-            None => actionable.push(UpdateDto {
-                backend: kind.id().to_string(),
-                id: c.id.to_string(),
-                name: c.name.clone(),
-                installed: c.installed.raw().to_string(),
-                available: c.available.raw().to_string(),
-                size_bytes: c.size_bytes,
-            }),
+            None => {
+                let seen = ages.get(c);
+                let day = |published| {
+                    seen.filter(|s| s.published == published)
+                        .map(|s| s.since.to_string())
+                };
+                actionable.push(UpdateDto {
+                    backend: kind.id().to_string(),
+                    id: c.id.to_string(),
+                    name: c.name.clone(),
+                    installed: c.installed.raw().to_string(),
+                    available: c.available.raw().to_string(),
+                    size_bytes: c.size_bytes,
+                    released: day(true),
+                    first_seen: day(false),
+                    exploited,
+                });
+            }
         }
     }
     (actionable, skipped)
@@ -82,9 +105,33 @@ struct ToWindow<'a> {
     config: &'a Config,
     /// Sources whose last answer the page has got already.
     shown: Vec<BackendKind>,
+    /// To ask them about the versions they offer.
+    sources: Vec<&'a dyn Backend>,
+    ages: Mutex<ReleaseAges>,
+    catalog: Catalog,
 }
 
 impl ToWindow<'_> {
+    fn sorted(
+        &self,
+        kind: BackendKind,
+        candidates: Vec<UpdateCandidate>,
+    ) -> (Vec<UpdateDto>, Vec<SkippedDto>) {
+        let ages = self.ages.lock().unwrap_or_else(|e| e.into_inner());
+        sorted(self.config, kind, candidates, &ages, &self.catalog)
+    }
+
+    /// Remember since when the updates of `source` have been on offer.
+    fn learn(&self, source: BackendKind, candidates: &[UpdateCandidate]) {
+        let backend = self.sources.iter().find(|s| s.kind() == source);
+        self.ages.lock().unwrap_or_else(|e| e.into_inner()).learn(
+            candidates,
+            |kind| kind == source,
+            |c| backend.map(|b| b.release_facts(c)).unwrap_or_default(),
+            jiff::Timestamp::now(),
+        );
+    }
+
     fn send(
         &self,
         kind: BackendKind,
@@ -93,7 +140,7 @@ impl ToWindow<'_> {
         checked_at: Option<u64>,
         candidates: Vec<UpdateCandidate>,
     ) {
-        let (actionable, skipped) = sorted(self.config, kind, candidates);
+        let (actionable, skipped) = self.sorted(kind, candidates);
         self.emit(SourceAnswerDto {
             backend: kind.id().to_string(),
             name: name.to_string(),
@@ -131,13 +178,16 @@ impl ScanWatcher for ToWindow<'_> {
 
     fn answered(&self, source: &SourceScan) {
         match &source.result {
-            Ok(found) => self.send(
-                source.kind,
-                &source.name,
-                Origin::Checked,
-                Some(source.checked_at),
-                found.clone(),
-            ),
+            Ok(found) => {
+                self.learn(source.kind, found);
+                self.send(
+                    source.kind,
+                    &source.name,
+                    Origin::Checked,
+                    Some(source.checked_at),
+                    found.clone(),
+                );
+            }
             Err(e) => self.emit(SourceAnswerDto {
                 backend: source.kind.id().to_string(),
                 name: source.name.clone(),
@@ -170,10 +220,14 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
 
     let config = crate::commands::config_with_rights(app, state);
     let (cancel, generation) = state.begin_scan();
+    let dir = state.config_path.with_file_name("");
     let mut window = ToWindow {
         app,
         config: &config,
         shown: Vec::new(),
+        sources: Vec::new(),
+        ages: Mutex::new(ReleaseAges::load(&dir)),
+        catalog: Catalog::embedded(),
     };
 
     // What is known from last time goes out before anything is started.
@@ -206,6 +260,8 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         .map(|p| p.backend.as_ref())
         .collect();
     tracing::info!(backends = usable.len(), fresh, "starting scan");
+    window.sources = usable.clone();
+    let before = ReleaseAges::load(&dir);
 
     let limit = Duration::from_secs(u64::from(config.backend_timeout_secs.max(10)));
     let reuse = (!fresh).then(|| Reuse {
@@ -224,6 +280,15 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         }
     }
 
+    {
+        let ages = window.ages.lock().unwrap_or_else(|e| e.into_inner());
+        if *ages != before
+            && let Err(e) = ages.save(&dir)
+        {
+            tracing::warn!(error = %e, "could not remember since when updates are on offer");
+        }
+    }
+
     let mut actionable = Vec::new();
     let mut skipped = Vec::new();
     let mut failed_backends = Vec::new();
@@ -234,7 +299,7 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
             Ok(candidates) => {
                 // Kept so that `apply` can act without scanning again.
                 found.insert(kind.id().to_string(), candidates.clone());
-                let (a, s) = sorted(&config, kind, candidates);
+                let (a, s) = window.sorted(kind, candidates);
                 actionable.extend(a);
                 skipped.extend(s);
             }
@@ -264,8 +329,12 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         skipped,
         total,
         failed_backends,
+        exploited_checked: window.catalog.exploited_checked.clone(),
     };
     state.finish_scan(&result, generation);
+    if crate::window::main(app).is_none() {
+        crate::window::rest(app);
+    }
     Ok(result)
 }
 
@@ -291,11 +360,72 @@ mod tests {
             &config,
             BackendKind::Npm,
             vec![candidate("held"), candidate("free")],
+            &ReleaseAges::default(),
+            &Catalog::embedded(),
         );
         assert_eq!(actionable.len(), 1);
         assert_eq!(actionable[0].name, "free");
         assert_eq!(skipped.len(), 1);
         assert!(!skipped[0].reason.is_empty());
+    }
+
+    #[test]
+    fn what_is_installed_already_is_neither_listed_nor_counted() {
+        let candidate = |installed: &str, available: &str| UpdateCandidate {
+            id: PackageId::new(BackendKind::NvidiaGpu, "geforce-driver"),
+            name: "Example driver".into(),
+            installed: Version::parse(installed),
+            available: Version::parse(available),
+            size_bytes: None,
+            expected_sha256: None,
+        };
+        let listed = |installed, available| {
+            let (actionable, skipped) = sorted(
+                &Config::default(),
+                BackendKind::NvidiaGpu,
+                vec![candidate(installed, available)],
+                &ReleaseAges::default(),
+                &Catalog::embedded(),
+            );
+            assert!(actionable.is_empty(), "there are no rights here");
+            skipped.len()
+        };
+        assert_eq!(listed("552.22", "552.22"), 0);
+        assert_eq!(listed("552.22", "560.10"), 1);
+        assert_eq!(listed("Unknown", "552.22"), 1, "nobody can tell");
+    }
+
+    #[test]
+    fn an_update_says_how_old_it_is_and_what_it_closes() {
+        let candidate = UpdateCandidate {
+            id: PackageId::new(BackendKind::Direct, "user:notepad-plus-plus"),
+            name: "Notepad++".into(),
+            installed: Version::parse("8.8.8"),
+            available: Version::parse("8.9.9.1"),
+            size_bytes: None,
+            expected_sha256: None,
+        };
+        let day: jiff::Timestamp = "2026-12-01T08:00:00Z".parse().unwrap();
+        let shown = |published: Option<jiff::Timestamp>| {
+            let mut ages = ReleaseAges::default();
+            let facts = odysync_core::ReleaseFacts {
+                published,
+                security: false,
+            };
+            let offers = vec![candidate.clone()];
+            ages.learn(&offers, |_| true, |_| facts, day);
+            let config = Config::default();
+            let catalog = Catalog::embedded();
+            let (updates, _) = sorted(&config, BackendKind::Direct, offers, &ages, &catalog);
+            serde_json::to_value(&updates[0]).unwrap()
+        };
+        let known = shown(Some(day));
+        assert_eq!(known["released"], "2026-12-01T08:00:00Z");
+        assert!(known["first_seen"].is_null());
+        assert_eq!(known["exploited"][0]["cve"], "CVE-2025-15556");
+        let unknown = shown(None);
+        assert!(unknown["released"].is_null());
+        assert_eq!(unknown["first_seen"], "2026-12-01T08:00:00Z");
     }
 
     /// The page tells them apart by these words.

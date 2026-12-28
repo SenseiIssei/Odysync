@@ -13,6 +13,7 @@ pub mod error;
 pub mod files;
 pub mod health;
 pub mod history;
+pub mod kept_versions;
 pub mod language;
 pub mod maintenance;
 pub mod model;
@@ -21,6 +22,7 @@ pub mod policy;
 pub mod proc;
 #[cfg(windows)]
 pub mod protected;
+pub mod release_age;
 pub mod report;
 pub mod restore;
 pub mod runner;
@@ -35,13 +37,15 @@ pub use backend::{ApplyPhase, ApplyProgress, Backend, OnBytes, Prepared};
 pub use cleanup::{CleanupCategory, CleanupFinding, CleanupOutcome, Reversibility};
 pub use config::Config;
 pub use error::{Error, Result};
-pub use history::{HistoryEntry, HistoryOutcome, UpdateHistory};
+pub use history::{HistoryEntry, HistoryOutcome, Receipt, UpdateHistory};
+pub use kept_versions::{KeepsVersions, KeptVersions};
 pub use maintenance::{Maintenance, MaintenanceKind, MaintenanceResult};
 pub use model::{
     ApplyOutcome, BackendKind, InstalledPackage, PackageId, PlannedUpdate, SkipReason,
     UpdateCandidate,
 };
 pub use policy::{Hold, Policy};
+pub use release_age::{ReleaseAges, ReleaseFacts};
 pub use report::RunReport;
 pub use restore::RestorePointGuard;
 pub use runner::{ProgressEmitter, ProgressEvent, Runner};

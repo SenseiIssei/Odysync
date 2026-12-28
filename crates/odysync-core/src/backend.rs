@@ -9,7 +9,9 @@
 use async_trait::async_trait;
 
 use crate::error::{Error, Result};
+use crate::history::Receipt;
 use crate::model::{BackendKind, InstalledPackage, UpdateCandidate};
+use crate::release_age::ReleaseFacts;
 
 /// Progress phase reported during `apply_with_progress`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -45,6 +47,11 @@ pub trait Prepared: Send {
     /// Time has passed since the download, so whatever may have changed is
     /// checked again right before anything is started.
     async fn install(self: Box<Self>) -> Result<()>;
+
+    /// Where it came from and what was checked, for the history.
+    fn receipt(&self) -> Option<Receipt> {
+        None
+    }
 }
 
 /// A source of software updates.
@@ -86,6 +93,12 @@ pub trait Backend: Send + Sync {
     /// backends, for example).
     async fn list_installed(&self) -> Result<Vec<InstalledPackage>> {
         Ok(Vec::new())
+    }
+
+    /// What the last [`scan`](Backend::scan) learned about the version it
+    /// offers for `candidate`, beyond its number. Asks nobody.
+    fn release_facts(&self, _candidate: &UpdateCandidate) -> ReleaseFacts {
+        ReleaseFacts::default()
     }
 
     /// Whether [`prepare`](Backend::prepare) can download without installing.

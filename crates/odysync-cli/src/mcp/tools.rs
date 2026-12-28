@@ -135,6 +135,16 @@ pub const TOOLS: &[Tool] = &[
         online: false,
     },
     Tool {
+        name: "list_hardware",
+        title: "Hardware",
+        description: "List what is built in or plugged in (BIOS, graphics, network, drives, \
+                      printers and so on) with maker, installed driver or firmware version, and \
+                      who has updates for it. Does not say whether something is out of date.",
+        takes: || paged(json!({})),
+        needs: Needs::Turn,
+        online: false,
+    },
+    Tool {
         name: "source_status",
         title: "Update sources",
         description: "List the package managers and other update sources on this machine, whether \
@@ -500,7 +510,12 @@ pub async fn call(server: &Server, name: &str, arguments: Value, job: &Job) -> A
                 .exclude
                 .iter()
                 .map(|e| json!({ "package": e, "excluded_in_settings": true }));
-            list(json!({}), holds.chain(excluded).collect(), page)
+            let taken_back = policy
+                .taken_back
+                .iter()
+                .map(|t| json!({ "package": t.package, "taken_back": t.version }));
+            let all = holds.chain(excluded).chain(taken_back);
+            list(json!({}), all.collect(), page)
         }
         "preview_cleanup" => {
             let Nothing {} = read(arguments)?;
@@ -512,6 +527,10 @@ pub async fn call(server: &Server, name: &str, arguments: Value, job: &Job) -> A
         "disk_health" => {
             let Nothing {} = read(arguments)?;
             Ok(disk_health().await)
+        }
+        "list_hardware" => {
+            let Page { page } = read(arguments)?;
+            hardware(page).await
         }
         "source_status" => source_status(server, read(arguments)?).await,
         "self_check" => {
@@ -811,6 +830,28 @@ async fn find_leftovers(server: &Server, Page { page }: Page) -> Answer {
     keep(server, found, page)
 }
 
+async fn hardware(page: usize) -> Answer {
+    let report = odysync_backends::hardware::report().await;
+    let items = report.items.iter().map(|i| {
+        json!({
+            "kind": i.kind,
+            "name": i.name,
+            "manufacturer": i.manufacturer,
+            "count": i.count,
+            "version": i.version,
+            "version_of": i.version_of,
+            "driver_by": i.driver_by,
+            "date": i.date,
+            "update_from": i.update.way,
+            "source": i.update.source,
+            "manufacturer_page": i.update.url,
+            "update_note": i.update.said.en,
+        })
+    });
+    let notes: Vec<&str> = report.notes.iter().map(|n| n.en.as_str()).collect();
+    list(json!({ "notes": notes }), items.collect(), page)
+}
+
 async fn disk_health() -> Value {
     let report = odysync_backends::device_health::report().await;
     let disks: Vec<Value> = report
@@ -964,9 +1005,11 @@ async fn execute(server: &Server, plan_id: &str, job: &Job) -> Answer {
                 super::locked(&server.declined).check(Instant::now())?;
             }
             let sources = sources(&config, &sources_of(updates.iter().map(|u| &u.id))).await?;
+            let undo = odysync_auto::undo::Undo::here();
             let shared = plans::Shared {
                 lock: &odysync_core::ApplyLock::acquire,
                 history: &UpdateHistory::load,
+                undo: undo.as_ref(),
             };
             let start = super::rights::start;
             let report = plans::install(

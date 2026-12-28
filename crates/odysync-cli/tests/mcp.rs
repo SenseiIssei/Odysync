@@ -468,3 +468,15 @@ fn the_log_goes_to_stderr() {
     assert!(process.wait().unwrap().success());
     assert_eq!(out, "{\"id\":1,\"jsonrpc\":\"2.0\",\"result\":{}}\n");
 }
+
+#[test]
+fn the_hardware_is_listed_without_a_serial_number() {
+    let mut client = Client::start(&[]);
+    client.ask("initialize", initialize("2025-11-25"));
+    let found = client.call("list_hardware", json!({}));
+    for item in found["items"].as_array().unwrap() {
+        assert!(item["name"].is_string() && item["update_note"].is_string());
+        assert!(item.get("serial").is_none() && item.get("id").is_none());
+    }
+    client.close();
+}

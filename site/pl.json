@@ -14,7 +14,8 @@
 ["Programy", "Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy."],
 ["Sterowniki", "Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje."],
 ["Zbędne pliki", "Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć."],
-["Wszystko automatycznie", "Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji."]
+["Wszystko automatycznie", "Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji."],
+["Przegląd", "Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce i co uruchamia się razem z Windows."]
 ],
 "home_alt": "Strona główna Odysync: trzy aktualizacje są gotowe, można zwolnić 7 GB",
 "home_note": "Strona główna mówi, w jakim stanie jest komputer i co na ciebie czeka. Tu z przykładowymi danymi.",
@@ -52,6 +53,7 @@
 ],
 "source": "Kod źródłowy", "privacy": "Prywatność",
 "names": "Nazwy programów należą do ich producentów.",
-"short": "To jest krótka wersja. Pełna lista funkcji, wszystkie polecenia i opis budowania są w angielskim README.",
+"all": "Pokaż wszystkie programy", "more": "Więcej po angielsku", "functions": "Wszystkie funkcje", "commands": "Wszystkie polecenia", "build": "Samodzielna kompilacja",
+"care_alt": "Odysync zajmuje się komputerem: jedno kliknięcie, cztery aktualizacje zostają zainstalowane, a 7 GB zbędnych plików usunięte",
 "unchecked": "Tego tłumaczenia nie sprawdził jeszcze nikt, dla kogo polski jest językiem ojczystym. Jeśli coś brzmi źle, napisz do mnie na GitHubie."
 }

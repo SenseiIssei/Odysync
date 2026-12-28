@@ -84,6 +84,17 @@ export function formatRecent(value: string | number): string {
   });
 }
 
+/** "today", "2 days ago"; the plain date after a month. */
+export function formatAge(value: string): string {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return value;
+  const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  // A clock that is wrong does not make it come from the future.
+  const days = Math.max(0, Math.round((midnight(new Date()) - midnight(d)) / 86_400_000));
+  if (days > 30) return formatDay(value);
+  return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-days, "day");
+}
+
 /** Codes the command layer rejects with, in words. */
 const ERROR_CODES: Record<string, Key> = {
   "apply-running": "error.applyRunning",

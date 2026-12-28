@@ -14,7 +14,8 @@
 ["Programmi", "Trova le nuove versioni e le installa. Se un programma è aperto, Odysync gli chiede di chiudersi o aspetta che tu abbia finito. Da qui puoi anche disinstallare i programmi."],
 ["Driver", "Da Windows Update o direttamente da NVIDIA. Prima viene salvato il driver attuale, e niente si installa finché non lo dici tu."],
 ["File inutili", "File temporanei, cache, file grandi e duplicati. Prima vedi quanto occupano, poi scegli cosa eliminare."],
-["Tutto da solo", "Ogni giorno o ogni settimana, quando nessuno è al computer. Non a batteria, e non durante un gioco, un film o una presentazione."]
+["Tutto da solo", "Ogni giorno o ogni settimana, quando nessuno è al computer. Non a batteria, e non durante un gioco, un film o una presentazione."],
+["Una panoramica", "Quali dispositivi ci sono nel computer e quale driver usano, quali cartelle occupano spazio e che cosa si avvia con Windows."]
 ],
 "home_alt": "Pagina iniziale di Odysync: tre aggiornamenti pronti e 7 GB che si possono liberare",
 "home_note": "La pagina iniziale dice come sta il computer e cosa ti aspetta. Qui con dati di esempio.",
@@ -52,6 +53,7 @@
 ],
 "source": "Codice sorgente", "privacy": "Privacy",
 "names": "I nomi dei programmi appartengono ai rispettivi produttori.",
-"short": "Questa è la versione breve. L’elenco completo delle funzioni, tutti i comandi e la compilazione sono nel README in inglese.",
+"all": "Mostra tutti i programmi", "more": "Altro, in inglese", "functions": "Tutte le funzioni", "commands": "Tutti i comandi", "build": "Compilarlo da sé",
+"care_alt": "Odysync se ne occupa: un clic, quattro aggiornamenti vengono installati e 7 GB di file inutili eliminati",
 "unchecked": "Nessun madrelingua ha ancora controllato questa traduzione. Se qualcosa suona male, scrivimelo su GitHub."
 }

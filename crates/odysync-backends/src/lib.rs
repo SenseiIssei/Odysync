@@ -10,6 +10,7 @@
 mod admin_folder;
 pub mod apt;
 pub mod autostart;
+pub mod boot_time;
 pub mod chocolatey;
 pub mod cleanup;
 pub mod components;
@@ -22,6 +23,7 @@ pub mod disk_schedule;
 pub mod dnf;
 #[cfg(windows)]
 pub mod driver_backup;
+pub mod exploited;
 pub mod files;
 pub mod flatpak;
 pub mod fwupd;
@@ -31,6 +33,7 @@ mod com;
 #[cfg(windows)]
 pub mod gpu;
 mod guard;
+pub mod hardware;
 pub mod homebrew;
 pub mod inactive;
 pub mod lang_backends;
@@ -39,6 +42,8 @@ pub mod mac_software_update;
 pub mod maintenance;
 pub mod nix;
 pub mod offline;
+#[cfg(windows)]
+pub mod optional_drivers;
 pub mod orphans;
 pub mod pacman;
 pub mod programs;

@@ -5,9 +5,41 @@
 //! cleanup only what [`cleanup::unattended`] allows. The command line and the
 //! background run both plan here, so they cannot drift apart.
 
+use std::path::Path;
+
+use jiff::Timestamp;
 use odysync_core::cleanup::{self, CleanupCategory, CleanupFinding};
 use odysync_core::config::Config;
-use odysync_core::model::{PlannedUpdate, UpdateCandidate};
+use odysync_core::model::{BackendKind, PlannedUpdate, UpdateCandidate};
+use odysync_core::{Backend, ReleaseAges};
+
+/// Remember in `dir` since when each update has been on offer. With `keep`
+/// off, nothing is written.
+pub fn learn_ages(
+    dir: &Path,
+    sources: &[&dyn Backend],
+    failed: &[BackendKind],
+    candidates: &[UpdateCandidate],
+    keep: bool,
+) -> ReleaseAges {
+    let mut ages = ReleaseAges::load(dir);
+    let changed = ages.learn(
+        candidates,
+        |kind| sources.iter().any(|s| s.kind() == kind) && !failed.contains(&kind),
+        |c| {
+            let source = sources.iter().find(|s| s.kind() == c.id.backend);
+            source.map(|s| s.release_facts(c)).unwrap_or_default()
+        },
+        Timestamp::now(),
+    );
+    if changed
+        && keep
+        && let Err(e) = ages.save(dir)
+    {
+        tracing::warn!(error = %e, "could not remember since when updates are on offer");
+    }
+    ages
+}
 
 /// Everything one run would do, decided before anything is changed.
 pub struct CarePlan {
@@ -42,6 +74,12 @@ impl CarePlan {
         }
     }
 
+    /// Leave out what came out only a few days ago. For a run that nobody
+    /// watches; who starts it by hand gets everything.
+    pub fn wait_for_new(&mut self, config: &Config, ages: &ReleaseAges, now: Timestamp) {
+        ages.hold_back(&config.policy, &mut self.updates, now);
+    }
+
     /// How many updates would be installed.
     pub fn actionable(&self) -> usize {
         self.updates.iter().filter(|p| p.is_actionable()).count()
@@ -52,7 +90,7 @@ impl CarePlan {
 mod tests {
     use super::*;
     use odysync_core::cleanup::CleanupPart;
-    use odysync_core::model::{BackendKind, PackageId};
+    use odysync_core::model::PackageId;
     use odysync_core::{Said, Version};
 
     fn update(backend: BackendKind) -> UpdateCandidate {
@@ -91,6 +129,27 @@ mod tests {
         assert_eq!(of(&plan.updates), [BackendKind::Direct]);
         assert_eq!(of(&plan.attended), kinds[1..]);
         assert_eq!(plan.actionable(), 1);
+    }
+
+    #[test]
+    fn a_new_version_waits_only_in_a_run_nobody_watches() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = Config::default();
+        let offers = vec![update(BackendKind::Direct)];
+        // A dry run remembers nothing.
+        learn_ages(dir.path(), &[], &[], &offers, false);
+        assert_eq!(ReleaseAges::load(dir.path()), ReleaseAges::default());
+
+        let ages = learn_ages(dir.path(), &[], &[], &offers, true);
+        assert_eq!(ReleaseAges::load(dir.path()), ages);
+        let mut plan = CarePlan::new(&config, offers, &[]);
+        assert_eq!(plan.actionable(), 1, "by hand");
+        plan.wait_for_new(&config, &ages, Timestamp::now());
+        assert_eq!(plan.actionable(), 0);
+        let said = plan.updates[0].blocked_by.as_ref().unwrap().said();
+        assert_eq!(said.id, "reason.tooNew");
+        assert_eq!(said.args["n"], 3);
+        assert_eq!(said.args["version"], "1.1");
     }
 
     /// Whatever categories there will be: care takes the ones that are

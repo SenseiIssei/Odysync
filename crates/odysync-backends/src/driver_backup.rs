@@ -49,7 +49,7 @@ mod on_a_real_device;
 mod restore;
 
 pub use before::{Protected, install_once_saved, save_chosen, save_for};
-pub use in_use::{Device, connected, known};
+pub use in_use::{Device, connected, known, matching};
 pub use restore::{KeptDriver, RestoreReport, remove_newer, restore};
 
 use std::path::{Path, PathBuf};

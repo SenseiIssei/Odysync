@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "azure-cli",
+  "version": "2.94.1",
+  "checked_at": "2026-12-28T14:31:17.688353Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/Azure/azure-cli/releases/download/azure-cli-2.94.1/azure-cli-2.94.1-x64.msi",
+      "size_bytes": 71163904,
+      "sha256": "ec52ea7f2b1ffdb0a5b176ef5ac4ec0a3274e84e0285b2df0fedfcbbd56d53a6",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "msi",
+      "file_version": "2.94.1",
+      "product_name": "Microsoft Azure CLI (64-bit)"
+    }
+  ]
+}

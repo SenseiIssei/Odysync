@@ -19,6 +19,11 @@ on:
       - "crates/odysync-auto/src/open_programs/**"
       - "crates/odysync-auto/tests/open_programs.rs"
       - ".github/scripts/open-program-test.ps1"
+      - "crates/odysync-auto/src/undo.rs"
+      - "crates/odysync-auto/src/undo/**"
+      - "crates/odysync-auto/tests/undo.rs"
+      - "crates/odysync-core/src/kept_versions.rs"
+      - ".github/scripts/undo-test.ps1"
       - "crates/odysync-backends/src/guard.rs"
       - "crates/odysync-backends/src/admin_folder.rs"
       - "crates/odysync-backends/src/cleanup.rs"
@@ -88,7 +93,8 @@ jobs:
           git checkout -- "$catalog"
           if cmp -s out/odysync.exe out/odysync-wrong-signer.exe; then echo "both builds are the same"; exit 1; fi
 
-      # Not here: Git, PowerShell 7 and Node.js are part of the runner image
+      # Everything in the catalogue except these:
+      # Git, PowerShell 7 and Node.js are part of the runner image
       # and in use by it; the script cannot find an earlier VS Code or Node.js.
       # The browsers and runtimes are part of it as well. The script removes
       # them first and fails if it cannot. They are too large for every pull
@@ -103,6 +109,12 @@ jobs:
           if [ "${{ github.event_name }}" != "pull_request" ]; then
             apps="$apps,"'"github-cli","telegram-desktop","obs-studio","audacity","handbrake","localsend","rustdesk","shotcut"'
             apps="$apps,"'"ollama","nextcloud","windirstat","cmake","greenshot","obsidian","dbeaver"'
+            apps="$apps,"'"slack","powertoys","calibre","proton-vpn","drawio","onlyoffice"'
+            apps="$apps,"'"joplin","musescore","cryptomator","pdfsam"'
+            apps="$apps,"'"vlc","libreoffice","gimp","putty","signal","notion","wireshark","krita","go","zoom"'
+            apps="$apps,"'"vivaldi","zotero","mattermost","beekeeper-studio","mongodb-compass"'
+            apps="$apps,"'"bambu-studio","orcaslicer","yubico-authenticator","trezor-suite","podman-desktop"'
+            apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then
@@ -172,6 +184,20 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ./.github/scripts/open-program-test.ps1
 
+  undo:
+    name: an update that is taken back
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Updated and taken back
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/undo-test.ps1
+
   signatures:
     name: who may vouch for a signature
     runs-on: windows-latest
@@ -232,7 +258,7 @@ jobs:
 
   alert:
     name: report a failing weekly run
-    needs: [build, install, helper, open-programs, signatures, rights]
+    needs: [build, install, helper, open-programs, undo, signatures, rights]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

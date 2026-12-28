@@ -352,6 +352,17 @@ describe("scanning", () => {
     const bar = screen.getByRole("progressbar", { name: "Update sources checked" });
     expect(bar.getAttribute("aria-valuenow")).toBe("67");
 
+    // What a source found is there before the others have answered.
+    act(() => {
+      const found = { origin: "checked", checked_at: null, skipped: [], error: null };
+      emitLocal("scan-source", { ...found, backend: "direct", name: "Direct", actionable: [update("direct", "Editor")] });
+      emitLocal("scan-source", { ...found, origin: "preliminary", backend: "pip", name: "pip", actionable: [update("pip", "requests")] });
+    });
+    expect(screen.queryByText("Checking every update source…")).toBeNull();
+    expect(screen.getByText("Editor").closest("tr")?.textContent).not.toContain("from the last check");
+    expect(screen.getByText("requests").closest("tr")?.textContent).toContain("from the last check");
+    expect((screen.getByRole("button", { name: /^Install \d/ }) as HTMLButtonElement).disabled).toBe(true);
+
     fireEvent.click(screen.getByRole("button", { name: "Cancel the check" }));
     await waitFor(() => expect(api.cancelScan).toHaveBeenCalledTimes(1));
     act(() =>

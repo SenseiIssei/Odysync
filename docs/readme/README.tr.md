@@ -5,32 +5,39 @@
 
 **Programlarınızı güncel tutar. Güncellemenin kimden geldiğini de denetler.**
 
-Odysync programları ve sürücüleri günceller, gereksiz dosyaları temizler; isterseniz hepsini kendi başına yapar. Güncellemeleri doğrudan üreticilerden alır.<br>
+Odysync programları ve sürücüleri günceller, gereksiz dosyaları temizler; isterseniz hepsini kendi başına yapar. Güncellemeleri doğrudan üreticilerden alır.
+
 Ücretsiz ve açık kaynaklı. Reklam yok, hesap yok, telemetri yok.
 
-### [⬇ Windows için indir](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Windows için indir](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux ve komut satırı](https://github.com/SenseiIssei/Odysync/releases/latest) · [Yenilikler](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/tr/)
 
-[macOS, Linux ve komut satırı](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/tr/) · [Yenilikler](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · **Türkçe** · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> Bu kısa sürümdür. Tüm işlevlerin listesi, bütün komutlar ve derleme bilgisi İngilizce README’de. [English README](../../README.md)
-
-> Bu çeviriyi henüz ana dili Türkçe olan biri gözden geçirmedi. Kulağa yanlış gelen bir şey varsa GitHub’da bana yazın.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · **Türkçe** · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-tr-dark.webp">
-  <img src="../../site/img/home-tr-light.webp" alt="Odysync ana sayfası: üç güncelleme hazır, 7 GB boşaltılabilir" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-tr-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-tr-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-tr-dark.webp">
+  <img src="../../site/img/care-tr-light.webp" alt="Odysync ilgileniyor: tek tıkla dört güncelleme kurulur ve 7 GB gereksiz dosya silinir" width="900">
 </picture>
 
 <sub>Ana sayfa bilgisayarın durumunu ve sizi neyin beklediğini söyler. Burada örnek verilerle.</sub>
 
 ## Nelerle ilgilenir
 
-- **Programlar**: Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca programları buradan kaldırabilirsiniz.
-- **Sürücüler**: Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz.
-- **Gereksiz dosyalar**: Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
-- **Hepsi kendiliğinden**: Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil.
+**Programlar**<br>
+Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca programları buradan kaldırabilirsiniz.
+
+**Sürücüler**<br>
+Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz.
+
+**Gereksiz dosyalar**<br>
+Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
+
+**Hepsi kendiliğinden**<br>
+Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil.
+
+**Genel bakış**<br>
+Bilgisayarda hangi aygıtların olduğu ve hangi sürücüyü kullandıkları, hangi klasörlerin yer kapladığı ve Windows ile birlikte nelerin başladığı.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-tr-dark.webp">
@@ -41,6 +48,13 @@ Odysync programları ve sürücüleri günceller, gereksiz dosyaları temizler; 
 
 ## Bir kurulum dosyası çalışmadan önce
 
+İki dosyanın da imzası geçerli. Ama yalnızca biri Mozilla’dan geliyor.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-tr-dark.svg">
+  <img src="../../site/img/signatures-tr-light.svg" alt="İki dosyanın da imzası geçerli. Ama yalnızca biri Mozilla’dan geliyor." width="900">
+</picture>
+
 Odysync indirdiği her kurulum dosyasını denetler. Bunlardan biri tutmazsa durur.
 
 1. **Sürüm**: Tam olarak onayladığınız sürümdür, o arada çıkan başka bir sürüm değil.
@@ -49,11 +63,16 @@ Odysync indirdiği her kurulum dosyasını denetler. Bunlardan biri tutmazsa dur
 4. **Sağlama toplamı**: Üretici yayımlıyorsa onunkiyle aynıdır.
 5. **İmza**: Geçerlidir ve Odysync’in beklediği üreticiye aittir. Başka birinin geçerli imzası yetmez.
 
-## Doğrudan üreticisinden 41 program
+## Doğrudan üreticisinden 66 program
 
 Windows’ta Odysync bu programları hiçbir paket yöneticisi olmadan tanır. winget, Chocolatey ya da Scoop kullanıyorsanız onların programlarını da güncelleyebilir. macOS ve Linux’ta Homebrew, apt, dnf, pacman, Flatpak ve diğerleriyle çalışır.
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+<details>
+<summary>Tüm programları göster</summary>
+
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Eksik bir program mı var? GitHub’da bana yazın.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ Evet. Komut satırı kurulum gerektirmez: “odysync scan” güncellemeleri lis
 **En iyi hangi sistemde denendi?**<br>
 Windows. Her sürümden önce test makinelerinde gerçek kurulumlar yapılır. macOS ve Linux’ta daha azı denendi.
 
----
+## Daha fazlası (İngilizce)
 
-[Gizlilik](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Tüm işlevler](../../docs/features.md) · [Tüm komutlar](../../docs/command-line.md) · [Kendin derle](../../docs/building.md) · [Gizlilik](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Bu çeviriyi henüz ana dili Türkçe olan biri gözden geçirmedi. Kulağa yanlış gelen bir şey varsa GitHub’da bana yazın.</sub>
 
 <sub>Program adları üreticilerine aittir.</sub>
 

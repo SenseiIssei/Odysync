@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import * as api from "../api";
 import { saidOr } from "../i18n/backend";
+import { ExploitedBadge, ExploitedHoles } from "../components/ExploitedHoles";
+import { ageOf, inOrder } from "../update-age";
+import { UndoOutlook } from "../components/UndoOutlook";
 import { useStore } from "../store-context";
 import {
   Badge,
@@ -46,6 +49,9 @@ const SOURCE_LABELS: Record<string, string> = {
   msstore: "Store",
 };
 
+/** Not offered again after it was taken back, until it is released like a hold. */
+const TAKEN_BACK = "reason.takenBack";
+
 export default function Updates() {
   const { scan, apply, sysInfo, config, backends } = useStore();
   const [finished, setFinished] = useState<{
@@ -66,7 +72,7 @@ export default function Updates() {
   // appear in a later scan need no syncing of a selection set.
   const [choices, setChoices] = useState<Record<string, boolean>>({});
 
-  const scanResult = scan.data;
+  const scanResult = useMemo(() => scan.data && inOrder(scan.data), [scan.data]);
   const actionable = useMemo(() => scanResult?.actionable ?? [], [scanResult]);
   /**
    * What is ticked without being asked: only what one-click care would install
@@ -171,7 +177,9 @@ export default function Updates() {
   };
 
   const info = sysInfo.data;
-  const firstScanRunning = scan.loading && scan.loadedAt === null;
+  // Until the first source has found something.
+  const firstScanRunning = scan.loading && scanResult === null;
+  const isOld = (backend: string) => scan.loading && !scan.asked.has(backend);
   const health = scan.health;
   const unanswered = health.state === "partial" || health.state === "failed" ? health.failed : [];
   const unansweredNames = unanswered.map((f) => sourceName(f.backend));
@@ -267,6 +275,8 @@ export default function Updates() {
 
       {finished && <ApplyResults {...finished} restorePoint={restorePoint} />}
 
+      {scanResult && <ExploitedHoles scan={scanResult} />}
+
       {scanResult && actionable.length > 0 && (
         <Card padded={false}>
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-line">
@@ -325,6 +335,8 @@ export default function Updates() {
             </div>
           )}
 
+          <UndoOutlook selected={selected} />
+
           {/* The name takes what the other columns leave, but never less than
               can be read: in a small window they give way instead. */}
           <div className="@container">
@@ -368,10 +380,15 @@ export default function Updates() {
                       title={u.name}
                     >
                       <bdi>{u.name}</bdi>
+                      {ageOf(u) && <span className="block text-xs font-normal text-faint truncate">{ageOf(u)}</span>}
+                      {isOld(u.backend) && (
+                        <span className="block text-xs font-normal text-faint">{t("updates.fromBefore")}</span>
+                      )}
                     </td>
                     <td className="py-3 pe-4">
                       <span className="inline-flex flex-wrap gap-1.5">
                         <Badge>{sourceName(u.backend)}</Badge>
+                        {(u.exploited?.length ?? 0) > 0 && <ExploitedBadge />}
                         <KindBadge
                           backend={u.backend}
                           attended={backends.data.find((b) => b.kind === u.backend)?.attended}
@@ -428,11 +445,15 @@ export default function Updates() {
                 <span className="flex-1 min-w-0 text-sm">
                   <span className="block truncate text-fg" title={s.name}><bdi>{s.name}</bdi></span>
                   <span className="block text-muted">{saidOr(s.said, s.reason)}</span>
+                  {(s.exploited?.length ?? 0) > 0 && <ExploitedBadge />}
+                  {isOld(s.backend) && (
+                    <span className="block text-xs text-faint">{t("updates.fromBefore")}</span>
+                  )}
                 </span>
                 {s.installed && s.available && s.available !== "1" && (
                   <VersionJump from={s.installed} to={s.available} quiet />
                 )}
-                {s.said?.id === HELD.id ? (
+                {s.said?.id === HELD.id || s.said?.id === TAKEN_BACK ? (
                   <Button
                     size="sm"
                     variant="ghost"

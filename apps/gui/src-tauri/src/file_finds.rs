@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use odysync_backends::files::folders::{self, FolderPlace, FolderReport};
 use odysync_backends::files::{self, DuplicateReport, Found, LargeFileReport, Moved, Until};
 use odysync_backends::orphans::{self, Orphans, Removed};
 use serde::{Deserialize, Serialize};
@@ -16,6 +17,7 @@ use tauri::{AppHandle, Emitter, State};
 
 /// Reading everything that looks alike takes its time on a hard disk.
 const DUPLICATE_BUDGET: Duration = Duration::from_secs(30 * 60);
+const FOLDER_BUDGET: Duration = Duration::from_secs(30 * 60);
 const LARGE_BUDGET: Duration = Duration::from_secs(120);
 
 /// What the last search of one kind found, and how to stop its work.
@@ -30,6 +32,8 @@ pub struct FileFinds {
     large: Arc<Finds>,
     duplicates: Arc<Finds>,
     orphans: Arc<Mutex<orphans::Found>>,
+    /// Only for stopping: nothing can be picked there.
+    folders: Arc<Finds>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -154,6 +158,43 @@ pub async fn trash_files(
         lock(&finds.found).move_to_trash(&ids, &mine)
     })
     .await
+}
+
+/// Where counting folders can begin.
+#[tauri::command]
+pub async fn folder_places() -> Result<Vec<FolderPlace>, String> {
+    blocking(folders::places).await
+}
+
+/// How far counting folders has come. How much there is, nobody knows before.
+#[derive(Clone, Copy, Serialize)]
+struct Counted {
+    files: u64,
+    bytes: u64,
+}
+
+/// Which folders take up the space. Only looks.
+#[tauri::command]
+pub async fn folder_sizes(
+    app: AppHandle,
+    finds: State<'_, FileFinds>,
+    path: std::path::PathBuf,
+) -> Result<FolderReport, String> {
+    let finds = Arc::clone(&finds.folders);
+    blocking(move || {
+        let mine = finds.begin();
+        let until = Until::stopped(&mine).or_after(FOLDER_BUDGET);
+        folders::sizes(&path, until, &|files, bytes| {
+            let _ = app.emit("folders-progress", Counted { files, bytes });
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn stop_folder_sizes(finds: State<'_, FileFinds>) -> Result<(), String> {
+    finds.folders.cancel();
+    Ok(())
 }
 
 /// Broken shortcuts, and entries of programs that are gone. Only looks.

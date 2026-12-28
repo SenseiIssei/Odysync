@@ -7,6 +7,13 @@
  * step — a mismatch here shows up as silently `undefined` fields, not an error.
  */
 
+/** A hole that is known to be used, closed by the offered version. */
+export interface ClosedHole {
+  cve: string;
+  /** Page of the publisher that says so. */
+  source: string;
+}
+
 export interface UpdateDto {
   backend: string;
   id: string;
@@ -14,9 +21,15 @@ export interface UpdateDto {
   installed: string;
   available: string;
   size_bytes: number | null;
+  /** ISO 8601. At most one of the two; both are missing in a remembered result. */
+  released?: string | null;
+  first_seen?: string | null;
+  /** Empty means nothing is proven, not that the program is safe. */
+  exploited?: ClosedHole[];
 }
 
 export interface SkippedDto {
+  exploited?: ClosedHole[];
   backend: string;
   id: string;
   name: string;
@@ -64,6 +77,8 @@ export interface ScanResult {
   skipped: SkippedDto[];
   total: number;
   failed_backends: BackendErrorDto[];
+  /** `2026-12-23`: the state of the list of holes in this version of Odysync. */
+  exploited_checked?: string;
 }
 
 export interface BackendDto {
@@ -245,6 +260,8 @@ export interface Hold {
 export interface PolicyConfig {
   stable_only: boolean;
   require_known_versions: boolean;
+  /** Days a new version must be old for automatic care, 0 to 30. */
+  minimum_age?: number;
   exclude: string[];
   /** Read-only: managed through the hold/unhold commands, never written back. */
   holds: Hold[];
@@ -275,6 +292,192 @@ export interface HistoryEntryDto {
   to_version: string;
   status: ApplyStatus;
   detail: string;
+  /** With its source: `direct:user:joplin`. */
+  id: string;
+  /** Read back from the system afterwards; null if it was not. */
+  confirmed_version: string | null;
+  /** Null for old entries and for sources that do not tell Odysync. */
+  receipt: { url: string; sha256: string; signer: string | null } | null;
+  /** When the update was taken back. */
+  taken_back: string | null;
+}
+
+/** Whether an update could be taken back, asked before it is installed. */
+export interface UndoOutlookDto {
+  id: string;
+  can: boolean;
+  /** Always there when `can` is false. */
+  why: Said | null;
+}
+
+export interface KeptVersion {
+  id: string;
+  name: string;
+  /** The kept version, and the one that replaced it. */
+  from: string;
+  to: string;
+  kept_at: string;
+  until: string;
+  bytes: number;
+  can: boolean;
+  why: Said | null;
+}
+
+export interface KeptVersions {
+  entries: KeptVersion[];
+  bytes: number;
+  limit_bytes: number;
+  days: number;
+}
+
+export interface FolderPlace {
+  path: string;
+  kind: "drive" | "home";
+  total_bytes: number | null;
+  free_bytes: number | null;
+}
+
+export interface Folder {
+  name: string;
+  path: string;
+  /** Space taken up, with everything inside. */
+  bytes: number;
+  files: number;
+  /** Files directly in this folder. */
+  own_bytes: number;
+  /** The largest ones, largest first; tiny ones are left out. */
+  folders: Folder[];
+}
+
+export interface FolderReport {
+  /** Null only together with `problem`. */
+  root: Folder | null;
+  /** What Windows says is used, if the root is a whole drive. */
+  used_bytes: number | null;
+  /** Folders Odysync may not look into. */
+  unreadable: number;
+  /** Stopped early: the numbers are at least that. */
+  truncated: boolean;
+  problem: Said | null;
+}
+
+/** From the `folders-progress` event. */
+export interface FoldersProgressEvent {
+  files: number;
+  bytes: number;
+}
+
+export interface BackgroundItem {
+  kind: "task" | "service";
+  name: string;
+  /** Unique: the path of the task, or the short name of the service. */
+  path: string;
+  when: "boot" | "sign_in" | "delayed";
+  program: string | null;
+  /** What the program says of itself; not checked. */
+  publisher: string | null;
+  running: boolean;
+  /** Right now; null if it does not run or shares its process. */
+  memory_bytes: number | null;
+}
+
+export interface BackgroundReport {
+  items: BackgroundItem[];
+  /** From Microsoft, not listed. */
+  hidden: number;
+  supported: boolean;
+  problem: Said | null;
+}
+
+export type HardwareKind =
+  | "firmware"
+  | "mainboard"
+  | "graphics"
+  | "chipset"
+  | "network"
+  | "sound"
+  | "drive"
+  | "printer"
+  | "usb";
+
+export interface HardwareItem {
+  /** The same at the next reading, and never a serial number. */
+  id: string;
+  kind: HardwareKind;
+  name: string;
+  manufacturer: string | null;
+  /** The same device with the same version is listed once. */
+  count: number;
+  /** Null: not known. */
+  version: string | null;
+  /** Null only for the mainboard, which has no version. */
+  version_of: "driver" | "firmware" | null;
+  driver_by: string | null;
+  /** `2026-11-28`, of the driver or the firmware. */
+  date: string | null;
+  update: {
+    /** The official way to a newer version, not whether there is one. */
+    way: "odysync" | "system" | "windows_update" | "maker" | "none";
+    source: string | null;
+    url: string | null;
+    said: Said;
+  };
+}
+
+export interface HardwareReport {
+  items: HardwareItem[];
+  /** What could not be read. */
+  notes: Said[];
+}
+
+export interface OptionalDriver {
+  id: string;
+  /** The title in Windows Update, not translated. */
+  name: string;
+  provider: string | null;
+  version: string | null;
+  /** `2022-07-22` */
+  date: string | null;
+  nature: "driver" | "firmware" | "unclear";
+  /** The devices it is for, with what runs there now. */
+  devices: { name: string; connected: boolean; version: string | null; date: string | null }[];
+  /** Null: not known, and then nothing is said about it. */
+  older: boolean | null;
+  installable: boolean;
+  said: Said;
+}
+
+export interface OptionalDriversDto {
+  items: OptionalDriver[];
+  notes: Said[];
+}
+
+export interface StartDto {
+  at: string;
+  /** `fast`: shut down and on again, where Windows loads a saved kernel. */
+  kind: "full" | "fast";
+  /** Null is not known, never zero. Only known for a full start. */
+  windows_ms: number | null;
+  sign_in_ms: number | null;
+  /** Until the last startup program runs. Nobody waits for that. */
+  startup_ms: number | null;
+}
+
+/** The median of the starts of one kind. */
+export interface TypicalStart {
+  starts: number;
+  windows_ms: number | null;
+  sign_in_ms: number | null;
+  startup_ms: number | null;
+}
+
+export interface StartTimes {
+  supported: boolean;
+  /** Newest first. */
+  starts: StartDto[];
+  full: TypicalStart | null;
+  fast: TypicalStart | null;
+  unreadable: Said | null;
 }
 
 export interface GpuInfoDto {
@@ -688,12 +891,15 @@ export interface ComponentStatus {
 
 /** camelCase on the wire — see `DeviceProblem` in `odysync_backends::devices`. */
 export interface DeviceProblem {
+  /** Empty when Windows has none. */
   name: string;
   class: string;
   deviceId: string;
   code: number;
   meaning: string;
+  meaningSaid?: Said;
   suggestion: string;
+  suggestionSaid?: Said;
 }
 
 export interface DriverBackupDto {

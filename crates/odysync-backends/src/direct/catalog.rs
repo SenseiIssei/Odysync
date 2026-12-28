@@ -37,6 +37,9 @@ const EMBEDDED: &str = include_str!("catalog.json");
 #[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
     pub schema: u32,
+    /// The day of CISA's list that the `exploited` entries were checked with.
+    #[serde(default)]
+    pub exploited_checked: String,
     pub apps: Vec<CatalogApp>,
 }
 
@@ -117,6 +120,9 @@ pub struct CatalogApp {
     /// for itself. The named groups `line` and `arch` tell them apart.
     #[serde(default)]
     pub side_by_side: bool,
+    /// Holes attackers use, with the version that closes each.
+    #[serde(default)]
+    pub exploited: Vec<crate::exploited::ExploitedHole>,
 }
 
 impl CatalogApp {
@@ -360,6 +366,38 @@ pub enum Source {
         /// Where it has to lead to.
         download_prefix: String,
     },
+    /// A page on which the publisher writes its versions: a list of files, an
+    /// update feed, a line of text. See [`TextSource`].
+    Text(TextSource),
+}
+
+/// Every named group of `version` can be used as `{name}` in the addresses,
+/// and only after their host. `{file}` is the name of the installer.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TextSource {
+    pub page: String,
+    /// Regex with a group `v`. The highest version it finds counts.
+    pub version: String,
+    /// The installer's address per architecture.
+    pub files: BTreeMap<String, String>,
+    /// How the installer records its version, where that is not `{v}`.
+    #[serde(default)]
+    pub recorded: Option<String>,
+    /// Where the publisher names the checksum. Left out, nobody does and the
+    /// signature is the only proof. Named but not found is an error.
+    #[serde(default)]
+    pub checksum: Option<PublishedChecksum>,
+    /// Stay on the installed line for as long as the page lists it: how many
+    /// leading version numbers make a line.
+    #[serde(default)]
+    pub same_line: Option<usize>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PublishedChecksum {
+    pub page: String,
+    /// Regex with a group `sha256` or `sha512`, in hex or base64.
+    pub pattern: String,
 }
 
 /// The installer technologies Odysync knows how to run silently.
@@ -474,6 +512,10 @@ pub struct Release {
     /// Microsoft names this one for .NET.
     pub sha512: Option<String>,
     pub size_bytes: Option<u64>,
+    /// When the publisher released it, where it says so.
+    pub published: Option<jiff::Timestamp>,
+    /// The publisher calls it a security update.
+    pub security: bool,
 }
 
 // ── Pure helpers used by the resolvers ──────────────────────────────────────
@@ -677,7 +719,12 @@ mod tests {
                 assert!(!app.processes.is_empty(), "{} names no program", app.id);
             }
             for p in &app.processes {
-                assert!(p.to_ascii_lowercase().ends_with(".exe"), "{p}");
+                // LibreOffice itself runs as a `.bin`; its `.exe` only starts it.
+                let program = p.to_ascii_lowercase();
+                assert!(
+                    program.ends_with(".exe") || program == "program\\soffice.bin",
+                    "{p}"
+                );
                 assert!(!p.starts_with('\\'), "{p}");
             }
         }
@@ -792,6 +839,32 @@ mod tests {
                 assert!(has("lang") && has("arch"), "{}", entry.id);
             }
             Source::DotnetDesktop => assert!(entry.side_by_side && has("line") && has("arch")),
+            Source::Text(text) => {
+                assert!(!text.files.is_empty() && text.files.keys().all(known));
+                let version = Regex::new(&text.version).unwrap();
+                let names: Vec<&str> = version.capture_names().flatten().collect();
+                assert!(names.contains(&"v"), "{}", entry.id);
+                let mut addresses = vec![&text.page];
+                addresses.extend(text.files.values());
+                if let Some(checksum) = &text.checksum {
+                    addresses.push(&checksum.page);
+                    let pattern = checksum.pattern.replace("{file}", "x").replace("{v}", "x");
+                    let pattern = Regex::new(&pattern).unwrap();
+                    assert!(
+                        pattern
+                            .capture_names()
+                            .flatten()
+                            .any(|n| ["sha256", "sha512"].contains(&n)),
+                        "{}",
+                        entry.id
+                    );
+                }
+                for address in addresses {
+                    let host = address.strip_prefix("https://").expect("https");
+                    let (host, _) = host.split_once('/').expect("a path");
+                    assert!(!host.contains(['{', '@']), "{}: {address}", entry.id);
+                }
+            }
             Source::Latest {
                 urls,
                 download_prefix,
@@ -933,7 +1006,7 @@ mod tests {
                 .matcher
                 .publisher
                 .as_ref()
-                .map(|p| p.trim_start_matches('^').trim_end_matches('$').to_string());
+                .map(|p| p.trim_matches(['^', '$']).replace('\\', ""));
             assert!(entry.recognise(example).is_some(), "{}", entry.id);
         }
     }
@@ -1058,28 +1131,68 @@ mod tests {
             ("onlyoffice", INNO.to_string()),
             ("joplin", NSIS.to_string()),
             ("musescore", MSI.to_string()),
-            ("arduino-ide", NSIS.to_string()),
             ("cryptomator", MSI.to_string()),
             ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
-            ("rpi-imager", INNO.to_string()),
+            ("vlc", NSIS.to_string()),
+            ("libreoffice", MSI.to_string()),
+            ("gimp", INNO.to_string()),
+            ("putty", MSI.to_string()),
+            ("signal", NSIS.to_string()),
+            ("notion", NSIS.to_string()),
+            ("wireshark", NSIS.to_string()),
+            ("krita", NSIS.to_string()),
+            ("go", MSI.to_string()),
+            ("zoom", MSI.to_string()),
+            ("mattermost", MSI.to_string()),
+            ("beekeeper-studio", NSIS.to_string()),
+            ("mongodb-compass", MSI.to_string()),
+            ("bambu-studio", NSIS.to_string()),
+            ("orcaslicer", NSIS.to_string()),
+            ("yubico-authenticator", MSI.to_string()),
+            ("trezor-suite", NSIS.to_string()),
+            ("podman-desktop", NSIS.to_string()),
+            ("zed", INNO.to_string()),
+            ("rocket-chat", NSIS.to_string()),
+            ("git-lfs", INNO.to_string()),
+            ("azure-cli", MSI.to_string()),
+            ("azure-storage-explorer", INNO.to_string()),
+            ("heidisql", INNO.to_string()),
+            ("anki", MSI.to_string()),
+            (
+                "zotero",
+                "file.bin /S /InstallDirectoryPath={install_dir}".to_string(),
+            ),
+            (
+                "vivaldi",
+                "file.bin --vivaldi-silent --do-not-launch-chrome".to_string(),
+            ),
         ]);
         // These ask who the program is for unless they are told.
         let for_whom = |id: &str, scope: Scope| match (id, scope) {
-            ("greenshot", Scope::User) => " /CURRENTUSER",
-            ("greenshot", Scope::Machine) => " /ALLUSERS",
-            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::User) => {
-                " /currentuser"
+            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::User) => {
+                " /CURRENTUSER"
             }
-            ("obsidian" | "dbeaver" | "drawio" | "joplin" | "arduino-ide", Scope::Machine) => {
-                " /allusers"
+            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::Machine) => {
+                " /ALLUSERS"
             }
+            (
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
+                | "podman-desktop" | "rocket-chat",
+                Scope::User,
+            ) => " /currentuser",
+            (
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
+                | "podman-desktop" | "rocket-chat",
+                Scope::Machine,
+            ) => " /allusers",
+            ("vivaldi", Scope::Machine) => " --system-level",
             _ => "",
         };
         let catalog = Catalog::embedded();
         for entry in &catalog.apps {
             if !matches!(
                 entry.source,
-                Source::Github { .. } | Source::Json { .. } | Source::Nodejs
+                Source::Github { .. } | Source::Json { .. } | Source::Nodejs | Source::Text(_)
             ) {
                 continue; // see `the_large_programs_start_exactly_these_commands`
             }
@@ -1129,7 +1242,7 @@ mod tests {
                 Technology::Other,
                 None,
             ),
-            ("Git LFS", None, Technology::Inno, None),
+            ("Git LFS", None, Technology::Inno, Some("git-lfs")),
             (
                 "Telegram Desktop",
                 Some("Telegram FZ-LLC"),

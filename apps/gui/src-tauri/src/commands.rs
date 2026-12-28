@@ -1,4 +1,5 @@
 use crate::state::AppState;
+use odysync_backends::exploited::ClosedHole;
 use odysync_backends::security;
 use odysync_core::Said;
 use odysync_core::config::Config;
@@ -91,6 +92,8 @@ pub struct ScanResult {
     /// Backends whose scan returned an error, so a partial result is not
     /// mistaken for "nothing to update".
     pub failed_backends: Vec<BackendErrorDto>,
+    /// The day of the list behind every `exploited`: `2026-12-23`.
+    pub exploited_checked: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -109,6 +112,15 @@ pub struct UpdateDto {
     pub installed: String,
     pub available: String,
     pub size_bytes: Option<u64>,
+    /// The day the publisher released it, ISO 8601, where it says so.
+    #[serde(default)]
+    pub released: Option<String>,
+    /// Otherwise the first time Odysync saw it.
+    #[serde(default)]
+    pub first_seen: Option<String>,
+    /// Holes attackers use that this update closes. Empty if none is proven.
+    #[serde(default)]
+    pub exploited: Vec<ClosedHole>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -122,6 +134,8 @@ pub struct SkippedDto {
     pub available: String,
     /// `reason`, translatable.
     pub said: Said,
+    /// As in [`UpdateDto`]: what stays open while it is held back.
+    pub exploited: Vec<ClosedHole>,
 }
 
 #[derive(Serialize)]
@@ -229,11 +243,18 @@ pub struct HoldDto {
 pub struct PolicyDto {
     pub stable_only: bool,
     pub require_known_versions: bool,
+    /// Days a new version has to be out for automatic care, 0 to 30. `default`
+    /// so a front-end that does not know it leaves it as it is.
+    #[serde(default)]
+    pub minimum_age: Option<u32>,
     pub exclude: Vec<String>,
     /// Shown in the UI but never written back — holds are managed through the
     /// `hold`/`unhold` commands, and a stale copy must not be able to drop one.
     #[serde(skip_deserializing)]
     pub holds: Vec<HoldDto>,
+    /// Versions the user took back; `unhold` releases them as well.
+    #[serde(skip_deserializing)]
+    pub taken_back: Vec<odysync_core::policy::TakenBack>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -270,6 +291,7 @@ impl From<&Config> for ConfigDto {
             policy: PolicyDto {
                 stable_only: c.policy.stable_only,
                 require_known_versions: c.policy.require_known_versions,
+                minimum_age: Some(c.policy.minimum_age),
                 exclude: c.policy.exclude.clone(),
                 holds: c
                     .policy
@@ -281,6 +303,7 @@ impl From<&Config> for ConfigDto {
                         note: h.note.clone(),
                     })
                     .collect(),
+                taken_back: c.policy.taken_back.clone(),
             },
             disabled_backends: c.disabled_backends.clone(),
             enabled_backends: c.enabled_backends.clone(),
@@ -309,6 +332,9 @@ impl ConfigDto {
     fn apply_to(self, config: &mut Config) {
         config.policy.stable_only = self.policy.stable_only;
         config.policy.require_known_versions = self.policy.require_known_versions;
+        if let Some(days) = self.policy.minimum_age {
+            config.policy.minimum_age = days.min(30);
+        }
         config.policy.exclude = self
             .policy
             .exclude
@@ -488,24 +514,99 @@ pub async fn apply(
         );
     }
     let (dry_run, restore_point) = (request.dry_run, request.restore_point);
-    Ok(install(&app, &state, candidates_to_apply, dry_run, restore_point).await)
+    Ok(install(
+        &app,
+        &state,
+        candidates_to_apply,
+        dry_run,
+        restore_point,
+        None,
+    )
+    .await)
 }
 
-/// Install what the user has picked. The caller holds the claim and the lock.
+/// Drivers that Windows Update has but does not install on its own, and
+/// firmware, which Odysync only shows. Asks Windows Update, so it takes as
+/// long as a search for updates.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn optional_drivers() -> Result<odysync_backends::optional_drivers::OptionalDrivers, Said>
+{
+    let found = odysync_backends::optional_drivers::list().await;
+    found.map_err(|e| e.said())
+}
+
+/// Install one of them, picked by a person. The current driver is saved first.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn install_optional_driver(
+    app: AppHandle,
+    id: String,
+    restore_point: bool,
+    state: State<'_, AppState>,
+) -> Result<ApplyResultDto, Said> {
+    let busy = |_| {
+        Said::new(
+            "optionalDrivers.busy",
+            "Odysync is installing something else. Try again when that has finished.",
+        )
+    };
+    let _claim = state.claim_apply().map_err(busy)?;
+    let _lock = crate::state::apply_lock().map_err(busy)?;
+    // Nothing has begun yet, so a click on "Cancel" need not wait for Windows.
+    let (source, candidate) = tokio::select! {
+        picked = odysync_backends::optional_drivers::pick(&id) => picked.map_err(|e| e.said())?,
+        () = state.apply_cancel().pressed() => {
+            return Err(Said::new(
+                "optionalDrivers.cancelled",
+                "Cancelled. Nothing was installed.",
+            ));
+        }
+    };
+    let picked = vec![candidate];
+    Ok(install(&app, &state, picked, false, restore_point, Some(&source)).await)
+}
+
+#[cfg(not(windows))]
+fn only_windows() -> Said {
+    Said::new(
+        "optionalDrivers.unsupported",
+        "Optional drivers come from Windows Update, which only Windows has.",
+    )
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn optional_drivers() -> Result<(), Said> {
+    Err(only_windows())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn install_optional_driver() -> Result<(), Said> {
+    Err(only_windows())
+}
+
+/// Install what the user has picked, from the sources in use or from `only`
+/// this one. The caller holds the claim and the lock.
 pub(crate) async fn install(
     app: &AppHandle,
     state: &AppState,
     candidates: Vec<UpdateCandidate>,
     dry_run: bool,
     restore_point: bool,
+    only: Option<&dyn odysync_core::backend::Backend>,
 ) -> ApplyResultDto {
     let config = config_with_rights(app, state);
     let probed = state.probed_backends().await;
-    let backends: Vec<&dyn odysync_core::backend::Backend> = probed
-        .iter()
-        .filter(|p| p.usable())
-        .map(|p| p.backend.as_ref())
-        .collect();
+    let backends: Vec<&dyn odysync_core::backend::Backend> = match only {
+        Some(source) => vec![source],
+        None => probed
+            .iter()
+            .filter(|p| p.usable())
+            .map(|p| p.backend.as_ref())
+            .collect(),
+    };
 
     let plan = config.policy.plan(candidates.clone());
     let emitter = TauriProgressEmitter { app: app.clone() };
@@ -544,7 +645,9 @@ pub(crate) async fn install(
         all: before + part,
     };
 
+    let undo = odysync_auto::undo::Undo::here();
     let mut runner = Runner::new(backends, dry_run)
+        .with_keeper(undo.as_ref().map(|u| u as _))
         .with_max_retries(config.max_retries)
         .with_cancel(state.apply_cancel().flag());
     if let Some(history) = history {
@@ -950,6 +1053,12 @@ pub struct HistoryEntryDto {
     pub to_version: String,
     pub status: String,
     pub detail: String,
+    /// The package, as in the list of updates.
+    pub id: String,
+    /// Where it came from. `None` for sources that do not say.
+    pub receipt: Option<odysync_core::Receipt>,
+    pub confirmed_version: Option<String>,
+    pub taken_back: Option<String>,
 }
 
 #[tauri::command]
@@ -975,6 +1084,10 @@ pub async fn get_update_history() -> Result<Vec<HistoryEntryDto>, String> {
             }
             .to_string(),
             detail: format!("{} -> {}", e.from_version, e.to_version),
+            id: e.package_id.clone(),
+            receipt: e.receipt.clone(),
+            confirmed_version: e.confirmed_version.clone(),
+            taken_back: e.taken_back.map(|t| t.to_string()),
         })
         .collect())
 }
@@ -1994,7 +2107,10 @@ mod tests {
         .unwrap();
 
         config.set_language(Some("de".into())).unwrap();
+        config.policy.minimum_age = 7;
         dto.apply_to(&mut config);
+
+        assert_eq!(config.policy.minimum_age, 7, "the form did not name it");
 
         assert_eq!(config.language.as_deref(), Some("de"), "not the form's");
         assert_eq!(config.policy.holds.len(), 1, "holds must survive a save");
@@ -2031,7 +2147,14 @@ mod tests {
             );
         }
         let policy = json.get("policy").unwrap();
-        for key in ["stable_only", "require_known_versions", "exclude", "holds"] {
+        for key in [
+            "stable_only",
+            "require_known_versions",
+            "minimum_age",
+            "exclude",
+            "holds",
+            "taken_back",
+        ] {
             assert!(
                 policy.get(key).is_some(),
                 "missing `policy.{key}` in the wire format"

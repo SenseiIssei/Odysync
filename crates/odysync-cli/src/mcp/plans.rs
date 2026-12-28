@@ -172,6 +172,7 @@ fn still_as_planned(
 pub struct Shared<'a> {
     pub lock: &'a (dyn Fn() -> odysync_core::Result<ApplyLock> + Sync),
     pub history: &'a (dyn Fn() -> UpdateHistory + Sync),
+    pub undo: Option<&'a odysync_auto::undo::Undo>,
 }
 
 /// Install `updates` if they are still what `backends` offer.
@@ -236,6 +237,7 @@ where
             .with_max_retries(config.max_retries)
             .with_cancel(cancel.flag())
             .with_history(history)
+            .with_keeper(shared.undo.map(|u| u as _))
             .run_with_progress(&rest, &mut report, config.restore_point, Some(&part))
             .await;
         report.reboot_required |= restart;
@@ -629,6 +631,7 @@ mod tests {
         let shared = Shared {
             lock: &|| ApplyLock::acquire_at(&lock),
             history: &|| UpdateHistory::load_from(dir.path().join("history.json")),
+            undo: None,
         };
         let cancel = Cancel::default();
         if stop {
@@ -741,6 +744,7 @@ mod tests {
         let shared = Shared {
             lock: &|| ApplyLock::acquire_at(&lock),
             history: &|| UpdateHistory::load_from(history.clone()),
+            undo: None,
         };
         let asked = AtomicUsize::new(0);
         let start = || async {

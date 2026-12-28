@@ -5,32 +5,39 @@
 
 **Поддерживает программы в актуальном состоянии. И проверяет, от кого пришло обновление.**
 
-Odysync обновляет программы и драйверы и удаляет ненужные файлы, при желании полностью сам. Обновления он берёт напрямую у производителей.<br>
+Odysync обновляет программы и драйверы и удаляет ненужные файлы, при желании полностью сам. Обновления он берёт напрямую у производителей.
+
 Бесплатно, с открытым кодом. Без рекламы, без аккаунта, без телеметрии.
 
-### [⬇ Скачать для Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Скачать для Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux и командная строка](https://github.com/SenseiIssei/Odysync/releases/latest) · [Что нового](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ru/)
 
-[macOS, Linux и командная строка](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ru/) · [Что нового](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · **Русский** · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> Это краткая версия. Полный список функций, все команды и описание сборки есть в README на английском. [English README](../../README.md)
-
-> Этот перевод ещё не проверял носитель языка. Если что-то звучит неправильно, напишите мне на GitHub.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · **Русский** · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-ru-dark.webp">
-  <img src="../../site/img/home-ru-light.webp" alt="Главная страница Odysync: готовы три обновления, можно освободить 7 ГБ" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-ru-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-ru-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-ru-dark.webp">
+  <img src="../../site/img/care-ru-light.webp" alt="Odysync всё делает сам: один щелчок, и четыре обновления установлены, а 7 ГБ ненужных файлов удалены" width="900">
 </picture>
 
 <sub>Главная страница показывает, как дела у компьютера и что вас ждёт. Здесь с примерными данными.</sub>
 
 ## О чём он заботится
 
-- **Программы**: Находит новые версии и устанавливает их. Если программа открыта, Odysync просит её закрыться или ждёт, пока вы закончите. Здесь же программы можно удалить.
-- **Драйверы**: Из Windows Update или напрямую от NVIDIA. Сначала сохраняется текущий драйвер, и без вашего согласия ничего не устанавливается.
-- **Ненужные файлы**: Временные файлы, кэш, большие файлы и дубликаты. Сначала вы видите размер, а потом решаете, что удалить.
-- **Всё само**: Каждый день или каждую неделю, пока за компьютером никого нет. Не при питании от батареи и не во время игры, фильма или презентации.
+**Программы**<br>
+Находит новые версии и устанавливает их. Если программа открыта, Odysync просит её закрыться или ждёт, пока вы закончите. Здесь же программы можно удалить.
+
+**Драйверы**<br>
+Из Windows Update или напрямую от NVIDIA. Сначала сохраняется текущий драйвер, и без вашего согласия ничего не устанавливается.
+
+**Ненужные файлы**<br>
+Временные файлы, кэш, большие файлы и дубликаты. Сначала вы видите размер, а потом решаете, что удалить.
+
+**Всё само**<br>
+Каждый день или каждую неделю, пока за компьютером никого нет. Не при питании от батареи и не во время игры, фильма или презентации.
+
+**Обзор**<br>
+Какие устройства есть в компьютере и какие драйверы они используют, какие папки занимают место и что запускается вместе с Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-ru-dark.webp">
@@ -41,6 +48,13 @@ Odysync обновляет программы и драйверы и удаля�
 
 ## Прежде чем установщик запустится
 
+У обоих файлов действительная подпись. Но от Mozilla только один.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-ru-dark.svg">
+  <img src="../../site/img/signatures-ru-light.svg" alt="У обоих файлов действительная подпись. Но от Mozilla только один." width="900">
+</picture>
+
 Odysync проверяет каждый установщик, который скачивает. Если хоть один пункт не сходится, он останавливается.
 
 1. **Версия**: Именно та, на которую вы согласились, а не другая, вышедшая за это время.
@@ -49,11 +63,16 @@ Odysync проверяет каждый установщик, который с�
 4. **Контрольная сумма**: Совпадает с суммой производителя, если он её публикует.
 5. **Подпись**: Действительна и принадлежит ожидаемому производителю. Действительной подписи кого-то другого недостаточно.
 
-## Программы напрямую от производителя: 41
+## Программы напрямую от производителя: 66
 
 В Windows Odysync знает эти программы без всякого менеджера пакетов. Если вы пользуетесь winget, Chocolatey или Scoop, он может обновлять и их программы. В macOS и Linux он работает с Homebrew, apt, dnf, pacman, Flatpak и другими.
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+<details>
+<summary>Показать все программы</summary>
+
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Не хватает программы? Напишите мне на GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **Какая система проверена лучше всего?**<br>
 Windows. Перед выпуском каждой версии на тестовых машинах проходят настоящие установки. В macOS и Linux проверено меньше.
 
----
+## Подробнее на английском
 
-[Конфиденциальность](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Все функции](../../docs/features.md) · [Все команды](../../docs/command-line.md) · [Собрать самому](../../docs/building.md) · [Конфиденциальность](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Этот перевод ещё не проверял носитель языка. Если что-то звучит неправильно, напишите мне на GitHub.</sub>
 
 <sub>Названия программ принадлежат их производителям.</sub>
 

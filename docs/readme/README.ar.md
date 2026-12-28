@@ -5,32 +5,39 @@
 
 **يبقي برامجك محدّثة. ويتحقق من مصدر كل تحديث.**
 
-يحدّث Odysync البرامج وبرامج التشغيل ويحذف الملفات غير الضرورية، ومن تلقاء نفسه إن أردت. ويجلب التحديثات مباشرة من الشركات المنتجة.<br>
+يحدّث Odysync البرامج وبرامج التشغيل ويحذف الملفات غير الضرورية، ومن تلقاء نفسه إن أردت. ويجلب التحديثات مباشرة من الشركات المنتجة.
+
 مجاني ومفتوح المصدر. بلا إعلانات، بلا حساب، بلا جمع لبيانات الاستخدام.
 
-### [⬇ تنزيل لنظام Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[تنزيل لنظام Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS وLinux وسطر الأوامر](https://github.com/SenseiIssei/Odysync/releases/latest) · [ما الجديد](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ar/)
 
-[macOS وLinux وسطر الأوامر](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ar/) · [ما الجديد](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · **العربية** · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> هذه هي النسخة المختصرة. القائمة الكاملة للوظائف وكل الأوامر وطريقة البناء موجودة في ملف README بالإنجليزية. [English README](../../README.md)
-
-> لم يراجع هذه الترجمة أي متحدث أصلي بعد. إذا بدا شيء غير سليم، فأخبرني على GitHub.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · **العربية** · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-ar-dark.webp">
-  <img src="../../site/img/home-ar-light.webp" alt="الصفحة الرئيسية في Odysync: ثلاثة تحديثات جاهزة ويمكن تحرير 7 غيغابايت" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-ar-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-ar-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-ar-dark.webp">
+  <img src="../../site/img/care-ar-light.webp" alt="يتولى Odysync الأمر: بنقرة واحدة تُثبَّت أربعة تحديثات ويُحذف 7 غيغابايت من الملفات غير الضرورية" width="900">
 </picture>
 
 <sub>تخبرك الصفحة الرئيسية بحال الحاسوب وبما ينتظرك. هنا ببيانات تجريبية.</sub>
 
 ## ما الذي يتولاه
 
-- **البرامج**: يعثر على الإصدارات الجديدة ويثبّتها. إذا كان البرنامج مفتوحًا، يطلب منه Odysync أن يُغلق أو ينتظر حتى تنتهي. ويمكنك أيضًا إلغاء تثبيت البرامج من هنا.
-- **برامج التشغيل**: من Windows Update أو مباشرة من NVIDIA. يُحفظ برنامج التشغيل الحالي أولًا، ولا يُثبَّت شيء قبل موافقتك.
-- **الملفات غير الضرورية**: الملفات المؤقتة وذاكرة التخزين المؤقت والملفات الكبيرة والمكررة. ترى الحجم أولًا، ثم تختار ما يُحذف.
-- **كل ذلك تلقائيًا**: يوميًا أو أسبوعيًا حين لا يكون أحد أمام الحاسوب. ليس عند العمل على البطارية، ولا أثناء لعبة أو فيلم أو عرض تقديمي.
+**البرامج**<br>
+يعثر على الإصدارات الجديدة ويثبّتها. إذا كان البرنامج مفتوحًا، يطلب منه Odysync أن يُغلق أو ينتظر حتى تنتهي. ويمكنك أيضًا إلغاء تثبيت البرامج من هنا.
+
+**برامج التشغيل**<br>
+من Windows Update أو مباشرة من NVIDIA. يُحفظ برنامج التشغيل الحالي أولًا، ولا يُثبَّت شيء قبل موافقتك.
+
+**الملفات غير الضرورية**<br>
+الملفات المؤقتة وذاكرة التخزين المؤقت والملفات الكبيرة والمكررة. ترى الحجم أولًا، ثم تختار ما يُحذف.
+
+**كل ذلك تلقائيًا**<br>
+يوميًا أو أسبوعيًا حين لا يكون أحد أمام الحاسوب. ليس عند العمل على البطارية، ولا أثناء لعبة أو فيلم أو عرض تقديمي.
+
+**نظرة عامة**<br>
+ما الأجهزة الموجودة في الكمبيوتر وما برامج التشغيل التي تستخدمها، وما المجلدات التي تشغل المساحة، وما الذي يبدأ مع Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-ar-dark.webp">
@@ -41,6 +48,13 @@
 
 ## قبل أن يُسمح لملف تثبيت بالعمل
 
+كلا الملفين يحمل توقيعًا صالحًا، لكن واحدًا منهما فقط من Mozilla.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-ar-dark.svg">
+  <img src="../../site/img/signatures-ar-light.svg" alt="كلا الملفين يحمل توقيعًا صالحًا، لكن واحدًا منهما فقط من Mozilla." width="900">
+</picture>
+
 يتحقق Odysync من كل ملف تثبيت ينزّله. وإذا لم تصحّ إحدى هذه النقاط، يتوقف.
 
 1. **الإصدار**: هو بالضبط الإصدار الذي وافقت عليه، لا إصدار آخر صدر في هذه الأثناء.
@@ -49,11 +63,16 @@
 4. **المجموع الاختباري**: يطابق ما تنشره الشركة المنتجة، إن كانت تنشره.
 5. **التوقيع**: صالح ويعود إلى الشركة التي يتوقعها Odysync. ولا يكفي توقيع صالح من جهة أخرى.
 
-## برامج مباشرة من الشركة المنتجة: 41
+## برامج مباشرة من الشركة المنتجة: 66
 
 على Windows يعرف Odysync هذه البرامج دون أي مدير حزم. وإذا كنت تستخدم winget أو Chocolatey أو Scoop، فيمكنه تحديث برامجها أيضًا. وعلى macOS وLinux يعمل مع Homebrew وapt وdnf وpacman وFlatpak وغيرها.
 
-<bdi dir="ltr">.NET Desktop Runtime</bdi>، <bdi dir="ltr">Arduino IDE</bdi>، <bdi dir="ltr">Audacity</bdi>، <bdi dir="ltr">calibre</bdi>، <bdi dir="ltr">CMake</bdi>، <bdi dir="ltr">Cryptomator</bdi>، <bdi dir="ltr">DBeaver Community</bdi>، <bdi dir="ltr">draw.io</bdi>، <bdi dir="ltr">Git for Windows</bdi>، <bdi dir="ltr">GitHub CLI</bdi>، <bdi dir="ltr">Google Chrome</bdi>، <bdi dir="ltr">Greenshot</bdi>، <bdi dir="ltr">HandBrake</bdi>، <bdi dir="ltr">Joplin</bdi>، <bdi dir="ltr">KeePassXC</bdi>، <bdi dir="ltr">LocalSend</bdi>، <bdi dir="ltr">Microsoft Visual C++ v14 Redistributable</bdi>، <bdi dir="ltr">Mozilla Firefox</bdi>، <bdi dir="ltr">Mozilla Firefox ESR</bdi>، <bdi dir="ltr">Mozilla Thunderbird</bdi>، <bdi dir="ltr">Mozilla Thunderbird ESR</bdi>، <bdi dir="ltr">MuseScore Studio</bdi>، <bdi dir="ltr">Nextcloud Desktop</bdi>، <bdi dir="ltr">Node.js</bdi>، <bdi dir="ltr">Notepad++</bdi>، <bdi dir="ltr">OBS Studio</bdi>، <bdi dir="ltr">Obsidian</bdi>، <bdi dir="ltr">Ollama</bdi>، <bdi dir="ltr">ONLYOFFICE Desktop Editors</bdi>، <bdi dir="ltr">PDFsam Basic</bdi>، <bdi dir="ltr">PowerShell 7</bdi>، <bdi dir="ltr">PowerToys</bdi>، <bdi dir="ltr">Proton VPN</bdi>، <bdi dir="ltr">Raspberry Pi Imager</bdi>، <bdi dir="ltr">RustDesk</bdi>، <bdi dir="ltr">Shotcut</bdi>، <bdi dir="ltr">Slack</bdi>، <bdi dir="ltr">Telegram Desktop</bdi>، <bdi dir="ltr">Visual Studio Code</bdi>، <bdi dir="ltr">WinDirStat</bdi>، <bdi dir="ltr">WinMerge</bdi>
+<details>
+<summary>عرض كل البرامج</summary>
+
+<bdi dir="ltr">.NET Desktop Runtime</bdi>، <bdi dir="ltr">Anki</bdi>، <bdi dir="ltr">Audacity</bdi>، <bdi dir="ltr">Bambu Studio</bdi>، <bdi dir="ltr">Beekeeper Studio</bdi>، <bdi dir="ltr">calibre</bdi>، <bdi dir="ltr">CMake</bdi>، <bdi dir="ltr">Cryptomator</bdi>، <bdi dir="ltr">DBeaver Community</bdi>، <bdi dir="ltr">draw.io</bdi>، <bdi dir="ltr">GIMP</bdi>، <bdi dir="ltr">Git for Windows</bdi>، <bdi dir="ltr">Git LFS</bdi>، <bdi dir="ltr">GitHub CLI</bdi>، <bdi dir="ltr">Go</bdi>، <bdi dir="ltr">Google Chrome</bdi>، <bdi dir="ltr">Greenshot</bdi>، <bdi dir="ltr">HandBrake</bdi>، <bdi dir="ltr">HeidiSQL</bdi>، <bdi dir="ltr">Joplin</bdi>، <bdi dir="ltr">KeePassXC</bdi>، <bdi dir="ltr">Krita</bdi>، <bdi dir="ltr">LibreOffice</bdi>، <bdi dir="ltr">LocalSend</bdi>، <bdi dir="ltr">Mattermost</bdi>، <bdi dir="ltr">Microsoft Azure CLI</bdi>، <bdi dir="ltr">Microsoft Azure Storage Explorer</bdi>، <bdi dir="ltr">Microsoft Visual C++ v14 Redistributable</bdi>، <bdi dir="ltr">MongoDB Compass</bdi>، <bdi dir="ltr">Mozilla Firefox</bdi>، <bdi dir="ltr">Mozilla Firefox ESR</bdi>، <bdi dir="ltr">Mozilla Thunderbird</bdi>، <bdi dir="ltr">Mozilla Thunderbird ESR</bdi>، <bdi dir="ltr">MuseScore Studio</bdi>، <bdi dir="ltr">Nextcloud Desktop</bdi>، <bdi dir="ltr">Node.js</bdi>، <bdi dir="ltr">Notepad++</bdi>، <bdi dir="ltr">Notion</bdi>، <bdi dir="ltr">OBS Studio</bdi>، <bdi dir="ltr">Obsidian</bdi>، <bdi dir="ltr">Ollama</bdi>، <bdi dir="ltr">ONLYOFFICE Desktop Editors</bdi>، <bdi dir="ltr">OrcaSlicer</bdi>، <bdi dir="ltr">PDFsam Basic</bdi>، <bdi dir="ltr">Podman Desktop</bdi>، <bdi dir="ltr">PowerShell 7</bdi>، <bdi dir="ltr">PowerToys</bdi>، <bdi dir="ltr">Proton VPN</bdi>، <bdi dir="ltr">PuTTY</bdi>، <bdi dir="ltr">Rocket.Chat</bdi>، <bdi dir="ltr">RustDesk</bdi>، <bdi dir="ltr">Shotcut</bdi>، <bdi dir="ltr">Signal</bdi>، <bdi dir="ltr">Slack</bdi>، <bdi dir="ltr">Telegram Desktop</bdi>، <bdi dir="ltr">Trezor Suite</bdi>، <bdi dir="ltr">Visual Studio Code</bdi>، <bdi dir="ltr">Vivaldi</bdi>، <bdi dir="ltr">VLC media player</bdi>، <bdi dir="ltr">WinDirStat</bdi>، <bdi dir="ltr">WinMerge</bdi>، <bdi dir="ltr">Wireshark</bdi>، <bdi dir="ltr">Yubico Authenticator</bdi>، <bdi dir="ltr">Zed</bdi>، <bdi dir="ltr">Zoom Workplace</bdi>، <bdi dir="ltr">Zotero</bdi>
+
+</details>
 
 [هل ينقص برنامج؟ أخبرني على GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **ما النظام الأكثر اختبارًا؟**<br>
 Windows. قبل كل إصدار تُجرى عمليات تثبيت حقيقية على أجهزة اختبار. أما على macOS وLinux فالاختبارات أقل.
 
----
+## المزيد بالإنجليزية
 
-[الخصوصية](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[كل الوظائف](../../docs/features.md) · [كل الأوامر](../../docs/command-line.md) · [البناء من المصدر](../../docs/building.md) · [الخصوصية](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>لم يراجع هذه الترجمة أي متحدث أصلي بعد. إذا بدا شيء غير سليم، فأخبرني على GitHub.</sub>
 
 <sub>أسماء البرامج ملك لأصحابها.</sub>
 

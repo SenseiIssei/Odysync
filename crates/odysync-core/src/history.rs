@@ -11,6 +11,18 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::model::{ApplyOutcome, BackendKind, PackageId};
+use crate::version::Version;
+
+/// Where an update came from and what was checked before it was installed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Receipt {
+    /// The address it was downloaded from.
+    pub url: String,
+    /// Of the file that was installed.
+    pub sha256: String,
+    /// The certificate the file is signed with.
+    pub signer: String,
+}
 
 /// A single history entry recording the result of one update attempt.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -29,6 +41,15 @@ pub struct HistoryEntry {
     pub to_version: String,
     /// Outcome of the attempt.
     pub outcome: HistoryOutcome,
+    /// `None` for sources that do not tell Odysync, and before 3.5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub receipt: Option<Receipt>,
+    /// What the system said was installed afterwards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confirmed_version: Option<String>,
+    /// When the update was taken back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_back: Option<Timestamp>,
 }
 
 /// Simplified outcome for history storage.
@@ -98,7 +119,16 @@ impl UpdateHistory {
         from: &str,
         to: &str,
         outcome: &ApplyOutcome,
+        receipt: Option<Receipt>,
     ) {
+        let confirmed_version = match outcome {
+            ApplyOutcome::Updated { to, .. } => Some(to.clone()),
+            // Where the version could not be read, a sentence says so.
+            ApplyOutcome::DidNotConverge { actual, .. } => {
+                Some(actual.clone()).filter(|v| Version::parse(v).is_known())
+            }
+            _ => None,
+        };
         let entry = HistoryEntry {
             timestamp: Timestamp::now(),
             package_id: package_id.to_string(),
@@ -107,6 +137,9 @@ impl UpdateHistory {
             from_version: from.to_string(),
             to_version: to.to_string(),
             outcome: HistoryOutcome::from(outcome),
+            receipt,
+            confirmed_version,
+            taken_back: None,
         };
         self.entries.push(entry);
 
@@ -114,6 +147,17 @@ impl UpdateHistory {
         if self.entries.len() > self.max_entries {
             let excess = self.entries.len() - self.max_entries;
             self.entries.drain(0..excess);
+        }
+    }
+
+    /// Note at the newest update of `package_id` to `version` that it was taken
+    /// back.
+    pub fn mark_taken_back(&mut self, package_id: &str, version: &str) {
+        let update = self.entries.iter_mut().rev().find(|e| {
+            e.package_id == package_id && e.confirmed_version.as_deref() == Some(version)
+        });
+        if let Some(update) = update {
+            update.taken_back = Some(Timestamp::now());
         }
     }
 
@@ -205,6 +249,7 @@ mod tests {
                 from: "1.0.0".into(),
                 to: "2.0.0".into(),
             },
+            None,
         );
         history.save().unwrap();
 
@@ -231,6 +276,7 @@ mod tests {
                     from: "1.0.0".into(),
                     to: "2.0.0".into(),
                 },
+                None,
             );
         }
         assert_eq!(history.entries().len(), 3);
@@ -254,6 +300,7 @@ mod tests {
                 from: "1.0.0".into(),
                 to: "2.0.0".into(),
             },
+            None,
         );
         history.record(
             &PackageId::new(BackendKind::Apt, "pkg.apt"),
@@ -263,6 +310,7 @@ mod tests {
             &ApplyOutcome::Failed {
                 detail: "test".into(),
             },
+            None,
         );
 
         let winget_entries = history.for_backend(BackendKind::Winget);
@@ -290,6 +338,7 @@ mod tests {
                     from: "1.0.0".into(),
                     to: "2.0.0".into(),
                 },
+                None,
             );
         }
 
@@ -297,5 +346,49 @@ mod tests {
         assert_eq!(recent.len(), 2);
         assert_eq!(recent[0].package_name, "Package 3");
         assert_eq!(recent[1].package_name, "Package 4");
+    }
+
+    #[test]
+    fn a_receipt_is_kept_and_older_histories_still_load() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("history.json");
+        std::fs::write(
+            &path,
+            r#"[{"timestamp":"2026-10-16T13:24:07Z","package_id":"direct:user:a",
+                "package_name":"A","backend":"direct","from_version":"1",
+                "to_version":"2","outcome":"updated"}]"#,
+        )
+        .unwrap();
+        let mut history = UpdateHistory::load_from(path.clone());
+        assert_eq!(history.entries()[0].receipt, None);
+
+        let receipt = Receipt {
+            url: "https://example.org/a.exe".into(),
+            sha256: "ab".into(),
+            signer: "CN=A".into(),
+        };
+        let id = PackageId::new(BackendKind::Direct, "user:a");
+        let updated = ApplyOutcome::Updated {
+            from: "2".into(),
+            to: "3.0".into(),
+        };
+        history.record(&id, "A", "2", "3", &updated, Some(receipt.clone()));
+        let unread = ApplyOutcome::DidNotConverge {
+            expected: "4".into(),
+            actual: "unreadable".into(),
+        };
+        history.record(&id, "A", "3", "4", &unread, None);
+        history.mark_taken_back(&id.to_string(), "3.0");
+        history.save().unwrap();
+
+        let loaded = UpdateHistory::load_from(path);
+        let [old, new, failed] = loaded.entries() else {
+            panic!("{:?}", loaded.entries());
+        };
+        assert_eq!(old.taken_back, None);
+        assert_eq!(new.receipt.as_ref(), Some(&receipt));
+        assert_eq!(new.confirmed_version.as_deref(), Some("3.0"));
+        assert!(new.taken_back.is_some());
+        assert_eq!(failed.confirmed_version, None);
     }
 }
