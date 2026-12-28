@@ -5,6 +5,7 @@
 //! entry is gone. The window sends a key and never a command: what is started
 //! is read from the registry at that moment.
 
+pub mod leftovers;
 #[cfg(windows)]
 mod windows;
 

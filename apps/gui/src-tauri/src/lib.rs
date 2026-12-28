@@ -58,6 +58,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
         .manage(file_finds::FileFinds::default())
+        .manage(programs::Removed::default())
         .manage(open_programs::OpenPrograms::default())
         .setup(|app| {
             // Launched by the Windows "Run" key with --minimized: stay in the
@@ -156,6 +157,8 @@ pub fn run() {
             tools::background_items,
             programs::installed_details,
             programs::uninstall_program,
+            programs::find_leftovers,
+            programs::trash_leftovers,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,

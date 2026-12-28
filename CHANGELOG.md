@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **After a program was uninstalled, Odysync can show what it left behind.**
+  It looks only once the program is really gone from the list, and only shows
+  folders with exactly its name that no other program uses. Each comes with its
+  size, its newest change and a warning where your own files or a wallet may be
+  in it. Nothing is ticked beforehand, and what you pick goes to the Recycle
+  Bin.
+
 ## [3.5.0] - 2026-12-28
 
 ### Added

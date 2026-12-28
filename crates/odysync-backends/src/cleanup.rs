@@ -168,7 +168,7 @@ pub(crate) fn own_folders() -> Said {
 /// Whether nobody but administrators can put something else in the place of
 /// `path` or of a folder on the way there.
 #[cfg(windows)]
-fn stays_in_place(path: &Path) -> bool {
+pub(crate) fn stays_in_place(path: &Path) -> bool {
     use odysync_core::protected::{REPLACE, only_administrators_have};
     path.ancestors()
         .all(|p| only_administrators_have(p, REPLACE))

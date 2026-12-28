@@ -61,7 +61,7 @@ impl<'a> Until<'a> {
 
 /// What tells one state of one file from every other.
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Identity {
+pub(crate) struct Identity {
     volume: u64,
     index: u64,
     /// Names the same content has. Taking one of several away frees nothing.
@@ -71,6 +71,20 @@ struct Identity {
 }
 
 impl Identity {
+    /// Of a folder itself, never of what a link leads to.
+    #[cfg(windows)]
+    pub(crate) fn of_folder(path: &Path) -> io::Result<Self> {
+        use std::os::windows::fs::OpenOptionsExt;
+        use windows::Win32::Storage::FileSystem::{
+            FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES,
+        };
+        let folder = std::fs::OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES.0)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS.0 | FILE_FLAG_OPEN_REPARSE_POINT.0)
+            .open(path)?;
+        Self::of(&folder)
+    }
+
     #[cfg(windows)]
     fn of(file: &File) -> io::Result<Self> {
         use std::os::windows::io::AsRawHandle;
@@ -336,6 +350,18 @@ trait Trash {
     /// Whether a file of this size can go there, and come back.
     fn takes(&self, path: &Path, bytes: u64) -> Result<(), Said>;
     fn put(&self, path: &Path) -> Result<(), Said>;
+}
+
+/// Whether the Recycle Bin takes something of this size from there.
+#[cfg(windows)]
+pub(crate) fn trash_takes(path: &Path, bytes: u64) -> Result<(), Said> {
+    recycle_bin::RecycleBin.takes(path, bytes)
+}
+
+/// Move something to the Recycle Bin. The caller has looked what it is.
+#[cfg(windows)]
+pub(crate) fn put_in_trash(path: &Path) -> Result<(), Said> {
+    recycle_bin::RecycleBin.put(path)
 }
 
 /// What became of one picked file.

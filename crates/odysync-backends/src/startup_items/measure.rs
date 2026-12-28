@@ -152,6 +152,12 @@ impl Record {
     }
 }
 
+/// What this user runs, in lower case.
+#[cfg(windows)]
+pub(crate) fn running_programs() -> Vec<PathBuf> {
+    memory_by_program().into_keys().collect()
+}
+
 /// The private memory of what this user runs, by the program in lower case.
 #[cfg(windows)]
 pub(super) fn memory_by_program() -> HashMap<PathBuf, u64> {
