@@ -71,7 +71,7 @@ function wrongPlaces(language: string, texts: Record<string, string>): string[] 
 describe("language files", () => {
   it.each(Object.keys(files))("%s has every key, with exactly the plural forms of the language", (language) => {
     // Those still to come may be there already.
-    const early = language === "en" || language === "de" ? [] : UNTRANSLATED;
+    const early = wantedKeys(language).length === wantedKeys("en").length ? [] : UNTRANSLATED;
     const has = Object.keys(files[language]).filter((k) => !early.includes(baseOf(k)));
     expect(has.sort()).toEqual(wantedKeys(language));
   });
@@ -197,7 +197,7 @@ describe("words from the Rust side", () => {
       .filter((k) => said.test(k) || cleaning.test(k))
       .map((k) => baseOf(k).slice("rust.".length))
       // Said by the app itself, and the form of `reason.held` with a note.
-      .filter((id) => !["reason.released", "reason.heldNote"].includes(id) && !ids.has(id));
+      .filter((id) => !["reason.released", "reason.heldNote", "reason.takenBack", "reason.tooNew"].includes(id) && !ids.has(id));
     expect(gone).toEqual([]);
   });
 

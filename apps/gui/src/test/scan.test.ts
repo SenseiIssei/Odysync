@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { coalesce } from "../coalesce";
+import { setLanguage } from "../i18n";
+import { ageOf, inOrder } from "../update-age";
 import { scanHealth } from "../scan-health";
-import type { BackendDto, ScanResult } from "../types";
+import { askedSources, liveScan, withAnswer, type Answers } from "../live-scan";
+import type { BackendDto, ScanResult, SourceAnswer, UpdateDto } from "../types";
 
 const backend = (kind: string, usable = true) =>
   ({ kind, name: kind, available: usable, enabled: true }) as BackendDto;
@@ -44,6 +47,59 @@ describe("scan health", () => {
     ];
     const health = scanHealth({ data: result({ failed_backends: failed }), error: null }, backends);
     expect(health.state).toBe("failed");
+  });
+});
+
+describe("the list while a check runs", () => {
+  const row = (kind: string, name: string) => ({ backend: kind, id: name, name }) as UpdateDto;
+  const answer = (kind: string, origin: SourceAnswer["origin"], ...names: string[]): SourceAnswer => ({
+    backend: kind, name: kind, origin, checked_at: null, skipped: [], error: null,
+    actionable: names.map((n) => row(kind, n)),
+  });
+  const after = (before: ScanResult | null, ...list: SourceAnswer[]) => {
+    const answers = list.reduce<Answers>(withAnswer, new Map());
+    return { names: liveScan(before, answers)?.actionable.map((u) => u.name), asked: [...askedSources(answers)] };
+  };
+  const before = result({ actionable: [row("direct", "a"), row("pip", "p"), row("npm", "n")], total: 3 });
+
+  it("puts each answer in the place its source had, and new sources last", () => {
+    expect(after(before, answer("scoop", "checked", "s"), answer("pip", "checked", "p2", "p3")).names).toEqual(
+      ["a", "p2", "p3", "n", "s"],
+    );
+    // Nothing found any more: its rows go.
+    expect(after(before, answer("direct", "checked")).names).toEqual(["p", "n"]);
+  });
+
+  it("keeps what is known of a source that has not answered, or could not", () => {
+    expect(after(before, answer("pip", "failed"))).toEqual({ names: ["a", "p", "n"], asked: [] });
+    const { names, asked } = after(null, answer("pip", "preliminary", "old"), answer("pip", "failed"));
+    expect([names, asked]).toEqual([["old"], []]);
+    expect(after(null, answer("pip", "preliminary", "old"), answer("pip", "checked", "new"))).toEqual({
+      names: ["new"], asked: ["pip"],
+    });
+  });
+
+  it("does not take a first empty answer for the result", () => {
+    expect(after(null, answer("pip", "checked")).names).toBeUndefined();
+  });
+});
+
+describe("the update list", () => {
+  const row = (name: string, more: Partial<UpdateDto> = {}) => ({ backend: "direct", id: name, name, ...more }) as UpdateDto;
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
+  it("puts what closes a used hole first and keeps the rest in order", () => {
+    const hole = { exploited: [{ cve: "CVE-1", source: "https://example.org" }] };
+    const sorted = inOrder(result({ actionable: [row("a"), row("b", hole), row("c", { exploited: [] })] }));
+    expect(sorted.actionable.map((u) => u.name)).toEqual(["b", "a", "c"]);
+  });
+
+  it("says how old a version is, and nothing where that is not known", async () => {
+    await setLanguage("en");
+    expect(ageOf(row("a", { released: ago(2), first_seen: null }))).toBe("Released 2 days ago");
+    expect(ageOf(row("a", { released: null, first_seen: ago(-1) }))).toBe("First seen today");
+    expect(ageOf(row("a", { released: ago(60) }))).not.toContain("ago");
+    expect(ageOf(row("a"))).toBeNull();
   });
 });
 

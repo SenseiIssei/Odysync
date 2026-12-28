@@ -24,6 +24,18 @@ import type {
   DriverBackupDto,
   DriverRestoreDto,
   HardwareInfoDto,
+  HardwareReport,
+  StartTimes,
+  OptionalDriver,
+  OptionalDriversDto,
+  BackgroundItem,
+  BackgroundReport,
+  Folder,
+  FolderPlace,
+  FolderReport,
+  KeptVersion,
+  KeptVersions,
+  UndoOutlookDto,
   HealthReportDto,
   HistoryEntryDto,
   HoldRequest,
@@ -39,6 +51,7 @@ import type {
   OrphansDto,
   Said,
   ScanProgressEvent,
+  SourceAnswer,
   ScanReport,
   ScanResult,
   StartupProgramDto,
@@ -82,6 +95,7 @@ const autoReports: AutoReport[] = [
       { name: "7-Zip", from: "26.02", to: "26.06" },
     ],
     waiting: [
+      { name: "OBS Studio", reason: { id: "reason.tooNew", args: { version: "33.0", n: 2 } } },
       { name: "Git for Windows", reason: { id: "reason.admin" } },
       { name: "Firefox", reason: { id: "apply.running", args: { name: "Firefox" } } },
     ],
@@ -133,7 +147,7 @@ const readings = (wear: (number | null)[], problems = 0): DiskReadingDto[] =>
 const health: HealthReportDto = {
   disks: [
     {
-      name: "Samsung SSD 990 PRO 2TB",
+      name: "Example SSD 2TB",
       kind: "NVMe SSD",
       size_bytes: 2000 * GB,
       state: "good",
@@ -217,14 +231,15 @@ function b(
 
 const scan: ScanResult = {
   actionable: [
-    { backend: "direct", id: "user:vscode", name: "Visual Studio Code", installed: "1.140.0", available: "1.142.0", size_bytes: null },
+    { backend: "direct", id: "user:vscode", name: "Visual Studio Code", installed: "1.140.0", available: "1.142.0", size_bytes: null, released: weeksAgo(2 / 7), first_seen: null, exploited: [] },
     { backend: "direct", id: "user:telegram-desktop", name: "Telegram Desktop", installed: "7.2.4", available: "7.3.1", size_bytes: 59 * MB },
-    { backend: "direct", id: "user:localsend", name: "LocalSend", installed: "1.17.0", available: "1.18.2", size_bytes: 18 * MB },
+    { backend: "direct", id: "user:localsend", name: "LocalSend", installed: "1.17.0", available: "1.18.2", size_bytes: 18 * MB, released: null, first_seen: weeksAgo(5 / 7), exploited: [] },
+    { backend: "direct", id: "user:notepad-plus-plus", name: "Notepad++", installed: "8.8.8", available: "8.9.9.1", size_bytes: 7 * MB, released: weeksAgo(9), first_seen: null, exploited: [{ cve: "CVE-2025-15556", source: "https://notepad-plus-plus.org/news/hijacked-incident-info-update/" }] },
     { backend: "pip", id: "requests", name: "requests", installed: "2.32.3", available: "2.33.1", size_bytes: null },
     { backend: "npm", id: "typescript", name: "typescript", installed: "6.0.3", available: "7.0.2", size_bytes: null },
   ],
   skipped: [
-    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "616.92", available: "617.42" },
+    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA Example Card", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "616.92", available: "617.42" },
     { backend: "direct", id: "machine:git", name: "Git for Windows", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "2.56.0", available: "2.56.0.2" },
     { backend: "direct", id: "machine:notepad-plus-plus", name: "Notepad++", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "8.9.7", available: "8.9.8.1" },
     { backend: "windows-update", id: "kb5101650", name: "2026-10 Cumulative Update for Windows 11 Version 25H2 (KB5101650)", reason: "requires administrator privileges", said: NEEDS_ADMIN, installed: "0", available: "1" },
@@ -238,7 +253,7 @@ if (WARN) {
   backends.push(b("dell-firmware", "Dell firmware", true, true, false, "verified by Dell"));
   scan.skipped = scan.skipped.filter((s) => s.backend !== "nvidia-gpu");
   scan.actionable.push(
-    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", installed: "616.92", available: "617.42", size_bytes: 890 * MB },
+    { backend: "nvidia-gpu", id: "geforce-driver", name: "GeForce Game Ready Driver for NVIDIA Example Card", installed: "616.92", available: "617.42", size_bytes: 890 * MB },
     { backend: "windows-drivers", id: "realtek-audio", name: "Realtek Audio Driver", installed: "6.0.9990.1", available: "6.0.9998.1", size_bytes: 64 * MB },
     { backend: "windows-drivers", id: "intel-wifi", name: "Intel Wi-Fi Driver", installed: "24.0.1.2", available: "24.10.0.4", size_bytes: 41 * MB },
     { backend: "dell-firmware", id: "bios", name: "Dell System BIOS", installed: "1.14.0", available: "1.16.2", size_bytes: 22 * MB },
@@ -247,12 +262,12 @@ if (WARN) {
 
 /** Why a driver update is refused in the `?warn` demo. */
 const REFUSED: Record<string, Said> = {
-  "geforce-driver": says("driverBackup.noSpace", "{name} was not installed: saving the current driver needs 2970 MB, and only 1229 MB are free", { name: "GeForce Game Ready Driver for NVIDIA GeForce RTX 4080", needed: Math.round(2.9 * GB), free: Math.round(1.2 * GB) }),
+  "geforce-driver": says("driverBackup.noSpace", "{name} was not installed: saving the current driver needs 2970 MB, and only 1229 MB are free", { name: "GeForce Game Ready Driver for NVIDIA Example Card", needed: Math.round(2.9 * GB), free: Math.round(1.2 * GB) }),
   "intel-wifi": says("driverBackup.deviceUnknown", "{name} was not installed: the device it is for was not found, so its current driver could not be saved", { name: "Intel Wi-Fi Driver" }),
 };
 
 const config: Config = {
-  policy: { stable_only: true, require_known_versions: true, exclude: [], holds: [] },
+  policy: { stable_only: true, require_known_versions: true, minimum_age: 3, exclude: [], holds: [] },
   disabled_backends: [],
   enabled_backends: [],
   profiles: [{ name: "Work tools", packages: ["vscode", "git", "nodejs"] }],
@@ -374,23 +389,24 @@ const keptDriver = (device: string, version: string, removable: string | null) =
   removable,
 });
 
+const NO_RECEIPT = { confirmed_version: null, receipt: null, taken_back: null };
 const history: HistoryEntryDto[] = [
-  { timestamp: at("2026-10-14T18:21:03Z"), package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "" },
-  { timestamp: at("2026-10-12T19:06:44Z"), package: "Realtek Audio Driver", backend: "windows-drivers", from_version: "6.0.9990.1", to_version: "6.0.9998.1", status: "updated", detail: "" },
-  { timestamp: at("2026-10-12T19:05:02Z"), package: "2026-10 Cumulative Update (KB5101650)", backend: "windows-update", from_version: "0", to_version: "1", status: "updated", detail: "" },
-  { timestamp: at("2026-10-09T08:40:19Z"), package: "Node.js", backend: "direct", from_version: "24.17.0", to_version: "24.18.0", status: "updated", detail: "" },
-  { timestamp: at("2026-10-07T21:12:55Z"), package: "Telegram Desktop", backend: "direct", from_version: "7.2.3", to_version: "7.2.4", status: "failed", detail: "Telegram Desktop is running (Telegram.exe); close it and try again" },
+  { timestamp: at("2026-10-14T18:21:03Z"), package: "Visual Studio Code", backend: "direct", from_version: "1.139.1", to_version: "1.140.0", status: "updated", detail: "", id: "direct:user:vscode", confirmed_version: "1.140.0", taken_back: null, receipt: { url: "https://vscode.download.prss.microsoft.com/dbazure/download/stable/1f0a/VSCodeUserSetup-x64-1.140.0.exe", sha256: "7c1d9f0e5b2a48c6d3e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d", signer: "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" } },
+  { timestamp: at("2026-10-12T19:06:44Z"), package: "Realtek Audio Driver", backend: "windows-drivers", from_version: "6.0.9990.1", to_version: "6.0.9998.1", status: "updated", detail: "", id: "windows-drivers:realtek", ...NO_RECEIPT },
+  { timestamp: at("2026-10-12T19:05:02Z"), package: "2026-10 Cumulative Update (KB5101650)", backend: "windows-update", from_version: "0", to_version: "1", status: "updated", detail: "", id: "windows-update:KB5101650", ...NO_RECEIPT },
+  { timestamp: at("2026-10-09T08:40:19Z"), package: "Node.js", backend: "direct", from_version: "24.17.0", to_version: "24.18.0", status: "updated", detail: "", id: "direct:machine:nodejs", confirmed_version: "24.18.0", taken_back: at("2026-10-10T07:15:00Z"), receipt: { url: "https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi", sha256: "0b9e8d7c6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c", signer: null } },
+  { timestamp: at("2026-10-07T21:12:55Z"), package: "Telegram Desktop", backend: "direct", from_version: "7.2.3", to_version: "7.2.4", status: "failed", detail: "Telegram Desktop is running (Telegram.exe); close it and try again", id: "direct:user:telegram-desktop", ...NO_RECEIPT },
 ];
 
 const hardware: HardwareInfoDto = {
   os: "Windows 11 Pro 25H2 (build 26200)",
-  machine: "Micro-Star International Co., Ltd. MS-7E12",
-  cpu: "AMD Ryzen 9 9950X3D 16-Core Processor",
+  machine: "Example Board",
+  cpu: "Example 16-Core Processor",
   cpu_threads: 32,
   memory_bytes: 64 * GB,
   gpus: [
-    { name: "NVIDIA GeForce RTX 4080", vendor: "NVIDIA", driver_version: "32.0.16.1692" },
-    { name: "AMD Radeon(TM) Graphics", vendor: "Advanced Micro Devices, Inc.", driver_version: "32.0.21042.62" },
+    { name: "NVIDIA Example Card", vendor: "NVIDIA", driver_version: "32.0.16.1692" },
+    { name: "AMD Example Graphics", vendor: "Advanced Micro Devices, Inc.", driver_version: "32.0.21042.62" },
   ],
   disks: [
     { mount: "C:", label: "System", filesystem: "NTFS", size_bytes: Math.round(1863 * GB), free_bytes: Math.round(612 * GB) },
@@ -710,6 +726,137 @@ const orphans: OrphansDto = {
 };
 
 /** A scan that takes a moment and reports every source, like the real one. */
+/** `?slow` takes its time, to look at the page while it checks. */
+const SCAN_MS = new URLSearchParams(window.location.search).has("slow") ? 20_000 : 500;
+
+/** A folder of the demo: its size in GB, and what lies in it. */
+function dir(path: string, name: string, gb: number, inside: Folder[] = [], own = inside.length ? 0 : gb): Folder {
+  return {
+    path, name, bytes: Math.round(gb * GB), own_bytes: Math.round(own * GB),
+    files: Math.round(gb * 1900), folders: inside,
+  };
+}
+const SPACE = dir("C:\\", "C:\\", 1204, [
+  dir("C:\\Users", "Users", 612, [
+    dir("C:\\Users\\demo", "demo", 610, [
+      dir("C:\\Users\\demo\\Videos", "Videos", 288, [], 288),
+      dir("C:\\Users\\demo\\AppData", "AppData", 174, [
+        dir("C:\\Users\\demo\\AppData\\Local", "Local", 151, [], 3),
+        dir("C:\\Users\\demo\\AppData\\Roaming", "Roaming", 23, [], 0.4),
+      ]),
+      dir("C:\\Users\\demo\\Documents", "Documents", 61, [], 12),
+      dir("C:\\Users\\demo\\Downloads", "Downloads", 44, [], 41),
+    ], 1.2),
+    dir("C:\\Users\\Public", "Public", 0.8),
+  ]),
+  dir("C:\\Program Files", "Program Files", 318, [
+    dir("C:\\Program Files\\Epic Games", "Epic Games", 203, [], 0),
+    dir("C:\\Program Files\\Adobe", "Adobe", 38, [], 0),
+  ]),
+  dir("C:\\Windows", "Windows", 41, [dir("C:\\Windows\\WinSxS", "WinSxS", 14, [], 0)], 0.6),
+  dir("C:\\ProgramData", "ProgramData", 27, [], 0),
+], 52);
+const folderAt = (path: string, from: Folder = SPACE): Folder | null =>
+  from.path === path ? from : from.folders.reduce<Folder | null>((f, x) => f ?? folderAt(path, x), null);
+
+let foldersRun = 0;
+async function runFolders(path: string): Promise<FolderReport> {
+  const run = ++foldersRun;
+  const found = folderAt(path) ?? dir(path, path, 40, [dir(`${path}\\Archive`, "Archive", 30)], 4);
+  // Asked for a folder of its own, everything in it is large enough to be listed.
+  const root = found.folders.length > 0 ? found : {
+    ...found,
+    folders: ["Data", "Cache", "Backup"].map((name, i) =>
+      dir(`${path}\\${name}`, name, ((found.bytes - found.own_bytes) / GB) * [0.6, 0.3, 0.1][i])),
+  };
+  for (let part = 1; part <= 8 && run === foldersRun; part++) {
+    await wait(SCAN_MS / 8);
+    emitLocal("folders-progress", { files: Math.round((root.files * part) / 8), bytes: (root.bytes * part) / 8 });
+  }
+  return {
+    root, used_bytes: path === SPACE.path ? Math.round(1251 * GB) : null,
+    unreadable: path === SPACE.path ? 12 : 0, truncated: run !== foldersRun, problem: null,
+  };
+}
+
+const service = (name: string, publisher: string | null, program: string, mb: number | null, more: Partial<BackgroundItem> = {}): BackgroundItem => ({
+  kind: "service", name, path: name, when: "boot", program, publisher, running: mb !== null,
+  memory_bytes: mb === null ? null : mb * MB, ...more,
+});
+const background: BackgroundReport = {
+  items: [
+    service("Docker Desktop Service", "Docker Inc", "C:\\Program Files\\Docker\\Docker\\com.docker.service", 46),
+    service("NVIDIA Display Container LS", "NVIDIA Corporation", "C:\\Windows\\System32\\DriverStore\\FileRepository\\nv_dispi.inf_amd64\\Display.NvContainer\\NVDisplay.Container.exe", 38),
+    service("Steam Client Service", "Valve Corporation", "C:\\Program Files (x86)\\Common Files\\Steam\\steamservice.exe", 9, { when: "delayed" }),
+    service("GoogleUpdaterTaskUser", "Google LLC", "C:\\Users\\demo\\AppData\\Local\\Google\\GoogleUpdater\\updater.exe", null, { kind: "task", when: "sign_in", path: "\\GoogleUser\\GoogleUpdaterTaskUser" }),
+    service("Backup at sign-in", null, "D:\\Tools\\backup.cmd", null, { kind: "task", when: "sign_in", path: "\\Backup at sign-in" }),
+  ],
+  hidden: 71, supported: true, problem: null,
+};
+
+const WAY = {
+  odysync: says("hardware.way.odysync", "Odysync looks for newer versions itself."),
+  windows: says("hardware.way.windows", "Part of Windows. Updates come with Windows Update."),
+  windowsUpdate: says("hardware.way.windowsUpdate", "Windows Update offers a driver if the manufacturer submits it there. The manufacturer may have a newer one."),
+  firmware: says("hardware.way.firmware", "Only the manufacturer has firmware for this. Odysync shows the version but does not install firmware."),
+  board: says("hardware.way.board", "A mainboard has no version of its own. Its firmware is listed separately."),
+  none: says("hardware.way.none", "Odysync knows no official way to update this."),
+};
+const parts: HardwareReport = {
+  items: [
+    { id: "firmware", kind: "firmware", name: "Example Board", manufacturer: "ASUS", count: 1, version: "1.20", version_of: "firmware", driver_by: null, date: "2026-08-14", update: { way: "maker", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.firmware } },
+    { id: "board", kind: "mainboard", name: "Example Board", manufacturer: "ASUS", count: 1, version: null, version_of: null, driver_by: null, date: null, update: { way: "none", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.board } },
+    { id: "pci:10de:0001", kind: "graphics", name: "NVIDIA Example Card", manufacturer: "NVIDIA", count: 1, version: "616.92", version_of: "driver", driver_by: "NVIDIA", date: "2026-10-06", update: { way: "odysync", source: "nvidia-gpu", url: "https://www.nvidia.com/drivers", said: WAY.odysync } },
+    { id: "pci:1002:0002", kind: "graphics", name: "AMD Example Graphics", manufacturer: "AMD", count: 1, version: "32.0.21042.62", version_of: "driver", driver_by: "AMD", date: "2026-07-22", update: { way: "windows_update", source: null, url: "https://www.amd.com/en/support/download/drivers.html", said: WAY.windowsUpdate } },
+    { id: "pci:1022:0006", kind: "chipset", name: "AMD USB 3.2 eXtensible Host Controller", manufacturer: "AMD", count: 3, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, said: WAY.windows } },
+    { id: "pci:14c3:0003", kind: "network", name: "Example Wi-Fi 7 Adapter", manufacturer: "MediaTek", count: 1, version: "5.5.0.3548", version_of: "driver", driver_by: "MediaTek", date: "2026-05-19", update: { way: "windows_update", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.windowsUpdate } },
+    { id: "hda:10ec:0004", kind: "sound", name: "Example USB Audio", manufacturer: "Realtek", count: 1, version: "6.0.9998.1", version_of: "driver", driver_by: "Realtek", date: "2026-09-02", update: { way: "windows_update", source: null, url: null, said: WAY.windowsUpdate } },
+    { id: "drive:example", kind: "drive", name: "Example SSD 2TB", manufacturer: "Samsung", count: 2, version: "1.0.4", version_of: "firmware", driver_by: null, date: null, update: { way: "maker", source: null, url: "https://semiconductor.samsung.com/consumer-storage/support/tools/", said: WAY.firmware } },
+    { id: "drive:noname", kind: "drive", name: "USB Flash Disk", manufacturer: null, count: 1, version: null, version_of: "firmware", driver_by: null, date: null, update: { way: "none", source: null, url: null, said: WAY.none } },
+    { id: "usb:046d:0005", kind: "usb", name: "Example Mouse Receiver", manufacturer: "Logitech", count: 1, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: "https://support.logi.com", said: WAY.windows } },
+    { id: "usb:1234:5678", kind: "usb", name: "USB Keyboard", manufacturer: null, count: 2, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, said: WAY.windows } },
+  ],
+  notes: [],
+};
+
+const optionalDrivers: OptionalDriver[] = [
+  {
+    id: "opt-1", name: "Logitech - Mouse - 2023.4.12.0", provider: "Logitech", version: "2023.4.12.0", date: "2023-04-12", nature: "driver",
+    devices: [{ name: "Example Mouse Receiver", connected: true, version: "10.0.26100.1", date: "2024-03-30" }],
+    older: true, installable: true, said: says("optionalDrivers.ready", "Windows installs this driver only if you choose it. Odysync saves the current driver first."),
+  },
+  {
+    id: "opt-2", name: "Brother - Printer - 1.9.0.0", provider: "Brother", version: "1.9.0.0", date: "2025-11-03", nature: "driver",
+    devices: [], older: null, installable: false, said: says("optionalDrivers.noDevice", "The device for this driver was not found. Its current driver could not be saved, so Odysync does not install this one."),
+  },
+  {
+    id: "opt-3", name: "ASUS - Firmware - 1.21", provider: "ASUS", version: "1.21", date: "2026-11-20", nature: "firmware",
+    devices: [{ name: "System Firmware", connected: true, version: "1.20", date: "2026-08-14" }],
+    older: false, installable: false, said: says("optionalDrivers.firmware", "This is firmware. Odysync shows it but does not install it. You find it in the settings of Windows Update."),
+  },
+];
+
+const bootTimes: StartTimes = {
+  supported: true,
+  starts: [
+    { at: at("2026-10-14T07:20:41Z"), kind: "fast", windows_ms: null, sign_in_ms: 1950, startup_ms: 27390 },
+    { at: at("2026-10-12T10:54:50Z"), kind: "full", windows_ms: 19240, sign_in_ms: 1780, startup_ms: 18040 },
+    { at: at("2026-10-05T19:52:06Z"), kind: "full", windows_ms: 20002, sign_in_ms: null, startup_ms: null },
+  ],
+  full: { starts: 19, windows_ms: 20927, sign_in_ms: 2083, startup_ms: 20363 },
+  fast: { starts: 11, windows_ms: null, sign_in_ms: 1950, startup_ms: 25943 },
+  unreadable: null,
+};
+
+const inDays = (days: number) => new Date(Date.now() + days * 24 * 3600_000).toISOString();
+let kept: KeptVersion[] = [
+  { id: "direct:user:vscode", name: "Visual Studio Code", from: "1.139.1", to: "1.140.0", kept_at: inDays(-2), until: inDays(5), bytes: 412 * MB, can: true, why: null },
+  { id: "direct:user:localsend", name: "LocalSend", from: "1.16.1", to: "1.17.0", kept_at: inDays(-6), until: inDays(1), bytes: 64 * MB, can: false, why: says("undo.changed", "{name} has changed since the update, so it cannot be taken back.", { name: "LocalSend" }) },
+];
+const keptNow = (): KeptVersions => ({
+  entries: kept, bytes: kept.reduce((sum, k) => sum + k.bytes, 0), limit_bytes: 2 * GB, days: 7,
+});
+
 async function runScan(): Promise<ScanResult> {
   const sources = backends.filter((s) => s.available && s.enabled);
   const total = sources.length;
@@ -733,10 +880,16 @@ async function runScan(): Promise<ScanResult> {
   scanCancelled = false;
   for (const s of sources) report(s, "started", 0);
   for (const s of sources) {
-    await wait(500 / total);
+    await wait(SCAN_MS / total);
     if (scanCancelled) break;
     answered.add(s.kind);
-    report(s, "done", left.filter((u) => u.backend === s.kind).length);
+    const of = (u: { backend: string }) => u.backend === s.kind;
+    report(s, "done", left.filter(of).length);
+    const answer: SourceAnswer = {
+      backend: s.kind, name: s.name, origin: "checked", checked_at: Date.now(),
+      actionable: left.filter(of), skipped: scan.skipped.filter(of), error: null,
+    };
+    emitLocal("scan-source", answer);
   }
   for (const s of sources) {
     if (!answered.has(s.kind)) failed.push({ backend: s.kind, error: "cancelled" });
@@ -747,7 +900,7 @@ async function runScan(): Promise<ScanResult> {
     .filter((u) => answered.has(u.backend) && holds.has(`${u.backend}:${u.id}`))
     .map((u) => ({ ...u, reason: "held by policy", said: says("reason.held", "held by policy") }));
   const skipped = [...held, ...scan.skipped.filter((s) => answered.has(s.backend))];
-  return { actionable, skipped, total: actionable.length + skipped.length, failed_backends: failed };
+  return { actionable, skipped, total: actionable.length + skipped.length, failed_backends: failed, exploited_checked: "2026-12-23" };
 }
 
 async function runApply(request: ApplyRequest | undefined): Promise<ApplyResultDto> {
@@ -1006,6 +1159,61 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         });
       for (const id of [...ids, ...picked]) cleaned.add(id);
       return answer(results);
+    }
+    case "hardware":
+      return answer(parts);
+    case "open_hardware_page":
+      return answer(null);
+    case "optional_drivers":
+      await wait(1200);
+      return answer({ items: optionalDrivers.filter((d) => !applied.has(d.id)), notes: [] } satisfies OptionalDriversDto);
+    case "install_optional_driver": {
+      const driver = optionalDrivers.find((d) => d.id === (args as { id: string }).id);
+      if (!driver) throw says("optionalDrivers.gone", "Windows Update no longer offers this driver. Look for optional drivers again.");
+      const done = await runApply({
+        updates: [{ backend: "windows-drivers", id: driver.id, name: driver.name, installed: "", available: driver.version ?? "", size_bytes: null }],
+        dry_run: false,
+        restore_point: true,
+      });
+      if (done.updated > 0) applied.add(driver.id);
+      return answer(done);
+    }
+    case "folder_places":
+      return answer([
+        { path: "C:\\", kind: "drive", total_bytes: 1863 * GB, free_bytes: 612 * GB },
+        { path: "D:\\", kind: "drive", total_bytes: 3726 * GB, free_bytes: 1410 * GB },
+        { path: "C:\\Users\\demo", kind: "home", total_bytes: null, free_bytes: null },
+      ] satisfies FolderPlace[]);
+    case "folder_sizes":
+      return answer(await runFolders((args as { path: string }).path));
+    case "stop_folder_sizes":
+      foldersRun++;
+      return answer(null);
+    case "boot_times":
+      return answer(bootTimes);
+    case "background_items":
+      return answer(background);
+    case "undo_outlook":
+      return answer(
+        (args as { ids: string[] }).ids.map((id): UndoOutlookDto => {
+          const can = id !== "direct:user:telegram-desktop";
+          return { id, can, why: can ? null : says("undo.notTried", "Taking updates of {name} back has not been tried, so Odysync does not offer it.", { name: "Telegram Desktop" }) };
+        }),
+      );
+    case "kept_versions":
+      return answer(keptNow());
+    case "undo_update":
+    case "forget_kept_version": {
+      const { id } = args as { id: string };
+      const entry = kept.find((k) => k.id === id);
+      if (!entry) throw says("undo.nothingKept", "The old version is no longer kept.");
+      kept = kept.filter((k) => k !== entry);
+      if (command === "forget_kept_version") return answer(keptNow());
+      await wait(1200);
+      const undone = history.find((h) => h.id === id && h.to_version === entry.to);
+      if (undone) undone.taken_back = new Date().toISOString();
+      emitLocal("apply-finished", null);
+      return answer({ id, name: entry.name, from: entry.to, to: entry.from });
     }
     case "large_files":
       await wait(600);

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Power, RefreshCw } from "lucide-react";
 import * as api from "../api";
+import { BootTimes } from "../components/BootTimes";
+import { Background } from "../components/Background";
 import { Changes } from "../components/Changes";
 import { isRemoval } from "../removals";
 import { useOnDemand, useStore } from "../store-context";
@@ -181,6 +183,10 @@ export default function Startup() {
           </ul>
         )}
       </Card>
+
+      <BootTimes />
+
+      <Background />
 
       <Changes only={(c) => !isRemoval(c)} onUndone={startup.reload} />
     </>

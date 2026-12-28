@@ -43,8 +43,11 @@ describe("remembered results", () => {
     // The demo scan arrives and takes its place.
     expect(await screen.findByText("Visual Studio Code", {}, { timeout: 6000 })).toBeTruthy();
     await waitFor(() => expect(screen.queryByText("Remembered App")).toBeNull());
-    // …and is remembered for next time.
-    expect(localStorage.getItem("odysync.cache.scan")).toContain("Visual Studio Code");
+    // …and is remembered for next time, once every source has answered.
+    await waitFor(
+      () => expect(localStorage.getItem("odysync.cache.scan")).toContain("Visual Studio Code"),
+      { timeout: 6000 },
+    );
   }, 15000);
 
   it("does not repeat a check that is only minutes old because the window opened", async () => {

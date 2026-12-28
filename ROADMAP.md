@@ -346,8 +346,8 @@ output was never seen here. Windows Update carries their drivers already.
 A full scan on the development machine took 31 to 45 s at the start of this
 work and 11 to 24 s now; the rest is pip and Windows Update.
 
-- [ ] Show results per source as they arrive, not only their progress. The app
-      sends them (`scan-source`); the page does not show them yet.
+- [x] Show results per source as they arrive, not only their progress. What a
+      source has not answered yet is marked as from the last check.
 - [x] Ask sources whose state cannot have changed less often (a file time of
       the package database says so).
 - [x] Windows Update shows its last or local results first and refreshes behind

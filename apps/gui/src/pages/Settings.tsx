@@ -215,6 +215,14 @@ export default function Settings() {
                   checked={draft.policy.require_known_versions}
                   onChange={(v) => patchPolicy({ require_known_versions: v })}
                 />
+                <NumberField
+                  label={t("settings.minimumAge")}
+                  hint={t("settings.minimumAgeHint")}
+                  min={0}
+                  max={30}
+                  value={draft.policy.minimum_age ?? 3}
+                  onChange={(v) => patchPolicy({ minimum_age: v })}
+                />
                 {platform === "windows" && (
                   <Toggle
                     label={t("settings.restore")}

@@ -18,6 +18,7 @@ import * as api from "./api";
 import { useAutomaticCare } from "./automatic-care";
 import { coalesce } from "./coalesce";
 import { safeListen } from "./events";
+import { askedSources, liveScan, withAnswer, type Answers } from "./live-scan";
 import { useOpenPrograms } from "./open-programs";
 import { fullId, type ProgramRow } from "./programs";
 import { useUninstall } from "./uninstall";
@@ -50,6 +51,10 @@ import type {
   DeviceProblem,
   DriverBackupDto,
   HardwareInfoDto,
+  HardwareReport,
+  StartTimes,
+  BackgroundReport,
+  KeptVersions,
   HealthReportDto,
   HistoryEntryDto,
   InstalledPackageDto,
@@ -63,6 +68,7 @@ import type {
   ScanReport,
   ScanResult,
   SectionProgress,
+  SourceAnswer,
   StartupProgramDto,
   SystemInfoDto,
 } from "./types";
@@ -343,6 +349,12 @@ function useApply(onChanged: () => void): ApplyState {
     [during],
   );
 
+  const optionalDriver = useCallback(
+    (id: string, restorePoint: boolean) =>
+      during({}, () => api.installOptionalDriver(id, restorePoint), () => true),
+    [during],
+  );
+
   const cancel = useCallback(async () => {
     if (!running.current) return;
     cancelRequested.current = true;
@@ -356,9 +368,11 @@ function useApply(onChanged: () => void): ApplyState {
     }
   }, []);
 
-  return useMemo(() => ({ ...state, run, close, cancel }), [state, run, close, cancel]);
+  return useMemo(() => ({ ...state, run, close, optionalDriver, cancel }), [state, run, close, optionalDriver, cancel]);
 }
 
+const NOTHING_KEPT: KeptVersions = { entries: [], bytes: 0, limit_bytes: 0, days: 0 };
+const NO_ANSWERS: Answers = new Map();
 const EMPTY_OFFLINE: OfflineData = { status: null, entries: [] };
 const EMPTY_BACKUP: BackupData = { backups: [], protectionEnabled: false };
 const SCAN_ON_STARTUP_KEY = "odysync.securityScanOnStartup";
@@ -442,11 +456,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [savedLanguage]);
 
   const [scanSources, setScanSources] = useState<SourceStates>(() => new Map());
+  const [answers, setAnswers] = useState<Answers>(NO_ANSWERS);
   const [scanCancelling, setScanCancelling] = useState(false);
   const scanBase = useResource<ScanResult | null>(
     "scan",
     async () => {
       setScanSources(new Map());
+      setAnswers(NO_ANSWERS);
       try {
         return await api.scan();
       } finally {
@@ -461,6 +477,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       safeListen<ScanProgressEvent>("scan-progress", (e) =>
         setScanSources((prev) => new Map(prev).set(e.payload.backend, e.payload)),
       ),
+    [],
+  );
+  useEffect(
+    () =>
+      safeListen<SourceAnswer>("scan-source", (e) => setAnswers((prev) => withAnswer(prev, e.payload))),
     [],
   );
   // The timer in the tray process: look again without making the window busy.
@@ -481,17 +502,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const scan: ScanResource = useMemo(
     () => ({
       ...scanBase,
+      data: scanBase.loading ? liveScan(scanBase.data, answers) : scanBase.data,
       health: scanHealth(scanBase, backends.data),
+      asked: askedSources(answers),
       progress: scanBase.loading ? summarise(scanSources) : null,
       cancelling: scanCancelling,
       cancel: cancelScan,
     }),
-    [scanBase, backends.data, scanSources, scanCancelling, cancelScan],
+    [scanBase, answers, backends.data, scanSources, scanCancelling, cancelScan],
   );
 
   const hardware = useResource<HardwareInfoDto | null>(
     "hardware info",
     () => api.getHardwareInfo(),
+    null,
+    { heavy: true },
+  );
+
+  const parts = useResource<HardwareReport | null>(
+    "hardware",
+    () => api.hardwareReport(),
     null,
     { heavy: true },
   );
@@ -542,6 +572,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
     { heavy: true },
   );
+
+  const boot = useResource<StartTimes | null>("boot times", () => api.bootTimes(), null);
+
+  const background = useResource<BackgroundReport | null>(
+    "background items",
+    () => api.backgroundItems(),
+    null,
+    { heavy: true },
+  );
+
+  const kept = useResource<KeptVersions>("kept versions", () => api.keptVersions(), NOTHING_KEPT);
 
   const changes = useResource<ChangeDto[]>("changes", () => api.listChanges(), []);
 
@@ -698,10 +739,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // What only one page needs, and only once it has been opened.
   const onDemand = useMemo(
     () =>
-      [hardware, packages, programs, logs, profiles, offline, startup, changes, backup, driverBackups, autostart].map(
+      [hardware, parts, packages, programs, logs, profiles, offline, startup, boot, background, kept, changes, backup, driverBackups, autostart].map(
         ({ refresh, isUsed }) => ({ refresh, isUsed }),
       ),
-    [hardware, packages, programs, logs, profiles, offline, startup, changes, backup, driverBackups, autostart],
+    [hardware, parts, packages, programs, logs, profiles, offline, startup, boot, background, kept, changes, backup, driverBackups, autostart],
   );
 
   // A finished apply invalidates almost everything.
@@ -710,6 +751,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const { reload: reloadPackages, isUsed: packagesUsed } = packages;
   const { reload: reloadPrograms, isUsed: programsUsed } = programs;
   const { reload: reloadBackups, isUsed: backupsUsed } = backup;
+  const { reload: reloadKept, isUsed: keptUsed } = kept;
   const { refresh: refreshLogs, isUsed: logsUsed } = logs;
   const onChanged = useCallback(() => {
     void reloadScan();
@@ -717,6 +759,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (packagesUsed()) void reloadPackages();
     if (programsUsed()) void reloadPrograms();
     if (backupsUsed()) void reloadBackups();
+    if (keptUsed()) void reloadKept();
     if (logsUsed()) void refreshLogs({ quiet: true });
   }, [
     reloadScan,
@@ -727,6 +770,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     programsUsed,
     reloadBackups,
     backupsUsed,
+    reloadKept,
+    keptUsed,
     refreshLogs,
     logsUsed,
   ]);
@@ -793,6 +838,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scan,
       apply,
       hardware,
+      parts,
       packages,
       programs,
       openPrograms,
@@ -802,6 +848,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profiles,
       offline,
       startup,
+      boot,
+      background,
+      kept,
       changes,
       backup,
       cleanup,
@@ -824,6 +873,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       scan,
       apply,
       hardware,
+      parts,
       packages,
       programs,
       openPrograms,
@@ -833,6 +883,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       profiles,
       offline,
       startup,
+      boot,
+      background,
+      kept,
       changes,
       backup,
       cleanup,
