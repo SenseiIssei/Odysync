@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   programs, no versions, folders or names of people or computers. A list from
   somebody else can only pick programs that Odysync knows; an address in it is
   never used.
+- **Windows apps can be uninstalled**, those from the Microsoft Store and
+  others in its format. Only for the signed-in user, and parts of Windows, the
+  store itself and what other apps need are not in the list.
 
 ## [3.5.0] - 2026-12-28
 

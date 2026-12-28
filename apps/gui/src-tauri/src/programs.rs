@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use odysync_backends::files::Moved;
 use odysync_backends::programs::leftovers::{self, LeftoverReport, Leftovers};
 use odysync_backends::programs::{self, InstalledDetails, Outcome, Uninstalled};
+use odysync_backends::windows_apps::{self, WindowsApp};
+use odysync_core::Said;
 use tauri::State;
 
 /// The programs removed since the start, for what they left behind.
@@ -48,6 +50,20 @@ pub async fn uninstall_program(
 
 fn lock(removed: &Mutex<Leftovers>) -> std::sync::MutexGuard<'_, Leftovers> {
     removed.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The apps from the Microsoft Store and others of their kind.
+#[tauri::command]
+pub async fn windows_apps() -> Result<Vec<WindowsApp>, Said> {
+    tauri::async_runtime::spawn_blocking(windows_apps::list)
+        .await
+        .map_err(|e| odysync_core::Error::Io(std::io::Error::other(e)).said())?
+}
+
+/// Remove one for this user. The window has asked before.
+#[tauri::command]
+pub async fn remove_windows_app(key: String) -> Result<Uninstalled, String> {
+    blocking(move || windows_apps::remove(&key)).await
 }
 
 /// Folders left behind by a program that was just removed. Only looks.
