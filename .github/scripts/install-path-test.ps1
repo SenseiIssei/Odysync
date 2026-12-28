@@ -701,7 +701,7 @@ function Get-OwnRunning([string] $folder) {
 $own = if (-not $runs.ContainsKey($App) -and -not $updaters.Count) { Get-OwnFolder }
 if ($own) {
     Start-Sleep -Seconds 5
-    $running = Get-OwnRunning $own
+    $running = @(Get-OwnRunning $own)
     if ($running.Count) {
         Write-Processes "$App started itself" $running @(Get-CimInstance Win32_Process)
         Assert-Refused (Invoke-Apply $Odysync) 'failed' 'is running' 'a running program'
@@ -712,7 +712,7 @@ if ($own) {
             } | ForEach-Object { Stop-Service -Name $_.Name -Force -ErrorAction SilentlyContinue }
             foreach ($one in Get-OwnRunning $own) { Stop-Process -Id $one.ProcessId -Force -ErrorAction SilentlyContinue }
             Start-Sleep -Seconds 5
-            $running = Get-OwnRunning $own
+            $running = @(Get-OwnRunning $own)
             if (-not $running.Count) { break }
         }
         if ($running.Count) { throw "$App cannot be closed: $($running.Name -join ', ')" }

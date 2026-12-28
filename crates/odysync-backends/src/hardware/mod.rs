@@ -8,11 +8,14 @@
 //! Serial numbers and the like are not left out at the end but never read:
 //! see where [`Raw`] is filled.
 
+// Nothing is read on other systems yet; the rules stay checked by the tests.
+#![cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+
 #[cfg(any(windows, test))]
 mod devices;
 mod makers;
 
-#[cfg(any(windows, target_os = "linux", test))]
+#[cfg(any(windows, test))]
 mod apart;
 
 #[cfg(any(target_os = "linux", test))]
@@ -24,6 +27,10 @@ use odysync_core::said::Said;
 use serde::Serialize;
 
 use makers::Maker;
+
+/// Usually all of it takes a fraction of a second.
+#[cfg(any(windows, target_os = "linux", test))]
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// In the order they are listed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -100,12 +107,13 @@ pub struct HardwareReport {
 }
 
 /// Everything that can be told about this computer's hardware.
+#[cfg(any(windows, target_os = "linux"))]
 pub async fn report() -> HardwareReport {
     #[cfg(windows)]
     let read = tokio::task::spawn_blocking(windows::read).await;
     #[cfg(target_os = "linux")]
     let read = {
-        let firmware = tokio::time::timeout(apart::LIMIT, crate::fwupd::updatable()).await;
+        let firmware = tokio::time::timeout(LIMIT, crate::fwupd::updatable()).await;
         let slow = firmware.is_err();
         let firmware = firmware.unwrap_or_default();
         let root = std::path::Path::new("/");
@@ -115,20 +123,23 @@ pub async fn report() -> HardwareReport {
             report
         })
     };
-    #[cfg(not(any(windows, target_os = "linux")))]
-    let read = Ok::<_, std::convert::Infallible>(HardwareReport {
-        items: Vec::new(),
-        notes: vec![Said::new(
-            "hardware.note.unsupported",
-            "Odysync cannot list the hardware of this system yet.",
-        )],
-    });
     let mut report = read.unwrap_or_else(|e| HardwareReport {
         items: Vec::new(),
         notes: vec![devices_unreadable(&e.to_string())],
     });
     report.items = tidy(report.items);
     report
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub async fn report() -> HardwareReport {
+    HardwareReport {
+        items: Vec::new(),
+        notes: vec![Said::new(
+            "hardware.note.unsupported",
+            "Odysync cannot list the hardware of this system yet.",
+        )],
+    }
 }
 
 /// The maker's page for the item called `id`. Read anew: it takes a fraction
@@ -207,6 +218,7 @@ impl HardwareUpdate {
         }
     }
 
+    #[cfg(any(windows, test))]
     fn windows(maker: Option<&Maker>) -> Self {
         let en = "Part of Windows. Updates come with Windows Update.";
         Self::new(Way::System, maker, "hardware.way.windows", en)
@@ -218,6 +230,7 @@ impl HardwareUpdate {
         Self::new(Way::System, maker, "hardware.way.linux", en)
     }
 
+    #[cfg(any(windows, test))]
     fn windows_update(maker: Option<&Maker>) -> Self {
         let en = "Windows Update offers a driver if the manufacturer submits it there. The \
                   manufacturer may have a newer one.";
@@ -411,6 +424,7 @@ pub(crate) fn american_date(text: &str) -> Option<String> {
 
 /// Not the placeholder dates of Microsoft and Intel: both stamp drivers with a
 /// day long past, so that every other driver counts as newer.
+#[cfg(any(windows, test))]
 pub(crate) fn honest_date(date: Option<String>) -> Option<String> {
     date.filter(|d| d != "2006-06-21" && d != "1968-07-18")
 }

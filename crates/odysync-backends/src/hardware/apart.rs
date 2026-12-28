@@ -4,10 +4,7 @@
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
-
-/// Usually all of it takes a fraction of a second.
-pub const LIMIT: Duration = Duration::from_secs(10);
+use std::time::Instant;
 
 pub struct Asked<T> {
     answers: Receiver<T>,
@@ -46,6 +43,7 @@ impl<T> Asked<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn a_part_that_hangs_keeps_nobody_waiting_and_loses_nothing_said_before() {
@@ -64,7 +62,7 @@ mod tests {
 
     #[test]
     fn everything_is_everything_only_without_a_panic() {
-        let soon = || Instant::now() + LIMIT;
+        let soon = || Instant::now() + crate::hardware::LIMIT;
         assert_eq!(ask(|a| a.send(1).unwrap()).until(soon()), (vec![1], true));
         let broken = ask(|_: Sender<u8>| std::panic::resume_unwind(Box::new(())));
         assert_eq!(broken.until(soon()), (vec![], false));

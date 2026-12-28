@@ -34,7 +34,7 @@ use winreg::enums::HKEY_LOCAL_MACHINE;
 use odysync_core::said::Said;
 
 use super::devices::{self, Printer, Raw};
-use super::{Computer, HardwareReport, apart};
+use super::{Computer, HardwareReport, LIMIT, apart};
 
 pub fn read() -> HardwareReport {
     // All at once: one that is slow keeps nobody else waiting.
@@ -46,7 +46,7 @@ pub fn read() -> HardwareReport {
     let printing = apart::ask(|answers| {
         let _ = answers.send(printers());
     });
-    let deadline = Instant::now() + apart::LIMIT;
+    let deadline = Instant::now() + LIMIT;
     let (about, about_done) = about.until(deadline);
     let (present, present_done) = present.until(deadline);
     let (disks, disks_done) = disks.until(deadline);
@@ -409,7 +409,7 @@ mod tests {
 
     #[test]
     fn no_serial_number_leaves_the_place_where_it_is_read() {
-        let (ids, _) = apart::ask(present_devices).until(Instant::now() + apart::LIMIT);
+        let (ids, _) = apart::ask(present_devices).until(Instant::now() + LIMIT);
         let ids: Vec<Raw> = ids.into_iter().map(Result::unwrap).collect();
         assert!(!ids.is_empty(), "every computer has a device on a real bus");
         assert!(ids.iter().all(|d| d.id.matches('\\').count() == 1));
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn the_drive_with_windows_on_it_says_what_it_is() {
-        let (drives, _) = apart::ask(drives).until(Instant::now() + apart::LIMIT);
+        let (drives, _) = apart::ask(drives).until(Instant::now() + LIMIT);
         let drives: Vec<Drive> = drives.into_iter().map(Result::unwrap).collect();
         // A computer in the cloud can have nothing but virtual ones.
         assert!(drives.iter().all(|d| !d.model.is_empty()));

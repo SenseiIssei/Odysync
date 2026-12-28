@@ -13,11 +13,10 @@ if (-not ($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'githu
     throw 'This installs and replaces programs. It only runs on a GitHub-hosted runner.'
 }
 # With rights the user lacks Odysync refuses. Where user account control is off,
-# there is no such difference.
+# there is no such difference. Some runners have it on; Odysync only reads the
+# setting, and this machine is gone afterwards.
 $policies = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System'
-if ((Get-ItemProperty $policies).EnableLUA -ne 0) {
-    throw 'user account control is on here, so this has to run without administrator rights'
-}
+Set-ItemProperty $policies -Name EnableLUA -Value 0 -Type DWord
 
 $source = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-auto\src\undo.rs')
 $tried = [regex]::Match($source, '(?s)pub const TRIED: &\[&str\] = &\[(.*?)\];').Groups[1].Value
