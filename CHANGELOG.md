@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.5.0] - 2026-12-28
+
 ### Added
 - **Thirty more programs are updated straight from their publisher:** VLC,
   LibreOffice, GIMP, PuTTY, Signal, Notion, Wireshark, Krita, Go, Zoom, Vivaldi,
