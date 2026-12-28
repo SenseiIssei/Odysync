@@ -4,7 +4,10 @@ use odysync_core::said::Said;
 use windows::Win32::NetworkManagement::NetManagement::{
     NERR_Success, NETSETUP_JOIN_STATUS, NetApiBufferFree, NetGetJoinInformation, NetSetupDomainName,
 };
-use windows::core::PWSTR;
+use windows::Win32::System::LibraryLoader::{
+    GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
+};
+use windows::core::{BOOL, HRESULT, PWSTR, s, w};
 use winreg::RegKey;
 use winreg::enums::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, KEY_WOW64_64KEY, REG_DWORD,
@@ -181,18 +184,32 @@ fn is_managed(machine: &RegKey) -> bool {
     let open = |path: &str| machine.open_subkey_with_flags(path, KEY_READ | KEY_WOW64_64KEY);
     let joined = open(r"SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo")
         .is_ok_and(|key| key.enum_keys().next().is_some());
-    let enrolled = open(r"SOFTWARE\Microsoft\Enrollments").is_ok_and(|key| {
-        key.enum_keys().flatten().any(|name| {
-            key.open_subkey_with_flags(name, KEY_READ | KEY_WOW64_64KEY)
-                .is_ok_and(|one| {
-                    one.get_value::<u32, _>("EnrollmentState").ok() == Some(1)
-                        && one
-                            .get_value::<String, _>("ProviderID")
-                            .is_ok_and(|provider| !provider.is_empty())
-                })
-        })
-    });
-    joined || enrolled || is_in_domain()
+    joined || is_enrolled() || is_in_domain()
+}
+
+/// Windows is asked and not the list under `Microsoft\Enrollments`: there it
+/// keeps entries of its own ("Cloud Authority") on computers nobody manages.
+/// The library is loaded here, so that no start depends on it.
+fn is_enrolled() -> bool {
+    type Ask = unsafe extern "system" fn(*mut BOOL, u32, PWSTR) -> HRESULT;
+    let mut enrolled = BOOL::default();
+    // SAFETY: the function has this signature, and may be given no room for
+    // the name of the user. The library stays loaded.
+    unsafe {
+        let library = LoadLibraryExW(
+            w!("mdmregistration.dll"),
+            None,
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        );
+        let Some(found) = library
+            .ok()
+            .and_then(|l| GetProcAddress(l, s!("IsDeviceRegisteredWithManagement")))
+        else {
+            return false;
+        };
+        let ask: Ask = std::mem::transmute(found);
+        ask(&mut enrolled, 0, PWSTR::null()).is_ok() && enrolled.as_bool()
+    }
 }
 
 fn is_in_domain() -> bool {

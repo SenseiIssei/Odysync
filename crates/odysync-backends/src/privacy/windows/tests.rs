@@ -210,3 +210,12 @@ fn real_values_go_and_come_back() {
     key.set_value("AllowTelemetry", &"text").unwrap();
     assert!(values.get(DiagnosticData).is_err());
 }
+
+/// Every newer Windows lists "Cloud Authority" and others as if it were
+/// enrolled. The test computers have them, and nobody manages those.
+#[test]
+fn what_windows_enrolls_itself_in_does_not_count() {
+    if std::env::var_os("GITHUB_ACTIONS").is_some() {
+        assert!(!is_managed(&RegKey::predef(HKEY_LOCAL_MACHINE)));
+    }
+}
