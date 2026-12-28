@@ -152,7 +152,7 @@ pub async fn open_kofi() -> Result<(), String> {
 
 /// `address` in the default browser. One that is part of this program, never
 /// one that somebody passed in.
-fn browse(address: &'static str) -> std::io::Result<()> {
+pub(crate) fn browse(address: &'static str) -> std::io::Result<()> {
     let opener = if cfg!(windows) {
         "explorer.exe"
     } else if cfg!(target_os = "macos") {

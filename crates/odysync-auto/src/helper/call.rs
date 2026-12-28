@@ -202,6 +202,47 @@ pub async fn update<S, F>(
     emitter: Option<&dyn ProgressEmitter>,
     connect: impl FnOnce() -> F,
     report: &mut RunReport,
+    history: Option<&mut UpdateHistory>,
+) where
+    S: AsyncRead + AsyncWrite,
+    F: Future<Output = Result<S, NotStarted>>,
+{
+    let ask = |items| Message::Update {
+        fresh: false,
+        items,
+        restore_point,
+    };
+    batch(candidates, ask, cancel, emitter, connect, report, history).await;
+}
+
+/// The same for programs that are not installed yet.
+pub async fn install<S, F>(
+    candidates: &[UpdateCandidate],
+    restore_point: bool,
+    cancel: &Cancel,
+    emitter: Option<&dyn ProgressEmitter>,
+    connect: impl FnOnce() -> F,
+    report: &mut RunReport,
+    history: Option<&mut UpdateHistory>,
+) where
+    S: AsyncRead + AsyncWrite,
+    F: Future<Output = Result<S, NotStarted>>,
+{
+    let ask = |items| Message::Update {
+        fresh: true,
+        items,
+        restore_point,
+    };
+    batch(candidates, ask, cancel, emitter, connect, report, history).await;
+}
+
+async fn batch<S, F>(
+    candidates: &[UpdateCandidate],
+    ask: impl FnOnce(Vec<Item>) -> Message,
+    cancel: &Cancel,
+    emitter: Option<&dyn ProgressEmitter>,
+    connect: impl FnOnce() -> F,
+    report: &mut RunReport,
     mut history: Option<&mut UpdateHistory>,
 ) where
     S: AsyncRead + AsyncWrite,
@@ -240,11 +281,7 @@ pub async fn update<S, F>(
             // but the end of the connection.
             Ok(_) if cancel.is_pressed() => {}
             Ok(stream) => {
-                let request = Message::Update {
-                    items,
-                    restore_point,
-                };
-                heard = converse(stream, &request, cancel, emitter).await;
+                heard = converse(stream, &ask(items), cancel, emitter).await;
                 let en = "the installation ended before it said what came of it; check again \
                           to see what is installed";
                 otherwise = failed(Said::new("apply.helperEnded", en));

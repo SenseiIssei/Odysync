@@ -195,6 +195,19 @@ pub struct ApplyEntryDto {
     pub said: Option<Said>,
 }
 
+impl ApplyEntryDto {
+    pub fn new(id: String, name: String, outcome: &ApplyOutcome, said: Option<Said>) -> Self {
+        let (status, detail) = outcome_parts(outcome);
+        Self {
+            id,
+            name,
+            status: status.to_string(),
+            detail,
+            said,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 pub struct ApplyRequest {
     pub updates: Vec<UpdateDto>,
@@ -520,7 +533,7 @@ pub async fn apply(
         candidates_to_apply,
         dry_run,
         restore_point,
-        None,
+        Origin::Usual,
     )
     .await)
 }
@@ -564,7 +577,8 @@ pub async fn install_optional_driver(
         }
     };
     let picked = vec![candidate];
-    Ok(install(&app, &state, picked, false, restore_point, Some(&source)).await)
+    let from = Origin::Only(&source);
+    Ok(install(&app, &state, picked, false, restore_point, from).await)
 }
 
 #[cfg(not(windows))]
@@ -587,28 +601,44 @@ pub async fn install_optional_driver() -> Result<(), Said> {
     Err(only_windows())
 }
 
-/// Install what the user has picked, from the sources in use or from `only`
-/// this one. The caller holds the claim and the lock.
+/// Where what is installed comes from.
+#[derive(Clone, Copy)]
+pub(crate) enum Origin<'a> {
+    /// Updates, from the sources in use.
+    Usual,
+    /// An update from this one only.
+    #[cfg_attr(not(windows), expect(dead_code, reason = "only drivers need it"))]
+    Only(&'a dyn odysync_core::backend::Backend),
+    /// Programs that are not installed yet.
+    Fresh(&'a dyn odysync_core::backend::Backend),
+}
+
+/// Install what the user has picked. The caller holds the claim and the lock.
 pub(crate) async fn install(
     app: &AppHandle,
     state: &AppState,
     candidates: Vec<UpdateCandidate>,
     dry_run: bool,
     restore_point: bool,
-    only: Option<&dyn odysync_core::backend::Backend>,
+    from: Origin<'_>,
 ) -> ApplyResultDto {
+    let fresh = matches!(from, Origin::Fresh(_));
     let config = config_with_rights(app, state);
     let probed = state.probed_backends().await;
-    let backends: Vec<&dyn odysync_core::backend::Backend> = match only {
-        Some(source) => vec![source],
-        None => probed
+    let backends: Vec<&dyn odysync_core::backend::Backend> = match from {
+        Origin::Only(source) | Origin::Fresh(source) => vec![source],
+        Origin::Usual => probed
             .iter()
             .filter(|p| p.usable())
             .map(|p| p.backend.as_ref())
             .collect(),
     };
 
-    let plan = config.policy.plan(candidates.clone());
+    let plan = if fresh {
+        config.policy.plan_installs(candidates.clone())
+    } else {
+        config.policy.plan(candidates.clone())
+    };
     let emitter = TauriProgressEmitter { app: app.clone() };
     let mut report = RunReport::new();
     // Record what happened so the History page has something to show.
@@ -627,7 +657,7 @@ pub(crate) async fn install(
         apply_with_helper(
             app,
             plan,
-            restore_point,
+            (fresh, restore_point),
             state.apply_cancel(),
             &emitter,
             &mut report,
@@ -663,16 +693,7 @@ pub(crate) async fn install(
     let entries: Vec<ApplyEntryDto> = report
         .entries
         .iter()
-        .map(|e| {
-            let (status, detail) = outcome_parts(&e.outcome);
-            ApplyEntryDto {
-                id: e.package.to_string(),
-                name: e.name.clone(),
-                status: status.to_string(),
-                detail,
-                said: e.said(),
-            }
-        })
+        .map(|e| ApplyEntryDto::new(e.package.to_string(), e.name.clone(), &e.outcome, e.said()))
         .collect();
 
     let result = ApplyResultDto {
@@ -686,8 +707,10 @@ pub(crate) async fn install(
 
     // Anything applied invalidates the scan; let every page know.
     if !dry_run {
-        app.state::<crate::open_programs::OpenPrograms>()
-            .after_run(app, &candidates, &report);
+        if !fresh {
+            app.state::<crate::open_programs::OpenPrograms>()
+                .after_run(app, &candidates, &report);
+        }
         state.forget_scans();
         let _ = app.emit("apply-finished", ());
         if config.notifications && !crate::window::is_visible(app) {
@@ -735,7 +758,7 @@ fn helper_program(app: &AppHandle) -> Option<std::path::PathBuf> {
 async fn apply_with_helper(
     app: &AppHandle,
     plan: Vec<PlannedUpdate>,
-    restore_point: bool,
+    (fresh, restore_point): (bool, bool),
     cancel: &odysync_auto::helper::call::Cancel,
     emitter: &TauriProgressEmitter,
     report: &mut RunReport,
@@ -763,16 +786,30 @@ async fn apply_with_helper(
             None => Err(call::NotStarted::Failed("its program is missing".into())),
         }
     };
-    call::update(
-        &candidates,
-        restore_point,
-        cancel,
-        Some(&part),
-        connect,
-        report,
-        history,
-    )
-    .await;
+    let part = Some(&part as _);
+    if fresh {
+        call::install(
+            &candidates,
+            restore_point,
+            cancel,
+            part,
+            connect,
+            report,
+            history,
+        )
+        .await;
+    } else {
+        call::update(
+            &candidates,
+            restore_point,
+            cancel,
+            part,
+            connect,
+            report,
+            history,
+        )
+        .await;
+    }
     (rest, candidates.len())
 }
 

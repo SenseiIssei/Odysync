@@ -12,8 +12,8 @@ use odysync_core::{
     Error, ProgressEmitter, ProgressEvent, Result, RunReport, UpdateHistory, Version,
 };
 
-use super::call::{Cancel, NotStarted, Part, update};
-use super::serve::{Served, serve};
+use super::call::{Cancel, NotStarted, Part, install, update};
+use super::serve::{Served, Sources, serve};
 
 type Log = Arc<Mutex<Vec<String>>>;
 
@@ -21,6 +21,8 @@ type Log = Arc<Mutex<Vec<String>>>;
 #[derive(Default, Clone)]
 struct Source {
     log: Log,
+    /// The one for programs that are not there yet.
+    fresh: bool,
     /// A download that never ends.
     stuck: bool,
     /// Waited for by every installation, after it was written down.
@@ -44,7 +46,8 @@ impl Prepared for Ready {
 
 impl Source {
     fn note(&self, what: &str, name: &str) {
-        self.log.lock().unwrap().push(format!("{what} {name}"));
+        let new = if self.fresh { "new " } else { "" };
+        self.log.lock().unwrap().push(format!("{what} {new}{name}"));
         self.began.notify_one();
     }
 
@@ -110,16 +113,25 @@ fn three() -> Vec<UpdateCandidate> {
 /// The helper at the other end of `stream`. It finds version 1.0 of
 /// everything but `gone`.
 async fn helper(stream: DuplexStream, source: Source, elevated: bool) -> Served {
-    let look_up = |asked: Vec<(String, String)>| async move {
+    let look_up = |fresh: bool, asked: Vec<(String, String)>| async move {
         asked
             .iter()
             .map(|(entry, version)| match entry.as_str() {
                 "gone" => Err(Error::Config("not installed".into())),
+                _ if fresh => Ok(candidate(entry, "", version)),
                 _ => Ok(candidate(entry, "1.0", version)),
             })
             .collect()
     };
-    serve(stream, |_| true, look_up, &source, elevated).await
+    let fresh = Source {
+        fresh: true,
+        ..source.clone()
+    };
+    let sources = Sources {
+        update: &source,
+        fresh: &fresh,
+    };
+    serve(stream, |_| true, look_up, sources, elevated).await
 }
 
 fn start(source: &Source, elevated: bool) -> (DuplexStream, tokio::task::JoinHandle<Served>) {
@@ -254,6 +266,62 @@ async fn one_that_cannot_be_updated_does_not_stop_the_others() {
     assert!(outcomes[2].1.is_success());
     assert!(matches!(outcomes[3].1, ApplyOutcome::Skipped { .. }));
     assert_eq!(source.log(), ["load a", "install a", "installed a"]);
+}
+
+/// A first install goes to the source for first installs, although the version
+/// that is there is unknown. As an update the same thing is refused.
+#[tokio::test]
+async fn a_first_install_and_an_update_never_take_each_others_way() {
+    let new = [candidate("a", "", "1.1"), candidate("b", "", "1.1")];
+    let source = Source::default();
+    let (app, served) = start(&source, true);
+    let mut report = RunReport::new();
+    let dir = tempfile::tempdir().unwrap();
+    let mut history = UpdateHistory::load_from(dir.path().join("history.json"));
+    let never = Cancel::default();
+    let connect = || async { Ok(app) };
+    let kept = Some(&mut history);
+    soon(install(
+        &new,
+        false,
+        &never,
+        None,
+        connect,
+        &mut report,
+        kept,
+    ))
+    .await;
+    assert_eq!(soon(served).await.unwrap(), Served::Done);
+    assert_eq!(report.updated(), 2);
+    assert_eq!(
+        source.log(),
+        [
+            "load new a",
+            "load new b",
+            "install new a",
+            "installed new a",
+            "install new b",
+            "installed new b"
+        ]
+    );
+    assert_eq!(history.entries().len(), 2);
+    assert!(history.entries().iter().all(|e| e.from_version.is_empty()));
+
+    let source = Source::default();
+    let (app, _served) = start(&source, true);
+    let mut report = RunReport::new();
+    let connect = || async { Ok(app) };
+    soon(update(
+        &new[..1],
+        false,
+        &never,
+        None,
+        connect,
+        &mut report,
+        None,
+    ))
+    .await;
+    assert!(source.log().iter().all(|l| !l.contains("new")));
 }
 
 #[tokio::test]

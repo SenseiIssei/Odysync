@@ -32,7 +32,7 @@ use serde::Deserialize;
 use super::signer::Signer;
 
 /// The catalog shipped inside the binary.
-const EMBEDDED: &str = include_str!("catalog.json");
+pub(super) const EMBEDDED: &str = include_str!("catalog.json");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
@@ -102,6 +102,10 @@ pub struct CatalogApp {
     /// it a per-user program could be installed a second time for everybody.
     #[serde(default)]
     pub scope_args: BTreeMap<String, Vec<String>>,
+    /// Whom a first install is for. Only where a real one, or a real computer,
+    /// has shown it; without it the program is updated but not installed anew.
+    #[serde(default)]
+    pub installs_for: Option<Scope>,
     /// Subject CN or O the installer's code signature must carry.
     pub signer: String,
     /// The organisation in the same certificate, where the signer's name is
@@ -468,7 +472,8 @@ pub enum Technology {
 }
 
 /// Who an installed program was installed for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Scope {
     /// `HKEY_LOCAL_MACHINE`: every user; updating needs administrator rights.
     Machine,

@@ -18,6 +18,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "NOTEPAD++",
       "exploited": [
         {
@@ -42,6 +43,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "extra_args": ["/NOCANCEL"],
       "signer": "Johannes Schindelin"
     },
@@ -61,6 +63,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["GitHub CLI\\gh.exe"],
       "signer": "GitHub, Inc."
     },
@@ -80,6 +83,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "user",
       "signer": "Telegram FZ-LLC"
     },
     {
@@ -94,6 +98,7 @@
         "assets": { "x64": "^KeePassXC-[\\d.]+-(?:x64|Win64)\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["KeePassXC.exe", "keepassxc-proxy.exe"],
       "signer": "DroidMonkey Apps, LLC"
     },
@@ -109,6 +114,7 @@
         "assets": { "x64": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "OBS Project, LLC"
     },
     {
@@ -123,6 +129,7 @@
         "assets": { "x64": "^audacity-win-[\\d.]+-x86_64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Audacity.exe"],
       "signer": "MUSECY SM LTD"
     },
@@ -138,6 +145,7 @@
         "assets": { "x64": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "Open Source Developer Scott Rae"
     },
     {
@@ -156,6 +164,7 @@
         "user_assets": { "x64": "^WinMerge-[\\d.]+-x64-PerUser-Setup\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "Takashi Sawanaka"
     },
     {
@@ -170,6 +179,7 @@
         "assets": { "x64": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "Tien Do Nam"
     },
     {
@@ -184,6 +194,7 @@
         "assets": { "x64": "^rustdesk-[\\d.]+-x86_64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["RustDesk.exe"],
       "signer": "PURSLANE"
     },
@@ -206,6 +217,7 @@
         "download_prefix": "https://vscode.download.prss.microsoft.com/"
       },
       "installer": "inno",
+      "installs_for": "user",
       "extra_args": ["/MERGETASKS=!runcode"],
       "signer": "Microsoft Corporation"
     },
@@ -216,6 +228,7 @@
       "match": { "display_name": "^Node\\.js$" },
       "source": { "type": "nodejs" },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["nodejs\\node.exe"],
       "signer": "OpenJS Foundation"
     },
@@ -247,6 +260,7 @@
         "assets": { "x64": "^shotcut-win64-[\\d.]+\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "Meltytech, LLC"
     },
     {
@@ -261,6 +275,7 @@
         "assets": { "x64": "^OllamaSetup\\.exe$", "arm64": "^OllamaSetup\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "user",
       "signer": "Ollama Inc."
     },
     {
@@ -275,6 +290,7 @@
         "assets": { "x64": "^Nextcloud-[\\d.]+-x64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Nextcloud\\nextcloud.exe"],
       "signer": "Nextcloud GmbH"
     },
@@ -294,6 +310,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["WinDirStat.exe"],
       "signer": "Open Source Developer Bryan Berns"
     },
@@ -313,6 +330,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["CMake\\bin\\cmake.exe", "CMake\\bin\\cmake-gui.exe"],
       "signer": "Kitware, Inc."
     },
@@ -331,6 +349,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "user",
       "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
       "signer": "Thomas Braun"
     },
@@ -346,6 +365,7 @@
         "assets": { "x64": "^Obsidian-[\\d.]+\\.exe$", "arm64": "^Obsidian-[\\d.]+\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Dynalist Inc"
     },
@@ -364,6 +384,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "DBeaver Corp"
     },
@@ -382,6 +403,7 @@
         "arches": ["x64", "x86", "arm64"]
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": [
         "/S",
         "/PreventRebootRequired=true",
@@ -420,6 +442,7 @@
         "arches": ["x64", "x86", "arm64"]
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": [
         "/S",
         "/PreventRebootRequired=true",
@@ -465,6 +488,7 @@
         "arches": ["x64", "x86"]
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": [
         "/S",
         "/PreventRebootRequired=true",
@@ -497,6 +521,7 @@
         "arches": ["x64", "x86"]
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": [
         "/S",
         "/PreventRebootRequired=true",
@@ -521,6 +546,7 @@
       "match": { "display_name": "^Google Chrome$", "publisher": "^Google LLC$" },
       "source": { "type": "chrome" },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": ["--do-not-launch-chrome", "--channel=stable"],
       "scope_args": { "machine": ["--system-level"] },
       "updaters": ["\\Google\\GoogleUpdater\\", "\\Google\\Update\\"],
@@ -606,6 +632,7 @@
         "download_prefix": "https://downloads.slack-edge.com/desktop-releases/windows/"
       },
       "installer": "exe",
+      "installs_for": "user",
       "extra_args": ["--silent"],
       "signer": "Slack Technologies, LLC"
     },
@@ -631,6 +658,7 @@
         }
       },
       "installer": "burn",
+      "installs_for": "machine",
       "signer": "Microsoft Corporation"
     },
     {
@@ -645,6 +673,7 @@
         "assets": { "x64": "^calibre-64bit-[\\d.]+\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Calibre2\\calibre.exe", "Calibre2\\calibre-parallel.exe", "Calibre2\\ebook-viewer.exe", "Calibre2\\ebook-edit.exe"],
       "signer": "Kovid Goyal"
     },
@@ -660,6 +689,7 @@
         "assets": { "x64": "^ProtonVPN_v[\\d.]+_x64\\.exe$", "arm64": "^ProtonVPN_v[\\d.]+_arm64\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "Proton AG"
     },
     {
@@ -677,6 +707,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "draw.io Ltd"
     },
@@ -699,6 +730,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "Ascensio System SIA"
     },
     {
@@ -713,6 +745,7 @@
         "assets": { "x64": "^Joplin-Setup-[\\d.]+\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Joplin"
     },
@@ -728,6 +761,7 @@
         "assets": { "x64": "^MuseScore-Studio-[\\d.]+-x86_64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["MuseScore4.exe"],
       "signer": "MUSECY SM LTD"
     },
@@ -743,6 +777,7 @@
         "assets": { "x64": "^Cryptomator-[\\d.]+-x64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Cryptomator.exe"],
       "signer": "Skymatic GmbH"
     },
@@ -758,6 +793,7 @@
         "assets": { "x64": "^pdfsam-basic-[\\d.]+-windows-x64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "extra_args": ["SKIPTHANKSPAGE=Yes"],
       "processes": ["pdfsam.exe"],
       "signer": "Sober Lemur S.r.l."
@@ -778,6 +814,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "VideoLAN"
     },
     {
@@ -802,6 +839,7 @@
         "same_line": 2
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["program\\soffice.bin", "program\\soffice.exe"],
       "signer": "The Document Foundation"
     },
@@ -821,6 +859,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "user",
       "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
       "signer": "Jernej Simončič"
     },
@@ -847,6 +886,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["PuTTY\\putty.exe", "PuTTY\\pageant.exe", "PuTTY\\psftp.exe", "PuTTY\\pscp.exe", "PuTTY\\plink.exe"],
       "signer": "Simon Tatham"
     },
@@ -869,6 +909,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "signer": "Signal Messenger, LLC"
     },
     {
@@ -887,6 +928,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "signer": "Notion Labs, Inc."
     },
     {
@@ -908,6 +950,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "Wireshark Foundation"
     },
     {
@@ -927,6 +970,7 @@
         "same_line": 1
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "K Desktop Environment e.V."
     },
     {
@@ -952,6 +996,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Go\\bin\\go.exe", "Go\\bin\\gofmt.exe"],
       "signer": "Google LLC"
     },
@@ -971,6 +1016,7 @@
         "recorded": "{a}.{b}.{d}"
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["bin\\Zoom.exe"],
       "signer": "Zoom Communications, Inc."
     },
@@ -986,6 +1032,7 @@
         "files": { "x64": "https://downloads.vivaldi.com/stable/Vivaldi.{v}.x64.exe" }
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": ["--vivaldi-silent", "--do-not-launch-chrome"],
       "scope_args": { "machine": ["--system-level"] },
       "signer": "Vivaldi Technologies AS"
@@ -1005,6 +1052,7 @@
         "files": { "x64": "https://download.zotero.org/client/release/{v}/Zotero-{v}_x64_setup.exe" }
       },
       "installer": "exe",
+      "installs_for": "machine",
       "extra_args": ["/S", "/InstallDirectoryPath={install_dir}"],
       "signer": "Corporation for Digital Scholarship"
     },
@@ -1023,6 +1071,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Mattermost.exe"],
       "signer": "Mattermost, Inc."
     },
@@ -1041,6 +1090,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Beekeeper Studio, Inc"
     },
@@ -1056,6 +1106,7 @@
         "assets": { "x64": "^mongodb-compass-[\\d.]+-win32-x64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["MongoDBCompass.exe"],
       "signer": "MongoDB, Inc."
     },
@@ -1071,6 +1122,7 @@
         "assets": { "x64": "^Bambu_Studio_v[\\d.]+-\\d+\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "Shanghai Lunkuo Technology Co., Ltd"
     },
     {
@@ -1088,6 +1140,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "machine",
       "signer": "ORCASLICER PTE. LTD."
     },
     {
@@ -1105,6 +1158,7 @@
         }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Yubico Authenticator\\authenticator.exe"],
       "signer": "Yubico AB"
     },
@@ -1120,6 +1174,7 @@
         "assets": { "x64": "^Trezor-Suite-[\\d.]+-win-x64\\.exe$" }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Trezor Company s.r.o."
     },
@@ -1138,6 +1193,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Red Hat, LLC"
     },
@@ -1153,6 +1209,7 @@
         "assets": { "x64": "^Zed-x86_64\\.exe$", "arm64": "^Zed-aarch64\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "user",
       "signer": "Zed Industries Inc"
     },
     {
@@ -1171,6 +1228,7 @@
         }
       },
       "installer": "nsis",
+      "installs_for": "user",
       "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
       "signer": "Rocket.Chat Technologies Corp."
     },
@@ -1190,6 +1248,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "machine",
       "signer": "GitHub, Inc."
     },
     {
@@ -1207,6 +1266,7 @@
         "assets": { "x64": "^azure-cli-[\\d.]+-x64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["Azure\\CLI2\\python.exe"],
       "signer": "Microsoft Corporation"
     },
@@ -1228,6 +1288,7 @@
         }
       },
       "installer": "inno",
+      "installs_for": "user",
       "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
       "signer": "Microsoft Corporation"
     },
@@ -1243,6 +1304,7 @@
         "assets": { "x64": "^HeidiSQL_[\\d.]+_Setup\\.exe$" }
       },
       "installer": "inno",
+      "installs_for": "user",
       "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
       "signer": "Ansgar Becker"
     },
@@ -1258,6 +1320,7 @@
         "assets": { "x64": "^anki-[\\d.]+-win-x64\\.msi$", "arm64": "^anki-[\\d.]+-win-arm64\\.msi$" }
       },
       "installer": "msi",
+      "installs_for": "machine",
       "processes": ["anki.exe"],
       "signer": "Anki Software LLC"
     }

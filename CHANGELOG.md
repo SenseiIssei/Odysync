@@ -23,6 +23,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again and then puts back exactly what was there before. They need
   administrator rights. What somebody else has set stays, and on Windows Home
   and on computers of an organization they are only shown.
+- **Odysync installs programs that are not there yet**, on Windows and from the
+  command line for now: `odysync install vlc firefox`. Installers come straight
+  from the publisher and pass the same checks as an update: checksum, signer
+  and version. Before anything is installed Odysync shows what, in which
+  version and for whom. A program that is there already is left alone. Offered
+  are 63 of the 66 programs that Odysync updates: those where it is proven for
+  whom they are installed.
+- **Take your programs along to another computer:** `odysync programs export`
+  writes a list, `odysync programs import` shows what of it is missing and
+  installs that. The list holds nothing but the names Odysync has for these
+  programs, no versions, folders or names of people or computers. A list from
+  somebody else can only pick programs that Odysync knows; an address in it is
+  never used.
 
 ## [3.5.0] - 2026-12-28
 

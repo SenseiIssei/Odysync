@@ -22,7 +22,10 @@ param(
     [string] $PreviousOnly,
     # Only compares what is installed with this version.
     [string] $Expect,
-    [switch] $PlanOnly
+    [switch] $PlanOnly,
+    # Installs the newest release with `odysync install` where there is none, in
+    # place of all of the above.
+    [switch] $Fresh
 )
 
 Set-StrictMode -Version 2
@@ -491,6 +494,18 @@ function Assert-Installed($wanted, [string] $when) {
     Assert-Files $installed[0] $wanted $when
 }
 
+# What the installs so far have added to the list. Only these three: that is
+# what the catalogue needs to recognise a program, and the log is public.
+function Get-Mark($listed) { "$($listed.Key)|$($listed.Name)|$($listed.Text)|$($listed.Publisher)" }
+function Show-NewEntries([string[]] $known) {
+    $new = @(Get-Listed | Where-Object { (Get-Mark $_) -notin $known })
+    Write-Host "new entries in the registry: $($new.Count)"
+    foreach ($one in $new) {
+        $what = "name '$($one.Name)', version '$($one.Text)', publisher '$($one.Publisher)'"
+        Write-Host "  $($what -replace '\s+', ' ')"
+    }
+}
+
 # --- Running things ---------------------------------------------------------
 
 # Not `Start-Process -Wait`: that also waits for everything the installer
@@ -649,6 +664,7 @@ if ($Expect) {
     exit 0
 }
 
+$known = $null
 $releases = @(Find-Releases)
 if ($releases.Count -eq 0) { throw "no stable release of $App found" }
 $sameLine = Get-Field $entry.source 'same_line'
@@ -686,6 +702,23 @@ $null = New-Item -ItemType Directory -Force $folder
 $savedIn = Join-Path $folder 'agent-profile'
 if ($afterFirefox) { $saved = Save-AgentProfile $savedIn $newest.Version.Major }
 if ((Get-Field $entry.source 'product') -eq 'firefox') { Remove-AgentProfiles }
+$known = @(Get-Listed | ForEach-Object { Get-Mark $_ })
+trap {
+    try { if ($null -ne $known) { Show-NewEntries $known } } catch { Write-Host "the new entries could not be read: $_" }
+    break
+}
+if ($Fresh) {
+    $text = & $Odysync --json install $App --yes | Out-String
+    $code = $LASTEXITCODE
+    Write-Host $text
+    $entries = @(($text | ConvertFrom-Json).entries)
+    if ($code -ne 0 -or $entries.Count -ne 1 -or $entries[0].outcome.status -ne 'updated') { throw "install ended with $code" }
+    Assert-Installed $newest 'after odysync install'
+    # A second time there is nothing left to do.
+    $text = & $Odysync --json install $App --yes | Out-String
+    if ($LASTEXITCODE -ne 0 -or @(($text | ConvertFrom-Json).entries).Count) { throw "a second install did something: $text" }
+    exit 0
+}
 Install-Release $previous $folder
 Assert-Installed $previous 'after installing the previous release'
 if ($PreviousOnly) {

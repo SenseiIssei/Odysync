@@ -1208,5 +1208,16 @@
   "rust.device.unclear": "Windows reports a problem with this device.",
   "rust.device.unclear.try": "Open Device Manager for details, and look for a newer driver.",
   "rust.optionalDrivers.cancelled": "Cancelled. Nothing was installed.",
-  "rust.optionalDrivers.unsupported": "Optional drivers come from Windows Update, which only Windows has."
+  "rust.optionalDrivers.unsupported": "Optional drivers come from Windows Update, which only Windows has.",
+  "rust.install.alreadyThere": "{name} {version} is installed already.",
+  "rust.install.alreadyThereUnknown": "{name} is installed already.",
+  "rust.install.noProof": "Nobody has checked yet how {name} behaves on a computer without it. Odysync only updates it.",
+  "rust.install.sharesFolder": "{name} would replace {other}, which uses the same folder.",
+  "rust.install.notForThisComputer": "The publisher of {name} offers no installer for this computer.",
+  "rust.install.unknownProgram": "Odysync has no program of that name.",
+  "rust.install.runtime": "{name} comes with the programs that need it.",
+  "rust.install.onlyWindows": "Odysync installs new programs only on Windows.",
+  "rust.programList.tooLarge": "This file is too large for a list of programs.",
+  "rust.programList.notAList": "This file is not a list of programs from Odysync.",
+  "rust.programList.newer": "This list was written by another version of Odysync. Update Odysync and try again."
 }

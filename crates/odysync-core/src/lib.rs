@@ -20,6 +20,7 @@ pub mod model;
 pub mod platform;
 pub mod policy;
 pub mod proc;
+pub mod program_list;
 #[cfg(windows)]
 pub mod protected;
 pub mod release_age;

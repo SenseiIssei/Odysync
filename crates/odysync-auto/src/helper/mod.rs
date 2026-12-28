@@ -1,5 +1,5 @@
-//! Updates for programs that are installed for every user, with one question
-//! from Windows for all of them and without restarting the app.
+//! Programs that are installed for every user, updated or installed anew, with
+//! one question from Windows for all of them and without restarting the app.
 //!
 //! The app starts `odysync-background helper <name>` with administrator rights
 //! and talks to it over a named pipe. The helper lives for one batch.
@@ -13,7 +13,11 @@
 //! installed program, asks the publisher, downloads into a directory only
 //! administrators can write to, and checks checksum, signer and version. The
 //! worst a hostile caller gets, after the user has said yes to Windows, is a
-//! current version of a program that is installed already.
+//! current version of a program of the catalog, signed by its publisher.
+//!
+//! Updating and installing anew are two different requests. An update never
+//! installs a program that is not there, and a first install never touches one
+//! that is.
 //!
 //! It reads no settings of the user, and writes nothing to the user's profile:
 //! the history is kept by the caller.

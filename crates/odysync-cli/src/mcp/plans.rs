@@ -755,11 +755,15 @@ mod tests {
             let (app, theirs) = tokio::io::duplex(64 * 1024);
             let helper = there.clone();
             tokio::spawn(async move {
-                let look_up = |asked: Vec<(String, String)>| async move {
+                let look_up = |_, asked: Vec<(String, String)>| async move {
                     let offers = Direct::offers(&asked[0].1);
                     offers.into_iter().take(1).map(Ok).collect()
                 };
-                odysync_auto::helper::serve::serve(theirs, |_| true, look_up, &helper, true).await
+                let sources = odysync_auto::helper::serve::Sources {
+                    update: &helper,
+                    fresh: &helper,
+                };
+                odysync_auto::helper::serve::serve(theirs, |_| true, look_up, sources, true).await
             });
             Ok(app)
         };

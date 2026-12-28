@@ -4,6 +4,7 @@ mod blocking;
 mod care_state;
 mod commands;
 mod file_finds;
+mod fresh_installs;
 mod open_programs;
 mod programs;
 mod scanning;
@@ -172,6 +173,12 @@ pub fn run() {
             tools::privacy_switches,
             tools::set_privacy_switch,
             tools::open_privacy_settings,
+            fresh_installs::installable_programs,
+            fresh_installs::plan_installs,
+            fresh_installs::install_programs,
+            fresh_installs::export_program_list,
+            fresh_installs::read_program_list,
+            fresh_installs::open_program_page,
             commands::optional_drivers,
             commands::install_optional_driver,
             tools::driver_backups,
