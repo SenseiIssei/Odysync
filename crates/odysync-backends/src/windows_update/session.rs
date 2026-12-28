@@ -33,6 +33,8 @@ use odysync_core::Said;
 use odysync_core::error::{Error, Result};
 use odysync_core::windows_update::{UpdateClass, classify};
 
+use super::driver::{self, Offer};
+
 /// One update as the Windows Update Agent describes it.
 #[derive(Debug, Clone)]
 pub struct WuaUpdate {
@@ -54,10 +56,14 @@ pub struct WuaUpdate {
     /// Offered only to people who go looking: the optional previews under
     /// "Advanced options" that Windows never installs on its own.
     pub browse_only: bool,
+    /// Whether Windows picks it by itself (`AutoSelectOnWebSites`).
+    pub auto_select: bool,
     /// Offered as a driver (`Type='Driver'`), not as software.
     pub is_driver: bool,
     /// For a driver: the hardware ids of the devices it is for.
     pub hardware_ids: Vec<String>,
+    /// What else Windows says about a driver. `None` for software.
+    pub driver: Option<Offer>,
     pub class: UpdateClass,
 }
 
@@ -433,30 +439,56 @@ mod imp {
             .map_err(|e| wua_err("could not create IUpdateSession", e))
     }
 
-    /// The devices a driver is for. One update can serve several, and only
-    /// newer interfaces list more than the first.
-    fn hardware_ids(update: &IUpdate) -> Vec<String> {
+    /// What a driver is for, and what it is. One update can serve several
+    /// devices, and only newer interfaces list more than the first.
+    fn about_driver(update: &IUpdate) -> (Vec<String>, Offer) {
         let mut ids = Vec::new();
-        let mut add = |id: windows::core::Result<BSTR>| {
-            let id = id.map(|id| id.display().to_string()).unwrap_or_default();
-            if !id.is_empty() && !ids.contains(&id) {
-                ids.push(id);
-            }
+        let mut offer = Offer::default();
+        let text = |t: windows::core::Result<BSTR>| {
+            t.map(|t| t.display().to_string())
+                .ok()
+                .filter(|t| !t.is_empty())
         };
+        fn add(to: &mut Vec<String>, new: Option<String>) {
+            to.extend(new.filter(|new| !to.contains(new)));
+        }
         if let Ok(driver) = update.cast::<IWindowsDriverUpdate>() {
             // SAFETY: property reads on a live interface, here and below.
-            add(unsafe { driver.DriverHardwareID() });
+            unsafe {
+                add(&mut ids, text(driver.DriverHardwareID()));
+                add(&mut offer.classes, text(driver.DriverClass()));
+                offer.provider = text(driver.DriverProvider());
+                offer.model = text(driver.DriverModel());
+                offer.date = driver.DriverVerDate().ok().and_then(day);
+            }
         }
         if let Ok(entries) = update
             .cast::<IWindowsDriverUpdate4>()
             .and_then(|driver| unsafe { driver.WindowsDriverUpdateEntries() })
         {
             for i in 0..unsafe { entries.Count() }.unwrap_or(0) {
-                add(unsafe { entries.get_Item(i) }
-                    .and_then(|entry| unsafe { entry.DriverHardwareID() }));
+                let Ok(entry) = (unsafe { entries.get_Item(i) }) else {
+                    continue;
+                };
+                add(&mut ids, text(unsafe { entry.DriverHardwareID() }));
+                add(&mut offer.classes, text(unsafe { entry.DriverClass() }));
             }
         }
-        ids
+        (ids, offer)
+    }
+
+    /// The day of an OLE date: days since 30 December 1899.
+    fn day(date: f64) -> Option<String> {
+        let days = jiff::Span::new().try_days(date.floor() as i64).ok()?;
+        let day = jiff::civil::date(1899, 12, 30).checked_add(days).ok()?;
+        crate::hardware::honest_date(Some(day.to_string()))
+    }
+
+    #[cfg(test)]
+    #[test]
+    fn an_ole_date_is_a_day() {
+        assert_eq!(day(44259.0).as_deref(), Some("2021-03-04"));
+        assert_eq!(day(1.0e18), None);
     }
 
     /// Read every field we care about off one `IUpdate`.
@@ -513,9 +545,20 @@ mod imp {
             .and_then(|u| unsafe { u.BrowseOnly() })
             .map(|b| b.as_bool())
             .unwrap_or(false);
-        // SAFETY: a property read on a live interface.
+        // SAFETY: property reads on a live interface.
+        let auto_select = unsafe { update.AutoSelectOnWebSites() }
+            .map(|b| b.as_bool())
+            .unwrap_or(false);
         let is_driver =
             unsafe { update.Type() }.map_err(|e| wua_err("could not read Type", e))? == utDriver;
+
+        let (hardware_ids, driver) = match is_driver {
+            true => {
+                let (ids, offer) = about_driver(update);
+                (ids, Some(offer))
+            }
+            false => (Vec::new(), None),
+        };
 
         Ok(WuaUpdate {
             class: classify(&title, &category_ids),
@@ -533,11 +576,9 @@ mod imp {
             size_bytes: None,
             reboot_pending,
             browse_only,
-            hardware_ids: if is_driver {
-                hardware_ids(update)
-            } else {
-                Vec::new()
-            },
+            auto_select,
+            hardware_ids,
+            driver,
             is_driver,
         })
     }
@@ -625,7 +666,8 @@ mod imp {
     /// superseded between scan and apply — in which case refusing is correct.
     ///
     /// A driver is installed only once the one it replaces is saved. Windows'
-    /// own word for what the update is decides that, not the caller.
+    /// own word for what the update is decides that, not the caller. Firmware is
+    /// not installed at all, whoever asks.
     pub async fn install(criteria: &'static str, key: String) -> Result<InstallOutcome> {
         if INSTALLING.swap(true, Ordering::AcqRel) {
             return Err(still_working());
@@ -672,6 +714,10 @@ mod imp {
                         .into(),
                 });
             };
+
+            if about.is_driver {
+                driver::may_install(&about)?;
+            }
 
             // The licence has to be accepted before the download, not before
             // the install: an unaccepted EULA makes the download a no-op and
@@ -840,8 +886,10 @@ mod tests {
             size_bytes: None,
             reboot_pending,
             browse_only: false,
+            auto_select: true,
             is_driver: false,
             hardware_ids: Vec::new(),
+            driver: None,
             class: UpdateClass::Security,
         }
     }
@@ -928,8 +976,10 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            auto_select: true,
             is_driver: false,
             hardware_ids: Vec::new(),
+            driver: None,
             class: UpdateClass::Quality,
         }
     }
@@ -1061,8 +1111,10 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            auto_select: true,
             is_driver,
             hardware_ids: Vec::new(),
+            driver: None,
             class: UpdateClass::Quality,
         };
         let all = SearchResult {

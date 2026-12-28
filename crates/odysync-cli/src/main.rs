@@ -277,6 +277,10 @@ enum Command {
     /// Devices Windows reports as not working, with what each problem means.
     Devices,
 
+    /// What is built in or plugged in: maker, model, driver or firmware version,
+    /// and who has updates for it.
+    Hardware,
+
     /// Processor, memory, graphics and disks of this machine.
     Sysinfo,
 
@@ -416,6 +420,28 @@ enum DriverAction {
 
     /// List the backups on disk, newest first.
     List,
+
+    /// Drivers that Windows Update has but does not install on its own.
+    ///
+    /// No other command installs them, and automatic care never does. Firmware
+    /// is listed as well, but Odysync does not install it.
+    Optional,
+
+    /// Install one driver from `odysync drivers optional`.
+    ///
+    /// The current driver is saved first. Needs administrator rights.
+    Install {
+        /// Its id, as shown by `odysync drivers optional`.
+        id: String,
+
+        /// Do not ask before installing.
+        #[arg(long, short)]
+        yes: bool,
+
+        /// Show what would happen, and install nothing.
+        #[arg(long)]
+        dry_run: bool,
+    },
 
     /// Re-add a backup's driver packages and install them.
     ///
@@ -987,7 +1013,7 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         #[cfg(windows)]
-        Command::Drivers { action } => run_driver_action(action, cli.json, &style).await,
+        Command::Drivers { action } => run_driver_action(action, &config, cli.json, &style).await,
 
         Command::Clean { apply, only, yes } => run_clean(apply, only, yes, cli.json, &style).await,
 
@@ -1155,6 +1181,16 @@ async fn run(cli: Cli) -> Result<u8> {
                     println!("    {}", d.meaning);
                     println!("    {}\n", style.dim(&d.suggestion));
                 }
+            }
+            Ok(0)
+        }
+
+        Command::Hardware => {
+            let report = odysync_backends::hardware::report().await;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::hardware(&report, &style));
             }
             Ok(0)
         }
@@ -1560,7 +1596,12 @@ fn print_restore(
 
 /// `odysync drivers <action>`.
 #[cfg(windows)]
-async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> Result<u8> {
+async fn run_driver_action(
+    action: DriverAction,
+    config: &Config,
+    json: bool,
+    style: &Style,
+) -> Result<u8> {
     use odysync_backends::driver_backup;
 
     match action {
@@ -1623,6 +1664,46 @@ async fn run_driver_action(action: DriverAction, json: bool, style: &Style) -> R
                 }
             }
             Ok(0)
+        }
+
+        DriverAction::Optional => {
+            let found = odysync_backends::optional_drivers::list().await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&found)?);
+            } else {
+                print!("{}", render::optional_drivers(&found, style));
+            }
+            Ok(0)
+        }
+
+        DriverAction::Install { id, yes, dry_run } => {
+            let (source, candidate) = odysync_backends::optional_drivers::pick(&id).await?;
+            let plan = config.policy.plan(vec![candidate]);
+            if !json {
+                print!("{}", render::plan_table(&plan, style, true));
+            }
+            let ready = plan.iter().any(|p| p.is_actionable());
+            if ready && !dry_run {
+                if !json {
+                    driver_backup_notice(config, 1, style).await;
+                }
+                if !yes && !confirm(1)? {
+                    eprintln!("Cancelled.");
+                    return Ok(0);
+                }
+            }
+            let sources: [Box<dyn Backend>; 1] = [Box::new(source)];
+            let restore = config.restore_point;
+            let report = run_updates(config, &sources, &plan, dry_run, restore).await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::summary(&report, style));
+                if dry_run {
+                    println!("{}", style.dim("Dry run: nothing was installed."));
+                }
+            }
+            Ok(if ready { report.exit_code() as u8 } else { 1 })
         }
 
         DriverAction::List => {

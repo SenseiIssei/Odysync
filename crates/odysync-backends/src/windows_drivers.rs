@@ -19,6 +19,7 @@ use odysync_core::error::{Error, Result};
 use odysync_core::model::{BackendKind, PackageId, UpdateCandidate};
 use odysync_core::version::Version;
 
+use crate::windows_update::driver::Nature;
 use crate::windows_update::session::{self, CRITERIA_DRIVER, WuaUpdate};
 
 pub struct WindowsDriverBackend;
@@ -48,7 +49,7 @@ impl Default for WindowsDriverBackend {
 /// A driver has no installed version to compare against; it is either the one
 /// Windows wants or it is not. `0` to the revision number is a real ordered
 /// pair, and the identity stays where it belongs, in the `PackageId`.
-fn to_candidate(update: &WuaUpdate) -> UpdateCandidate {
+pub(crate) fn to_candidate(update: &WuaUpdate) -> UpdateCandidate {
     UpdateCandidate {
         id: PackageId::new(BackendKind::WindowsDrivers, update.key()),
         name: update.title.clone(),
@@ -63,9 +64,15 @@ fn candidates(found: &session::SearchResult) -> Vec<UpdateCandidate> {
     found
         .updates
         .iter()
-        .filter(|u| !u.reboot_pending)
+        .filter(|u| is_offered(u))
         .map(to_candidate)
         .collect()
+}
+
+/// Only what Windows would install on its own as well. The rest is in
+/// [`crate::optional_drivers`], where a person picks one at a time.
+fn is_offered(update: &WuaUpdate) -> bool {
+    !update.reboot_pending && !update.is_optional() && update.nature() == Nature::Driver
 }
 
 #[async_trait]
@@ -151,8 +158,10 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            auto_select: true,
             is_driver: true,
             hardware_ids: vec![r"PCI\VEN_8086&DEV_9A49".into()],
+            driver: Some(Default::default()),
             class: UpdateClass::Driver,
         }
     }
@@ -161,6 +170,25 @@ mod tests {
     fn driver_backend_reports_correct_kind() {
         let b = WindowsDriverBackend::new();
         assert_eq!(b.kind(), BackendKind::WindowsDrivers);
+    }
+
+    /// Every scan, "update everything" and automatic care start from here.
+    #[test]
+    fn optional_drivers_and_firmware_are_not_among_the_usual_ones() {
+        let offered = |update: WuaUpdate| {
+            let found = session::SearchResult {
+                updates: vec![update],
+                complete: true,
+            };
+            candidates(&found).len()
+        };
+        assert_eq!(offered(driver(1)), 1);
+        let mut optional = driver(1);
+        optional.auto_select = false;
+        assert_eq!(offered(optional), 0);
+        let mut firmware = driver(1);
+        firmware.title = "Example - Firmware - 1.2.0.0".into();
+        assert_eq!(offered(firmware), 0);
     }
 
     #[test]

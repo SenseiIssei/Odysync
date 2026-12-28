@@ -32,6 +32,7 @@ mod com;
 #[cfg(windows)]
 pub mod gpu;
 mod guard;
+pub mod hardware;
 pub mod homebrew;
 pub mod inactive;
 pub mod lang_backends;
@@ -40,6 +41,8 @@ pub mod mac_software_update;
 pub mod maintenance;
 pub mod nix;
 pub mod offline;
+#[cfg(windows)]
+pub mod optional_drivers;
 pub mod orphans;
 pub mod pacman;
 pub mod programs;

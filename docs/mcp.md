@@ -66,6 +66,7 @@ client gives up on tools sooner, raise its time limit for this server.
 | `find_duplicates` | Files with the same content in a local folder |
 | `find_leftovers` | Dead shortcuts and entries of programs that are gone (Windows) |
 | `disk_health` | Condition, temperature and wear of the disks and the battery |
+| `list_hardware` | BIOS, graphics, network, drives, printers and more, with driver or firmware version and who has updates |
 | `source_status` | Which update sources are there, switched on or paused |
 | `self_check` | Odysync's version, whether there is a newer one, and what this server may do |
 | `list_changes` | What Odysync changed and whether it can be undone |
