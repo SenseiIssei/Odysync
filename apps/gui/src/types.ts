@@ -891,12 +891,15 @@ export interface ComponentStatus {
 
 /** camelCase on the wire — see `DeviceProblem` in `odysync_backends::devices`. */
 export interface DeviceProblem {
+  /** Empty when Windows has none. */
   name: string;
   class: string;
   deviceId: string;
   code: number;
   meaning: string;
+  meaningSaid?: Said;
   suggestion: string;
+  suggestionSaid?: Said;
 }
 
 export interface DriverBackupDto {

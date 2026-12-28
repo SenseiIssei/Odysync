@@ -1165,7 +1165,7 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         Command::Devices => {
-            let problems = odysync_backends::devices::problems().await;
+            let problems = odysync_backends::devices::problems().await?;
             if cli.json {
                 println!("{}", serde_json::to_string_pretty(&problems)?);
             } else if problems.is_empty() {
@@ -1173,9 +1173,14 @@ async fn run(cli: Cli) -> Result<u8> {
             } else {
                 println!("{}", style.bold("Devices with problems\n"));
                 for d in &problems {
+                    let name = if d.name.is_empty() {
+                        "Unnamed device"
+                    } else {
+                        &d.name
+                    };
                     println!(
                         "  {}  {}",
-                        style.bold(&d.name),
+                        style.bold(name),
                         style.dim(&format!("({}, code {})", d.class, d.code))
                     );
                     println!("    {}", d.meaning);
@@ -1667,6 +1672,9 @@ async fn run_driver_action(
         }
 
         DriverAction::Optional => {
+            if !json {
+                eprintln!("Asking Windows Update. This can take a minute or two.");
+            }
             let found = odysync_backends::optional_drivers::list().await?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&found)?);

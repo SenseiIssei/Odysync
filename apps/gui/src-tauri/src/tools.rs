@@ -210,8 +210,9 @@ pub async fn open_hardware_page(id: String) -> Result<(), Said> {
 }
 
 #[tauri::command]
-pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DeviceProblem>, String> {
-    Ok(odysync_backends::devices::problems().await)
+pub async fn device_problems() -> Result<Vec<odysync_backends::devices::DeviceProblem>, Said> {
+    let found = odysync_backends::devices::problems().await;
+    found.map_err(|e| e.said())
 }
 
 #[cfg(windows)]

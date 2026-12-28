@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Download, Search } from "lucide-react";
+import { useRef, useState } from "react";
+import { Download, Search, X } from "lucide-react";
 import * as api from "../api";
 import { errorText, formatDay, joinSentences } from "../format";
 import { t } from "../i18n";
@@ -20,20 +20,34 @@ export function OptionalDrivers({ elevated }: { elevated: boolean }) {
   const { apply } = useStore();
   const [report, setReport] = useState<OptionalDriversDto | null>(null);
   const [looking, setLooking] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  /** Which search is waited for; the answer to any other is not wanted. */
+  const search = useRef(0);
   const [asked, setAsked] = useState<string | null>(null);
   const [result, setResult] = useState<ApplyResultDto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const look = async () => {
+    const mine = ++search.current;
     setLooking(true);
+    setStopped(false);
     setAsked(null);
     try {
-      setReport(await api.optionalDrivers());
+      const found = await api.optionalDrivers();
+      if (search.current === mine) setReport(found);
     } catch (e) {
-      setError(errorText(e));
+      if (search.current === mine) setError(errorText(e));
     } finally {
-      setLooking(false);
+      if (search.current === mine) setLooking(false);
     }
+  };
+
+  // Windows itself cannot be interrupted. It goes on, and the next search
+  // gets its answer.
+  const stop = () => {
+    search.current++;
+    setLooking(false);
+    setStopped(true);
   };
 
   const install = async ({ id }: OptionalDriver) => {
@@ -97,8 +111,16 @@ export function OptionalDrivers({ elevated }: { elevated: boolean }) {
           ))}
         </ul>
       )}
-      {looking && report === null && (
-        <p role="status" className="px-5 py-4 border-t border-line text-sm text-muted">{t("optional.looking")}</p>
+      {looking && (
+        <div className="flex flex-wrap items-center gap-3 px-5 py-4 border-t border-line text-sm text-muted">
+          <p role="status" className="flex-1 min-w-52">{t("optional.looking")}</p>
+          <Button size="sm" icon={<X className="w-3.5 h-3.5" />} onClick={stop}>
+            {t("action.cancel")}
+          </Button>
+        </div>
+      )}
+      {stopped && (
+        <p role="status" className="px-5 py-4 border-t border-line text-sm text-muted">{t("optional.stopped")}</p>
       )}
       {report && (
         <>

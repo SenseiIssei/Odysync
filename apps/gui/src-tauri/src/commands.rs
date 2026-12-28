@@ -553,9 +553,16 @@ pub async fn install_optional_driver(
     };
     let _claim = state.claim_apply().map_err(busy)?;
     let _lock = crate::state::apply_lock().map_err(busy)?;
-    let (source, candidate) = odysync_backends::optional_drivers::pick(&id)
-        .await
-        .map_err(|e| e.said())?;
+    // Nothing has begun yet, so a click on "Cancel" need not wait for Windows.
+    let (source, candidate) = tokio::select! {
+        picked = odysync_backends::optional_drivers::pick(&id) => picked.map_err(|e| e.said())?,
+        () = state.apply_cancel().pressed() => {
+            return Err(Said::new(
+                "optionalDrivers.cancelled",
+                "Cancelled. Nothing was installed.",
+            ));
+        }
+    };
     let picked = vec![candidate];
     Ok(install(&app, &state, picked, false, restore_point, Some(&source)).await)
 }

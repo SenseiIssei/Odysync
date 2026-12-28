@@ -2,6 +2,8 @@
 //! administrator rights.
 
 use std::ffi::c_void;
+use std::sync::mpsc::Sender;
+use std::time::Instant;
 
 use windows::Win32::Devices::DeviceAndDriverInstallation::{
     CM_GET_DEVICE_INTERFACE_LIST_PRESENT, CM_GETIDLIST_FILTER_PRESENT, CM_Get_DevNode_PropertyW,
@@ -32,16 +34,31 @@ use winreg::enums::HKEY_LOCAL_MACHINE;
 use odysync_core::said::Said;
 
 use super::devices::{self, Printer, Raw};
-use super::{Computer, HardwareReport};
+use super::{Computer, HardwareReport, apart};
 
 pub fn read() -> HardwareReport {
-    let mut items = computer().items(false);
+    // All at once: one that is slow keeps nobody else waiting.
+    let about = apart::ask(|answers| {
+        let _ = answers.send(computer());
+    });
+    let present = apart::ask(present_devices);
+    let disks = apart::ask(drives);
+    let printing = apart::ask(|answers| {
+        let _ = answers.send(printers());
+    });
+    let deadline = Instant::now() + apart::LIMIT;
+    let (about, about_done) = about.until(deadline);
+    let (present, present_done) = present.until(deadline);
+    let (disks, disks_done) = disks.until(deadline);
+    let (printing, printing_done) = printing.until(deadline);
+
     let mut notes = Vec::new();
-    match present_devices() {
+    let mut items: Vec<_> = about.iter().flat_map(|c| c.items(false)).collect();
+    match present.into_iter().collect::<Result<Vec<_>, _>>() {
         Ok(found) => items.extend(devices::items(found)),
         Err(e) => notes.push(super::devices_unreadable(&e)),
     }
-    match drives() {
+    match disks.into_iter().collect::<Result<Vec<_>, _>>() {
         Ok(found) => items.extend(
             found
                 .iter()
@@ -55,7 +72,17 @@ pub fn read() -> HardwareReport {
             .with("detail", e),
         ),
     }
-    items.extend(printers().iter().filter_map(devices::printer));
+    items.extend(printing.iter().flatten().filter_map(devices::printer));
+    if !(about_done && present_done && disks_done && printing_done) {
+        tracing::warn!(
+            about_done,
+            present_done,
+            disks_done,
+            printing_done,
+            "some hardware did not answer in time"
+        );
+        notes.push(super::too_slow());
+    }
     HardwareReport { items, notes }
 }
 
@@ -107,15 +134,27 @@ fn list(
     Err(format!("Windows error {}", last.0))
 }
 
-fn present_devices() -> Result<Vec<Raw>, String> {
+fn present_devices(answers: Sender<Result<Raw, String>>) {
     let present = CM_GETIDLIST_FILTER_PRESENT;
     // SAFETY: Windows writes the length to a live variable, and no more than
     // the buffer holds.
     let ids = list(
         |length| unsafe { CM_Get_Device_ID_List_SizeW(length, PCWSTR::null(), present) },
         |buffer| unsafe { CM_Get_Device_ID_ListW(PCWSTR::null(), buffer, present) },
-    )?;
-    Ok(ids.iter().filter_map(|id| device(id)).collect())
+    );
+    let answer = |answer| answers.send(answer).is_ok();
+    match ids {
+        // Stops as soon as nobody listens any more.
+        Ok(ids) => {
+            let _ = ids
+                .iter()
+                .filter_map(|id| device(id))
+                .all(|d| answer(Ok(d)));
+        }
+        Err(e) => {
+            answer(Err(e));
+        }
+    }
 }
 
 /// Buses with nothing but Windows' own inventions are not worth ten questions.
@@ -234,7 +273,7 @@ struct Drive {
     firmware: String,
 }
 
-fn drives() -> Result<Vec<Drive>, String> {
+fn drives(answers: Sender<Result<Drive, String>>) {
     let (disks, present) = (GUID_DEVINTERFACE_DISK, CM_GET_DEVICE_INTERFACE_LIST_PRESENT);
     // SAFETY: as in `present_devices`.
     let paths = list(
@@ -242,8 +281,21 @@ fn drives() -> Result<Vec<Drive>, String> {
             CM_Get_Device_Interface_List_SizeW(length, &disks, PCWSTR::null(), present)
         },
         |buffer| unsafe { CM_Get_Device_Interface_ListW(&disks, PCWSTR::null(), buffer, present) },
-    )?;
-    Ok(paths.iter().filter_map(|p| ask_drive(p)).collect())
+    );
+    let paths = match paths {
+        Ok(paths) => paths,
+        Err(e) => {
+            let _ = answers.send(Err(e));
+            return;
+        }
+    };
+    // Each on its own: a drive that hangs does not hide the others.
+    std::thread::scope(|threads| {
+        for path in &paths {
+            let answers = answers.clone();
+            threads.spawn(move || ask_drive(path).map(|d| answers.send(Ok(d))));
+        }
+    });
 }
 
 /// Opened for neither reading nor writing, which needs no rights and wakes no
@@ -357,14 +409,16 @@ mod tests {
 
     #[test]
     fn no_serial_number_leaves_the_place_where_it_is_read() {
-        let ids = present_devices().unwrap();
+        let (ids, _) = apart::ask(present_devices).until(Instant::now() + apart::LIMIT);
+        let ids: Vec<Raw> = ids.into_iter().map(Result::unwrap).collect();
         assert!(!ids.is_empty(), "every computer has a device on a real bus");
         assert!(ids.iter().all(|d| d.id.matches('\\').count() == 1));
     }
 
     #[test]
     fn the_drive_with_windows_on_it_says_what_it_is() {
-        let drives = drives().unwrap();
+        let (drives, _) = apart::ask(drives).until(Instant::now() + apart::LIMIT);
+        let drives: Vec<Drive> = drives.into_iter().map(Result::unwrap).collect();
         // A computer in the cloud can have nothing but virtual ones.
         assert!(drives.iter().all(|d| !d.model.is_empty()));
     }

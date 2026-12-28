@@ -14,7 +14,7 @@ use odysync_backends::exploited;
 use odysync_backends::scan::{EarlyAnswer, Reuse, ScanProgress, ScanWatcher, SourceScan};
 use odysync_backends::scan_cache::{self, ScanCache};
 use odysync_core::config::Config;
-use odysync_core::model::{BackendKind, UpdateCandidate};
+use odysync_core::model::{BackendKind, SkipReason, UpdateCandidate};
 use odysync_core::{Backend, ReleaseAges};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -48,6 +48,7 @@ pub struct SourceAnswerDto {
 }
 
 /// Sort candidates into what can be installed and what is held back, and why.
+/// What is known to be no newer is neither: it is no update, and is not counted.
 fn sorted(
     config: &Config,
     kind: BackendKind,
@@ -59,6 +60,10 @@ fn sorted(
     let mut skipped = Vec::new();
     for entry in config.policy.plan(candidates) {
         let c = &entry.candidate;
+        let known = c.installed.is_known() && c.available.is_known();
+        if known && entry.blocked_by == Some(SkipReason::NotAnUpgrade) {
+            continue;
+        }
         let exploited = exploited::closed_by_update(catalog, c);
         match &entry.blocked_by {
             Some(reason) => skipped.push(SkippedDto {
@@ -362,6 +367,32 @@ mod tests {
         assert_eq!(actionable[0].name, "free");
         assert_eq!(skipped.len(), 1);
         assert!(!skipped[0].reason.is_empty());
+    }
+
+    #[test]
+    fn what_is_installed_already_is_neither_listed_nor_counted() {
+        let candidate = |installed: &str, available: &str| UpdateCandidate {
+            id: PackageId::new(BackendKind::NvidiaGpu, "geforce-driver"),
+            name: "Example driver".into(),
+            installed: Version::parse(installed),
+            available: Version::parse(available),
+            size_bytes: None,
+            expected_sha256: None,
+        };
+        let listed = |installed, available| {
+            let (actionable, skipped) = sorted(
+                &Config::default(),
+                BackendKind::NvidiaGpu,
+                vec![candidate(installed, available)],
+                &ReleaseAges::default(),
+                &Catalog::embedded(),
+            );
+            assert!(actionable.is_empty(), "there are no rights here");
+            skipped.len()
+        };
+        assert_eq!(listed("552.22", "552.22"), 0);
+        assert_eq!(listed("552.22", "560.10"), 1);
+        assert_eq!(listed("Unknown", "552.22"), 1, "nobody can tell");
     }
 
     #[test]

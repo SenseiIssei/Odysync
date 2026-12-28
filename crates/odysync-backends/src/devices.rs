@@ -6,11 +6,16 @@
 //! Device Manager knows but hides behind a numeric code. This reports exactly
 //! that and suggests the next step. It changes nothing.
 
+use odysync_core::Said;
+#[cfg(windows)]
+use odysync_core::error::Error;
+use odysync_core::error::Result;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceProblem {
+    /// Empty when Windows has none.
     pub name: String,
     /// Device class, e.g. `USB`, `Display`, `Net`.
     pub class: String,
@@ -19,71 +24,139 @@ pub struct DeviceProblem {
     pub code: u32,
     /// What the code means.
     pub meaning: String,
+    pub meaning_said: Said,
     /// What to try first.
     pub suggestion: String,
+    pub suggestion_said: Said,
 }
 
 /// Device Manager problem codes, in words.
 ///
 /// Microsoft documents every code; these are the ones a user plausibly sees.
 /// Unknown codes still get a sentence rather than a bare number.
-pub fn explain(code: u32) -> (&'static str, &'static str) {
+pub fn explain(code: u32) -> (Said, Said) {
     match code {
         1 | 3 | 18 | 19 => (
-            "The driver is not configured correctly or is damaged.",
-            "Run a driver scan; if Windows Update offers a driver for this device, install it.",
+            Said::new(
+                "device.damaged",
+                "The driver is not configured correctly or is damaged.",
+            ),
+            Said::new(
+                "device.damaged.try",
+                "Run a driver scan; if Windows Update offers a driver for this device, install it.",
+            ),
         ),
         10 => (
-            "The device cannot start.",
-            "Unplug and reconnect it if you can, then restart. If it persists, look for a newer driver.",
+            Said::new("device.noStart", "The device cannot start."),
+            Said::new(
+                "device.noStart.try",
+                "Unplug and reconnect it if you can, then restart. If it persists, look for a newer driver.",
+            ),
         ),
         12 => (
-            "The device cannot find enough free resources.",
-            "Remove recently added hardware, or update the BIOS/UEFI firmware.",
+            Said::new(
+                "device.noResources",
+                "The device cannot find enough free resources.",
+            ),
+            Said::new(
+                "device.noResources.try",
+                "Remove recently added hardware, or update the BIOS/UEFI firmware.",
+            ),
         ),
         14 => (
-            "The device needs a restart to work.",
-            "Restart the computer.",
+            Said::new("device.needsRestart", "The device needs a restart to work."),
+            Said::new("device.needsRestart.try", "Restart the computer."),
         ),
         22 => (
-            "The device is disabled.",
-            "Enable it in Device Manager if you did not disable it on purpose.",
+            Said::new("device.disabled", "The device is disabled."),
+            Said::new(
+                "device.disabled.try",
+                "Enable it in Device Manager if you did not disable it on purpose.",
+            ),
         ),
         24 => (
-            "The device is not present or not working properly.",
-            "Reconnect it; if it was removed for good, this entry can be ignored.",
+            Said::new(
+                "device.notPresent",
+                "The device is not present or not working properly.",
+            ),
+            Said::new(
+                "device.notPresent.try",
+                "Reconnect it; if it was removed for good, this entry can be ignored.",
+            ),
         ),
         28 => (
-            "No driver is installed for this device.",
-            "Run a driver scan — Windows Update often has one. Otherwise get it from the manufacturer.",
+            Said::new("device.noDriver", "No driver is installed for this device."),
+            Said::new(
+                "device.noDriver.try",
+                "Run a driver scan: Windows Update often has one. Otherwise get it from the manufacturer.",
+            ),
         ),
         31 => (
-            "Windows cannot load the driver for this device.",
-            "Look for a newer driver, or roll back to the previous one in Device Manager.",
+            Said::new(
+                "device.notLoaded",
+                "Windows cannot load the driver for this device.",
+            ),
+            Said::new(
+                "device.notLoaded.try",
+                "Look for a newer driver, or roll back to the previous one in Device Manager.",
+            ),
         ),
         39 => (
-            "The driver is missing or corrupted.",
-            "Reinstall the driver from Windows Update or the manufacturer.",
+            Said::new("device.corrupted", "The driver is missing or corrupted."),
+            Said::new(
+                "device.corrupted.try",
+                "Reinstall the driver from Windows Update or the manufacturer.",
+            ),
         ),
         43 => (
-            "Windows stopped the device because it reported a problem.",
-            "For USB devices: try another port or cable. Otherwise update or reinstall the driver.",
+            Said::new(
+                "device.stopped",
+                "Windows stopped the device because it reported a problem.",
+            ),
+            Said::new(
+                "device.stopped.try",
+                "For USB devices: try another port or cable. Otherwise update or reinstall the driver.",
+            ),
         ),
         45 => (
-            "The device is not connected right now.",
-            "Nothing to do unless you expected it to be connected.",
+            Said::new(
+                "device.notConnected",
+                "The device is not connected right now.",
+            ),
+            Said::new(
+                "device.notConnected.try",
+                "Nothing to do unless you expected it to be connected.",
+            ),
         ),
         48 => (
-            "The driver was blocked because it is known to cause problems.",
-            "Get an updated driver from the manufacturer; do not force the old one.",
+            Said::new(
+                "device.blocked",
+                "The driver was blocked because it is known to cause problems.",
+            ),
+            Said::new(
+                "device.blocked.try",
+                "Get an updated driver from the manufacturer; do not force the old one.",
+            ),
         ),
         52 => (
-            "Windows cannot verify the driver's digital signature.",
-            "Install a signed driver from Windows Update or the manufacturer.",
+            Said::new(
+                "device.unsigned",
+                "Windows cannot verify the driver's digital signature.",
+            ),
+            Said::new(
+                "device.unsigned.try",
+                "Install a signed driver from Windows Update or the manufacturer.",
+            ),
         ),
         _ => (
-            "Windows reports a problem with this device.",
-            "Open Device Manager for details, and look for a newer driver.",
+            Said::new(
+                "device.unclear",
+                "Windows reports a problem with this device.",
+            ),
+            Said::new(
+                "device.unclear.try",
+                "Open Device Manager for details, and look for a newer driver.",
+            ),
         ),
     }
 }
@@ -126,12 +199,14 @@ pub fn parse(json: &str) -> Vec<DeviceProblem> {
             }
             let (meaning, suggestion) = explain(code);
             Some(DeviceProblem {
-                name: r.name.unwrap_or_else(|| "Unnamed device".into()),
+                name: r.name.unwrap_or_default(),
                 class: r.class.unwrap_or_default(),
                 device_id: r.device_id.unwrap_or_default(),
                 code,
-                meaning: meaning.into(),
-                suggestion: suggestion.into(),
+                meaning: meaning.en.clone(),
+                meaning_said: meaning,
+                suggestion: suggestion.en.clone(),
+                suggestion_said: suggestion,
             })
         })
         .collect();
@@ -139,25 +214,28 @@ pub fn parse(json: &str) -> Vec<DeviceProblem> {
     out
 }
 
-/// Every present device with a problem code.
-pub async fn problems() -> Vec<DeviceProblem> {
+/// Every present device with a problem code. An error is not the same as none.
+pub async fn problems() -> Result<Vec<DeviceProblem>> {
     #[cfg(windows)]
     {
         let script = "Get-CimInstance Win32_PnPEntity | \
                       Where-Object { $_.ConfigManagerErrorCode -ne 0 } | \
                       Select-Object Name, PNPClass, PNPDeviceID, ConfigManagerErrorCode | \
                       ConvertTo-Json -Compress";
-        match odysync_core::proc::powershell(script, std::time::Duration::from_secs(60)).await {
-            Ok(out) => parse(&out.stdout),
-            Err(e) => {
-                tracing::warn!(error = %e, "could not list device problems");
-                Vec::new()
-            }
+        let limit = std::time::Duration::from_secs(60);
+        let out = odysync_core::proc::powershell(script, limit).await?;
+        if !out.success() {
+            return Err(Error::CommandFailed {
+                command: "PowerShell".into(),
+                code: out.code,
+                stderr: out.stderr,
+            });
         }
+        Ok(parse(&out.stdout))
     }
     #[cfg(not(windows))]
     {
-        Vec::new()
+        Ok(Vec::new())
     }
 }
 
@@ -175,6 +253,8 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].code, 43);
         assert_eq!(found[0].class, "USB");
+        assert_eq!(found[0].meaning_said.id, "device.stopped");
+        assert_eq!(found[0].suggestion_said.en, found[0].suggestion);
         assert!(found[0].meaning.contains("stopped the device"));
         assert!(found[0].suggestion.contains("another port"));
     }
@@ -196,7 +276,11 @@ mod tests {
     fn every_code_gets_words_not_just_a_number() {
         for code in [1, 10, 12, 14, 22, 24, 28, 31, 39, 43, 48, 52, 999] {
             let (meaning, suggestion) = explain(code);
-            assert!(meaning.len() > 10 && suggestion.len() > 10, "code {code}");
+            assert!(
+                meaning.en.len() > 10 && suggestion.en.len() > 10,
+                "code {code}"
+            );
+            assert_eq!(suggestion.id, format!("{}.try", meaning.id));
         }
     }
 
