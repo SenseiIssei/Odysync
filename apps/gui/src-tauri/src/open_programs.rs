@@ -190,7 +190,7 @@ async fn install(
         vec![candidate.clone()],
         false,
         restore_point,
-        None,
+        commands::Origin::Usual,
     )
     .await;
     OpenProgramResult::of(candidate, done)

@@ -231,6 +231,30 @@ impl Policy {
         None
     }
 
+    /// Like [`plan`](Self::plan), for programs that are not there yet and that
+    /// somebody asked for by name. Holds and exclusions are about updates and
+    /// have nothing to say here.
+    pub fn plan_installs(&self, candidates: Vec<UpdateCandidate>) -> Vec<PlannedUpdate> {
+        candidates
+            .into_iter()
+            .map(|candidate| {
+                let by_helper = self.asks_for_rights && candidate.id.backend == BackendKind::Direct;
+                let rights = self.elevated || by_helper || !candidate.requires_elevation();
+                let blocked_by = if !candidate.available.is_known() {
+                    Some(SkipReason::UnknownAvailableVersion)
+                } else if !rights {
+                    Some(SkipReason::RequiresElevation)
+                } else {
+                    None
+                };
+                PlannedUpdate {
+                    candidate,
+                    blocked_by,
+                }
+            })
+            .collect()
+    }
+
     /// Evaluate a whole batch, preserving input order.
     pub fn plan(&self, candidates: Vec<UpdateCandidate>) -> Vec<PlannedUpdate> {
         candidates

@@ -8,6 +8,7 @@
 mod care;
 mod daemon;
 mod mcp;
+mod programs;
 mod render;
 
 use std::path::PathBuf;
@@ -45,6 +46,25 @@ struct Cli {
 
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Subcommand)]
+enum ProgramsAction {
+    /// Write the ids of the installed programs to a file, `-` for stdout.
+    /// Nothing else goes into it: no versions, folders or names.
+    Export { file: PathBuf },
+    /// Show what of a list is missing here, ask, and install it.
+    Import {
+        file: PathBuf,
+
+        /// Install without asking for confirmation.
+        #[arg(long, short)]
+        yes: bool,
+
+        /// Only show what would be installed.
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -101,6 +121,32 @@ enum Command {
         /// Schedules use this.
         #[arg(long)]
         unattended: bool,
+    },
+
+    /// Programs Odysync can install, and the list of those that are installed
+    /// (Windows).
+    Programs {
+        #[command(subcommand)]
+        action: Option<ProgramsAction>,
+    },
+
+    /// Install programs that are not on this computer yet (Windows). ID as
+    /// `odysync programs` lists it, e.g. `vlc`.
+    ///
+    /// The same checks as for an update: checksum, signer, version. Programs
+    /// that are installed for everyone need a terminal with administrator
+    /// rights.
+    Install {
+        #[arg(required = true, value_name = "ID")]
+        ids: Vec<String>,
+
+        /// Install without asking for confirmation.
+        #[arg(long, short)]
+        yes: bool,
+
+        /// Only show what would be installed.
+        #[arg(long)]
+        dry_run: bool,
     },
 
     /// Everything Odysync can do safely without you deciding, in one pass:
@@ -745,6 +791,22 @@ async fn run(cli: Cli) -> Result<u8> {
             }
 
             Ok(report.exit_code() as u8)
+        }
+
+        Command::Programs { action } => match action {
+            None => programs::list(cli.json, &style).await,
+            Some(ProgramsAction::Export { file }) => programs::export(&file).await,
+            Some(ProgramsAction::Import { file, yes, dry_run }) => {
+                let json = cli.json;
+                let how = programs::How { yes, dry_run, json };
+                programs::import(&file, how, &config, &style).await
+            }
+        },
+
+        Command::Install { ids, yes, dry_run } => {
+            let json = cli.json;
+            let how = programs::How { yes, dry_run, json };
+            programs::install(&ids, how, &config, &style).await
         }
 
         Command::Hold { package, pin, note } => {
@@ -2060,10 +2122,14 @@ fn matches_any(candidate: &UpdateCandidate, filters: &[String]) -> bool {
 
 /// Ask before changing the system.
 fn confirm(count: usize) -> Result<bool> {
+    confirm_question(&format!("Install {count} update(s)?"))
+}
+
+fn confirm_question(question: &str) -> Result<bool> {
     use std::io::BufRead;
 
     // On stderr, so that `--json` on stdout stays a document.
-    eprint!("\nInstall {count} update(s)? [y/N] ");
+    eprint!("\n{question} [y/N] ");
 
     let mut line = String::new();
     // A closed stdin (a pipe, a service) must not be read as consent.

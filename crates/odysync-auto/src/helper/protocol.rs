@@ -19,7 +19,7 @@ const MAX_VERSION: usize = 64;
 /// How long the other side may leave a line unread.
 const WRITE_LIMIT: Duration = Duration::from_secs(30);
 
-/// One program to update. A field more needs a very good reason: this is all
+/// One program to update or install. A field more needs a very good reason: this is all
 /// a program without rights can tell one that has them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -41,7 +41,10 @@ pub enum Scope {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Message {
+    /// Bring programs that are installed to a version or, if `fresh`, install
+    /// programs that are not.
     Update {
+        fresh: bool,
         items: Vec<Item>,
         restore_point: bool,
     },
@@ -53,6 +56,7 @@ pub enum Message {
 #[serde(rename_all = "lowercase")]
 enum Op {
     Update,
+    Install,
     Cancel,
 }
 
@@ -90,7 +94,7 @@ impl Message {
         }
         match (line.op, line.items, line.restore_point) {
             (Op::Cancel, None, None) => Some(Self::Cancel),
-            (Op::Update, Some(items), restore_point) => {
+            (op @ (Op::Update | Op::Install), Some(items), restore_point) => {
                 let twice = |(i, a): (usize, &Item)| items[..i].iter().any(|b| a.entry == b.entry);
                 let fine = !items.is_empty()
                     && items.len() <= MAX_ITEMS
@@ -99,6 +103,7 @@ impl Message {
                         .all(|i| known(&i.entry) && is_version(&i.version))
                     && !items.iter().enumerate().any(twice);
                 fine.then(|| Self::Update {
+                    fresh: matches!(op, Op::Install),
                     items,
                     restore_point: restore_point.unwrap_or(false),
                 })
@@ -110,9 +115,13 @@ impl Message {
     pub fn to_line(&self) -> String {
         let (op, items, restore_point) = match self {
             Self::Update {
+                fresh,
                 items,
                 restore_point,
-            } => (Op::Update, Some(items.clone()), Some(*restore_point)),
+            } => {
+                let op = if *fresh { Op::Install } else { Op::Update };
+                (op, Some(items.clone()), Some(*restore_point))
+            }
             Self::Cancel => (Op::Cancel, None, None),
         };
         line_of(&Line {
@@ -247,6 +256,21 @@ mod tests {
             Some(Message::Cancel)
         );
         assert!(parse(&many(MAX_ITEMS)).is_some());
+    }
+
+    #[test]
+    fn a_first_install_is_asked_for_in_its_own_words() {
+        let update = with_item(r#"{"entry":"git","scope":"machine","version":"2.56.1"}"#);
+        let install = update.replace("update", "install");
+        for (line, wanted) in [(update, false), (install, true)] {
+            let message = parse(&line).unwrap();
+            assert!(matches!(&message, Message::Update { fresh, .. } if *fresh == wanted));
+            assert_eq!(parse(message.to_line().trim_end()), Some(message));
+        }
+        assert_eq!(parse(r#"{"v":1,"op":"install"}"#), None);
+        let twice = r#"{"entry":"git","scope":"machine","version":"1"}"#;
+        let twice = with_item(&format!("{twice},{twice}")).replace("update", "install");
+        assert_eq!(parse(&twice), None);
     }
 
     #[test]

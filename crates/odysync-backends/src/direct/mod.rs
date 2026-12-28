@@ -37,6 +37,7 @@
 //! over an install of its own kind (see [`catalog::InstallerKind::compatible_with`]).
 
 pub mod catalog;
+pub mod fresh;
 pub mod http;
 pub mod inventory;
 pub mod macos;
@@ -752,6 +753,8 @@ pub mod windows_apply {
         entry: CatalogApp,
         scope: Scope,
         instance: Option<String>,
+        /// It was not there when it was downloaded, and must not be now.
+        fresh: bool,
     }
 
     impl Loaded {
@@ -777,6 +780,7 @@ pub mod windows_apply {
                 entry,
                 scope: Scope::User,
                 instance: None,
+                fresh: false,
             }
         }
 
@@ -798,8 +802,14 @@ pub mod windows_apply {
         async fn install(self: Box<Self>) -> Result<()> {
             // Other updates were installed since, and somebody may have used
             // the computer: what was asked before the download is asked again.
+            let installed = installed_apps().await;
+            if self.fresh {
+                fresh::still_missing(&Catalog::embedded(), &installed, &self.entry)?;
+                self.check().await?;
+                return run(&self, None).await;
+            }
             let instance = self.instance.as_deref();
-            let app = find_install(&installed_apps().await, &self.entry, self.scope, instance)
+            let app = find_install(&installed, &self.entry, self.scope, instance)
                 .ok_or_else(|| refusal::not_installed(&self.entry.name))?;
             if !sources::on_the_line(&self.entry, &app)? {
                 return Err(refusal::no_installer(&self.entry.name));
@@ -807,7 +817,7 @@ pub mod windows_apply {
             guard::still_older(&self.candidate, app.display_version.as_deref())?;
             self.check().await?;
             refuse_if_running(&self.entry, &app).await?;
-            run(&self, &app).await
+            run(&self, Some(&app)).await
         }
 
         fn receipt(&self) -> Option<Receipt> {
@@ -819,11 +829,29 @@ pub mod windows_apply {
         }
     }
 
-    /// Download the installer of `candidate` and check it.
+    /// Download the installer of an update and check it.
     pub(super) async fn load(
         backend: &DirectBackend,
         candidate: &UpdateCandidate,
         on_bytes: OnBytes<'_>,
+    ) -> Result<Loaded> {
+        load_for(backend, candidate, on_bytes, false).await
+    }
+
+    /// The same for a program that is not installed.
+    pub(super) async fn load_fresh(
+        backend: &DirectBackend,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+    ) -> Result<Loaded> {
+        load_for(backend, candidate, on_bytes, true).await
+    }
+
+    async fn load_for(
+        backend: &DirectBackend,
+        candidate: &UpdateCandidate,
+        on_bytes: OnBytes<'_>,
+        fresh: bool,
     ) -> Result<Loaded> {
         candidate.id.validate()?;
         let (scope, id, instance) = parse_native_id(&candidate.id.native).ok_or_else(|| {
@@ -836,16 +864,28 @@ pub mod windows_apply {
             .ok_or_else(|| Error::invalid_package_id(id, "not in the catalog"))?;
 
         // The install as it is right now, not as the scan saw it.
-        let app = find_install(&installed_apps().await, &entry, scope, instance)
-            .ok_or_else(|| refusal::not_installed(&entry.name))?;
-        // Messages name the one of several that is meant.
-        entry.name = entry.name_of(&app);
+        let installed = installed_apps().await;
+        let app = if fresh {
+            if fresh::still_missing(&catalog, &installed, &entry)? != scope {
+                return Err(refusal::no_installer(&entry.name));
+            }
+            None
+        } else {
+            let app = find_install(&installed, &entry, scope, instance)
+                .ok_or_else(|| refusal::not_installed(&entry.name))?;
+            // Messages name the one of several that is meant.
+            entry.name = entry.name_of(&app);
+            Some(app)
+        };
 
         // 1. Exactly the version that was approved.
         let client = backend.client(Duration::from_secs(60))?;
-        let release = resolve_installed(&client, &entry, &app, Purpose::Install)
-            .await?
-            .ok_or_else(|| refusal::no_installer(&entry.name))?;
+        let release = match &app {
+            Some(app) => resolve_installed(&client, &entry, app, Purpose::Install)
+                .await?
+                .ok_or_else(|| refusal::no_installer(&entry.name))?,
+            None => fresh::release_of(&client, &entry, scope).await?,
+        };
         if release.version.trim() != candidate.available.raw().trim() {
             return Err(Error::Verification {
                 package: entry.name.clone(),
@@ -857,11 +897,13 @@ pub mod windows_apply {
             });
         }
 
-        // The scan may be hours old, and many programs update themselves.
-        guard::still_older(candidate, app.display_version.as_deref())?;
+        if let Some(app) = &app {
+            // The scan may be hours old, and many programs update themselves.
+            guard::still_older(candidate, app.display_version.as_deref())?;
 
-        // Never replace files under a running program.
-        refuse_if_running(&entry, &app).await?;
+            // Never replace files under a running program.
+            refuse_if_running(&entry, app).await?;
+        }
 
         // A fresh directory per update, so nothing left from an earlier
         // attempt can be picked up by mistake.
@@ -895,6 +937,7 @@ pub mod windows_apply {
             entry,
             scope,
             instance: instance.map(str::to_string),
+            fresh,
         })
     }
 
@@ -914,12 +957,16 @@ pub mod windows_apply {
         }
     }
 
-    /// `loaded` keeps the file locked until the installer has ended.
-    async fn run(loaded: &Loaded, app: &InstalledApp) -> Result<()> {
+    /// `loaded` keeps the file locked until the installer has ended. `app` is
+    /// what it replaces.
+    async fn run(loaded: &Loaded, app: Option<&InstalledApp>) -> Result<()> {
         let entry = &loaded.entry;
         let file_arg = loaded.file.to_string_lossy().to_string();
-        let (program, args) = entry.install_command(app.scope, file_arg);
-        let args = sources::with_install_dir(args, app.install_dir.as_deref())?;
+        let (program, args) = entry.install_command(loaded.scope, file_arg);
+        let args = match app {
+            Some(app) => sources::with_install_dir(args, app.install_dir.as_deref())?,
+            None => fresh::without_folder(args),
+        };
 
         tracing::info!(
             app = %entry.id,

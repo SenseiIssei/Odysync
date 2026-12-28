@@ -13,6 +13,11 @@ odysync apply --only vscode --yes    # one package, no prompt
 odysync apply --yes --unattended     # for scripts: leaves drivers, firmware and pip/npm to you
 odysync scan --backend direct        # ask one source only (naming an opt-in source enables it for this run)
 
+odysync programs                     # what is installed, and what Odysync can install (Windows)
+odysync install vlc firefox          # new programs, straight from their publishers
+odysync programs export list.json    # the installed programs, to take along to another PC
+odysync programs import list.json    # show what is missing here, ask, install it
+
 odysync clean                        # measure reclaimable space; deletes nothing
 odysync clean --apply                # remove the safe-by-default categories
 odysync large-files --min-mb 500     # the biggest files in your home folder
