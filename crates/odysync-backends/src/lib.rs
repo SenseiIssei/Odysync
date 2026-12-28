@@ -46,6 +46,7 @@ pub mod offline;
 pub mod optional_drivers;
 pub mod orphans;
 pub mod pacman;
+pub mod privacy;
 pub mod programs;
 pub mod scan;
 pub mod scan_cache;
@@ -53,6 +54,8 @@ pub mod scheduler;
 pub mod scoop;
 pub mod security;
 pub mod self_update;
+#[cfg(windows)]
+mod session;
 pub mod snap;
 pub mod startup_items;
 pub mod system_info;

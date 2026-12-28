@@ -58,6 +58,25 @@ pub enum UninstallList {
     Machine32,
 }
 
+/// The privacy settings that can be switched, by the policy Windows has for
+/// each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PrivacyPolicy {
+    AdvertisingId,
+    /// Of this user alone; the others are for all users.
+    TailoredExperiences,
+    DiagnosticData,
+}
+
+impl PrivacyPolicy {
+    pub const ALL: [Self; 3] = [
+        Self::AdvertisingId,
+        Self::TailoredExperiences,
+        Self::DiagnosticData,
+    ];
+}
+
 /// A value in the registry, exactly as it was.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RegistryValue {
@@ -109,6 +128,12 @@ pub enum Step {
         /// The key directly below the list.
         name: String,
         values: Vec<RegistryValue>,
+    },
+    /// A privacy setting was switched on.
+    Privacy {
+        policy: PrivacyPolicy,
+        /// The number that was there; `None` when there was none.
+        before: Option<u32>,
     },
 }
 

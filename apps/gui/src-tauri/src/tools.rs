@@ -5,7 +5,9 @@
 //! rules live and are tested; nothing here decides what is safe to delete or
 //! install.
 
+use odysync_backends::privacy::{self, PrivacyReport};
 use odysync_core::Said;
+use odysync_core::changes::PrivacyPolicy;
 use odysync_core::cleanup::{CleanupCategory, CleanupPart, Reversibility};
 use serde::Serialize;
 
@@ -207,6 +209,28 @@ pub async fn open_hardware_page(id: String) -> Result<(), Said> {
         let en = "The page could not be opened: {detail}";
         Said::new("hardware.page.failed", en).with("detail", e.to_string())
     })
+}
+
+#[tauri::command]
+pub async fn privacy_switches() -> Result<PrivacyReport, Said> {
+    privacy::switches().await.map_err(|e| e.said())
+}
+
+#[tauri::command]
+pub async fn set_privacy_switch(id: PrivacyPolicy, on: bool) -> Result<PrivacyReport, Said> {
+    privacy::set(id, on).await.map_err(|e| e.said())
+}
+
+/// Open the page of the Windows settings that belongs to a switch.
+#[tauri::command]
+pub async fn open_privacy_settings(id: PrivacyPolicy) -> Result<(), String> {
+    browse(match id {
+        PrivacyPolicy::AdvertisingId => "ms-settings:privacy",
+        PrivacyPolicy::TailoredExperiences | PrivacyPolicy::DiagnosticData => {
+            "ms-settings:privacy-feedback"
+        }
+    })
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

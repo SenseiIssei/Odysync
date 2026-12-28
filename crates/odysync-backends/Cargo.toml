@@ -86,6 +86,8 @@ windows = { version = "0.101", features = [
     # `startup_items::background`: the services, and the memory they take.
     "Win32_System_Services",
     "Win32_System_WindowsProgramming",
+    # `privacy`: whether this computer belongs to a domain.
+    "Win32_NetworkManagement_NetManagement",
     "Wdk_System_SystemInformation",
 ] }
 

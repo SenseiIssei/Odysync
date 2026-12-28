@@ -59,6 +59,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
         .manage(file_finds::FileFinds::default())
+        .manage(programs::Removed::default())
         .manage(open_programs::OpenPrograms::default())
         .manage(blocking::Blocking::default())
         .setup(|app| {
@@ -158,6 +159,8 @@ pub fn run() {
             tools::background_items,
             programs::installed_details,
             programs::uninstall_program,
+            programs::find_leftovers,
+            programs::trash_leftovers,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
@@ -166,6 +169,9 @@ pub fn run() {
             tools::device_health,
             tools::hardware,
             tools::open_hardware_page,
+            tools::privacy_switches,
+            tools::set_privacy_switch,
+            tools::open_privacy_settings,
             commands::optional_drivers,
             commands::install_optional_driver,
             tools::driver_backups,

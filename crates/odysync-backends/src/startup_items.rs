@@ -464,6 +464,9 @@ pub async fn undo_change(id: &str, anyway: bool) -> Result<()> {
 mod imp;
 
 #[cfg(windows)]
+pub(crate) use measure::running_programs;
+
+#[cfg(windows)]
 pub(crate) use imp::{expand, is_plain_file_name, known_folder, missing_is_none};
 
 #[cfg(all(unix, not(target_os = "macos")))]

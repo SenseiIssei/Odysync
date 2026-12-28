@@ -14,6 +14,7 @@ use winreg::types::FromRegValue;
 use winreg::{RegKey, RegValue};
 
 use crate::orphans;
+use crate::privacy;
 
 use super::{Place, StartupItem, StartupSource, bad_name, gone, other_system, refused};
 
@@ -393,6 +394,7 @@ impl Place for Machine {
             Step::Shortcut { .. } | Step::UninstallEntry { .. } => {
                 orphans::place().is_as_left(step)
             }
+            Step::Privacy { .. } => privacy::place().is_as_left(step),
             _ => Err(other_system()),
         }
     }
@@ -408,6 +410,7 @@ impl Place for Machine {
             } => self.set_flag(*machine, *list, name, after.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, from, to),
             Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().make(step),
+            Step::Privacy { .. } => privacy::place().make(step),
             _ => Err(other_system()),
         }
     }
@@ -423,6 +426,7 @@ impl Place for Machine {
             } => self.set_flag(*machine, *list, name, before.as_deref()),
             Step::StartupRename { machine, from, to } => self.rename(*machine, to, from),
             Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().unmake(step),
+            Step::Privacy { .. } => privacy::place().unmake(step),
             _ => Err(other_system()),
         }
     }
@@ -433,6 +437,7 @@ impl Place for Machine {
                 self.elevated || !machine
             }
             Step::Shortcut { .. } | Step::UninstallEntry { .. } => orphans::place().allows(step),
+            Step::Privacy { .. } => privacy::place().allows(step),
             _ => false,
         }
     }
