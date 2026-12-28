@@ -52,22 +52,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Odysync checks which one the device uses.
 - **Updates appear as soon as their source has answered**, not only when the whole
   check is finished. What is still from the last check says so.
-- New page "Devices" under System: what is built in and plugged in, with its
-  version and the official way to a newer one. It only shows; firmware is never
-  installed.
-- New page "Disk space" under Clean up: which folders take up the space. It
-  looks and deletes nothing.
-- Optional drivers from Windows Update can be looked for and installed one at a
-  time, with the current driver saved first. Firmware is only shown.
-- Automatic care lets a new version get 3 days old first; the days can be set.
-  Security updates and what you install yourself do not wait.
-- Updates that close a hole attackers use are marked and come first, and each
-  update says when it was released.
-- The startup page shows how long Windows takes to start, full and fast starts
-  apart, from the log of Windows itself.
-- The startup page also lists the tasks and services that start along.
-- The history shows a receipt for each update: where it was downloaded from,
-  its checksum and who signed it. Kept old versions can be put back from there.
+- **New pages in the app:** "Devices" under System and "Disk space" under Clean up.
+  The startup page also shows tasks and services that start along and how long
+  Windows takes to start, full and fast starts apart, from the log of Windows
+  itself. The history shows the receipt of each update and puts kept old versions
+  back.
+- Each update says when it was released.
 
 ### Changed
 - Drivers that Windows would not install on its own no longer appear among the
@@ -79,12 +69,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Texts in 34 languages were proofread again and corrected: wrong or overly
   literal wording, mixed forms of address and terms that differed between pages.
-- `winget uninstall` removes Odysync without asking for a language first.
-  Before, winget reported success while that question was still waiting.
-
-### Security
-- Linux: notifications no longer use a library version that a single malformed
-  message could cut off from the desktop (RUSTSEC-2026-0724).
 
 ## [3.4.2] - 2026-12-28
 
