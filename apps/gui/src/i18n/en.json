@@ -801,6 +801,7 @@
   "fresh.everyone": "for everyone on this PC",
   "fresh.onlyYou": "only for you",
   "fresh.license": "Each program has its own license, which you can read on the page of its publisher. It is not shown during the installation, and by installing you accept it.",
+  "fresh.page": "Open the page of the publisher of {name}, {url}",
   "fresh.asksOnce": "Windows asks for administrator rights once.",
   "fresh.nothing": "Nothing to install",
   "fresh.done": "Result",

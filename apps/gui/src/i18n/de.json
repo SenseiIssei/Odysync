@@ -801,6 +801,7 @@
   "fresh.everyone": "für alle an diesem PC",
   "fresh.onlyYou": "nur für dich",
   "fresh.license": "Für jedes Programm gilt die Lizenz des Herstellers, du findest sie auf seiner Seite. Bei der Installation wird sie nicht gezeigt, und mit dem Installieren nimmst du sie an.",
+  "fresh.page": "Seite des Herstellers von {name} öffnen, {url}",
   "fresh.asksOnce": "Windows fragt einmal nach Administratorrechten.",
   "fresh.nothing": "Nichts zu installieren",
   "fresh.done": "Ergebnis",

@@ -238,6 +238,11 @@ export async function planInstalls(ids: string[]): Promise<InstallPlan[]> {
   return invoke<InstallPlan[]>("plan_installs", { ids });
 }
 
+/** The page of the publisher, by id: the address comes from the catalogue, never from here. */
+export async function openProgramPage(id: string): Promise<void> {
+  return invoke<void>("open_program_page", { id });
+}
+
 /** Exactly the versions shown before; another one is refused. */
 export async function installPrograms(
   items: { id: string; version: string }[],

@@ -1,7 +1,7 @@
 /** Programs from the built-in catalogue: chosen by hand or from a list of another PC, shown, then installed. */
 
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Download, FileDown, FileUp, ListChecks } from "lucide-react";
+import { Download, ExternalLink, FileDown, FileUp, ListChecks } from "lucide-react";
 import * as api from "../api";
 import { errorText, formatSize, joinSentences } from "../format";
 import { t, tn } from "../i18n";
@@ -144,6 +144,10 @@ export function NewPrograms() {
           onRestorePoint={setRestoreChoice}
           onInstall={(items) => void install(items)}
           onBack={() => setPlan(null)}
+          onPage={(id) => {
+            setError(null);
+            api.openProgramPage(id).catch((e: unknown) => setError(errorText(e)));
+          }}
         />
       ) : (
         <Card
@@ -231,6 +235,7 @@ function Plan({
   onRestorePoint,
   onInstall,
   onBack,
+  onPage,
 }: {
   plan: InstallPlan[];
   homepages: ReadonlyMap<string, string>;
@@ -239,6 +244,7 @@ function Plan({
   onRestorePoint: (on: boolean) => void;
   onInstall: (items: { id: string; version: string }[]) => void;
   onBack: () => void;
+  onPage: (id: string) => void;
 }) {
   const ready = plan.flatMap(({ id, version, blocked }) => (version !== null && !blocked ? [{ id, version }] : []));
   return (
@@ -256,7 +262,15 @@ function Plan({
             ) : (
               <p className="text-xs text-faint">
                 {p.size_bytes !== null && <>{formatSize(p.size_bytes)} · </>}
-                <bdi dir="ltr" className="break-all selectable">{homepages.get(p.id)}</bdi>
+                <button
+                  type="button"
+                  aria-label={t("fresh.page", { name: p.name, url: homepages.get(p.id) ?? "" })}
+                  onClick={() => onPage(p.id)}
+                  className="text-accent hover:underline text-start"
+                >
+                  <bdi dir="ltr" className="break-all">{homepages.get(p.id)}</bdi>
+                  <ExternalLink aria-hidden className="inline w-3 h-3 ms-1 -mt-0.5" />
+                </button>
               </p>
             )}
           </li>

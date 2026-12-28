@@ -14,6 +14,7 @@ vi.mock("../api", async (original) => {
     getSystemInfo: vi.fn(real.getSystemInfo),
     installablePrograms: vi.fn(real.installablePrograms),
     planInstalls: vi.fn(real.planInstalls),
+    openProgramPage: vi.fn(async () => undefined),
     installPrograms: vi.fn(real.installPrograms),
     readProgramList: vi.fn(real.readProgramList),
     blockingFind: vi.fn(real.blockingFind),
@@ -130,7 +131,9 @@ describe("installing new programs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Look at 2 programs" }));
     await screen.findByText("This would be installed", {}, slow);
     expect(screen.getByText(/offers no installer for this computer/)).toBeTruthy();
-    expect(screen.getByText("https://example-mail.example")).toBeTruthy();
+    // By id, not by address.
+    fireEvent.click(screen.getByRole("button", { name: /publisher of Example Mail, https:\/\/example-mail\.example/ }));
+    expect(api.openProgramPage).toHaveBeenCalledWith("example-mail");
     expect(screen.getByText(/by installing you accept it/)).toBeTruthy();
     expect(api.installPrograms).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Install 1" }));

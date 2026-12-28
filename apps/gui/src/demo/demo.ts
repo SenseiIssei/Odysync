@@ -1301,6 +1301,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       return answer(privacy());
     }
     case "open_privacy_settings":
+    case "open_program_page":
       return answer(undefined);
     case "open_program":
       return answer(openProgram((args as { id: string }).id));
