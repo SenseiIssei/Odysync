@@ -165,6 +165,7 @@ pub fn run() {
             tools::disk_optimization_plan,
             tools::disk_optimization_run,
             tools::disk_optimization_schedule,
+            tools::boot_times,
             open_programs::open_program,
             open_programs::close_and_update,
             open_programs::wait_and_update,
