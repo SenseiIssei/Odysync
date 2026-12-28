@@ -716,6 +716,18 @@ fn remove_matching(
     cutoff: Option<SystemTime>,
     outcome: &mut CleanupOutcome,
 ) {
+    let careful = odysync_core::platform::has_rights_the_user_lacks();
+    remove_matching_as(root, strategy, cutoff, careful, outcome);
+}
+
+/// `careful` when others who may do less than this process can change `root`.
+fn remove_matching_as(
+    root: &Path,
+    strategy: Strategy,
+    cutoff: Option<SystemTime>,
+    careful: bool,
+    outcome: &mut CleanupOutcome,
+) {
     if let Some(link) = link_on_the_way(root, home_dir().as_deref()) {
         outcome.skip(
             Said::new(
@@ -726,6 +738,19 @@ fn remove_matching(
         );
         return;
     }
+    // Everything below goes by path, so the root has to stay until the end.
+    #[cfg(windows)]
+    let pinned = match careful.then(|| odysync_core::files::Pinned::new(root)) {
+        None => None,
+        Some(Ok(pinned)) => Some(pinned),
+        Some(Err(_)) if std::fs::symlink_metadata(root).is_err() => return,
+        Some(Err(e)) => {
+            outcome.skip(not_removed(root, &std::io::Error::other(e.to_string())));
+            return;
+        }
+    };
+    #[cfg(not(windows))]
+    let _ = careful;
     let entries = match std::fs::read_dir(root) {
         Ok(entries) => entries,
         Err(e) => {
@@ -739,6 +764,13 @@ fn remove_matching(
     // Read to the end first: removing a folder renames it in here.
     let entries: Vec<_> = entries.flatten().collect();
     for entry in entries {
+        #[cfg(windows)]
+        if pinned
+            .as_ref()
+            .is_some_and(|p| p.name() == entry.file_name())
+        {
+            continue;
+        }
         let path = entry.path();
         if !matches_strategy(strategy, &path) {
             continue;
@@ -1782,6 +1814,159 @@ mod tests {
             Some(link)
         );
         assert_eq!(link_on_the_way(&home, Some(&home)), None);
+    }
+
+    /// Turn an empty folder into a junction where it is, as anybody can who
+    /// may write in it.
+    #[cfg(windows)]
+    fn turn_into_link(folder: &Path, target: &Path) -> std::io::Result<()> {
+        use std::os::windows::ffi::OsStrExt;
+        use std::os::windows::fs::OpenOptionsExt;
+        use std::os::windows::io::AsRawHandle;
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn DeviceIoControl(
+                device: *mut std::ffi::c_void,
+                code: u32,
+                input: *const u8,
+                input_size: u32,
+                output: *mut u8,
+                output_size: u32,
+                returned: *mut u32,
+                overlapped: *mut std::ffi::c_void,
+            ) -> i32;
+        }
+        const FSCTL_SET_REPARSE_POINT: u32 = 0x0009_00a4;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const NOT_FOLLOWED: u32 = 0x0220_0000;
+
+        let to: Vec<u16> = std::ffi::OsStr::new(r"\??\")
+            .encode_wide()
+            .chain(target.as_os_str().encode_wide())
+            .collect();
+        let bytes = to.len() as u16 * 2;
+        // Where the name is and how long, twice, then both with their ends.
+        let mut data: Vec<u16> = vec![0, bytes, bytes + 2, 0];
+        data.extend(to);
+        data.extend([0, 0]);
+        let mut input = 0xa000_0003u32.to_le_bytes().to_vec();
+        input.extend((data.len() as u16 * 2).to_le_bytes());
+        input.extend([0, 0]);
+        input.extend(data.iter().flat_map(|c| c.to_le_bytes()));
+
+        let folder = std::fs::OpenOptions::new()
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(NOT_FOLLOWED)
+            .open(folder)?;
+        let mut returned = 0;
+        // SAFETY: the handle is open, and the input has the given size.
+        let done = unsafe {
+            DeviceIoControl(
+                folder.as_raw_handle(),
+                FSCTL_SET_REPARSE_POINT,
+                input.as_ptr(),
+                input.len() as u32,
+                std::ptr::null_mut(),
+                0,
+                &mut returned,
+                std::ptr::null_mut(),
+            )
+        };
+        if done == 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_pinned_folder_cannot_be_put_elsewhere() {
+        let dir = tempfile::tempdir().unwrap();
+        let precious = dir.path().join("precious");
+        std::fs::create_dir(&precious).unwrap();
+        std::fs::write(precious.join("photo.jpg"), b"x").unwrap();
+        let above = dir.path().join("above");
+        let root = above.join("root");
+        std::fs::create_dir_all(&root).unwrap();
+
+        let pinned = odysync_core::files::Pinned::new(&root).unwrap();
+        assert!(turn_into_link(&root, &precious).is_err());
+        assert!(std::fs::rename(&root, dir.path().join("moved")).is_err());
+        assert!(std::fs::rename(&above, dir.path().join("moved")).is_err());
+        assert!(std::fs::remove_file(root.join(pinned.name())).is_err());
+
+        // Without it, the same is allowed: this is what it is there for.
+        drop(pinned);
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+        turn_into_link(&root, &precious).unwrap();
+        assert!(root.join("photo.jpg").exists());
+        assert!(odysync_core::files::Pinned::new(&root).is_err());
+        assert_eq!(std::fs::read_dir(&precious).unwrap().count(), 1);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn with_more_rights_a_root_that_lies_elsewhere_is_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let precious = dir.path().join("precious");
+        std::fs::create_dir_all(precious.join("Cache")).unwrap();
+        std::fs::write(precious.join("Cache").join("photo.jpg"), b"x").unwrap();
+        // Not in the user's folder, where links are looked for anyway.
+        link_dir(&precious, &dir.path().join("service"));
+        let clean = |root: &Path| {
+            let mut outcome = CleanupOutcome::default();
+            remove_matching_as(root, Strategy::Contents, None, true, &mut outcome);
+            (outcome.removed_files, outcome.skipped.len())
+        };
+        assert_eq!(clean(&dir.path().join("service").join("Cache")), (0, 1));
+        assert!(precious.join("Cache").join("photo.jpg").exists());
+        assert_eq!(clean(&dir.path().join("missing")), (0, 0));
+
+        // Everything else goes, and nothing of ours stays.
+        assert_eq!(clean(&precious.join("Cache")), (1, 0));
+        assert_eq!(
+            std::fs::read_dir(precious.join("Cache")).unwrap().count(),
+            0
+        );
+    }
+
+    /// Somebody swaps folders for links all the time while they are removed.
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_swapped_for_a_link_takes_nothing_with_it() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let dir = tempfile::tempdir().unwrap();
+        let precious = dir.path().join("precious");
+        std::fs::create_dir_all(precious.join("m")).unwrap();
+        std::fs::write(precious.join("photo.jpg"), b"x").unwrap();
+        std::fs::write(precious.join("m").join("a.dat"), b"x").unwrap();
+        let root = dir.path().join("root");
+        std::fs::create_dir(&root).unwrap();
+
+        let done = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !done.load(Ordering::Relaxed) {
+                    // Never through a link, so whatever is missing in the end
+                    // was not removed here.
+                    let (app, other) = (root.join("app"), root.join("other"));
+                    if std::fs::create_dir(&app).is_ok() {
+                        let _ = turn_into_link(&app, &precious);
+                    }
+                    let _ = std::fs::create_dir(&other);
+                    if std::fs::create_dir(other.join("m")).is_ok() {
+                        let _ = turn_into_link(&other.join("m"), &precious);
+                    }
+                }
+            });
+            for _ in 0..300 {
+                let mut outcome = CleanupOutcome::default();
+                remove_matching_as(&root, Strategy::Contents, None, true, &mut outcome);
+            }
+            done.store(true, Ordering::Relaxed);
+        });
+        assert!(precious.join("photo.jpg").exists());
+        assert!(precious.join("m").join("a.dat").exists());
     }
 
     #[test]
