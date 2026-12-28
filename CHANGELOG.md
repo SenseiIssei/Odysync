@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   again and then puts back exactly what was there before. They need
   administrator rights. What somebody else has set stays, and on Windows Home
   and on computers of an organization they are only shown.
+- **Windows apps can be uninstalled**, those from the Microsoft Store and
+  others in its format. Only for the signed-in user, and parts of Windows, the
+  store itself and what other apps need are not in the list.
 
 ## [3.5.0] - 2026-12-28
 

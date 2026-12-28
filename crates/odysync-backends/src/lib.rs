@@ -60,6 +60,7 @@ pub mod snap;
 pub mod startup_items;
 pub mod system_info;
 mod tls;
+pub mod windows_apps;
 #[cfg(windows)]
 pub mod windows_drivers;
 #[cfg(windows)]

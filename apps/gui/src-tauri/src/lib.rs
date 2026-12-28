@@ -159,6 +159,8 @@ pub fn run() {
             programs::uninstall_program,
             programs::find_leftovers,
             programs::trash_leftovers,
+            programs::windows_apps,
+            programs::remove_windows_app,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
