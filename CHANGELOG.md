@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Chrome, Firefox and Notepad++ so far. Only where the publisher itself names
   the hole and the version that closes it; no mark is no promise.
 
+## [3.4.2] - 2026-12-28
+
+### Security
+- Windows: when Odysync cleaned up with administrator rights, another program on
+  the same computer could swap a folder for a link at the right moment and have
+  files elsewhere deleted. The folder now stays in place while it is cleaned.
+
 ## [3.4.1] - 2026-12-28
 
 ### Fixed

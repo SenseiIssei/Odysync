@@ -1,6 +1,6 @@
 //! What makes sure on Windows that a file lies where its path says.
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
@@ -12,10 +12,11 @@ use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     DELETE, FILE_DISPOSITION_FLAG_DELETE, FILE_DISPOSITION_FLAG_IGNORE_READONLY_ATTRIBUTE,
     FILE_DISPOSITION_FLAG_POSIX_SEMANTICS, FILE_DISPOSITION_INFO, FILE_DISPOSITION_INFO_EX,
-    FILE_DISPOSITION_INFO_EX_FLAGS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_INFO_BY_HANDLE_CLASS, FILE_NAME_NORMALIZED, FILE_READ_ATTRIBUTES, FILE_RENAME_INFO,
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FileDispositionInfo, FileDispositionInfoEx, FileRenameInfo,
-    FileRenameInfoEx, GetFinalPathNameByHandleW, GetLongPathNameW, SetFileInformationByHandle,
+    FILE_DISPOSITION_INFO_EX_FLAGS, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_DELETE_ON_CLOSE,
+    FILE_FLAG_OPEN_REPARSE_POINT, FILE_INFO_BY_HANDLE_CLASS, FILE_NAME_NORMALIZED,
+    FILE_READ_ATTRIBUTES, FILE_RENAME_INFO, FILE_SHARE_READ, FILE_SHARE_WRITE, FileDispositionInfo,
+    FileDispositionInfoEx, FileRenameInfo, FileRenameInfoEx, GetFinalPathNameByHandleW,
+    GetLongPathNameW, SetFileInformationByHandle,
 };
 use windows::Win32::UI::Shell::{FOLDERID_Profile, FOLDERID_ProgramData};
 use windows::core::HSTRING;
@@ -96,6 +97,40 @@ pub(super) fn make_folder(folder: &Path) -> Result<()> {
         check(&open_folder(there)?, there)?;
     }
     Ok(std::fs::create_dir_all(folder)?)
+}
+
+/// A folder that stays where it is for as long as this lives.
+///
+/// A file of ours is kept open in it. Until that is closed Windows moves
+/// neither the folder nor one above it, and an empty folder is the only one
+/// that can be turned into a link.
+#[derive(Debug)]
+pub struct Pinned {
+    /// Removed by Windows when it is closed.
+    _file: File,
+    name: OsString,
+}
+
+impl Pinned {
+    /// Refuses a folder that is not where `folder` says.
+    pub fn new(folder: &Path) -> Result<Self> {
+        let name = super::name_for(Path::new("odysync"));
+        let path = folder.join(&name);
+        let file = OpenOptions::new()
+            .access_mode(GENERIC_WRITE.0 | DELETE.0)
+            .share_mode(FILE_SHARE_READ.0)
+            .create_new(true)
+            .write(true)
+            .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT.0 | FILE_FLAG_DELETE_ON_CLOSE.0)
+            .open(&path)?;
+        check(&file, &path)?;
+        Ok(Self { _file: file, name })
+    }
+
+    /// The file that holds it, which is not to be removed.
+    pub fn name(&self) -> &OsStr {
+        &self.name
+    }
 }
 
 fn open_folder(path: &Path) -> io::Result<File> {
