@@ -1143,17 +1143,11 @@ mod tests {
             ("krita", NSIS.to_string()),
             ("go", MSI.to_string()),
             ("zoom", MSI.to_string()),
-            ("bruno", NSIS.to_string()),
-            (
-                "moonlight",
-                "file.bin /install /quiet /norestart".to_string(),
-            ),
             ("mattermost", MSI.to_string()),
             ("beekeeper-studio", NSIS.to_string()),
             ("mongodb-compass", MSI.to_string()),
             ("bambu-studio", NSIS.to_string()),
             ("orcaslicer", NSIS.to_string()),
-            ("openshot", INNO.to_string()),
             ("yubico-authenticator", MSI.to_string()),
             ("trezor-suite", NSIS.to_string()),
             ("podman-desktop", NSIS.to_string()),
@@ -1182,13 +1176,13 @@ mod tests {
                 " /ALLUSERS"
             }
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
+                | "podman-desktop" | "rocket-chat",
                 Scope::User,
             ) => " /currentuser",
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
+                | "podman-desktop" | "rocket-chat",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",

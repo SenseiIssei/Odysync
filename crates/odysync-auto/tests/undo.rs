@@ -41,6 +41,18 @@ fn contents(folder: &Path) -> BTreeMap<PathBuf, String> {
     all
 }
 
+/// End what runs out of `folder`, as its user would.
+fn close(folder: &Path) {
+    let script = "$in = $env:ODYSYNC_CLOSE.TrimEnd('\\') + '\\'; Get-Process | \
+                  Where-Object { $_.Path -and $_.Path.StartsWith($in, 'OrdinalIgnoreCase') } | \
+                  Stop-Process -Force; Start-Sleep 5";
+    std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("ODYSYNC_CLOSE", folder)
+        .status()
+        .unwrap();
+}
+
 /// `ODYSYNC_UNDO_TEST` is `<catalog id>=<newest version>`; the release before
 /// it is installed.
 #[tokio::test]
@@ -104,7 +116,17 @@ async fn a_real_update_is_taken_back() {
     assert_eq!(why, &None);
     println!("kept: {} bytes", kept.bytes);
     policy.take_back(&id, &kept.to);
-    undo.take_back(&id).unwrap();
+    // Some start themselves after an update. It is refused then, and works
+    // once the program is closed.
+    let mut done = undo.take_back(&id);
+    for _ in 0..6 {
+        let Err(why) = &done else { break };
+        assert_eq!(why.said().id, "undo.inUse", "{why}");
+        println!("{why}");
+        close(&folder);
+        done = undo.take_back(&id);
+    }
+    done.unwrap();
 
     let after = installed(entry);
     assert_eq!(after.display_version.as_deref(), Some(old.as_str()));

@@ -112,8 +112,8 @@ jobs:
             apps="$apps,"'"slack","powertoys","calibre","proton-vpn","drawio","onlyoffice"'
             apps="$apps,"'"joplin","musescore","cryptomator","pdfsam"'
             apps="$apps,"'"vlc","libreoffice","gimp","putty","signal","notion","wireshark","krita","go","zoom"'
-            apps="$apps,"'"vivaldi","zotero","bruno","moonlight","mattermost","beekeeper-studio","mongodb-compass"'
-            apps="$apps,"'"bambu-studio","orcaslicer","openshot","yubico-authenticator","trezor-suite","podman-desktop"'
+            apps="$apps,"'"vivaldi","zotero","mattermost","beekeeper-studio","mongodb-compass"'
+            apps="$apps,"'"bambu-studio","orcaslicer","yubico-authenticator","trezor-suite","podman-desktop"'
             apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi

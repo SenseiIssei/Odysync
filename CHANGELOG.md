@@ -10,14 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.5.0] - 2026-12-28
 
 ### Added
-- **Thirty more programs are updated straight from their publisher:** VLC,
-  LibreOffice, GIMP, PuTTY, Signal, Notion, Wireshark, Krita, Go, Zoom, Vivaldi,
-  Zotero, Bruno, Moonlight, Mattermost, Beekeeper Studio, MongoDB Compass, Bambu
-  Studio, OrcaSlicer, OpenShot, Yubico Authenticator, Trezor Suite, Podman
-  Desktop, Zed, Rocket.Chat, Git LFS, Azure CLI, Azure Storage Explorer, HeidiSQL
-  and Anki. Zoom, Vivaldi and Zotero publish no checksum; for them the signature
-  is the only proof. LibreOffice and Krita stay on the line that is installed as
-  long as the publisher offers it.
+- **Twenty-seven more programs are updated straight from their publisher:**
+  VLC, LibreOffice, GIMP, PuTTY, Signal, Notion, Wireshark, Krita, Go, Zoom,
+  Vivaldi, Zotero, Mattermost, Beekeeper Studio, MongoDB Compass, Bambu Studio,
+  OrcaSlicer, Yubico Authenticator, Trezor Suite, Podman Desktop, Zed,
+  Rocket.Chat, Git LFS, Azure CLI, Azure Storage Explorer, HeidiSQL and Anki.
+  Each was installed in an older version and updated by Odysync on a test
+  machine, and from now on that happens every week. Zoom, Vivaldi and Zotero
+  publish no checksum; for them the signature is the only proof. LibreOffice
+  and Krita stay on the line that is installed as long as the publisher offers
+  it.
 - **Automatic care waits three days before it installs a new version**, so that
   a release that is withdrawn or was tampered with does not reach you first.
   Windows and Defender updates, .NET security updates and updates that close an
@@ -31,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of the file, who signed it, and the version read back afterwards. For now for
   programs that come directly from their publisher.
 - **Updates can be taken back** (Windows, programs installed for one user only;
-  at first Arduino IDE, DBeaver, draw.io, Greenshot and Joplin). Odysync keeps
+  at first DBeaver, Greenshot and Joplin). Odysync keeps
   the old version for up to 7 days and 2 GB in all, and offers the version that
   was taken back only once there is a newer one. Before an update it says
   whether that will be possible. What goes back is the program, not its data.
@@ -83,6 +85,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancelled.
 - Texts in 34 languages were proofread again and corrected: wrong or overly
   literal wording, mixed forms of address and terms that differed between pages.
+
+### Removed
+- **Arduino IDE and Raspberry Pi Imager are no longer updated by Odysync
+  itself.** Their installers can wait for an answer although they were told to
+  be silent: the update of Arduino IDE stopped after half an hour each time,
+  and Raspberry Pi Imager brings a driver Windows asks about.
 
 ## [3.4.2] - 2026-12-28
 

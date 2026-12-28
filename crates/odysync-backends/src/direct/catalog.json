@@ -1009,35 +1009,6 @@
       "signer": "Corporation for Digital Scholarship"
     },
     {
-      "id": "bruno",
-      "name": "Bruno",
-      "homepage": "https://www.usebruno.com/",
-      "match": { "display_name": "^Bruno(?: \\d[\\d.]*)?$", "publisher": "(?i)bruno" },
-      "source": {
-        "type": "github",
-        "repo": "usebruno/bruno",
-        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
-        "assets": { "x64": "^bruno_[\\d.]+_x64_win\\.exe$", "arm64": "^bruno_[\\d.]+_arm64_win\\.exe$" }
-      },
-      "installer": "nsis",
-      "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
-      "signer": "Bruno Software Inc"
-    },
-    {
-      "id": "moonlight",
-      "name": "Moonlight",
-      "homepage": "https://moonlight-stream.org/",
-      "match": { "display_name": "^Moonlight(?: Game Streaming Client)?$", "publisher": "^Moonlight" },
-      "source": {
-        "type": "github",
-        "repo": "moonlight-stream/moonlight-qt",
-        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
-        "assets": { "x64": "^MoonlightSetup-[\\d.]+\\.exe$", "arm64": "^MoonlightSetup-[\\d.]+\\.exe$" }
-      },
-      "installer": "burn",
-      "signer": "Cameron Gutman"
-    },
-    {
       "id": "mattermost",
       "name": "Mattermost",
       "homepage": "https://mattermost.com/",
@@ -1118,23 +1089,6 @@
       },
       "installer": "nsis",
       "signer": "ORCASLICER PTE. LTD."
-    },
-    {
-      "id": "openshot",
-      "name": "OpenShot Video Editor",
-      "homepage": "https://www.openshot.org/",
-      "match": {
-        "display_name": "^OpenShot Video Editor(?: version [\\d.]+)?$",
-        "publisher": "^OpenShot"
-      },
-      "source": {
-        "type": "github",
-        "repo": "OpenShot/openshot-qt",
-        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
-        "assets": { "x64": "^OpenShot-v[\\d.]+-x86_64\\.exe$", "x86": "^OpenShot-v[\\d.]+-x86\\.exe$" }
-      },
-      "installer": "inno",
-      "signer": "OpenShot Studios, LLC"
     },
     {
       "id": "yubico-authenticator",

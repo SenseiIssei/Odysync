@@ -39,9 +39,13 @@ function Get-UserVersion([string] $app) { (Get-UserEntry $app).DisplayVersion }
 # Some start themselves once they are installed, and Odysync does not replace a
 # program that runs. Its user would close it first.
 function Close-Program([string] $app) {
-    $folder = (Get-UserEntry $app).InstallLocation
-    if (-not $folder) { return }
-    $folder = $folder.Trim('"').TrimEnd('\') + '\'
+    # Not every installer says where it put the program; its uninstaller is there.
+    $entry = Get-UserEntry $app
+    $folder = if ($entry.PSObject.Properties['InstallLocation']) { "$($entry.InstallLocation)".Trim('"') }
+    if (-not $folder) {
+        $folder = Split-Path ([regex]::Match($entry.UninstallString, '(?i)[a-z]:\\[^"]+?\.exe').Value)
+    }
+    $folder = $folder.TrimEnd('\') + '\'
     foreach ($attempt in 1..6) {
         Start-Sleep -Seconds 5
         $running = @(Get-CimInstance Win32_Process | Where-Object {
