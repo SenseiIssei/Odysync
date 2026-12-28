@@ -28,6 +28,8 @@ LANGUAGES = {
 TAGS = {"pt": "pt-BR", "zh": "zh-Hans"}
 PAGES = {code: "" if code == "en" else f"{code}/" for code in LANGUAGES}
 READMES = ROOT / "docs/readme"
+# The comparison with other programs. Its texts and sources are in compare.json.
+COMPARISONS = {"en": "compare/", "de": "de/vergleich/"}
 
 
 def direction(lang):
@@ -136,7 +138,111 @@ def readme_link(code):
     return "../../README.md" if code == "en" else f"README.{code}.md"
 
 
-def page(lang, text, programs, version):
+def comparison(lang, text, compare, programs):
+    """The comparison page. "[key]" in a text becomes a link to that source."""
+    base = "../" * COMPARISONS[lang].count("/")
+    date, numbers = compare["checked"][lang], {key: number for number, key in enumerate(compare["sources"], 1)}
+    c = json.loads(json.dumps(compare[lang]).replace("{count}", str(len(programs))).replace("{date}", date))
+    cited = lambda value: re.sub(r" \[(\w+)\]", lambda m: f'&nbsp;<a class="source" href="#{m[1]}">[{numbers[m[1]]}]</a>', value)
+    menu = "".join(
+        f'<li><a href="{base}{path}" lang="{code}" hreflang="{code}"{" aria-current=page" if code == lang else ""}>'
+        f'{LANGUAGES[code]}</a></li>' for code, path in COMPARISONS.items())
+    alternates = "\n".join(f'<link rel="alternate" hreflang="{code}" href="{URL}{path}">' for code, path in COMPARISONS.items())
+    fits = "".join(f"<div><dt>{want}</dt><dd><b>{name}</b><span>{cited(why)}</span></dd></div>" for want, name, why in c["fits"])
+    columns = "".join(f'<th scope="col">{name}</th>' if name else "<td></td>" for name in c["columns"])
+    rows = "".join(
+        f'<tr><th scope="row">{row[0]}</th>' + "".join(
+            f'<td data-label="{name}">{cited(cell)}</td>' for name, cell in zip(c["columns"][1:], row[1:], strict=True)) + "</tr>"
+        for row in c["rows"])
+    items = lambda values: "".join(f"<li>{cited(value)}</li>" for value in values)
+    own = "".join(f"<div><h3>{head}</h3><p>{cited(body)}</p></div>" for head, body in c["own"])
+    sources = "".join(f'<li id="{key}"><a href="{url}">{name}</a></li>' for key, (name, url) in compare["sources"].items())
+    return f"""<!doctype html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{c["title"]}</title>
+<meta name="description" content="{c["description"]}">
+<link rel="canonical" href="{URL}{COMPARISONS[lang]}">
+{alternates}
+<link rel="alternate" hreflang="x-default" href="{URL}{COMPARISONS["en"]}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{c["title"]}">
+<meta property="og:description" content="{c["description"]}">
+<meta property="og:url" content="{URL}{COMPARISONS[lang]}">
+<meta property="og:image" content="{URL}img/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{base}img/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{base}style.css">
+</head>
+<body>
+<a class="skip" href="#main">{text["skip"]}</a>
+<header class="wrap top">
+<a class="brand" href="{base}{PAGES[lang]}"><img src="{base}img/icon.svg" alt="" width="30" height="30">Odysync</a>
+<a href="{base}{PAGES[lang]}#download">{text["download"]}</a>
+<a href="{REPO}">GitHub</a>
+<details class="languages"><summary aria-label="{text["language"]}: {LANGUAGES[lang]}">{LANGUAGES[lang]}</summary><ul class="few">{menu}</ul></details>
+</header>
+<main id="main">
+<div class="wrap hero">
+<h1>{c["head"]} <span>{c["head2"]}</span></h1>
+<p>{c["lead"]}</p>
+<p class="small">{c["checked"]}</p>
+</div>
+<section><div class="wrap">
+<h2>{c["fits_head"]}</h2>
+<dl class="files fits">{fits}</dl>
+</div></section>
+<section><div class="wrap">
+<h2>{c["table_head"]}</h2>
+<p class="muted">{c["table_lead"]}</p>
+<table class="versus"><thead><tr>{columns}</tr></thead><tbody>{rows}</tbody></table>
+</div></section>
+<section><div class="wrap">
+<h2>{c["behind_head"]}</h2>
+<ul class="plain">{items(c["behind"])}</ul>
+</div></section>
+<section><div class="wrap">
+<h2>{c["own_head"]}</h2>
+<div class="does">{own}</div>
+</div></section>
+<section><div class="wrap">
+<h2>{c["not_head"]}</h2>
+<ul class="plain">{items(c["not"])}</ul>
+<p><a href="{REPO}/issues/new/choose">{c["wrong"]}</a></p>
+</div></section>
+<section><div class="wrap">
+<h2>{c["sources_head"]}</h2>
+<p class="muted">{c["checked"]}</p>
+<ol class="plain">{sources}</ol>
+</div></section>
+</main>
+<footer><div class="wrap">
+<a href="{REPO}">{text["source"]}</a><a href="{REPO}/blob/main/docs/PRIVACY.md">{text["privacy"]}</a><a href="{REPO}/blob/main/LICENSE">MIT</a><a href="https://ko-fi.com/senseiissei">Ko-fi</a><span>{text["names"]}</span>
+</div></footer>
+</body>
+</html>
+"""
+
+
+def check_comparison(compare):
+    """Every language says the same with the same sources, and uses them all."""
+    def shape(value):
+        if isinstance(value, dict):
+            return {key: shape(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [shape(item) for item in value]
+        return re.findall(r" \[(\w+)\]", value)
+    shapes = [shape(compare[lang]) for lang in COMPARISONS]
+    if any(other != shapes[0] for other in shapes):
+        raise SystemExit("the comparisons do not have the same texts and sources")
+    used = set(re.findall(r" \[(\w+)\]", json.dumps(compare["en"])))
+    if used != set(compare["sources"]):
+        raise SystemExit(f"sources missing or not used: {used ^ set(compare['sources'])}")
+
+
+def page(lang, text, programs, version, versus=None):
     base = "../" * PAGES[lang].count("/")
     files = f"{REPO}/releases/download/v{version}/"
     link = lambda name, label: f'<a href="{files}{name}">{label}</a>'
@@ -157,6 +263,7 @@ def page(lang, text, programs, version):
     leaves = "".join(f"<li>{item}</li>" for item in t["leaves"])
     unchecked = f'<p class="wrap"><a href="{REPO}/issues/new/choose">{t["unchecked"]}</a></p>' if t["unchecked"] else ""
     names = "".join(f"<li><bdi dir=ltr>{html.escape(name)}</bdi></li>" for name in programs)
+    versus = f'\n<p><a href="{base}{COMPARISONS[lang]}">{versus}</a></p>' if versus else ""
     who, expected, signed, result = t["columns"]
     return f"""<!doctype html>
 <html lang="{TAGS.get(lang, lang)}"{direction(lang)}>
@@ -226,7 +333,7 @@ def page(lang, text, programs, version):
 </div></section>
 <section><div class="wrap">
 <h2>{t["leaves_head"]}</h2>
-<ul class="plain">{leaves}</ul>
+<ul class="plain">{leaves}</ul>{versus}
 </div></section>
 <section id="download"><div class="wrap">
 <h2>{t["download"]}</h2>
@@ -272,6 +379,8 @@ def main():
     texts = {lang: json.loads((HERE / f"{lang}.json").read_text("utf-8")) for lang in PAGES}
     if len({frozenset(text) for text in texts.values()}) != 1:
         raise SystemExit("the languages do not have the same texts")
+    compare = json.loads((HERE / "compare.json").read_text("utf-8"))
+    check_comparison(compare)
 
     if given.readmes:
         stale = []
@@ -295,16 +404,20 @@ def main():
     (out / "img").mkdir(parents=True, exist_ok=True)
     for lang, path in PAGES.items():
         (out / path).mkdir(exist_ok=True)
-        (out / path / "index.html").write_text(page(lang, texts[lang], programs, version), "utf-8", newline="\n")
+        versus = compare[lang]["link"] if lang in COMPARISONS else None
+        (out / path / "index.html").write_text(page(lang, texts[lang], programs, version, versus), "utf-8", newline="\n")
+    for lang, path in COMPARISONS.items():
+        (out / path).mkdir(exist_ok=True)
+        (out / path / "index.html").write_text(comparison(lang, texts[lang], compare, programs), "utf-8", newline="\n")
     shutil.copy(HERE / "style.css", out)
     for image in (HERE / "img").iterdir():
         shutil.copy(image, out / "img")
     shutil.copy(ROOT / "apps/gui/src-tauri/icons/app-icon.svg", out / "img/icon.svg")
     shutil.copy(ROOT / "docs/screenshots/home-light.png", out / "img/preview.png")
-    places = "".join(f"<url><loc>{URL}{path}</loc></url>" for path in PAGES.values())
+    places = "".join(f"<url><loc>{URL}{path}</loc></url>" for path in [*PAGES.values(), *COMPARISONS.values()])
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{places}</urlset>\n', "utf-8")
-    print(f"{len(programs)} programs, version {version}, {len(PAGES)} pages in {out}")
+    print(f"{len(programs)} programs, version {version}, {len(PAGES) + len(COMPARISONS)} pages in {out}")
 
 
 if __name__ == "__main__":
