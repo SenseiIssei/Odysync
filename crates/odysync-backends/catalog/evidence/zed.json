@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "zed",
+  "version": "1.33.0",
+  "checked_at": "2026-12-28T14:31:00.3259185Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/zed-industries/zed/releases/download/v1.33.0/Zed-aarch64.exe",
+      "size_bytes": 62748832,
+      "sha256": "915776739206037ecffbf46d1c4c12dc570a8543dabb4392381035897e7578bc",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Zed Industries Inc, O=Zed Industries Inc, L=Denver, S=Colorado, C=US",
+      "kind": "inno",
+      "file_version": "1.33.0",
+      "product_name": "Zed"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/zed-industries/zed/releases/download/v1.33.0/Zed-x86_64.exe",
+      "size_bytes": 71222488,
+      "sha256": "24dc5959b4b39de3e547176bd09c0fb8a2705e0cc66625f56eff54d775f395d5",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Zed Industries Inc, O=Zed Industries Inc, L=Denver, S=Colorado, C=US",
+      "kind": "inno",
+      "file_version": "1.33.0",
+      "product_name": "Zed"
+    }
+  ]
+}

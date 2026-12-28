@@ -1014,5 +1014,7 @@
   "rust.driverBackup.before": "vor der Installation von {name}",
   "rust.driverBackup.kept": "{device} nutzt weiter den anderen Treiber (Version {version}). Der gesicherte liegt wieder im Treiberspeicher.",
   "rust.driverBackup.notRemoved": "{package} wurde nicht entfernt: Der gesicherte Treiber steht nicht bereit, um ihn zu ersetzen.",
-  "rust.driverBackup.needsAdmin": "Änderungen am Treiberspeicher brauchen Administratorrechte."
+  "rust.driverBackup.needsAdmin": "Änderungen am Treiberspeicher brauchen Administratorrechte.",
+  "rust.reason.tooNew.one": "{version} ist neu. Die automatische Pflege wartet noch {n} Tag.",
+  "rust.reason.tooNew.other": "{version} ist neu. Die automatische Pflege wartet noch {n} Tage."
 }

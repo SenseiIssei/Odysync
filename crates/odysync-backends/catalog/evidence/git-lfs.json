@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "git-lfs",
+  "version": "3.8.1",
+  "checked_at": "2026-12-28T14:31:14.6635983Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-windows-v3.8.1.exe",
+      "size_bytes": 13262232,
+      "sha256": "7ac0422468f9cce06a7916156ed284f223527ed40e6d9ccf5fc0e89ad05b389c",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"GitHub, Inc.\", O=\"GitHub, Inc.\", L=San Francisco, S=California, C=US",
+      "kind": "inno",
+      "file_version": "3.8.1.0",
+      "product_name": "Git LFS"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-windows-v3.8.1.exe",
+      "size_bytes": 13262232,
+      "sha256": "7ac0422468f9cce06a7916156ed284f223527ed40e6d9ccf5fc0e89ad05b389c",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"GitHub, Inc.\", O=\"GitHub, Inc.\", L=San Francisco, S=California, C=US",
+      "kind": "inno",
+      "file_version": "3.8.1.0",
+      "product_name": "Git LFS"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-windows-v3.8.1.exe",
+      "size_bytes": 13262232,
+      "sha256": "7ac0422468f9cce06a7916156ed284f223527ed40e6d9ccf5fc0e89ad05b389c",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"GitHub, Inc.\", O=\"GitHub, Inc.\", L=San Francisco, S=California, C=US",
+      "kind": "inno",
+      "file_version": "3.8.1.0",
+      "product_name": "Git LFS"
+    }
+  ]
+}

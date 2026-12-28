@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "go",
+  "version": "1.27.5",
+  "checked_at": "2026-12-28T14:28:28.9260782Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://go.dev/dl/go1.27.5.windows-arm64.msi",
+      "size_bytes": 63770624,
+      "sha256": "85f7cddee657510afec1bc9f2988c1cc3ddf968fee9a8cdb8e22d7f7d237a295",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "msi",
+      "file_version": "1.27.5",
+      "product_name": "Go Programming Language arm64 go1.27.5"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://go.dev/dl/go1.27.5.windows-amd64.msi",
+      "size_bytes": 66338816,
+      "sha256": "aa4ca18ae9a33bf7b2ef598cd761df627b8b20f1eca38b9e45ea57e65fd3d164",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "msi",
+      "file_version": "1.27.5",
+      "product_name": "Go Programming Language amd64 go1.27.5"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://go.dev/dl/go1.27.5.windows-386.msi",
+      "size_bytes": 64802816,
+      "sha256": "dda2cb6cf4ff42c9e6a342731a67871e0056619439c450577cb3f9c14fc5a0ec",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Google LLC, O=Google LLC, L=Mountain View, S=California, C=US, SERIALNUMBER=3582691, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "msi",
+      "file_version": "1.27.5",
+      "product_name": "Go Programming Language 386 go1.27.5"
+    }
+  ]
+}

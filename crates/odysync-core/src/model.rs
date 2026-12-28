@@ -617,6 +617,8 @@ pub enum SkipReason {
     RequiresElevation,
     /// The run was cancelled before this update was started.
     Cancelled,
+    /// Automatic care waits a few days before it installs a new version.
+    TooNew { version: String, days: u32 },
 }
 
 impl SkipReason {
@@ -632,11 +634,15 @@ impl SkipReason {
             SkipReason::RequiresUnelevated => "reason.storeElevated",
             SkipReason::RequiresElevation => "reason.admin",
             SkipReason::Cancelled => "reason.cancelled",
+            SkipReason::TooNew { .. } => "reason.tooNew",
         };
         let said = Said::new(id, &self.to_string());
         match self {
             SkipReason::PrereleaseBlocked { version } => said.with("version", version.as_str()),
             SkipReason::Held { note: Some(note) } => said.with("note", note.as_str()),
+            SkipReason::TooNew { version, days } => {
+                said.with("version", version.as_str()).with("n", *days)
+            }
             _ => said,
         }
     }
@@ -663,6 +669,12 @@ impl fmt::Display for SkipReason {
             }
             SkipReason::RequiresElevation => f.write_str("requires administrator privileges"),
             SkipReason::Cancelled => f.write_str("cancelled before it was started"),
+            SkipReason::TooNew { version, days } => {
+                write!(
+                    f,
+                    "{version} is new; automatic care waits {days} more day(s)"
+                )
+            }
         }
     }
 }

@@ -1014,5 +1014,7 @@
   "rust.driverBackup.before": "before installing {name}",
   "rust.driverBackup.kept": "{device} still uses the other driver (version {version}). The saved one is back in the driver store.",
   "rust.driverBackup.notRemoved": "{package} was not removed: the saved driver is not ready to take its place.",
-  "rust.driverBackup.needsAdmin": "Changing the driver store needs administrator rights."
+  "rust.driverBackup.needsAdmin": "Changing the driver store needs administrator rights.",
+  "rust.reason.tooNew.one": "{version} is new. Automatic care waits {n} more day.",
+  "rust.reason.tooNew.other": "{version} is new. Automatic care waits {n} more days."
 }

@@ -22,6 +22,7 @@ pub mod disk_schedule;
 pub mod dnf;
 #[cfg(windows)]
 pub mod driver_backup;
+pub mod exploited;
 pub mod files;
 pub mod flatpak;
 pub mod fwupd;

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "trezor-suite",
+  "version": "26.12.1",
+  "checked_at": "2026-12-28T14:30:43.5016497Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/trezor/trezor-suite/releases/download/v26.12.1/Trezor-Suite-26.12.1-win-x64.exe",
+      "size_bytes": 172557680,
+      "sha256": "15cbfff83c475a3aa0641295abf8171995335e344a3ff2bf3d79ce12662ab745",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Trezor Company s.r.o., O=Trezor Company s.r.o., S=\"Praha, Hlavní město\", C=CZ",
+      "kind": "nsis",
+      "file_version": "26.12.1",
+      "product_name": "Trezor Suite"
+    }
+  ]
+}

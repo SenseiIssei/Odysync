@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "azure-storage-explorer",
+  "version": "1.48.0",
+  "checked_at": "2026-12-28T14:31:30.2314354Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/microsoft/AzureStorageExplorer/releases/download/v1.48.0/StorageExplorer-windows-arm64.exe",
+      "size_bytes": 185872488,
+      "sha256": "6ccea69b7c4bb0b779dbaa472824b30dfa90f6c6cfba0545f03021174f4b8088",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "Microsoft Azure Storage Explorer"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/microsoft/AzureStorageExplorer/releases/download/v1.48.0/StorageExplorer-windows-x64.exe",
+      "size_bytes": 196569680,
+      "sha256": "27cd31e5d511c3b55fb5bb25bf7a85c7584952a3f144b48dd9b53ea9a72a6022",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "Microsoft Azure Storage Explorer"
+    }
+  ]
+}

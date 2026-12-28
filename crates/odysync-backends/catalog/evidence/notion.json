@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "notion",
+  "version": "7.48.0",
+  "checked_at": "2026-12-28T14:28:11.2426895Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://desktop-release.notion-static.com/Notion%20Setup%207.48.0.exe",
+      "size_bytes": 118449184,
+      "sha256": "f5ee25051b61a75e51d129333b3ea075e674b5f5228e8a580953ee73fcd0f134",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=\"Notion Labs, Inc.\", O=\"Notion Labs, Inc.\", L=San Francisco, S=California, C=US",
+      "kind": "nsis",
+      "file_version": "7.48.0",
+      "product_name": "Notion"
+    }
+  ]
+}

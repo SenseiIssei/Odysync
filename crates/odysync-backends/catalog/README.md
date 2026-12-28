@@ -27,7 +27,10 @@ people who maintain it and never reaches the app.
 A signer whose name anybody could use, such as `.NET`, needs the organisation
 from the same certificate in `signer_organization`.
 
-Not every publisher uses GitHub. `mozilla`, `chrome`, `dotnet-desktop` and
+Not every publisher uses GitHub. `text` reads the version from any page of the
+publisher: a list of files, an update feed, a line of text. The address of the
+installer is made from it, and `checksum` says where its hash is. `mozilla`,
+`chrome`, `dotnet-desktop` and
 `latest` (one address for whatever is newest) are explained in
 `src/direct/sources.rs`; `draft` does not propose them. An installer of kind
 `exe` names all of its switches in `extra_args`. `updaters` are parts of the
@@ -43,9 +46,19 @@ and the signature is the only proof.
 With `--drafts` it does the same for the drafts.
 `catalog_tool inspect <file>` reads a file that is already on the machine.
 
+## Holes that are being exploited
+
+`exploited` in an entry names a CVE from CISA's list of known exploited
+vulnerabilities and the version that closes it. It goes in only when the
+publisher itself says both, and `source` is that page. `from` is the first
+version of a line that got its own fix. `exploited_checked` at the top of the
+catalog is the date of the list it was last compared with; do that before every
+release. Similar names are not enough: ONLYOFFICE Workspace, MongoDB Server and
+.NET Framework are on the list and are not the programs in the catalog.
+
 ## Looked at and left out
 
-Read on 2026-12-24 from the publishers' own files and winget's manifests. A
+Read on 2026-12-24 and 2026-12-28 from the publishers' own files and winget's manifests. A
 reason that no longer holds is a reason to look again.
 
 | App | Why not |
@@ -57,10 +70,20 @@ reason that no longer holds is a reason to look again.
 | TeamViewer | Its service always runs from the program's folder, so an update would always be refused. |
 | AnyDesk | Its silent switch wants the folder as one quoted argument, which we cannot hand over yet. |
 | Spotify | Its installer refuses administrator rights, and the program updates itself. |
-| Zoom, Zotero | The file at the fixed address does not carry the version that gets installed. |
+| Logi Options+ | Signed by Logitech Inc, but neither the file at the fixed address nor Logitech's pages name the current version. |
+| Brother iPrint&Scan | Signed by Brother Industries, Ltd., but we found no page of Brother's that names the version. Only winget does. |
+| Corsair iCUE | The installer is a loader of 3 MB with a number of its own (1.22.16 for 5.54.46). |
 | Discord, GitHub Desktop, Docker Desktop | The file at the fixed address names no version. |
-| VLC, GIMP, Krita, LibreOffice | Downloads are handed to changing mirrors, and the newest version is not in a form our sources read. |
-| Signal, Notion, Python, Go, Tailscale, WinRAR, VirtualBox, Adobe Reader, Foxit, Blender, PuTTY, Everything | No source of ours reads the publisher's list of versions. |
+| Adobe Reader, Foxit | No source of ours reads the publisher's list of versions. |
+| Python, Blender | Several lines live side by side, and Python records `3.14.6150.0` for 3.14.6. |
+| WinRAR | One installer per language, and the page names versions without a dot. |
+| VirtualBox | An `.exe` around a Windows Installer package, so it is recorded as another kind than it is. |
+| Tailscale, Everything | Run all the time from their own folder, so an update would always be refused. |
+| darktable, Playnite, Lively, QuickLook, Upscayl, nomacs, AutoHotkey, Rosalie's Mupen GUI | The installer is not signed. |
+| Git Extensions, Stellarium, TeXstudio, Pandoc, OpenRCT2, Espanso | Signed by SignPath Foundation, see above. |
+| Ledger Live, Mullvad, Element | The latest release on GitHub is not the desktop program for Windows. |
+| Zulip | The installer on the web is a small loader. |
+| SumatraPDF | Its own update file is behind its releases. |
 | Temurin | Patch releases such as `21.0.13.1+2` are recorded as `21.0.13.102`, which the tag does not say. |
 | Brave | Installs as `159.1.101.68`, the tag says `1.101.68`. |
 | VeraCrypt | The usual installer has no silent switch we could prove. |

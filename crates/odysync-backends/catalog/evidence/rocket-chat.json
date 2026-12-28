@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "id": "rocket-chat",
+  "version": "4.20.0",
+  "checked_at": "2026-12-28T14:31:13.0345393Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/RocketChat/Rocket.Chat.Electron/releases/download/4.20.0/rocketchat-4.20.0-win-arm64.exe",
+      "size_bytes": 120284408,
+      "sha256": "bbcebf3a9c5072071efd7e8cf017337e733a63bcb2ac7546cf9b8f010240dee8",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Rocket.Chat Technologies Corp., O=Rocket.Chat Technologies Corp., S=Delaware, C=US",
+      "kind": "nsis",
+      "file_version": "4.20.0",
+      "product_name": "Rocket.Chat"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/RocketChat/Rocket.Chat.Electron/releases/download/4.20.0/rocketchat-4.20.0-win-x64.exe",
+      "size_bytes": 119203712,
+      "sha256": "7b7bf52187ad25a6eb9f682fb2caf704a3024b641acef1d0f66d518513e3ee08",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Rocket.Chat Technologies Corp., O=Rocket.Chat Technologies Corp., S=Delaware, C=US",
+      "kind": "nsis",
+      "file_version": "4.20.0",
+      "product_name": "Rocket.Chat"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://github.com/RocketChat/Rocket.Chat.Electron/releases/download/4.20.0/rocketchat-4.20.0-win-ia32.exe",
+      "size_bytes": 105891520,
+      "sha256": "0a10d9f508882dac819d053324a6b153b4e2ba21abce488e1a1f3f9f3ac72616",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Rocket.Chat Technologies Corp., O=Rocket.Chat Technologies Corp., S=Delaware, C=US",
+      "kind": "nsis",
+      "file_version": "4.20.0",
+      "product_name": "Rocket.Chat"
+    }
+  ]
+}

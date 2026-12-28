@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "mongodb-compass",
+  "version": "1.55.0",
+  "checked_at": "2026-12-28T14:29:55.7872878Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/mongodb-js/compass/releases/download/v1.55.0/mongodb-compass-1.55.0-win32-x64.msi",
+      "size_bytes": 207519744,
+      "sha256": "65d86634f8e442356a30bf643362b282fa90ada525285831fe2e873d49153d87",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"MongoDB, Inc.\", O=\"MongoDB, Inc.\", L=New York, S=New York, C=US",
+      "kind": "msi",
+      "file_version": "1.55.0.0",
+      "product_name": "MongoDB Compass"
+    }
+  ]
+}

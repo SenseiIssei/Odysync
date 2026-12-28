@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "signal",
+  "version": "8.39.3",
+  "checked_at": "2026-12-28T14:27:54.468545Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://updates.signal.org/desktop/signal-desktop-win-arm64-8.39.3.exe",
+      "size_bytes": 142175936,
+      "sha256": "b31c570b0808c685be63aaf7c52383f66bc89bc3c6f218174ea404c307e94394",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=\"Signal Messenger, LLC\", O=\"Signal Messenger, LLC\", L=Mountain View, S=California, C=US, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US, SERIALNUMBER=6703101, OID.2.5.4.15=Private Organization",
+      "kind": "nsis",
+      "file_version": "8.39.3",
+      "product_name": "Signal"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://updates.signal.org/desktop/signal-desktop-win-x64-8.39.3.exe",
+      "size_bytes": 144047768,
+      "sha256": "d516a22491f36f16502e028c65f81f31e2a5d5eb6fc5225548c92088f95b5440",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=\"Signal Messenger, LLC\", O=\"Signal Messenger, LLC\", L=Mountain View, S=California, C=US, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US, SERIALNUMBER=6703101, OID.2.5.4.15=Private Organization",
+      "kind": "nsis",
+      "file_version": "8.39.3",
+      "product_name": "Signal"
+    }
+  ]
+}

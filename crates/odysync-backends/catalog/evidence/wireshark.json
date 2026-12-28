@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "wireshark",
+  "version": "5.0.1",
+  "checked_at": "2026-12-28T14:28:14.8711841Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://www.wireshark.org/download/win64/all-versions/Wireshark-5.0.1-x64.exe",
+      "size_bytes": 98599440,
+      "sha256": "7663c5ee8e7d3b4155ff165916c7948866d7d5743cb76a962e9640171776f56b",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Wireshark Foundation, O=Wireshark Foundation, L=Davis, S=California, C=US",
+      "kind": "nsis",
+      "file_version": "5.0.1.0",
+      "product_name": "Wireshark"
+    }
+  ]
+}

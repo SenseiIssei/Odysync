@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "anki",
+  "version": "26.11",
+  "checked_at": "2026-12-28T14:31:44.4533579Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/ankitects/anki/releases/download/26.11/anki-26.11-win-arm64.msi",
+      "size_bytes": 168800256,
+      "sha256": "c4c3b75843dde82ed6415a2ae4185e9770ed3151e4e9945aac993e8a1212fbea",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Anki Software LLC, O=Anki Software LLC, L=Flagstaff, S=Arizona, C=US",
+      "kind": "msi",
+      "file_version": "26.11.0",
+      "product_name": "Anki"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/ankitects/anki/releases/download/26.11/anki-26.11-win-x64.msi",
+      "size_bytes": 202170368,
+      "sha256": "198418d3356e232533d7bb80c3881fb1b82c20bffc1abe26afcadc17eb5f08d8",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Anki Software LLC, O=Anki Software LLC, L=Flagstaff, S=Arizona, C=US",
+      "kind": "msi",
+      "file_version": "26.11.0",
+      "product_name": "Anki"
+    }
+  ]
+}

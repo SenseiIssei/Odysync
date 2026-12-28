@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "heidisql",
+  "version": "12.23",
+  "checked_at": "2026-12-28T14:31:31.6777626Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52314408139",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.23/HeidiSQL_12.23.0.7453_Setup.exe",
+      "size_bytes": 18270872,
+      "sha256": "4304ea8a221e37685a2e9b0d000208cddab4c380ec0e316802ab6e247bdb28b8",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Ansgar Becker, O=Ansgar Becker, S=Nordrhein-Westfalen, C=DE",
+      "kind": "inno",
+      "file_version": "12.23.0.7453",
+      "product_name": "HeidiSQL"
+    }
+  ]
+}

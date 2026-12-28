@@ -49,11 +49,11 @@ Odysync अपने डाउनलोड किए हर इंस्टॉ�
 4. **चेकसम**: निर्माता ने प्रकाशित किया हो तो उससे मेल खाता है।
 5. **हस्ताक्षर**: मान्य है और उसी निर्माता का है जिसकी Odysync को उम्मीद है। किसी और का मान्य हस्ताक्षर काफ़ी नहीं है।
 
-## 41 प्रोग्राम, सीधे निर्माता से
+## 71 प्रोग्राम, सीधे निर्माता से
 
 Windows पर Odysync इन प्रोग्रामों को बिना किसी पैकेज मैनेजर के पहचानता है। आप winget, Chocolatey या Scoop इस्तेमाल करते हैं तो यह उनके प्रोग्राम भी अपडेट कर सकता है। macOS और Linux पर यह Homebrew, apt, dnf, pacman, Flatpak और दूसरों के साथ काम करता है।
 
-.NET Desktop Runtime, Arduino IDE, Audacity, calibre, CMake, Cryptomator, DBeaver Community, draw.io, Git for Windows, GitHub CLI, Google Chrome, Greenshot, HandBrake, Joplin, KeePassXC, LocalSend, Microsoft Visual C++ v14 Redistributable, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, PDFsam Basic, PowerShell 7, PowerToys, Proton VPN, Raspberry Pi Imager, RustDesk, Shotcut, Slack, Telegram Desktop, Visual Studio Code, WinDirStat, WinMerge
+.NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 [कोई प्रोग्राम छूट गया? मुझे GitHub पर बताइए।](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 

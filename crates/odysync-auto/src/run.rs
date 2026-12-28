@@ -11,7 +11,7 @@ use odysync_core::config::Config;
 use odysync_core::model::{ApplyOutcome, PlannedUpdate, SkipReason};
 use odysync_core::{ApplyLock, Backend, RunReport, Runner, UpdateHistory};
 
-use crate::care::CarePlan;
+use crate::care::{self, CarePlan};
 use crate::moment::{End, Surroundings, before_start, may_go_on};
 use crate::store::{AutoReport, Left, Store, Updated};
 
@@ -128,7 +128,7 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
     let work = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
-        .block_on(work(computer, &config, &store, options.dry_run, &go_on));
+        .block_on(work(computer, &config, &store, options, keep, &go_on));
 
     let stopped = stopped.into_inner().unwrap_or_else(|e| e.into_inner());
     let end = match (stopped, work.end) {
@@ -156,9 +156,11 @@ async fn work(
     computer: &Computer<'_>,
     config: &Config,
     store: &Store,
-    dry_run: bool,
+    options: &Options,
+    keep: bool,
     go_on: &(dyn Fn() -> bool + Sync),
 ) -> Work {
+    let dry_run = options.dry_run;
     let mut backends = odysync_backends::detect_backends(config).await;
     backends.retain(|b| b.kind().in_unattended_care());
     let sources: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
@@ -167,14 +169,18 @@ async fn work(
     let answers = scan_sources(&sources, limit, &ScanCancel::new(), &|_| {}).await;
     let mut candidates = Vec::new();
     let mut unreachable = Vec::new();
+    let mut failed = Vec::new();
     let asked = answers.len();
     for source in answers {
         match source.result {
             Ok(found) => candidates.extend(found),
-            Err(e) => unreachable.push(Left {
-                name: source.name,
-                reason: e.said().into(),
-            }),
+            Err(e) => {
+                failed.push(source.kind);
+                unreachable.push(Left {
+                    name: source.name,
+                    reason: e.said().into(),
+                });
+            }
         }
     }
     let mut end = if asked > 0 && unreachable.len() == asked {
@@ -184,7 +190,11 @@ async fn work(
     };
 
     let findings = odysync_backends::cleanup::scan().await;
-    let plan = CarePlan::new(config, candidates, &findings);
+    let ages = care::learn_ages(store.dir(), &sources, &failed, &candidates, keep);
+    let mut plan = CarePlan::new(config, candidates, &findings);
+    if !options.now {
+        plan.wait_for_new(config, &ages, Timestamp::now());
+    }
 
     let report = match install(
         computer,
