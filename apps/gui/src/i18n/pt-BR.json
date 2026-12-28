@@ -309,7 +309,7 @@
   "updates.released": "Lançada {when}",
   "updates.firstSeen": "Vista pela primeira vez {when}",
   "exploited.badge": "Fecha uma falha já explorada",
-  "exploited.count.one": "{n} atualização fecha falhas exploradas em ataques",
+  "exploited.count.one": "{n} atualização fecha uma falha explorada em ataques",
   "exploited.count.many": "{n} de atualizações fecham falhas exploradas em ataques",
   "exploited.count.other": "{n} atualizações fecham falhas exploradas em ataques",
   "exploited.hint": "Só aparece quando o próprio fornecedor informa a versão que fecha a falha.",
