@@ -20,6 +20,7 @@ export const TABS = [
   "drivers",
   "maintenance",
   "folders",
+  "blocked",
   "startup",
   "security",
   "privacy",
@@ -49,6 +50,7 @@ export const PAGE_LABELS: Record<Tab, Key> = {
   drivers: "nav.drivers",
   maintenance: "nav.cleanup",
   folders: "nav.folders",
+  blocked: "nav.blocked",
   startup: "nav.startup",
   security: "nav.security",
   privacy: "nav.privacy",
@@ -66,7 +68,7 @@ export const PAGE_LABELS: Record<Tab, Key> = {
 };
 
 /** What only Windows has. Elsewhere these pages are not offered at all. */
-export const WINDOWS_ONLY: readonly Tab[] = ["privacy"];
+export const WINDOWS_ONLY: readonly Tab[] = ["privacy", "blocked"];
 
 export interface Area {
   id: string;
@@ -88,7 +90,7 @@ export const AREAS: Area[] = [
     icon: Package,
     pages: ["updates", "drivers", "packages", "profiles", "offline"],
   },
-  { id: "cleanup", label: "nav.cleanup", icon: Brush, pages: ["maintenance", "folders"] },
+  { id: "cleanup", label: "nav.cleanup", icon: Brush, pages: ["maintenance", "folders", "blocked"] },
   { id: "protection", label: "nav.protection", icon: ShieldCheck, pages: ["security", "privacy", "backup"] },
   { id: "system", label: "nav.system", icon: MonitorCog, pages: ["hardware", "devices", "startup"] },
   { id: "history", label: "nav.history", icon: History, pages: ["history", "logs"] },

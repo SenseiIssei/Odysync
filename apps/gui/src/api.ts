@@ -59,6 +59,8 @@ import type {
   DriveScheduleDto,
   Said,
   WindowsApp,
+  BlockingFound,
+  ClosingResult,
 } from "./types";
 
 /**
@@ -222,6 +224,31 @@ export async function findLeftovers(key: string): Promise<LeftoverReport> {
 /** Move the picked folders to the Recycle Bin. Only ids of the last search count. */
 export async function trashLeftovers(ids: number[]): Promise<MovedFileDto[]> {
   return invoke<MovedFileDto[]>("trash_leftovers", { ids });
+}
+
+/** The dialog of Windows for a file or a folder; null when it was cancelled. */
+export async function blockingPick(folder: boolean): Promise<string | null> {
+  return invoke<string | null>("blocking_pick", { folder });
+}
+
+/** Who uses it. A new search ends the one before. */
+export async function blockingFind(path: string): Promise<BlockingFound> {
+  return invoke<BlockingFound>("blocking_find", { path });
+}
+
+/**
+ * Ask programs to close, which may take a minute each. `now` is who uses it
+ * afterwards, or null when that could not be found out.
+ */
+export async function blockingClose(
+  numbers: number[],
+): Promise<{ results: ClosingResult[]; now: BlockingFound | null }> {
+  return invoke<{ results: ClosingResult[]; now: BlockingFound | null }>("blocking_close", { numbers });
+}
+
+/** Stop the search or the closing that is going on. */
+export async function blockingCancel(): Promise<void> {
+  return invoke<void>("blocking_cancel");
 }
 
 /** Those of the user who is signed in, by name, without the parts of Windows. */

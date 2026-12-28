@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only folders that carry exactly the name of the program, with their size and
   what to look out for. Nothing is picked beforehand, and what you pick goes to
   the Recycle Bin.
+- **Which program is using this file?** (Windows) Choose a file or folder that
+  cannot be deleted or moved, and Odysync names the programs that hold it. It can
+  ask them to close, one at a time and only when you say so; nothing is forced.
 - **Windows apps can be uninstalled**, from the Store and those that came with
   Windows, for the user who is signed in. Parts of Windows are not listed, and
   Odysync asks before each one.

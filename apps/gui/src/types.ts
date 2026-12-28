@@ -559,6 +559,40 @@ export interface LeftoverReport {
   problem: Said | null;
 }
 
+/** A program that uses the chosen file, or something in the chosen folder. */
+export interface Blocker {
+  /** Counts for the last search only, and only once. */
+  number: number;
+  name: string;
+  exe: string | null;
+  kind: "program" | "console" | "service" | "explorer" | "system";
+  processes: number;
+  /** A few examples; `file_count` is how many there are. */
+  files: string[];
+  file_count: number;
+  can_close: boolean;
+  /** Why Odysync does not close it. */
+  why: Said | null;
+}
+
+export interface BlockingFound {
+  path: string;
+  folder: boolean;
+  checked: number;
+  /** Could not be checked for lack of rights. */
+  unchecked: number;
+  /** False when there was too much, it took too long, or it was stopped. */
+  complete: boolean;
+  programs: Blocker[];
+}
+
+export interface ClosingResult {
+  number: number;
+  name: string;
+  closed: boolean;
+  why: Said | null;
+}
+
 export interface WindowsApp {
   /** Only to be handed back, not shown. */
   key: string;

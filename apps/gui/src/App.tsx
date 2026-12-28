@@ -39,6 +39,7 @@ const PAGES: Record<Exclude<Tab, "dashboard">, ComponentType> = {
   drivers: lazy(() => import("./pages/Drivers")),
   maintenance: lazy(() => import("./pages/Maintenance")),
   folders: lazy(() => import("./pages/Folders")),
+  blocked: lazy(() => import("./pages/Blocked")),
   startup: lazy(() => import("./pages/Startup")),
   security: lazy(() => import("./pages/Security")),
   privacy: lazy(() => import("./pages/Privacy")),

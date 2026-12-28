@@ -60,6 +60,8 @@ import type {
   ScanResult,
   StartupProgramDto,
   WindowsApp,
+  Blocker,
+  BlockingFound,
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
@@ -512,6 +514,33 @@ function findLeftovers(key: string): LeftoverReport {
       folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
     ],
   };
+}
+
+// ── Files in use ─────────────────────────────────────────────────────────────
+
+const blocker = (number: number, name: string, over: Partial<Blocker> = {}): Blocker => ({
+  number, name, exe: `C:\\Program Files\\${name}\\${name.replaceAll(" ", "")}.exe`, kind: "program",
+  processes: 1, files: [], file_count: 1, can_close: true, why: null, ...over,
+});
+let blockers: Blocker[] = [];
+let blockingStopped = false;
+
+function whoBlocks(path: string): BlockingFound {
+  const folder = !/\.\w+$/.test(path);
+  return { path, folder, checked: folder ? 1840 : 1, unchecked: folder ? 3 : 0, complete: !blockingStopped, programs: blockers };
+}
+
+/** The writer closes, the player asks about something and stays. */
+function closeBlockers(numbers: number[]) {
+  const results = blockers.filter((b) => numbers.includes(b.number)).map((b) => {
+    const closed = b.name !== "Example Player" && !blockingStopped;
+    const why = says("blocked.staysOpen", "{name} stayed open, perhaps because of unsaved work.", { name: b.name });
+    return { number: b.number, name: b.name, closed, why: closed ? null : why };
+  });
+  const gone = new Set(results.filter((r) => r.closed).map((r) => r.number));
+  // Every search numbers anew.
+  blockers = blockers.filter((b) => !gone.has(b.number)).map((b) => ({ ...b, number: b.number + 10 }));
+  return results;
 }
 
 // ── Windows apps ─────────────────────────────────────────────────────────────
@@ -1156,6 +1185,34 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
         })),
       );
     }
+    case "blocking_pick":
+      return answer(args?.folder ? "C:\\Users\\demo\\Documents\\Project" : "C:\\Users\\demo\\Documents\\Letter.docx");
+    case "blocking_find": {
+      const path = (args as { path: string }).path;
+      blockingStopped = false;
+      const file = (name: string) => `C:\\Users\\demo\\Documents\\Project\\${name}`;
+      blockers = path.endsWith(".docx")
+        ? [blocker(1, "Example Writer")]
+        : [
+            blocker(1, "Example Writer", { processes: 2, files: ["Plan.docx", "Budget.xlsx", "Notes.txt", "Old/Plan 1.docx", "Old/Plan 2.docx"].map((n) => file(n.replace("/", "\\"))), file_count: 9 }),
+            blocker(2, "Example Player", { files: [file("Intro.mp4")] }),
+            blocker(3, "Windows Explorer", { exe: "C:\\Windows\\explorer.exe", kind: "explorer", files: ["C:\\Users\\demo\\Documents\\Project"], can_close: false, why: says("blocked.explorer", "Windows Explorer uses it. Close its window, or choose another folder there.") }),
+            blocker(4, "Example Sync", { kind: "service", files: [file("Plan.docx")], can_close: false, why: says("blocked.service", "{name} is a service. Odysync does not stop services.", { name: "Example Sync" }) }),
+          ];
+      for (let i = 0; i < 10 && !blockingStopped; i++) await wait(90);
+      return answer(whoBlocks(path));
+    }
+    case "blocking_close": {
+      const before = blockers.length > 1 ? "C:\\Users\\demo\\Documents\\Project" : "C:\\Users\\demo\\Documents\\Letter.docx";
+      blockingStopped = false;
+      for (let i = 0; i < 10 && !blockingStopped; i++) await wait(150);
+      const results = closeBlockers((args as { numbers: number[] }).numbers);
+      blockingStopped = false;
+      return answer({ results, now: whoBlocks(before) });
+    }
+    case "blocking_cancel":
+      blockingStopped = true;
+      return answer(undefined);
     case "windows_apps":
       await wait(400);
       return answer(windowsApps);

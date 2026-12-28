@@ -12,6 +12,9 @@ vi.mock("../api", async (original) => {
     setPrivacySwitch: vi.fn(real.setPrivacySwitch),
     openPrivacySettings: vi.fn(real.openPrivacySettings),
     getSystemInfo: vi.fn(real.getSystemInfo),
+    blockingFind: vi.fn(real.blockingFind),
+    blockingClose: vi.fn(real.blockingClose),
+    blockingCancel: vi.fn(real.blockingCancel),
     windowsApps: vi.fn(real.windowsApps),
     removeWindowsApp: vi.fn(real.removeWindowsApp),
   };
@@ -19,10 +22,11 @@ vi.mock("../api", async (original) => {
 
 import * as api from "../api";
 import App from "../App";
+import Blocked from "../pages/Blocked";
 import Packages from "../pages/Packages";
 import Privacy from "../pages/Privacy";
 import { StoreProvider } from "../store";
-import type { PrivacySwitch } from "../types";
+import type { Blocker, BlockingFound, PrivacySwitch } from "../types";
 
 const slow = { timeout: 8000 };
 const withStore = (node: React.ReactNode) => render(<StoreProvider>{node}</StoreProvider>);
@@ -68,6 +72,74 @@ describe("what a program left behind", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Uninstall: Adobe Photoshop 2026" })).toBeNull());
     expect(api.findLeftovers).toHaveBeenCalledTimes(2);
   }, 20_000);
+});
+
+describe("files in use", () => {
+  const holder = (number: number, name: string, over: Partial<Blocker> = {}): Blocker => ({
+    number, name, exe: null, kind: "program", processes: 1, files: [], file_count: 1, can_close: true, why: null, ...over,
+  });
+  const found = (programs: Blocker[], over: Partial<BlockingFound> = {}): BlockingFound => ({
+    path: "C:/x", folder: true, checked: 5, unchecked: 0, complete: true, programs, ...over,
+  });
+  const pick = async () => fireEvent.click(await screen.findByRole("button", { name: "Choose a folder" }));
+
+  it("asks before it closes the whole program, and goes on with the new numbers", async () => {
+    vi.mocked(api.blockingFind).mockResolvedValueOnce(
+      found([
+        holder(1, "Writer"),
+        holder(2, "Player"),
+        holder(3, "Sync", { can_close: false, why: { id: "blocked.service", args: { name: "Sync" }, en: "" } }),
+      ]),
+    );
+    vi.mocked(api.blockingClose).mockResolvedValueOnce({
+      results: [{ number: 1, name: "Writer", closed: true, why: null }],
+      now: found([holder(11, "Player")]),
+    });
+    render(<Blocked />);
+    await pick();
+    fireEvent.click(await screen.findByRole("button", { name: "Close Writer" }, slow));
+    expect(screen.getByText(/Sync is a service/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close Sync" })).toBeNull();
+    const ask = screen.getByRole("alertdialog");
+    expect(ask.textContent).toContain("The whole program closes, not only this file.");
+    expect(api.blockingClose).not.toHaveBeenCalled();
+    fireEvent.click(within(ask).getByRole("button", { name: "Close it" }));
+    await screen.findByText("Writer has closed.", {}, slow);
+    expect(api.blockingClose).toHaveBeenLastCalledWith([1]);
+
+    vi.mocked(api.blockingClose).mockResolvedValueOnce({
+      results: [{ number: 11, name: "Player", closed: false, why: { id: "blocked.staysOpen", args: { name: "Player" }, en: "" } }],
+      now: null,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close Player" }));
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Close it" }));
+    await screen.findByText(/Player stayed open, perhaps/, {}, slow);
+    expect(api.blockingClose).toHaveBeenLastCalledWith([11]);
+    // No answer is not "nobody".
+    expect(screen.getByText("It is not known who uses it now.")).toBeTruthy();
+  });
+
+  it.each([
+    [{}, "No program is using it right now."],
+    [{ complete: false }, "No program was found, but not everything could be checked."],
+    [{ unchecked: 2 }, "No program was found, but not everything could be checked."],
+  ])("says that nobody uses it only when all was checked: %o", async (over, text) => {
+    vi.mocked(api.blockingFind).mockResolvedValueOnce(found([], over));
+    render(<Blocked />);
+    await pick();
+    expect(await screen.findByText(text, {}, slow)).toBeTruthy();
+  });
+
+  it("can be stopped", async () => {
+    let finish: (f: BlockingFound) => void = () => {};
+    vi.mocked(api.blockingFind).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    render(<Blocked />);
+    await pick();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }, slow));
+    expect(api.blockingCancel).toHaveBeenCalledTimes(1);
+    finish(found([], { complete: false }));
+    await screen.findByText(/Not everything in it was checked/);
+  });
 });
 
 describe("Windows apps", () => {
