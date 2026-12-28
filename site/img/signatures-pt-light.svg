@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="160" viewBox="0 0 900 160" role="img">
+<title>Os dois arquivos têm uma assinatura válida. Só um deles vem da Mozilla.</title>
+<style>
+text { font: 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif }
+text[font-size] { font-size: 14px }
+text[font-weight] { font-weight: 600 }
+.a1, .a2, .b1, .b2 { animation: 9s ease-out infinite }
+.a1 { animation-name: a1 } .a2 { animation-name: a2 } .b1 { animation-name: b1 } .b2 { animation-name: b2 }
+@keyframes a1 { 0%, 6% { opacity: 0 } 10%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes a2 { 0%, 16% { opacity: 0 } 20%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes b1 { 0%, 30% { opacity: 0 } 34%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes b2 { 0%, 40% { opacity: 0 } 44%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .a1, .a2, .b1, .b2 { animation: none } }
+</style>
+<g fill="#1f2328"><text x="8" y="26" fill="#59636e" font-size="14">Arquivo</text><text x="220" y="26" fill="#59636e" font-size="14">Esperado</text><text x="450" y="26" fill="#59636e" font-size="14">Assinado por</text><text x="700" y="26" fill="#59636e" font-size="14">Resultado</text><path d="M0 44H900" stroke="#d1d9e0"/><text x="8" y="78" font-weight="600">Firefox Setup.exe</text><text x="220" y="78">Mozilla Corporation</text><text x="450" y="78" class="a1">Mozilla Corporation</text><text x="700" y="78" class="a2" font-weight="600" fill="#1a7f37">Instalado</text><path d="M0 100H900" stroke="#d1d9e0"/><text x="8" y="134" font-weight="600">Firefox Setup.exe</text><text x="220" y="134">Mozilla Corporation</text><text x="450" y="134" class="b1" fill="#d1242f">outro signatário</text><text x="700" y="134" class="b2" font-weight="600" fill="#d1242f">Recusado</text></g>
+</svg>

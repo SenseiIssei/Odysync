@@ -14,7 +14,8 @@
 ["Programy", "Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat."],
 ["Ovladače", "Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje."],
 ["Nepotřebné soubory", "Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí."],
-["Všechno samo", "Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci."]
+["Všechno samo", "Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci."],
+["Přehled", "Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo a co se spouští s Windows."]
 ],
 "home_alt": "Úvodní stránka Odysync: tři aktualizace jsou připravené a lze uvolnit 7 GB",
 "home_note": "Úvodní stránka říká, jak je na tom počítač a co na vás čeká. Zde s ukázkovými daty.",
@@ -52,6 +53,7 @@
 ],
 "source": "Zdrojový kód", "privacy": "Soukromí",
 "names": "Názvy programů patří jejich výrobcům.",
-"short": "Toto je krátká verze. Úplný seznam funkcí, všechny příkazy a postup sestavení najdete v anglickém README.",
+"all": "Zobrazit všechny programy", "more": "Více v angličtině", "functions": "Všechny funkce", "commands": "Všechny příkazy", "build": "Sestavit si ho sám",
+"care_alt": "Odysync se postará: jedno kliknutí, nainstalují se čtyři aktualizace a smaže se 7 GB zbytečných souborů",
 "unchecked": "Tento překlad zatím nezkontroloval žádný rodilý mluvčí. Pokud něco zní divně, napište mi na GitHubu."
 }

@@ -5,32 +5,39 @@
 
 **Menjaga program Anda tetap terbaru. Dan memeriksa dari siapa pembaruannya.**
 
-Odysync memperbarui program dan driver serta membersihkan file sampah, bisa juga otomatis kalau Anda mau. Pembaruan diambil langsung dari pembuatnya.<br>
+Odysync memperbarui program dan driver serta membersihkan file sampah, bisa juga otomatis kalau Anda mau. Pembaruan diambil langsung dari pembuatnya.
+
 Gratis dan sumber terbuka. Tanpa iklan, tanpa akun, tanpa telemetri.
 
-### [⬇ Unduh untuk Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Unduh untuk Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux, dan baris perintah](https://github.com/SenseiIssei/Odysync/releases/latest) · [Yang baru](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/id/)
 
-[macOS, Linux, dan baris perintah](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/id/) · [Yang baru](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · **Bahasa Indonesia**
-
-> Ini versi singkatnya. Daftar fungsi lengkap, semua perintah, dan cara membangunnya ada di README berbahasa Inggris. [English README](../../README.md)
-
-> Terjemahan ini belum diperiksa oleh penutur asli. Kalau ada yang terdengar janggal, beri tahu saya di GitHub.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · **Bahasa Indonesia**</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-id-dark.webp">
-  <img src="../../site/img/home-id-light.webp" alt="Halaman awal Odysync: tiga pembaruan siap dan 7 GB bisa dikosongkan" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-id-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-id-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-id-dark.webp">
+  <img src="../../site/img/care-id-light.webp" alt="Odysync yang mengurus: satu klik, empat pembaruan terpasang dan 7 GB file sampah dibersihkan" width="900">
 </picture>
 
 <sub>Halaman awal memberi tahu keadaan komputer dan apa yang menunggu Anda. Di sini dengan data contoh.</sub>
 
 ## Yang diurusnya
 
-- **Program**: Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini.
-- **Driver**: Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju.
-- **File sampah**: File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
-- **Semuanya otomatis**: Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi.
+**Program**<br>
+Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini.
+
+**Driver**<br>
+Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju.
+
+**File sampah**<br>
+File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
+
+**Semuanya otomatis**<br>
+Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi.
+
+**Ringkasan**<br>
+Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, dan apa yang ikut berjalan bersama Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-id-dark.webp">
@@ -40,6 +47,13 @@ Gratis dan sumber terbuka. Tanpa iklan, tanpa akun, tanpa telemetri.
 <sub>Setiap pembaruan menampilkan sumber dan kedua versinya.</sub>
 
 ## Sebelum penginstal boleh berjalan
+
+Kedua file punya tanda tangan yang sah. Hanya satu yang berasal dari Mozilla.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-id-dark.svg">
+  <img src="../../site/img/signatures-id-light.svg" alt="Kedua file punya tanda tangan yang sah. Hanya satu yang berasal dari Mozilla." width="900">
+</picture>
 
 Odysync memeriksa setiap penginstal yang diunduhnya. Kalau salah satu poin ini tidak cocok, ia berhenti.
 
@@ -53,7 +67,12 @@ Odysync memeriksa setiap penginstal yang diunduhnya. Kalau salah satu poin ini t
 
 Di Windows, Odysync mengenal program-program ini tanpa pengelola paket apa pun. Kalau Anda memakai winget, Chocolatey, atau Scoop, ia juga bisa memperbarui program dari sana. Di macOS dan Linux, ia bekerja dengan Homebrew, apt, dnf, pacman, Flatpak, dan lainnya.
 
+<details>
+<summary>Tampilkan semua program</summary>
+
 .NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Ada program yang kurang? Beri tahu saya di GitHub.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ Bisa. Baris perintahnya tidak perlu dipasang: “odysync scan” menampilkan pem
 **Sistem mana yang paling teruji?**<br>
 Windows. Sebelum setiap versi, pemasangan sungguhan dijalankan di mesin uji. Di macOS dan Linux, yang dicoba lebih sedikit.
 
----
+## Selengkapnya, dalam bahasa Inggris
 
-[Privasi](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Semua fungsi](../../docs/features.md) · [Semua perintah](../../docs/command-line.md) · [Membangunnya sendiri](../../docs/building.md) · [Privasi](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Terjemahan ini belum diperiksa oleh penutur asli. Kalau ada yang terdengar janggal, beri tahu saya di GitHub.</sub>
 
 <sub>Nama program adalah milik pembuatnya masing-masing.</sub>
 

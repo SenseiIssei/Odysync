@@ -5,32 +5,39 @@
 
 **Dba o aktualność twoich programów. I sprawdza, od kogo jest aktualizacja.**
 
-Odysync aktualizuje programy i sterowniki oraz usuwa zbędne pliki, a jeśli chcesz, robi to sam. Aktualizacje pobiera prosto od producentów.<br>
+Odysync aktualizuje programy i sterowniki oraz usuwa zbędne pliki, a jeśli chcesz, robi to sam. Aktualizacje pobiera prosto od producentów.
+
 Za darmo i open source. Bez reklam, bez konta, bez telemetrii.
 
-### [⬇ Pobierz dla Windows](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Pobierz dla Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux i wiersz poleceń](https://github.com/SenseiIssei/Odysync/releases/latest) · [Co nowego](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/pl/)
 
-[macOS, Linux i wiersz poleceń](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/pl/) · [Co nowego](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> To jest krótka wersja. Pełna lista funkcji, wszystkie polecenia i opis budowania są w angielskim README. [English README](../../README.md)
-
-> Tego tłumaczenia nie sprawdził jeszcze nikt, dla kogo polski jest językiem ojczystym. Jeśli coś brzmi źle, napisz do mnie na GitHubie.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · **Polski** · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-pl-dark.webp">
-  <img src="../../site/img/home-pl-light.webp" alt="Strona główna Odysync: trzy aktualizacje są gotowe, można zwolnić 7 GB" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-pl-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-pl-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-pl-dark.webp">
+  <img src="../../site/img/care-pl-light.webp" alt="Odysync zajmuje się komputerem: jedno kliknięcie, cztery aktualizacje zostają zainstalowane, a 7 GB zbędnych plików usunięte" width="900">
 </picture>
 
 <sub>Strona główna mówi, w jakim stanie jest komputer i co na ciebie czeka. Tu z przykładowymi danymi.</sub>
 
 ## Czym się zajmuje
 
-- **Programy**: Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy.
-- **Sterowniki**: Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje.
-- **Zbędne pliki**: Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
-- **Wszystko automatycznie**: Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji.
+**Programy**<br>
+Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy.
+
+**Sterowniki**<br>
+Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje.
+
+**Zbędne pliki**<br>
+Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
+
+**Wszystko automatycznie**<br>
+Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji.
+
+**Przegląd**<br>
+Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce i co uruchamia się razem z Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-pl-dark.webp">
@@ -40,6 +47,13 @@ Za darmo i open source. Bez reklam, bez konta, bez telemetrii.
 <sub>Każda aktualizacja pokazuje źródło i obie wersje.</sub>
 
 ## Zanim instalator może się uruchomić
+
+Oba pliki mają ważny podpis. Tylko jeden pochodzi od Mozilli.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-pl-dark.svg">
+  <img src="../../site/img/signatures-pl-light.svg" alt="Oba pliki mają ważny podpis. Tylko jeden pochodzi od Mozilli." width="900">
+</picture>
 
 Odysync sprawdza każdy instalator, który pobiera. Jeśli coś z tej listy się nie zgadza, przerywa.
 
@@ -53,7 +67,12 @@ Odysync sprawdza każdy instalator, który pobiera. Jeśli coś z tej listy się
 
 W systemie Windows Odysync zna te programy bez żadnego menedżera pakietów. Jeśli używasz winget, Chocolatey lub Scoop, może aktualizować także ich programy. W macOS i Linuksie współpracuje z Homebrew, apt, dnf, pacman, Flatpak i innymi.
 
+<details>
+<summary>Pokaż wszystkie programy</summary>
+
 .NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [Brakuje programu? Napisz do mnie na GitHubie.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ Tak. Wiersz poleceń nie wymaga instalacji: „odysync scan” pokazuje aktualiz
 **Który system jest najlepiej przetestowany?**<br>
 Windows. Przed każdą wersją na maszynach testowych odbywają się prawdziwe instalacje. W macOS i Linuksie sprawdzono mniej.
 
----
+## Więcej po angielsku
 
-[Prywatność](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Wszystkie funkcje](../../docs/features.md) · [Wszystkie polecenia](../../docs/command-line.md) · [Samodzielna kompilacja](../../docs/building.md) · [Prywatność](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>Tego tłumaczenia nie sprawdził jeszcze nikt, dla kogo polski jest językiem ojczystym. Jeśli coś brzmi źle, napisz do mnie na GitHubie.</sub>
 
 <sub>Nazwy programów należą do ich producentów.</sub>
 

@@ -5,32 +5,39 @@
 
 **ソフトをいつも最新に。 誰からの更新かも確かめます。**
 
-Odysync はソフトとドライバーを更新し、不要なファイルを片付けます。すべて自動に任せることもできます。更新は開発元から直接受け取ります。<br>
+Odysync はソフトとドライバーを更新し、不要なファイルを片付けます。すべて自動に任せることもできます。更新は開発元から直接受け取ります。
+
 無料のオープンソース。広告なし、アカウントなし、利用状況の収集なし。
 
-### [⬇ Windows 版をダウンロード](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Windows 版をダウンロード](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS、Linux、コマンドライン](https://github.com/SenseiIssei/Odysync/releases/latest) · [新しくなった点](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ja/)
 
-[macOS、Linux、コマンドライン](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ja/) · [新しくなった点](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · **日本語** · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> これは要約版です。全機能の一覧、すべてのコマンド、ビルド方法は英語の README にあります。 [English README](../../README.md)
-
-> この翻訳は、まだ日本語を母語とする人の確認を受けていません。おかしなところがあれば、GitHub で教えてください。
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · **日本語** · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-ja-dark.webp">
-  <img src="../../site/img/home-ja-light.webp" alt="Odysync のホーム画面：更新が 3 件あり、7 GB を空けられます" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-ja-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-ja-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-ja-dark.webp">
+  <img src="../../site/img/care-ja-light.webp" alt="Odysync におまかせ：クリック一つで 4 件の更新をインストールし、7 GB の不要ファイルを削除" width="900">
 </picture>
 
 <sub>ホーム画面では、パソコンの状態と今できることがわかります。画像はサンプルデータです。</sub>
 
 ## できること
 
-- **ソフト**: 新しいバージョンを見つけてインストールします。ソフトが開いているときは、閉じるように求めるか、使い終わるまで待ちます。ここからアンインストールもできます。
-- **ドライバー**: Windows Update または NVIDIA から直接。先に今のドライバーを保存し、あなたが同意するまで何もインストールしません。
-- **不要なファイル**: 一時ファイル、キャッシュ、大きなファイル、重複ファイル。まず容量を確かめ、それから消すものを選べます。
-- **すべて自動で**: 毎日または毎週、誰もパソコンを使っていない間に。バッテリー駆動中や、ゲーム、映画、プレゼンの最中には動きません。
+**ソフト**<br>
+新しいバージョンを見つけてインストールします。ソフトが開いているときは、閉じるように求めるか、使い終わるまで待ちます。ここからアンインストールもできます。
+
+**ドライバー**<br>
+Windows Update または NVIDIA から直接。先に今のドライバーを保存し、あなたが同意するまで何もインストールしません。
+
+**不要なファイル**<br>
+一時ファイル、キャッシュ、大きなファイル、重複ファイル。まず容量を確かめ、それから消すものを選べます。
+
+**すべて自動で**<br>
+毎日または毎週、誰もパソコンを使っていない間に。バッテリー駆動中や、ゲーム、映画、プレゼンの最中には動きません。
+
+**全体の把握**<br>
+パソコンにどんなデバイスがあり、どのドライバーを使っているか、どのフォルダーが容量を占めているか、何が Windows と一緒に起動するか。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-ja-dark.webp">
@@ -40,6 +47,13 @@ Odysync はソフトとドライバーを更新し、不要なファイルを片
 <sub>どの更新にも、提供元と新旧のバージョンが表示されます。</sub>
 
 ## インストーラーを動かす前に
+
+どちらのファイルも署名は有効です。でも Mozilla のものは一つだけです。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-ja-dark.svg">
+  <img src="../../site/img/signatures-ja-light.svg" alt="どちらのファイルも署名は有効です。でも Mozilla のものは一つだけです。" width="900">
+</picture>
 
 Odysync はダウンロードしたインストーラーをすべて調べます。一つでも合わなければ、そこで止まります。
 
@@ -53,7 +67,12 @@ Odysync はダウンロードしたインストーラーをすべて調べます
 
 Windows では、パッケージマネージャーがなくても、Odysync はこれらのソフトを扱えます。winget、Chocolatey、Scoop を使っていれば、そのソフトも更新できます。macOS と Linux では Homebrew、apt、dnf、pacman、Flatpak などに対応しています。
 
+<details>
+<summary>すべてのソフトを表示</summary>
+
 .NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [足りないソフトがあれば、GitHub で教えてください。](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **いちばんよくテストされているのは？**<br>
 Windows です。リリースのたびに、事前にテスト機で実際のインストールを行っています。macOS と Linux で試したことは、それより少なめです。
 
----
+## 詳細（英語）
 
-[プライバシー](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[すべての機能](../../docs/features.md) · [すべてのコマンド](../../docs/command-line.md) · [自分でビルドする](../../docs/building.md) · [プライバシー](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>この翻訳は、まだ日本語を母語とする人の確認を受けていません。おかしなところがあれば、GitHub で教えてください。</sub>
 
 <sub>ソフトの名称は各開発元のものです。</sub>
 

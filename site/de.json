@@ -14,7 +14,8 @@
 ["Programme", "Findet neue Versionen und installiert sie. Ist ein Programm offen, bittet Odysync es, sich zu schließen, oder wartet, bis du fertig bist. Deinstallieren geht hier auch."],
 ["Treiber", "Über Windows Update oder direkt von NVIDIA. Der alte Treiber wird vorher gesichert, und installiert wird erst, wenn du zustimmst."],
 ["Datenmüll", "Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien. Du siehst zuerst die Größe und entscheidest, was weg kann."],
-["Alles von selbst", "Täglich oder wöchentlich, während niemand am Rechner sitzt. Nicht im Akkubetrieb und nicht bei Spiel, Film oder Präsentation."]
+["Alles von selbst", "Täglich oder wöchentlich, während niemand am Rechner sitzt. Nicht im Akkubetrieb und nicht bei Spiel, Film oder Präsentation."],
+["Überblick", "Welche Geräte im Rechner stecken und welchen Treiber sie nutzen, welche Ordner den Platz belegen und was mit Windows startet."]
 ],
 "home_alt": "Startseite von Odysync: 3 Updates sind bereit, 7 GB können weg",
 "home_note": "Die Startseite zeigt, wie es dem Rechner geht und was auf dich wartet. Hier mit Beispieldaten.",
@@ -52,6 +53,7 @@
 ],
 "source": "Quelltext", "privacy": "Datenschutz",
 "names": "Programmnamen gehören ihren Herstellern.",
-"short": "Das ist die kurze Fassung. Alle Funktionen, alle Befehle und das Bauen aus dem Quelltext stehen in der englischen README.",
+"all": "Alle Programme zeigen", "more": "Mehr auf Englisch", "functions": "Alle Funktionen", "commands": "Alle Befehle", "build": "Selbst bauen",
+"care_alt": "Odysync kümmert sich: ein Klick, vier Updates werden installiert und 7 GB Datenmüll gelöscht",
 "unchecked": ""
 }

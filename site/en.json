@@ -14,7 +14,8 @@
 ["Programs", "Finds new versions and installs them. If a program is open, Odysync asks it to close or waits until you are done. You can uninstall programs here too."],
 ["Drivers", "From Windows Update, or from NVIDIA directly. The current driver is saved first, and nothing is installed until you say so."],
 ["Junk files", "Temporary files, caches, large and duplicate files. You see the size first, and choose what goes."],
-["All of it by itself", "Daily or weekly, while nobody is at the computer. Not on battery, and not during a game, film or presentation."]
+["All of it by itself", "Daily or weekly, while nobody is at the computer. Not on battery, and not during a game, film or presentation."],
+["An overview", "Which devices are in your computer and which driver they use, which folders take up the space, and what starts along with Windows."]
 ],
 "home_alt": "Start page of Odysync: three updates are ready and 7 GB can be cleared",
 "home_note": "The start page says how the computer is doing and what is waiting for you. Shown with sample data.",
@@ -52,6 +53,7 @@
 ],
 "source": "Source code", "privacy": "Privacy",
 "names": "Program names belong to their makers.",
-"short": "This is the short version. The full list of features, every command and how to build it are in the English README.",
+"all": "Show all programs", "more": "More", "functions": "All functions", "commands": "All commands", "build": "Build it yourself",
+"care_alt": "Odysync takes care of the computer: one click, four updates are installed and 7 GB of junk files are cleared",
 "unchecked": "No native speaker has checked this translation yet. If something sounds wrong, please tell me on GitHub."
 }

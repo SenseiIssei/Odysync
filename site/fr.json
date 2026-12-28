@@ -14,7 +14,8 @@
 ["Programmes", "Trouve les nouvelles versions et les installe. Si un programme est ouvert, Odysync lui demande de se fermer ou attend que vous ayez fini. Vous pouvez aussi désinstaller des programmes ici."],
 ["Pilotes", "Depuis Windows Update ou directement chez NVIDIA. Le pilote actuel est d’abord sauvegardé, et rien n’est installé sans votre accord."],
 ["Fichiers inutiles", "Fichiers temporaires, caches, gros fichiers et doublons. Vous voyez d’abord la taille, puis vous choisissez ce qui part."],
-["Le tout sans vous", "Chaque jour ou chaque semaine, quand personne n’utilise l’ordinateur. Jamais sur batterie, ni pendant un jeu, un film ou une présentation."]
+["Le tout sans vous", "Chaque jour ou chaque semaine, quand personne n’utilise l’ordinateur. Jamais sur batterie, ni pendant un jeu, un film ou une présentation."],
+["Une vue d’ensemble", "Quels périphériques se trouvent dans l’ordinateur et quel pilote ils utilisent, quels dossiers prennent de la place et ce qui démarre avec Windows."]
 ],
 "home_alt": "Page d’accueil d’Odysync : trois mises à jour sont prêtes et 7 Go peuvent être libérés",
 "home_note": "La page d’accueil dit comment va l’ordinateur et ce qui vous attend. Ici avec des données d’exemple.",
@@ -52,6 +53,7 @@
 ],
 "source": "Code source", "privacy": "Confidentialité",
 "names": "Les noms des programmes appartiennent à leurs éditeurs.",
-"short": "Ceci est la version courte. La liste complète des fonctions, toutes les commandes et la compilation sont décrites dans le README en anglais.",
+"all": "Afficher tous les programmes", "more": "Plus de détails, en anglais", "functions": "Toutes les fonctions", "commands": "Toutes les commandes", "build": "Le compiler soi-même",
+"care_alt": "Odysync s’en occupe : un clic, quatre mises à jour sont installées et 7 Go de fichiers inutiles supprimés",
 "unchecked": "Aucun locuteur natif n’a encore relu cette traduction. Si une phrase sonne faux, dites-le-moi sur GitHub."
 }

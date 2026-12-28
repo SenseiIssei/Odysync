@@ -5,32 +5,39 @@
 
 **프로그램을 최신으로 유지합니다. 누가 보낸 업데이트인지도 확인합니다.**
 
-Odysync는 프로그램과 드라이버를 업데이트하고 불필요한 파일을 정리합니다. 원하면 모두 알아서 합니다. 업데이트는 개발사에서 바로 받습니다.<br>
+Odysync는 프로그램과 드라이버를 업데이트하고 불필요한 파일을 정리합니다. 원하면 모두 알아서 합니다. 업데이트는 개발사에서 바로 받습니다.
+
 무료 오픈 소스. 광고도, 계정도, 사용 정보 수집도 없습니다.
 
-### [⬇ Windows용 다운로드](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[Windows용 다운로드](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux 및 명령줄](https://github.com/SenseiIssei/Odysync/releases/latest) · [새로운 점](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ko/)
 
-[macOS, Linux 및 명령줄](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ko/) · [새로운 점](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · **한국어** · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> 이 문서는 짧은 버전입니다. 전체 기능 목록, 모든 명령, 빌드 방법은 영어 README에 있습니다. [English README](../../README.md)
-
-> 아직 한국어 원어민이 이 번역을 검토하지 않았습니다. 어색한 부분이 있으면 GitHub에서 알려 주세요.
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · **한국어** · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-ko-dark.webp">
-  <img src="../../site/img/home-ko-light.webp" alt="Odysync 홈 화면: 업데이트 3개가 준비되었고 7GB를 확보할 수 있음" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-ko-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-ko-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-ko-dark.webp">
+  <img src="../../site/img/care-ko-light.webp" alt="Odysync가 알아서 처리합니다: 클릭 한 번으로 업데이트 4개를 설치하고 불필요한 파일 7GB를 정리합니다" width="900">
 </picture>
 
 <sub>홈 화면은 컴퓨터 상태와 할 일을 알려 줍니다. 그림은 예시 데이터입니다.</sub>
 
 ## 하는 일
 
-- **프로그램**: 새 버전을 찾아 설치합니다. 프로그램이 열려 있으면 닫아 달라고 요청하거나 작업이 끝날 때까지 기다립니다. 여기서 프로그램을 제거할 수도 있습니다.
-- **드라이버**: Windows Update 또는 NVIDIA에서 바로 받습니다. 먼저 현재 드라이버를 저장하고, 동의하기 전에는 아무것도 설치하지 않습니다.
-- **불필요한 파일**: 임시 파일, 캐시, 큰 파일과 중복 파일. 먼저 크기를 보고 무엇을 지울지 고릅니다.
-- **모두 자동으로**: 매일 또는 매주, 아무도 컴퓨터를 쓰지 않을 때 실행합니다. 배터리 사용 중이거나 게임, 영화, 발표 중에는 실행하지 않습니다.
+**프로그램**<br>
+새 버전을 찾아 설치합니다. 프로그램이 열려 있으면 닫아 달라고 요청하거나 작업이 끝날 때까지 기다립니다. 여기서 프로그램을 제거할 수도 있습니다.
+
+**드라이버**<br>
+Windows Update 또는 NVIDIA에서 바로 받습니다. 먼저 현재 드라이버를 저장하고, 동의하기 전에는 아무것도 설치하지 않습니다.
+
+**불필요한 파일**<br>
+임시 파일, 캐시, 큰 파일과 중복 파일. 먼저 크기를 보고 무엇을 지울지 고릅니다.
+
+**모두 자동으로**<br>
+매일 또는 매주, 아무도 컴퓨터를 쓰지 않을 때 실행합니다. 배터리 사용 중이거나 게임, 영화, 발표 중에는 실행하지 않습니다.
+
+**한눈에 보기**<br>
+컴퓨터에 어떤 장치가 있고 어떤 드라이버를 쓰는지, 어떤 폴더가 공간을 차지하는지, 무엇이 Windows와 함께 시작되는지 보여 줍니다.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-ko-dark.webp">
@@ -40,6 +47,13 @@ Odysync는 프로그램과 드라이버를 업데이트하고 불필요한 파�
 <sub>업데이트마다 출처와 두 버전이 표시됩니다.</sub>
 
 ## 설치 파일을 실행하기 전에
+
+두 파일 모두 서명은 유효합니다. 하지만 Mozilla에서 온 것은 하나뿐입니다.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-ko-dark.svg">
+  <img src="../../site/img/signatures-ko-light.svg" alt="두 파일 모두 서명은 유효합니다. 하지만 Mozilla에서 온 것은 하나뿐입니다." width="900">
+</picture>
 
 Odysync는 내려받은 모든 설치 파일을 검사합니다. 하나라도 맞지 않으면 멈춥니다.
 
@@ -53,7 +67,12 @@ Odysync는 내려받은 모든 설치 파일을 검사합니다. 하나라도 �
 
 Windows에서 Odysync는 패키지 관리자 없이도 이 프로그램들을 업데이트할 수 있습니다. winget, Chocolatey, Scoop을 쓴다면 그쪽 프로그램도 업데이트할 수 있습니다. macOS와 Linux에서는 Homebrew, apt, dnf, pacman, Flatpak 등과 함께 작동합니다.
 
+<details>
+<summary>모든 프로그램 보기</summary>
+
 .NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [빠진 프로그램이 있나요? GitHub에서 알려 주세요.](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **어느 시스템이 가장 많이 테스트되었나요?**<br>
 Windows입니다. 새 버전을 출시하기 전마다 테스트 컴퓨터에서 실제로 설치해 봅니다. macOS와 Linux에서는 그보다 적게 시험했습니다.
 
----
+## 자세한 내용(영어)
 
-[개인정보 보호](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[모든 기능](../../docs/features.md) · [모든 명령](../../docs/command-line.md) · [직접 빌드하기](../../docs/building.md) · [개인정보 보호](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>아직 한국어 원어민이 이 번역을 검토하지 않았습니다. 어색한 부분이 있으면 GitHub에서 알려 주세요.</sub>
 
 <sub>프로그램 이름은 각 개발사의 것입니다.</sub>
 

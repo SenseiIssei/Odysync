@@ -5,32 +5,39 @@
 
 **让你的软件保持最新。 并确认更新来自谁。**
 
-Odysync 更新软件和驱动，清理垃圾文件，也可以全部自动完成。更新直接来自厂商。<br>
+Odysync 更新软件和驱动，清理垃圾文件，也可以全部自动完成。更新直接来自厂商。
+
 免费开源。没有广告，不用账号，不收集使用数据。
 
-### [⬇ 下载 Windows 版](https://github.com/SenseiIssei/Odysync/releases/latest)
+**[下载 Windows 版](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS、Linux 和命令行](https://github.com/SenseiIssei/Odysync/releases/latest) · [更新内容](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/zh/)
 
-[macOS、Linux 和命令行](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/zh/) · [更新内容](https://github.com/SenseiIssei/Odysync/releases/latest)
-
-[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)
-
-> 这是简短版本。完整的功能列表、所有命令和构建方法请见英文版 README。 [English README](../../README.md)
-
-> 此翻译尚未经母语者校对。如有不通顺之处，请在 GitHub 上告诉我。
+<sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/home-zh-dark.webp">
-  <img src="../../site/img/home-zh-light.webp" alt="Odysync 首页：三个更新已就绪，可清理 7 GB" width="900">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../site/img/home-zh-dark.webp">
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="../../site/img/home-zh-light.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/care-zh-dark.webp">
+  <img src="../../site/img/care-zh-light.webp" alt="Odysync 来处理：点击一次，安装四个更新并清理 7 GB 垃圾文件" width="900">
 </picture>
 
 <sub>首页会告诉你电脑的状况和待处理的事项。图中为示例数据。</sub>
 
 ## 它负责什么
 
-- **软件**: 查找并安装新版本。如果软件正在运行，Odysync 会请它关闭，或者等你用完。也可以在这里卸载软件。
-- **驱动**: 来自 Windows Update，或直接来自 NVIDIA。会先保存当前驱动，未经你同意不会安装任何东西。
-- **垃圾文件**: 临时文件、缓存、大文件和重复文件。先看大小，再决定删除什么。
-- **全部自动**: 每天或每周，在没人使用电脑时进行。使用电池时不运行，玩游戏、看电影或演示时也不运行。
+**软件**<br>
+查找并安装新版本。如果软件正在运行，Odysync 会请它关闭，或者等你用完。也可以在这里卸载软件。
+
+**驱动**<br>
+来自 Windows Update，或直接来自 NVIDIA。会先保存当前驱动，未经你同意不会安装任何东西。
+
+**垃圾文件**<br>
+临时文件、缓存、大文件和重复文件。先看大小，再决定删除什么。
+
+**全部自动**<br>
+每天或每周，在没人使用电脑时进行。使用电池时不运行，玩游戏、看电影或演示时也不运行。
+
+**概览**<br>
+电脑里有哪些设备、它们使用什么驱动程序，哪些文件夹占用空间，以及哪些程序随 Windows 启动。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-zh-dark.webp">
@@ -40,6 +47,13 @@ Odysync 更新软件和驱动，清理垃圾文件，也可以全部自动完成
 <sub>每个更新都会显示来源和新旧两个版本。</sub>
 
 ## 安装程序运行之前
+
+两个文件的签名都有效，但只有一个来自 Mozilla。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../site/img/signatures-zh-dark.svg">
+  <img src="../../site/img/signatures-zh-light.svg" alt="两个文件的签名都有效，但只有一个来自 Mozilla。" width="900">
+</picture>
 
 Odysync 会检查它下载的每个安装程序。只要有一项不符，就会停止。
 
@@ -53,7 +67,12 @@ Odysync 会检查它下载的每个安装程序。只要有一项不符，就会
 
 在 Windows 上，Odysync 无需任何包管理器就能更新这些软件。如果你使用 winget、Chocolatey 或 Scoop，它也能更新其中的软件。在 macOS 和 Linux 上，它支持 Homebrew、apt、dnf、pacman、Flatpak 等。
 
+<details>
+<summary>显示所有软件</summary>
+
 .NET Desktop Runtime, Anki, Arduino IDE, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Raspberry Pi Imager, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+
+</details>
 
 [缺少某款软件？请在 GitHub 上告诉我。](https://github.com/SenseiIssei/Odysync/issues/new/choose)
 
@@ -86,9 +105,11 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 **哪个系统测试得最充分？**<br>
 Windows。每次发布前都会在测试机上进行真实安装。macOS 和 Linux 上测试得较少。
 
----
+## 更多内容（英文）
 
-[隐私](../PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[所有功能](../../docs/features.md) · [所有命令](../../docs/command-line.md) · [自行构建](../../docs/building.md) · [隐私](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+
+<sub>此翻译尚未经母语者校对。如有不通顺之处，请在 GitHub 上告诉我。</sub>
 
 <sub>软件名称归各自厂商所有。</sub>
 

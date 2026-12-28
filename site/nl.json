@@ -14,7 +14,8 @@
 ["Programma’s", "Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Verwijderen kan hier ook."],
 ["Stuurprogramma’s", "Via Windows Update of rechtstreeks van NVIDIA. Het huidige stuurprogramma wordt eerst bewaard, en er wordt niets geïnstalleerd zonder jouw akkoord."],
 ["Overbodige bestanden", "Tijdelijke bestanden, caches, grote en dubbele bestanden. Je ziet eerst de grootte en kiest dan wat weg mag."],
-["Alles vanzelf", "Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie."]
+["Alles vanzelf", "Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie."],
+["Een overzicht", "Welke apparaten in je computer zitten en welk stuurprogramma ze gebruiken, welke mappen ruimte innemen en wat met Windows mee opstart."]
 ],
 "home_alt": "Startpagina van Odysync: drie updates staan klaar en er kan 7 GB worden vrijgemaakt",
 "home_note": "De startpagina vertelt hoe het met de computer gaat en wat er op je wacht. Hier met voorbeeldgegevens.",
@@ -52,6 +53,7 @@
 ],
 "source": "Broncode", "privacy": "Privacy",
 "names": "Programmanamen zijn van hun makers.",
-"short": "Dit is de korte versie. De volledige lijst met functies, alle opdrachten en het zelf bouwen staan in de Engelse README.",
+"all": "Alle programma’s tonen", "more": "Meer, in het Engels", "functions": "Alle functies", "commands": "Alle opdrachten", "build": "Zelf bouwen",
+"care_alt": "Odysync regelt het: één klik, vier updates worden geïnstalleerd en 7 GB aan rommelbestanden wordt gewist",
 "unchecked": "Deze vertaling is nog niet door een moedertaalspreker nagekeken. Klinkt er iets niet goed, laat het me weten op GitHub."
 }

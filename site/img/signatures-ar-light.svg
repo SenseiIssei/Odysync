@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="160" viewBox="0 0 900 160" role="img">
+<title>كلا الملفين يحمل توقيعًا صالحًا، لكن واحدًا منهما فقط من Mozilla.</title>
+<style>
+text { font: 17px -apple-system, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif }
+text[font-size] { font-size: 14px }
+text[font-weight] { font-weight: 600 }
+.a1, .a2, .b1, .b2 { animation: 9s ease-out infinite }
+.a1 { animation-name: a1 } .a2 { animation-name: a2 } .b1 { animation-name: b1 } .b2 { animation-name: b2 }
+@keyframes a1 { 0%, 6% { opacity: 0 } 10%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes a2 { 0%, 16% { opacity: 0 } 20%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes b1 { 0%, 30% { opacity: 0 } 34%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@keyframes b2 { 0%, 40% { opacity: 0 } 44%, 96% { opacity: 1 } 100% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .a1, .a2, .b1, .b2 { animation: none } }
+</style>
+<g fill="#1f2328"><text x="892" text-anchor="end" y="26" fill="#59636e" font-size="14">الملف</text><text x="680" text-anchor="end" y="26" fill="#59636e" font-size="14">المتوقع</text><text x="450" text-anchor="end" y="26" fill="#59636e" font-size="14">الموقّع</text><text x="200" text-anchor="end" y="26" fill="#59636e" font-size="14">النتيجة</text><path d="M0 44H900" stroke="#d1d9e0"/><text x="892" text-anchor="end" y="78" font-weight="600">Firefox Setup.exe</text><text x="680" text-anchor="end" y="78">Mozilla Corporation</text><text x="450" text-anchor="end" y="78" class="a1">Mozilla Corporation</text><text x="200" text-anchor="end" y="78" class="a2" font-weight="600" fill="#1a7f37">تم التثبيت</text><path d="M0 100H900" stroke="#d1d9e0"/><text x="892" text-anchor="end" y="134" font-weight="600">Firefox Setup.exe</text><text x="680" text-anchor="end" y="134">Mozilla Corporation</text><text x="450" text-anchor="end" y="134" class="b1" fill="#d1242f">جهة أخرى</text><text x="200" text-anchor="end" y="134" class="b2" font-weight="600" fill="#d1242f">مرفوض</text></g>
+</svg>

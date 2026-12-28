@@ -14,7 +14,8 @@
 ["Program", "Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini."],
 ["Driver", "Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju."],
 ["File sampah", "File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus."],
-["Semuanya otomatis", "Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi."]
+["Semuanya otomatis", "Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi."],
+["Ringkasan", "Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, dan apa yang ikut berjalan bersama Windows."]
 ],
 "home_alt": "Halaman awal Odysync: tiga pembaruan siap dan 7 GB bisa dikosongkan",
 "home_note": "Halaman awal memberi tahu keadaan komputer dan apa yang menunggu Anda. Di sini dengan data contoh.",
@@ -52,6 +53,7 @@
 ],
 "source": "Kode sumber", "privacy": "Privasi",
 "names": "Nama program adalah milik pembuatnya masing-masing.",
-"short": "Ini versi singkatnya. Daftar fungsi lengkap, semua perintah, dan cara membangunnya ada di README berbahasa Inggris.",
+"all": "Tampilkan semua program", "more": "Selengkapnya, dalam bahasa Inggris", "functions": "Semua fungsi", "commands": "Semua perintah", "build": "Membangunnya sendiri",
+"care_alt": "Odysync yang mengurus: satu klik, empat pembaruan terpasang dan 7 GB file sampah dibersihkan",
 "unchecked": "Terjemahan ini belum diperiksa oleh penutur asli. Kalau ada yang terdengar janggal, beri tahu saya di GitHub."
 }

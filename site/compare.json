@@ -37,7 +37,7 @@
 ["Installs new programs", "No", "Yes [uni]", "Yes [pmp]", "Yes [su]"],
 ["Uninstalls programs", "Yes, with the program’s own uninstaller [ody]", "Yes, several at once [uni]", "Yes, several at once [pmp]", "Not mentioned. IObit has a separate program for it [su]"],
 ["Checks before installing", "Version, address and the signature of the expected maker, for every installer it downloads itself [ody]", "The package manager compares the checksum, if there is one. With WinGet, UniGetUI warns when the download moves to another server [trust] [age]", "Not mentioned", "Not described. It promises official sources only [su]"],
-["Holds back very new versions", "No", "Yes, for 1 to 30 days or as long as you like. Off at first [age]", "Not mentioned", "Not mentioned"],
+["Holds back very new versions", "Yes, three days when it updates by itself. Security updates do not wait [ody]", "Yes, for 1 to 30 days or as long as you like. Off at first [age]", "Not mentioned", "Not mentioned"],
 ["Drivers", "Yes, from Windows Update and NVIDIA. The current one is saved first [ody]", "Not mentioned", "Not mentioned", "In a separate program, Driver Booster [su]"],
 ["Price", "Free, open source [ody]", "Free, open source [uni]", "Free [pmp]", "Free with 2 batch updates a day, without that limit in the paid version [su]"]
 ],
@@ -45,7 +45,7 @@
 "behind": [
 "Its own list is short: {count} programs, against over 500 and over 1,100. [pmp] [su]",
 "It installs no new programs and cannot carry your list of programs over to another computer.",
-"A program update cannot be taken back.",
+"Only five programs can go back to the version before, for up to 7 days.",
 "Odysync itself is not signed yet. Windows and macOS warn you, and you install new versions by hand.",
 "Windows is tested best, macOS and Linux less.",
 "IObit names 19 million drivers for the free Driver Booster. [db] Odysync only uses Windows Update and NVIDIA.",
@@ -56,7 +56,7 @@
 ["The right signature", "A valid signature is not enough, it has to be the expected maker’s. Notepad++ shows why: before version 8.8.9 its updater did not check the signature of the downloaded installer, and attackers were able to redirect updates. [npp]"],
 ["No driver without a backup", "If the current driver cannot be saved, the new one is not installed. That is free. [ody] For Driver Booster, IObit lists “Automatic backup protection” under Pro. [db]"],
 ["No paid version", "Automatic updates have no daily limit and cost nothing. There are no ads and there is no telemetry. [privacy]"],
-["A way back", "Startup programs you switched off and leftovers you removed can be brought back. Program updates cannot. [ody]"]
+["A way back", "Startup programs you switched off and leftovers you removed can be brought back. So can updates of five programs so far. [ody]"]
 ],
 "not_head": "What this page does not say",
 "not": [
@@ -91,7 +91,7 @@
 ["Installiert neue Programme", "Nein", "Ja [uni]", "Ja [pmp]", "Ja [su]"],
 ["Deinstalliert Programme", "Ja, mit dem Deinstallierer des Programms [ody]", "Ja, auch mehrere auf einmal [uni]", "Ja, auch mehrere auf einmal [pmp]", "Nicht genannt. IObit hat dafür ein eigenes Programm [su]"],
 ["Prüft vor dem Installieren", "Version, Adresse und die Signatur des erwarteten Herstellers, bei jedem selbst geladenen Installer [ody]", "Der Paketmanager vergleicht die Prüfsumme, sofern es eine gibt. Bei WinGet warnt UniGetUI, wenn der Download auf einen anderen Server umzieht [trust] [age]", "Nicht genannt", "Nicht beschrieben. Versprochen werden nur offizielle Quellen [su]"],
-["Hält ganz neue Versionen zurück", "Nein", "Ja, 1 bis 30 Tage oder so lange du willst. Anfangs ausgeschaltet [age]", "Nicht genannt", "Nicht genannt"],
+["Hält ganz neue Versionen zurück", "Ja, drei Tage, wenn es von selbst aktualisiert. Sicherheitsupdates warten nicht [ody]", "Ja, 1 bis 30 Tage oder so lange du willst. Anfangs ausgeschaltet [age]", "Nicht genannt", "Nicht genannt"],
 ["Treiber", "Ja, über Windows Update und von NVIDIA. Der alte wird vorher gesichert [ody]", "Nicht genannt", "Nicht genannt", "In einem eigenen Programm, Driver Booster [su]"],
 ["Preis", "Kostenlos, Open Source [ody]", "Kostenlos, Open Source [uni]", "Kostenlos [pmp]", "Kostenlos mit 2 Sammel-Updates am Tag, ohne diese Grenze in der Bezahlversion [su]"]
 ],
@@ -99,7 +99,7 @@
 "behind": [
 "Die eigene Liste ist kurz: {count} Programme, gegenüber über 500 und über 1.100. [pmp] [su]",
 "Es installiert keine neuen Programme und kann deine Programmliste nicht auf einen anderen Rechner mitnehmen.",
-"Ein Programm-Update lässt sich nicht zurücknehmen.",
+"Nur fünf Programme können zur vorigen Version zurück, bis zu 7 Tage lang.",
 "Odysync selbst ist noch nicht signiert. Windows und macOS warnen deshalb, und neue Versionen installierst du von Hand.",
 "Windows ist am besten getestet, macOS und Linux weniger.",
 "IObit nennt für den kostenlosen Driver Booster 19 Millionen Treiber. [db] Odysync nutzt nur Windows Update und NVIDIA.",
@@ -110,7 +110,7 @@
 ["Die richtige Signatur", "Eine gültige Signatur reicht nicht, sie muss vom erwarteten Hersteller sein. Warum, zeigt Notepad++: Vor Version 8.8.9 prüfte dessen Updater die Signatur des geladenen Installers nicht, und Angreifer konnten Updates umleiten. [npp]"],
 ["Kein Treiber ohne Sicherung", "Lässt sich der alte Treiber nicht sichern, wird der neue nicht installiert. Das kostet nichts. [ody] Bei Driver Booster führt IObit „Automatic backup protection“ unter Pro auf. [db]"],
 ["Keine Bezahlversion", "Automatische Updates haben kein Tageslimit und kosten nichts. Es gibt keine Werbung und keine Telemetrie. [privacy]"],
-["Ein Weg zurück", "Abgeschaltete Autostart-Programme und entfernte Reste lassen sich zurückholen. Programm-Updates nicht. [ody]"]
+["Ein Weg zurück", "Abgeschaltete Autostart-Programme und entfernte Reste lassen sich zurückholen. Updates bisher bei fünf Programmen. [ody]"]
 ],
 "not_head": "Was diese Seite nicht sagt",
 "not": [

@@ -63,6 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drivers that Windows would not install on its own no longer appear among the
   usual updates, so "update everything" leaves them alone.
 - Firmware that Windows Update offers as a driver is shown but never installed.
+- The README is short and the same in all 18 languages, with a film of the app in
+  each. The full lists moved to `docs/features.md`, `docs/command-line.md` and
+  `docs/building.md`.
 - With the window closed the app gives free memory back to Windows and runs with
   fewer threads. It needs about a third less than before.
 
