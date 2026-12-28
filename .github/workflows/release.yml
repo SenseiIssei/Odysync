@@ -284,47 +284,59 @@ jobs:
           mkdir -p "$out"
 
           cat > "$out/SenseiIssei.Odysync.yaml" <<EOF
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
           PackageIdentifier: SenseiIssei.Odysync
           PackageVersion: ${version}
           DefaultLocale: en-US
           ManifestType: version
-          ManifestVersion: 1.6.0
+          ManifestVersion: 1.28.0
           EOF
 
           cat > "$out/SenseiIssei.Odysync.installer.yaml" <<EOF
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
           PackageIdentifier: SenseiIssei.Odysync
           PackageVersion: ${version}
+          MinimumOSVersion: 10.0.0.0
           InstallerType: nullsoft
           Scope: machine
           InstallModes:
             - interactive
             - silent
+            - silentWithProgress
+          UpgradeBehavior: install
+          ProductCode: Odysync
+          ElevationRequirement: elevatesSelf
+          ReleaseDate: $(date -u +%F)
           Installers:
             - Architecture: x64
               InstallerUrl: ${url}
               InstallerSha256: ${sha}
           ManifestType: installer
-          ManifestVersion: 1.6.0
+          ManifestVersion: 1.28.0
           EOF
 
           cat > "$out/SenseiIssei.Odysync.locale.en-US.yaml" <<EOF
+          # yaml-language-server: \$schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
           PackageIdentifier: SenseiIssei.Odysync
           PackageVersion: ${version}
           PackageLocale: en-US
           Publisher: SenseiIssei
           PublisherUrl: https://github.com/SenseiIssei
           PackageName: Odysync
-          PackageUrl: https://github.com/${GITHUB_REPOSITORY}
+          PublisherSupportUrl: https://github.com/${GITHUB_REPOSITORY}/issues
+          PrivacyUrl: https://github.com/${GITHUB_REPOSITORY}/blob/main/docs/PRIVACY.md
+          PackageUrl: https://senseiissei.github.io/Odysync/
           License: MIT
           LicenseUrl: https://github.com/${GITHUB_REPOSITORY}/blob/main/LICENSE
-          ShortDescription: Safe software and driver updates for Windows, macOS and Linux.
+          ShortDescription: Updates programs and drivers, and clears junk files.
           Tags:
-            - updater
-            - drivers
-            - windows-update
+            - driver-updates
             - maintenance
+            - open-source
+            - updater
+          ReleaseNotesUrl: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}
           ManifestType: defaultLocale
-          ManifestVersion: 1.6.0
+          ManifestVersion: 1.28.0
           EOF
           find winget -type f
 

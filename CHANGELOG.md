@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-28
+
 ### Fixed
 - `winget uninstall` removes Odysync without asking for a language first.
   Before, winget reported success while that question was still waiting.
@@ -14,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - Linux: notifications no longer use a library version that a single malformed
   message could cut off from the desktop (RUSTSEC-2026-0724).
+
+### Changed
+- Libraries updated.
+- The website and a short README are available in 18 languages. Native speakers
+  have not read 16 of them yet; corrections are welcome.
 
 ## [3.4.0] - 2026-12-26
 
