@@ -526,7 +526,7 @@ fn shortcut_target(link: &Path) -> Option<PathBuf> {
 
 /// The company a program names in its own version details. Its own claim: only
 /// a signature proves it.
-fn company_of(program: &Path) -> Option<String> {
+pub(super) fn company_of(program: &Path) -> Option<String> {
     use windows::Win32::Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
     };

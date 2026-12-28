@@ -33,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the old version for up to 7 days and 2 GB in all, and offers the version that
   was taken back only once there is a newer one. Before an update it says
   whether that will be possible. What goes back is the program, not its data.
+- **Which folders take up the space**: every folder with all that is in it,
+  largest first. Counted is the space on the disk, files with several names
+  once, and nothing is fetched from the cloud. `odysync folders` lists them.
+- **Tasks and services that start with Windows**, with their publisher and the
+  memory they take right now. Microsoft's own are left out, and nothing is
+  switched. `odysync background` lists them.
 
 ## [3.4.2] - 2026-12-28
 

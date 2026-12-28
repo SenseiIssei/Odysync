@@ -104,6 +104,17 @@ pub async fn cleanup_run(
         .collect())
 }
 
+/// Tasks and services that start with Windows. Only looks.
+#[tauri::command]
+pub async fn background_items()
+-> Result<odysync_backends::startup_items::background::BackgroundReport, String> {
+    tauri::async_runtime::spawn_blocking(
+        odysync_backends::startup_items::background::background_items,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// Show a file in the platform's file manager.
 ///
 /// Only an existing file is accepted, and it is passed as a single argument

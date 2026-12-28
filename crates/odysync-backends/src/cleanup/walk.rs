@@ -40,7 +40,7 @@ struct State {
 }
 
 /// As many threads as reading folders is worth on this computer.
-pub(super) fn threads() -> usize {
+pub(crate) fn threads() -> usize {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get() / 2);
     threads.clamp(1, MAX_THREADS)
 }

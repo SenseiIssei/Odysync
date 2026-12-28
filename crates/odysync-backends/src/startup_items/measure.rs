@@ -152,6 +152,16 @@ impl Record {
     }
 }
 
+/// The private memory of what this user runs, by the program in lower case.
+#[cfg(windows)]
+pub(super) fn memory_by_program() -> HashMap<PathBuf, u64> {
+    let mut memory = HashMap::new();
+    for process in imp::processes().unwrap_or_default() {
+        *memory.entry(lower(&process.program).into()).or_default() += process.cost.private_bytes;
+    }
+    memory
+}
+
 fn record_path() -> PathBuf {
     odysync_core::history::history_path().with_file_name("startup-cost.json")
 }

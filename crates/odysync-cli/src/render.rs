@@ -123,6 +123,101 @@ pub fn leftovers(found: &odysync_backends::orphans::Orphans, style: &Style) -> S
     out
 }
 
+/// `odysync folders`.
+pub fn folders(
+    report: &odysync_backends::files::folders::FolderReport,
+    depth: usize,
+    limit: usize,
+    style: &Style,
+) -> String {
+    use odysync_backends::files::folders::Folder;
+    use std::fmt::Write;
+
+    fn below(out: &mut String, folder: &Folder, level: usize, depth: usize, limit: usize) {
+        if level > depth {
+            return;
+        }
+        for folder in folder.folders.iter().take(limit) {
+            let size = human_bytes(folder.bytes);
+            let _ = writeln!(out, "{size:>12}  {}{}", "  ".repeat(level - 1), folder.name);
+            below(out, folder, level + 1, depth, limit);
+        }
+    }
+
+    let mut out = style.bold("Largest folders\n\n");
+    let Some(root) = &report.root else {
+        return out;
+    };
+    let _ = writeln!(
+        out,
+        "{:>12}  {}",
+        human_bytes(root.bytes),
+        root.path.display()
+    );
+    below(&mut out, root, 1, depth, limit);
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!(
+            "{} files counted, {} folders could not be read.{}",
+            root.files,
+            report.unreadable,
+            if report.truncated {
+                " There is more."
+            } else {
+                ""
+            }
+        ))
+    );
+    out
+}
+
+/// `odysync background`.
+#[cfg(windows)]
+pub fn background(
+    report: &odysync_backends::startup_items::background::BackgroundReport,
+    style: &Style,
+) -> String {
+    use odysync_backends::startup_items::background::{BackgroundKind, When};
+    use std::fmt::Write;
+
+    let mut out = style.bold("Tasks and services that start with Windows\n\n");
+    if report.items.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    for item in &report.items {
+        let kind = match item.kind {
+            BackgroundKind::Task => "task",
+            BackgroundKind::Service => "service",
+        };
+        let when = match item.when {
+            When::Boot => "with Windows",
+            When::SignIn => "at sign-in",
+            When::Delayed => "shortly after the start",
+        };
+        let memory = match item.memory_bytes {
+            Some(bytes) => human_bytes(bytes),
+            None if item.running => "running".into(),
+            None => "-".into(),
+        };
+        let publisher = item.publisher.as_deref().unwrap_or("unknown publisher");
+        let _ = writeln!(
+            out,
+            "{memory:>12}  {} ({kind}, {when}, {publisher})",
+            item.name
+        );
+    }
+    if let Some(problem) = &report.problem {
+        let _ = writeln!(out, "\n  {}", problem.en);
+    }
+    let _ = writeln!(
+        out,
+        "\n{}",
+        style.dim(&format!("{} from Microsoft are not listed.", report.hidden))
+    );
+    out
+}
+
 /// `odysync duplicates`.
 pub fn duplicates(report: &odysync_backends::files::DuplicateReport, style: &Style) -> String {
     use std::fmt::Write;

@@ -40,6 +40,7 @@
 
 mod caches;
 mod walk;
+pub(crate) use walk::threads as walk_threads;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
