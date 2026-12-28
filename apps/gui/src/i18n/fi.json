@@ -762,7 +762,7 @@
   "startup.cost": "{memory} muistia · {read} luettu · {cpu} suoritinaikaa",
   "startup.costHint": "Luvut kertovat, mitä ohjelma tarvitsee kolmen ensimmäisen minuutin aikana kirjautumisesi jälkeen.",
   "startup.costLater": "Kunkin ohjelman kulutus näkyy täällä, kun Odysync on kerran ollut käynnissä heti kirjautumisestasi alkaen.",
-  "boot.title": "Kuinka kauan Windows käynnistyy",
+  "boot.title": "Kuinka kauan Windowsin käynnistyminen kestää",
   "boot.hint": "Windowsin lokista. Mukana ei ole sitä edeltävää aikaa BIOSissa tai UEFIssa eikä aikaa, joka sinulta kuluu salasanan kirjoittamiseen.",
   "boot.none": "Windowsin lokissa ei ole käynnistyksiä.",
   "boot.full": "Täysi käynnistys",
