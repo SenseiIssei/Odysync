@@ -582,7 +582,7 @@ async fn installed_apps() -> Vec<InstalledApp> {
 
 #[cfg(windows)]
 pub mod windows_apply {
-    use odysync_core::Said;
+    use odysync_core::{Receipt, Said};
     use std::os::windows::fs::OpenOptionsExt;
     use std::path::{Path, PathBuf};
 
@@ -653,14 +653,14 @@ pub mod windows_apply {
             .open(file)
     }
 
-    /// Check `file`, which `lock` holds.
+    /// Check `file`, which `lock` holds. Returns who signed it.
     async fn verify(
         lock: &std::fs::File,
         file: &Path,
         expected_digest: Option<ExpectedDigest<'_>>,
         expected_signer: Signer<'_>,
         name: &str,
-    ) -> Result<()> {
+    ) -> Result<String> {
         let reader = lock.try_clone()?;
         let (sha256, sha512) =
             tokio::task::spawn_blocking(move || -> std::io::Result<(String, String)> {
@@ -720,7 +720,7 @@ pub mod windows_apply {
                     ));
                 }
                 tracing::info!(name, %subject, "installer signature verified");
-                Ok(())
+                Ok(subject)
             }
             odysync_verify::SignatureStatus::Unsigned => {
                 let en = "the installer is not signed";
@@ -745,6 +745,9 @@ pub mod windows_apply {
         file: PathBuf,
         /// Of the bytes as they came from the publisher.
         pub(super) sha256: String,
+        url: String,
+        /// The certificate, as it was when the file was checked.
+        subject: String,
         candidate: UpdateCandidate,
         entry: CatalogApp,
         scope: Scope,
@@ -761,6 +764,8 @@ pub mod windows_apply {
                 dir,
                 file: file.to_path_buf(),
                 sha256: hex::encode(Sha256::digest(std::fs::read(file).unwrap())),
+                url: "https://example.org/installer.exe".into(),
+                subject: signer.into(),
                 candidate: UpdateCandidate {
                     id: PackageId::new(BackendKind::Direct, "user:git"),
                     name: "Git".into(),
@@ -784,6 +789,7 @@ pub mod windows_apply {
                 &self.entry.name,
             )
             .await
+            .map(drop)
         }
     }
 
@@ -802,6 +808,14 @@ pub mod windows_apply {
             self.check().await?;
             refuse_if_running(&self.entry, &app).await?;
             run(&self, &app).await
+        }
+
+        fn receipt(&self) -> Option<Receipt> {
+            Some(Receipt {
+                url: self.url.clone(),
+                sha256: self.sha256.clone(),
+                signer: self.subject.clone(),
+            })
         }
     }
 
@@ -868,12 +882,15 @@ pub mod windows_apply {
             (None, named) => ExpectedDigest::Sha256(named.as_deref().unwrap_or(&sha256)),
         };
         let expected = Some(expected);
-        let lock = lock_and_verify(&file, expected, entry.signer(), &entry.name).await?;
+        let lock = lock(&file)?;
+        let subject = verify(&lock, &file, expected, entry.signer(), &entry.name).await?;
         Ok(Loaded {
             lock,
             dir,
             file,
             sha256,
+            url: release.url,
+            subject,
             candidate: candidate.clone(),
             entry,
             scope,
@@ -1004,6 +1021,9 @@ mod verify_tests {
         for _ in 0..2 {
             rt().block_on(loaded.check()).expect("still the same file");
         }
+        let receipt = odysync_core::Prepared::receipt(&loaded).unwrap();
+        assert_eq!(receipt.sha256, loaded.sha256);
+        assert!(receipt.url.starts_with("https://"));
         loaded.sha256 = "0".repeat(64);
         let err = rt().block_on(loaded.check()).expect_err("not what came");
         assert_eq!(err.said().id, "signature.checksum");

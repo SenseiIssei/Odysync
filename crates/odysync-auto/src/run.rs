@@ -14,6 +14,7 @@ use odysync_core::{ApplyLock, Backend, RunReport, Runner, UpdateHistory};
 use crate::care::{self, CarePlan};
 use crate::moment::{End, Surroundings, before_start, may_go_on};
 use crate::store::{AutoReport, Left, Store, Updated};
+use crate::undo::Undo;
 
 #[derive(Debug, Clone, Default)]
 pub struct Options {
@@ -33,14 +34,18 @@ struct Computer<'a> {
     surroundings: &'a (dyn Fn() -> Surroundings + Sync),
     /// One lock for the whole computer, whichever Odysync asks.
     lock: &'a (dyn Fn() -> odysync_core::Result<ApplyLock> + Sync),
+    /// Keeps what an update replaces.
+    undo: Option<&'a Undo>,
 }
 
 /// Run once. Decides on the spot whether to work at all; that part starts no
 /// thread, no process and no connection.
 pub fn run(options: &Options) -> Result<(End, Option<AutoReport>)> {
+    let undo = Undo::here();
     let computer = Computer {
         surroundings: &Surroundings::read,
         lock: &ApplyLock::acquire,
+        undo: undo.as_ref(),
     };
     run_on(&computer, options)
 }
@@ -189,6 +194,14 @@ async fn work(
         End::Complete
     };
 
+    // Also on days without an update, or old versions would stay for ever.
+    if !dry_run
+        && let Some(undo) = computer.undo
+        && let Ok(_lock) = (computer.lock)()
+    {
+        undo.kept().tidy(0);
+    }
+
     let findings = odysync_backends::cleanup::scan().await;
     let ages = care::learn_ages(store.dir(), &sources, &failed, &candidates, keep);
     let mut plan = CarePlan::new(config, candidates, &findings);
@@ -248,6 +261,7 @@ async fn install(
         Runner::new(sources.iter().copied(), dry_run).with_max_retries(config.max_retries);
     if real {
         runner = runner
+            .with_keeper(computer.undo.map(|u| u as _))
             .with_gate(go_on)
             .with_history(UpdateHistory::load_from(store.dir().join("history.json")));
     }
@@ -297,7 +311,8 @@ fn summarise(started: Timestamp, end: End, dry_run: bool, work: Work) -> AutoRep
             // What the user decided, and what is no update, is no news.
             (
                 ApplyOutcome::Skipped {
-                    reason: SkipReason::Excluded | SkipReason::NotAnUpgrade,
+                    reason:
+                        SkipReason::Excluded | SkipReason::NotAnUpgrade | SkipReason::TakenBack { .. },
                 },
                 _,
             )
@@ -455,6 +470,7 @@ mod tests {
         let computer = Computer {
             surroundings: &|| QUIET,
             lock: &|| ApplyLock::acquire_at(&file),
+            undo: None,
         };
         let options = Options {
             dry_run: true,

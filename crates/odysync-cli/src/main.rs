@@ -723,12 +723,18 @@ async fn run(cli: Cli) -> Result<u8> {
         }
 
         Command::Unhold { package } => {
-            let before = config.policy.holds.len();
+            let count = |p: &odysync_core::Policy| p.holds.len() + p.taken_back.len();
+            let before = count(&config.policy);
             config
                 .policy
                 .holds
                 .retain(|h| !h.package.eq_ignore_ascii_case(&package));
-            if config.policy.holds.len() == before {
+            // A version taken back in the app is released the same way.
+            config
+                .policy
+                .taken_back
+                .retain(|t| !t.package.eq_ignore_ascii_case(&package));
+            if count(&config.policy) == before {
                 println!("{package} was not held.");
             } else {
                 config.save(&config_path)?;
@@ -1683,7 +1689,9 @@ pub(crate) async fn run_updates(
     let _installing = interrupt::Installing::begin(Arc::clone(&cancel));
 
     let refs: Vec<&dyn Backend> = backends.iter().map(|b| b.as_ref()).collect();
+    let undo = odysync_auto::undo::Undo::here();
     let mut runner = Runner::new(refs, dry_run)
+        .with_keeper(undo.as_ref().map(|u| u as _))
         .with_max_retries(config.max_retries)
         .with_cancel(cancel);
     if !dry_run {

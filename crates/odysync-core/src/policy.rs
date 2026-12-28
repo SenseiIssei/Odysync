@@ -36,6 +36,9 @@ pub struct Policy {
     pub exclude: Vec<String>,
     /// Packages pinned to a specific version, or held at their current one.
     pub holds: Vec<Hold>,
+    /// Versions the user took back. Only something newer is offered again.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub taken_back: Vec<TakenBack>,
     /// Whether the running process currently has admin/root rights.
     #[serde(skip)]
     pub elevated: bool,
@@ -54,6 +57,7 @@ impl Default for Policy {
             minimum_age: 3,
             exclude: Vec::new(),
             holds: Vec::new(),
+            taken_back: Vec::new(),
             elevated: false,
             asks_for_rights: false,
         }
@@ -73,7 +77,25 @@ pub struct Hold {
     pub note: Option<String>,
 }
 
+/// An update that was undone, see [`crate::kept_versions`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TakenBack {
+    /// `backend:id`.
+    pub package: String,
+    pub version: String,
+}
+
 impl Policy {
+    /// Do not offer `version` of `package` again. Replaces an earlier one.
+    pub fn take_back(&mut self, package: &str, version: &str) {
+        self.taken_back
+            .retain(|t| !t.package.eq_ignore_ascii_case(package));
+        self.taken_back.push(TakenBack {
+            package: package.into(),
+            version: version.into(),
+        });
+    }
+
     /// Drop every hold that applies to `id`, whichever way it was written
     /// down. Returns how many there were.
     ///
@@ -89,10 +111,12 @@ impl Policy {
             size_bytes: None,
             expected_sha256: None,
         };
-        let before = self.holds.len();
+        let before = self.holds.len() + self.taken_back.len();
         self.holds
             .retain(|h| !Self::matches(&h.package, &candidate));
-        before - self.holds.len()
+        self.taken_back
+            .retain(|t| !Self::matches(&t.package, &candidate));
+        before - self.holds.len() - self.taken_back.len()
     }
 
     /// Does `pattern` refer to this candidate? Matches either the fully
@@ -148,6 +172,18 @@ impl Policy {
                     });
                 }
             }
+        }
+
+        // Taken back: neither that version nor one that cannot be shown to be
+        // newer than it.
+        let taken_back = self.taken_back.iter().find(|t| {
+            Self::matches(&t.package, candidate)
+                && !Version::parse(&t.version).is_upgrade_to(&candidate.available)
+        });
+        if let Some(taken_back) = taken_back {
+            return Some(SkipReason::TakenBack {
+                version: taken_back.version.clone(),
+            });
         }
 
         // 3. Elevation constraints. Store apps silently corrupt their install
@@ -243,6 +279,27 @@ mod tests {
             assert_eq!(p.holds.len(), 1);
             assert_eq!(p.release(&id), 0);
         }
+    }
+
+    #[test]
+    fn a_version_that_was_taken_back_waits_for_a_newer_one() {
+        let mut p = policy();
+        p.take_back("winget:Mozilla.Firefox", "1.1.0");
+        p.take_back("winget:mozilla.firefox", "1.2.0");
+        for (offered, blocked) in [("1.1.0", true), ("1.2.0", true), ("1.2.1", false)] {
+            let reason = p.evaluate(&candidate("1.0.0", offered));
+            let version = "1.2.0".to_string();
+            assert_eq!(
+                reason,
+                blocked.then_some(SkipReason::TakenBack { version }),
+                "{offered}"
+            );
+        }
+        let json = serde_json::to_string(&p).unwrap();
+        let mut read: Policy = serde_json::from_str(&json).unwrap();
+        assert_eq!(read.taken_back, p.taken_back);
+        assert_eq!(read.release(&candidate("1", "2").id), 1);
+        assert_eq!(read.evaluate(&candidate("1.0.0", "1.2.0")), None);
     }
 
     /// A Windows update: native id is `<guid>.<revision>`, but the name a user

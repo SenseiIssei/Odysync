@@ -500,7 +500,12 @@ pub async fn call(server: &Server, name: &str, arguments: Value, job: &Job) -> A
                 .exclude
                 .iter()
                 .map(|e| json!({ "package": e, "excluded_in_settings": true }));
-            list(json!({}), holds.chain(excluded).collect(), page)
+            let taken_back = policy
+                .taken_back
+                .iter()
+                .map(|t| json!({ "package": t.package, "taken_back": t.version }));
+            let all = holds.chain(excluded).chain(taken_back);
+            list(json!({}), all.collect(), page)
         }
         "preview_cleanup" => {
             let Nothing {} = read(arguments)?;
@@ -964,9 +969,11 @@ async fn execute(server: &Server, plan_id: &str, job: &Job) -> Answer {
                 super::locked(&server.declined).check(Instant::now())?;
             }
             let sources = sources(&config, &sources_of(updates.iter().map(|u| &u.id))).await?;
+            let undo = odysync_auto::undo::Undo::here();
             let shared = plans::Shared {
                 lock: &odysync_core::ApplyLock::acquire,
                 history: &UpdateHistory::load,
+                undo: undo.as_ref(),
             };
             let start = super::rights::start;
             let report = plans::install(

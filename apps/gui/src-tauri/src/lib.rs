@@ -10,6 +10,7 @@ mod state;
 mod texts;
 mod tools;
 mod tray;
+mod undo;
 mod window;
 
 use tauri::Manager;
@@ -157,6 +158,10 @@ pub fn run() {
             open_programs::wait_and_update,
             open_programs::waiting_updates,
             open_programs::stop_waiting,
+            undo::undo_outlook,
+            undo::kept_versions,
+            undo::undo_update,
+            undo::forget_kept_version,
         ])
         .build(tauri::generate_context!())
         .expect("error while starting Odysync GUI")

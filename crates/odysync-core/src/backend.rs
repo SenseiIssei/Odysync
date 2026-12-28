@@ -9,6 +9,7 @@
 use async_trait::async_trait;
 
 use crate::error::{Error, Result};
+use crate::history::Receipt;
 use crate::model::{BackendKind, InstalledPackage, UpdateCandidate};
 use crate::release_age::ReleaseFacts;
 
@@ -46,6 +47,11 @@ pub trait Prepared: Send {
     /// Time has passed since the download, so whatever may have changed is
     /// checked again right before anything is started.
     async fn install(self: Box<Self>) -> Result<()>;
+
+    /// Where it came from and what was checked, for the history.
+    fn receipt(&self) -> Option<Receipt> {
+        None
+    }
 }
 
 /// A source of software updates.
