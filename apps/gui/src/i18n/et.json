@@ -866,7 +866,7 @@
   "rust.openProgram.shuttingDown": "Windows lülitub välja, seetõttu programmi {name} ei värskendatud.",
   "rust.openProgram.failed": "Windows ei saanud programmi {name} sulgeda: {detail}",
   "rust.uninstall.noUninstaller": "See programm ei ütle selgelt, kuidas seda eemaldada. Kasutage Windowsi sätteid.",
-  "rust.uninstall.notWithAdmin": "Odysync töötab administraatori õigustega ega anna neid sellele desinstallijale edasi. Käivitage Odysync tavaliselt ja proovige uuesti.",
+  "rust.uninstall.notWithAdmin": "Odysync töötab administraatoriõigustega ega anna neid sellele desinstallijale edasi. Käivitage Odysync tavaliselt ja proovige uuesti.",
   "rust.uninstall.notStarted": "Desinstallijat ei õnnestunud käivitada: {detail}",
   "rust.signature.missing": "Programmi {name} installiprogramm pole allkirjastatud, seega ei vastuta selle eest keegi.",
   "rust.signature.otherSigner": "Programmi {name} installiprogrammi on allkirjastanud {subject}, kuid oodati allkirja: {expected}.",
