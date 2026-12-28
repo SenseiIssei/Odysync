@@ -488,24 +488,92 @@ pub async fn apply(
         );
     }
     let (dry_run, restore_point) = (request.dry_run, request.restore_point);
-    Ok(install(&app, &state, candidates_to_apply, dry_run, restore_point).await)
+    Ok(install(
+        &app,
+        &state,
+        candidates_to_apply,
+        dry_run,
+        restore_point,
+        None,
+    )
+    .await)
 }
 
-/// Install what the user has picked. The caller holds the claim and the lock.
+/// Drivers that Windows Update has but does not install on its own, and
+/// firmware, which Odysync only shows. Asks Windows Update, so it takes as
+/// long as a search for updates.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn optional_drivers() -> Result<odysync_backends::optional_drivers::OptionalDrivers, Said>
+{
+    let found = odysync_backends::optional_drivers::list().await;
+    found.map_err(|e| e.said())
+}
+
+/// Install one of them, picked by a person. The current driver is saved first.
+#[cfg(windows)]
+#[tauri::command]
+pub async fn install_optional_driver(
+    app: AppHandle,
+    id: String,
+    restore_point: bool,
+    state: State<'_, AppState>,
+) -> Result<ApplyResultDto, Said> {
+    let busy = |_| {
+        Said::new(
+            "optionalDrivers.busy",
+            "Odysync is installing something else. Try again when that has finished.",
+        )
+    };
+    let _claim = state.claim_apply().map_err(busy)?;
+    let _lock = crate::state::apply_lock().map_err(busy)?;
+    let (source, candidate) = odysync_backends::optional_drivers::pick(&id)
+        .await
+        .map_err(|e| e.said())?;
+    let picked = vec![candidate];
+    Ok(install(&app, &state, picked, false, restore_point, Some(&source)).await)
+}
+
+#[cfg(not(windows))]
+fn only_windows() -> Said {
+    Said::new(
+        "optionalDrivers.unsupported",
+        "Optional drivers come from Windows Update, which only Windows has.",
+    )
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn optional_drivers() -> Result<(), Said> {
+    Err(only_windows())
+}
+
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn install_optional_driver() -> Result<(), Said> {
+    Err(only_windows())
+}
+
+/// Install what the user has picked, from the sources in use or from `only`
+/// this one. The caller holds the claim and the lock.
 pub(crate) async fn install(
     app: &AppHandle,
     state: &AppState,
     candidates: Vec<UpdateCandidate>,
     dry_run: bool,
     restore_point: bool,
+    only: Option<&dyn odysync_core::backend::Backend>,
 ) -> ApplyResultDto {
     let config = config_with_rights(app, state);
     let probed = state.probed_backends().await;
-    let backends: Vec<&dyn odysync_core::backend::Backend> = probed
-        .iter()
-        .filter(|p| p.usable())
-        .map(|p| p.backend.as_ref())
-        .collect();
+    let backends: Vec<&dyn odysync_core::backend::Backend> = match only {
+        Some(source) => vec![source],
+        None => probed
+            .iter()
+            .filter(|p| p.usable())
+            .map(|p| p.backend.as_ref())
+            .collect(),
+    };
 
     let plan = config.policy.plan(candidates.clone());
     let emitter = TauriProgressEmitter { app: app.clone() };

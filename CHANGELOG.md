@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   updates for it. Where Odysync knows no official way it says so. It only reads,
   asks nobody on the internet and leaves serial numbers out. AI agents get the
   same list with `list_hardware`. For Windows and Linux.
+- **Optional drivers from Windows Update**, on a list of their own with
+  `odysync drivers optional`, together with the driver each device runs on now.
+  They are installed one at a time and only when you pick one, with
+  `odysync drivers install`. The current driver is saved first, and afterwards
+  Odysync checks which one the device uses.
+
+### Changed
+- Drivers that Windows would not install on its own no longer appear among the
+  usual updates, so "update everything" leaves them alone.
+- Firmware that Windows Update offers as a driver is shown but never installed.
 
 ## [3.4.1] - 2026-12-28
 

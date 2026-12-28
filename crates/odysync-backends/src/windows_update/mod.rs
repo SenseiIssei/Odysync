@@ -16,6 +16,7 @@
 //! Drivers are the fourth class and keep their own backend in
 //! `crate::windows_drivers`, which now drives the same session wrapper.
 
+pub mod driver;
 pub mod session;
 
 use async_trait::async_trait;
@@ -245,8 +246,10 @@ mod tests {
             size_bytes: None,
             reboot_pending: false,
             browse_only: false,
+            auto_select: true,
             is_driver: false,
             hardware_ids: Vec::new(),
+            driver: None,
             class,
         }
     }

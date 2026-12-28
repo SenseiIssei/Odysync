@@ -379,9 +379,9 @@ fn slug(text: &str) -> String {
     words.join("-")
 }
 
-/// `05/17/2024` or `5/17/2024` as `2024-05-17`.
-fn american_date(text: &str) -> Option<String> {
-    let mut parts = text.trim().split('/').map(|p| p.parse::<i16>().ok());
+/// `05/17/2024`, `5/17/2024` or `5-17-2024` as `2024-05-17`.
+pub(crate) fn american_date(text: &str) -> Option<String> {
+    let mut parts = text.trim().split(['/', '-']).map(|p| p.parse::<i16>().ok());
     let (month, day, year) = (parts.next()??, parts.next()??, parts.next()??);
     let (month, day) = (i8::try_from(month).ok()?, i8::try_from(day).ok()?);
     // The first BIOS dates had two digits for the year.
@@ -393,7 +393,7 @@ fn american_date(text: &str) -> Option<String> {
 
 /// Not the placeholder dates of Microsoft and Intel: both stamp drivers with a
 /// day long past, so that every other driver counts as newer.
-fn honest_date(date: Option<String>) -> Option<String> {
+pub(crate) fn honest_date(date: Option<String>) -> Option<String> {
     date.filter(|d| d != "2006-06-21" && d != "1968-07-18")
 }
 

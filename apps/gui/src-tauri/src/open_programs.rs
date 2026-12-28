@@ -184,7 +184,15 @@ async fn install(
     restore_point: bool,
 ) -> OpenProgramResult {
     let state = app.state::<AppState>();
-    let done = commands::install(app, &state, vec![candidate.clone()], false, restore_point).await;
+    let done = commands::install(
+        app,
+        &state,
+        vec![candidate.clone()],
+        false,
+        restore_point,
+        None,
+    )
+    .await;
     OpenProgramResult::of(candidate, done)
 }
 

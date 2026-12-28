@@ -16,6 +16,7 @@ use super::{
     list_packages, measure_dir, new_backup_dir, remove_superseded, safe_backup_path,
     saved_inf_hash, writable_root, write_manifest,
 };
+use crate::windows_update::driver::is_firmware;
 
 /// What has to stay free on the disk after the export.
 const RESERVE_BYTES: u64 = 1024 * 1024 * 1024;
@@ -43,9 +44,21 @@ where
 }
 
 /// Save what the devices with one of `hardware_ids` run on. `update` is the
-/// name of what is about to be installed.
+/// name of what is about to be installed. Firmware is refused: there is no way
+/// back from it.
 pub async fn save_for(update: &str, hardware_ids: &[String]) -> Result<Protected> {
-    save_chosen(update, |all| in_use::matching(all, hardware_ids)).await
+    let mut firmware = false;
+    let choose = |all| {
+        let chosen = in_use::matching(all, hardware_ids);
+        firmware = chosen.iter().any(|d| d.firmware);
+        // Nothing is saved for what is not going to be installed.
+        if firmware { Vec::new() } else { chosen }
+    };
+    let saved = save_chosen(update, choose).await;
+    match firmware {
+        true => Err(Error::Said(is_firmware())),
+        false => saved,
+    }
 }
 
 /// Save what the devices run on that `choose` picks from all that Windows

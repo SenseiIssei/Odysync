@@ -40,6 +40,8 @@ pub mod mac_software_update;
 pub mod maintenance;
 pub mod nix;
 pub mod offline;
+#[cfg(windows)]
+pub mod optional_drivers;
 pub mod orphans;
 pub mod pacman;
 pub mod programs;

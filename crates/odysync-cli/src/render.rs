@@ -317,6 +317,49 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
+/// What Windows Update has but does not install on its own.
+#[cfg(windows)]
+pub fn optional_drivers(
+    found: &odysync_backends::optional_drivers::OptionalDrivers,
+    style: &Style,
+) -> String {
+    use std::fmt::Write;
+
+    let mut out = String::new();
+    if found.items.is_empty() {
+        out.push_str("Windows Update offers no optional drivers for this computer.\n");
+    }
+    for item in &found.items {
+        let date = item.date.as_deref().unwrap_or("date unknown");
+        let _ = writeln!(out, "  {}  {}", style.bold(&item.name), style.dim(date));
+        for device in &item.devices {
+            let version = device.version.as_deref().unwrap_or("no driver");
+            let date = device.date.as_deref().map(|d| format!(" · {d}"));
+            let away = match device.connected {
+                true => "",
+                false => " · not plugged in",
+            };
+            let facts = format!("now {version}{}{away}", date.unwrap_or_default());
+            let _ = writeln!(out, "    {}  {}", device.name, style.dim(&facts));
+        }
+        if item.older == Some(true) {
+            let _ = writeln!(
+                out,
+                "    Its date is earlier than that of the driver in use."
+            );
+        }
+        let _ = writeln!(out, "    {}", item.said);
+        if item.installable {
+            let command = format!("odysync drivers install {}", item.id);
+            let _ = writeln!(out, "    {}", style.dim(&command));
+        }
+    }
+    for note in &found.notes {
+        let _ = writeln!(out, "\n{}", style.dim(&note.to_string()));
+    }
+    out
+}
+
 /// `odysync health`.
 pub fn hardware(report: &odysync_backends::hardware::HardwareReport, style: &Style) -> String {
     use odysync_backends::hardware::{HardwareKind, VersionOf};
@@ -374,7 +417,7 @@ pub fn hardware(report: &odysync_backends::hardware::HardwareReport, style: &Sty
         }
     }
     for note in &report.notes {
-        let _ = writeln!(out, "\n{}", style.dim(&note.en));
+        let _ = writeln!(out, "\n{}", style.dim(&note.to_string()));
     }
     out
 }
