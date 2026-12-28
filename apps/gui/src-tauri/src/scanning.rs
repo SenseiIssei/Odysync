@@ -266,6 +266,9 @@ pub async fn run(app: &AppHandle, state: &AppState, fresh: bool) -> Result<ScanR
         failed_backends,
     };
     state.finish_scan(&result, generation);
+    if crate::window::main(app).is_none() {
+        crate::window::rest(app);
+    }
     Ok(result)
 }
 

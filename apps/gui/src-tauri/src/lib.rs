@@ -16,6 +16,9 @@ use tauri::Manager;
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::prelude::*;
 
+/// Threads for everything that waits. What computes or blocks has its own.
+const MAX_THREADS: usize = 4;
+
 pub fn run() {
     let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync");
     let file_writer = dirs.and_then(|d| {
@@ -40,6 +43,16 @@ pub fn run() {
         .with(console_layer)
         .with(file_layer)
         .init();
+
+    // Nearly all of the work is waiting, for other programs and the network.
+    // One thread for every processor would only cost memory.
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_THREADS));
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(threads)
+        .enable_all()
+        .build()
+        .expect("error while starting the runtime");
+    tauri::async_runtime::set(runtime.handle().clone());
 
     tauri::Builder::default()
         .manage(state::AppState::new())
@@ -165,7 +178,10 @@ pub fn run() {
             // only `exit`, which gives a code, ends it.
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..
-            } => api.prevent_exit(),
+            } => {
+                api.prevent_exit();
+                window::rest(app);
+            }
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => {
                 window::show(app, None);

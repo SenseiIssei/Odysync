@@ -80,6 +80,21 @@ pub fn build(app: &AppHandle, page: Option<&str>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// By then the processes of a closed window have ended.
+const AFTER_CLOSING: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Nobody looks at the app any more, or a scan without a window has ended:
+/// give back what was only needed for that.
+pub fn rest(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(AFTER_CLOSING).await;
+        if main(&app).is_none() {
+            odysync_core::platform::give_back_memory();
+        }
+    });
+}
+
 /// The user closed the window. Returns whether it must stay, hidden.
 pub fn keep_on_close(app: &AppHandle) -> bool {
     if !app.state::<AppState>().is_applying() {
