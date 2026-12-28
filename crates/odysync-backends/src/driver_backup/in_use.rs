@@ -160,7 +160,7 @@ fn describe(instance_id: String, packages: Vec<String>) -> Device {
         let class = text(device, "ClassGUID").unwrap_or_default();
         found.firmware = is_firmware(&found.instance_id, &class);
         if let Some(name) = text(device, "FriendlyName").or_else(|| text(device, "DeviceDesc")) {
-            // `@oem55.inf,%key%;NVIDIA GeForce RTX 4080`: the name comes last.
+            // `@oem55.inf,%key%;NVIDIA GeForce RTX 3060`: the name comes last.
             found.name = name.rsplit(';').next().unwrap_or(&name).to_string();
         }
         let class = text(device, "Driver").and_then(|driver| {
@@ -204,21 +204,21 @@ mod tests {
     }
 
     const GERMAN: &str = "Microsoft-PnP-Hilfsprogramm\r\n\r\n\
-        Instanz-ID:                PCI\\VEN_10DE&DEV_2704&SUBSYS_51121462&REV_A1\\4&8fc2ab9&0&0009\r\n\
-        Ger\u{fffd}tebeschreibung:         NVIDIA GeForce RTX 4080\r\n\
+        Instanz-ID:                PCI\\VEN_10DE&DEV_2504&SUBSYS_12345678&REV_A1\\4&1a2b3c4&0&0009\r\n\
+        Ger\u{fffd}tebeschreibung:         NVIDIA GeForce RTX 3060\r\n\
         Treibername:                oem55.inf\r\n\r\n\
         Instanz-ID:                HDAUDIO\\FUNC_01&VEN_10EC&DEV_0897\\5&e96ce2&0&0001\r\n\
         Treibername:                oem39.inf\r\n\
         Erweiterungstreibernamen:     oem38.inf\r\n\
         \x20                            oem52.inf\r\n\r\n\
-        Instanz-ID:                PCI\\VEN_10DE&DEV_22BB\\4&8fc2ab9&0&0109\r\n\
+        Instanz-ID:                PCI\\VEN_10DE&DEV_228E\\4&1a2b3c4&0&0109\r\n\
         Treibername:                hdaudbus.inf\r\n";
 
     #[test]
     fn devices_and_their_packages_are_read_in_any_language() {
         let found = parse(GERMAN);
         assert_eq!(found.len(), 3, "the banner is no device");
-        assert!(found[0].0.ends_with(r"4&8fc2ab9&0&0009"));
+        assert!(found[0].0.ends_with(r"4&1a2b3c4&0&0009"));
         assert_eq!(found[0].1, ["oem55.inf"]);
         assert_eq!(found[1].1, ["oem39.inf", "oem38.inf", "oem52.inf"]);
         assert!(found[2].1.is_empty(), "part of Windows, not a package");
@@ -230,9 +230,9 @@ mod tests {
             ids: vec![id.into(), r"PCI\CC_0300".into()],
             ..Device::default()
         };
-        let all = vec![device(r"PCI\VEN_10DE&DEV_2704"), device(r"USB\VID_1")];
+        let all = vec![device(r"PCI\VEN_10DE&DEV_2504"), device(r"USB\VID_1")];
         let hit = |id: &str| matching(all.clone(), &[id.to_string()]).len();
-        assert_eq!(hit(r"pci\ven_10de&dev_2704"), 1);
+        assert_eq!(hit(r"pci\ven_10de&dev_2504"), 1);
         assert_eq!(hit(r"PCI\CC_0300"), 2);
         assert_eq!(hit(r"PCI\VEN_10DE"), 0, "a part of an id is no match");
         assert!(matching(all, &[]).is_empty());

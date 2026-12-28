@@ -391,7 +391,7 @@ mod tests {
         };
         let found = nvidia_devices(vec![
             taken_out,
-            device(r"PCI\VEN_10DE&DEV_2704"),
+            device(r"PCI\VEN_10DE&DEV_2504"),
             device(r"HDAUDIO\FUNC_01&VEN_10de&DEV_00A4"),
             device(r"HDAUDIO\FUNC_01&VEN_10EC&DEV_0897"),
             device(r"PCI\VEN_1002&DEV_13C0"),
@@ -418,7 +418,7 @@ mod tests {
         assert_eq!(nvidia_version_from_windows("32.0.x.1692"), None);
     }
 
-    /// The fields NVIDIA's service returned for an RTX 4080, trimmed.
+    /// The fields NVIDIA's service returned for an RTX 3060, trimmed.
     fn real_answer() -> serde_json::Value {
         serde_json::json!({
             "DriverAttributes": {
@@ -474,11 +474,11 @@ mod tests {
 
     #[test]
     fn the_lookup_url_carries_the_device_id_url_encoded() {
-        let url = lookup_url("2704", "26100", false);
+        let url = lookup_url("2504", "26100", false);
         assert!(url.starts_with("https://gfwsl.geforce.com/"));
-        assert!(url.contains("%222704_10DE%22"));
+        assert!(url.contains("%222504_10DE%22"));
         assert!(url.contains("%22iLp%22%3A%220%22"));
-        assert!(lookup_url("2704", "26100", true).contains("%22iLp%22%3A%221%22"));
+        assert!(lookup_url("2504", "26100", true).contains("%22iLp%22%3A%221%22"));
         assert!(!url.contains('"') && !url.contains('{'));
     }
 

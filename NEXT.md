@@ -39,7 +39,7 @@ reconstructable from the repository alone. The plan is in
 | Protected download directory | Unit test: an ordinary process cannot write into it; elevated (CI) the access list is read back. |
 | Windows Update search | Run on a real machine: result codes, reboot and preview flags read. |
 | Windows Update and driver **install** | **Never run.** The result codes that made it impossible to succeed are fixed and checked against the bindings; the first real install is A1. |
-| NVIDIA driver | Lookup verified for an RTX 4080. Install not run. |
+| NVIDIA driver | Lookup verified for an RTX 3060. Install not run. |
 | dpkg, rpm, pacman, PEP 440 ordering | The reference test cases of each project. |
 | apt, dnf, zypper, snap, flatpak, pacman, nix, fwupd, Homebrew, Chocolatey, Go | Parsers against documented output or the tools' own source, **not** against captured output of the real tool. Compiled and linted for Linux and macOS. |
 | pip, npm, cargo, Scoop | Scans run on a real machine. Installs not run. |
