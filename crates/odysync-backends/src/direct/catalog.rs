@@ -360,6 +360,38 @@ pub enum Source {
         /// Where it has to lead to.
         download_prefix: String,
     },
+    /// A page on which the publisher writes its versions: a list of files, an
+    /// update feed, a line of text. See [`TextSource`].
+    Text(TextSource),
+}
+
+/// Every named group of `version` can be used as `{name}` in the addresses,
+/// and only after their host. `{file}` is the name of the installer.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TextSource {
+    pub page: String,
+    /// Regex with a group `v`. The highest version it finds counts.
+    pub version: String,
+    /// The installer's address per architecture.
+    pub files: BTreeMap<String, String>,
+    /// How the installer records its version, where that is not `{v}`.
+    #[serde(default)]
+    pub recorded: Option<String>,
+    /// Where the publisher names the checksum. Left out, nobody does and the
+    /// signature is the only proof. Named but not found is an error.
+    #[serde(default)]
+    pub checksum: Option<PublishedChecksum>,
+    /// Stay on the installed line for as long as the page lists it: how many
+    /// leading version numbers make a line.
+    #[serde(default)]
+    pub same_line: Option<usize>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct PublishedChecksum {
+    pub page: String,
+    /// Regex with a group `sha256` or `sha512`, in hex or base64.
+    pub pattern: String,
 }
 
 /// The installer technologies Odysync knows how to run silently.
@@ -474,6 +506,8 @@ pub struct Release {
     /// Microsoft names this one for .NET.
     pub sha512: Option<String>,
     pub size_bytes: Option<u64>,
+    /// When the publisher released it, where it says so.
+    pub published: Option<jiff::Timestamp>,
 }
 
 // ── Pure helpers used by the resolvers ──────────────────────────────────────
@@ -792,6 +826,32 @@ mod tests {
                 assert!(has("lang") && has("arch"), "{}", entry.id);
             }
             Source::DotnetDesktop => assert!(entry.side_by_side && has("line") && has("arch")),
+            Source::Text(text) => {
+                assert!(!text.files.is_empty() && text.files.keys().all(known));
+                let version = Regex::new(&text.version).unwrap();
+                let names: Vec<&str> = version.capture_names().flatten().collect();
+                assert!(names.contains(&"v"), "{}", entry.id);
+                let mut addresses = vec![&text.page];
+                addresses.extend(text.files.values());
+                if let Some(checksum) = &text.checksum {
+                    addresses.push(&checksum.page);
+                    let pattern = checksum.pattern.replace("{file}", "x").replace("{v}", "x");
+                    let pattern = Regex::new(&pattern).unwrap();
+                    assert!(
+                        pattern
+                            .capture_names()
+                            .flatten()
+                            .any(|n| ["sha256", "sha512"].contains(&n)),
+                        "{}",
+                        entry.id
+                    );
+                }
+                for address in addresses {
+                    let host = address.strip_prefix("https://").expect("https");
+                    let (host, _) = host.split_once('/').expect("a path");
+                    assert!(!host.contains(['{', '@']), "{}: {address}", entry.id);
+                }
+            }
             Source::Latest {
                 urls,
                 download_prefix,

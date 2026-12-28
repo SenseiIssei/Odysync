@@ -86,6 +86,7 @@ pub fn targets(entry: &CatalogApp) -> BTreeSet<(String, String)> {
             ["x64", "x86", "arm64"].map(|a| pair("machine", a)).into()
         }
         Source::Latest { urls, .. } => urls.keys().map(|a| pair("machine", a)).collect(),
+        Source::Text(text) => text.files.keys().map(|a| pair("machine", a)).collect(),
     }
 }
 
@@ -139,6 +140,10 @@ pub fn problems(entry: &CatalogApp, evidence: &Evidence) -> Vec<String> {
             }
             Source::Chrome => file.url.starts_with(sources::CHROME_FILES),
             Source::DotnetDesktop => file.url.starts_with(sources::DOTNET_FILES),
+            Source::Text(text) => text.files.get(&file.arch).is_some_and(|address| {
+                let fixed = address.split('{').next().unwrap_or(address);
+                file.url.starts_with(fixed)
+            }),
             Source::Latest {
                 download_prefix, ..
             } => file.url.starts_with(download_prefix.as_str()),

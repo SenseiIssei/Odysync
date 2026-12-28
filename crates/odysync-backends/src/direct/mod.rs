@@ -287,6 +287,10 @@ pub async fn resolve(
                 url,
                 sha256: catalog::sha256_from_digest(asset.get("digest").and_then(|v| v.as_str())),
                 size_bytes: asset.get("size").and_then(|v| v.as_u64()),
+                published: release
+                    .get("published_at")
+                    .and_then(|v| v.as_str())
+                    .and_then(|v| v.parse().ok()),
                 ..Release::default()
             }))
         }
@@ -359,6 +363,7 @@ pub async fn resolve(
         Source::Chrome => sources::chrome(client, app, purpose).await,
         Source::DotnetDesktop => sources::dotnet_desktop(client, entry, app, purpose).await,
         Source::Latest { .. } => sources::latest(client, entry, app, purpose).await,
+        Source::Text(text) => sources::text(client, entry, text, app, purpose).await,
     }
 }
 

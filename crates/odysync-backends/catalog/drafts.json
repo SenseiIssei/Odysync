@@ -1,4 +1,736 @@
 {
   "schema": 1,
-  "apps": []
+  "apps": [
+    {
+      "id": "vlc",
+      "name": "VLC media player",
+      "homepage": "https://www.videolan.org/vlc/",
+      "match": {
+        "display_name": "^VLC media player$",
+        "publisher": "^VideoLAN$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://download.videolan.org/pub/videolan/vlc/last/win64/",
+        "version": "href=\"vlc-(?P<v>\\d+(?:\\.\\d+)+)-win64\\.exe\"",
+        "files": {
+          "x64": "https://download.videolan.org/pub/videolan/vlc/{v}/win64/vlc-{v}-win64.exe"
+        },
+        "checksum": {
+          "page": "https://download.videolan.org/pub/videolan/vlc/{v}/win64/vlc-{v}-win64.exe.sha256",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "libreoffice",
+      "name": "LibreOffice",
+      "homepage": "https://www.libreoffice.org/",
+      "match": {
+        "display_name": "^LibreOffice(?: [\\d.]+)?$",
+        "publisher": "^The Document Foundation$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://download.documentfoundation.org/libreoffice/stable/",
+        "version": "href=\"(?P<v>\\d+\\.\\d+\\.\\d+)/\"",
+        "files": {
+          "x64": "https://download.documentfoundation.org/libreoffice/stable/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi"
+        },
+        "checksum": {
+          "page": "https://download.documentfoundation.org/libreoffice/stable/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi.sha256",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
+        },
+        "same_line": 2
+      },
+      "installer": "msi",
+      "processes": [
+        "program\\soffice.bin",
+        "program\\soffice.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "gimp",
+      "name": "GIMP",
+      "homepage": "https://www.gimp.org/",
+      "match": {
+        "display_name": "^GIMP(?: 3[\\d.]*)?$",
+        "publisher": "^The GIMP Team$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.gimp.org/gimp_versions.json",
+        "version": "\"gimp-(?P<v>(?P<line>3\\.\\d*[02468])\\.\\d+)-setup(?P<again>-\\d+)?\\.exe\"",
+        "files": {
+          "x64": "https://download.gimp.org/gimp/v{line}/windows/gimp-{v}-setup{again}.exe"
+        },
+        "checksum": {
+          "page": "https://www.gimp.org/gimp_versions.json",
+          "pattern": "\"{file}\",\\s*\"sha512\":\\s*\"[0-9a-f]+\",\\s*\"sha256\":\\s*\"(?P<sha256>[0-9a-f]{64})\""
+        }
+      },
+      "installer": "inno",
+      "scope_args": {
+        "user": [
+          "/CURRENTUSER"
+        ],
+        "machine": [
+          "/ALLUSERS"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "putty",
+      "name": "PuTTY",
+      "homepage": "https://www.chiark.greenend.org.uk/~sgtatham/putty/",
+      "match": {
+        "display_name": "^PuTTY(?: release [\\d.]+(?: \\(64-bit(?: Arm)?\\))?)?$",
+        "publisher": "^Simon Tatham$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html",
+        "version": "latest release \\((?P<v>\\d+\\.\\d+)\\)",
+        "files": {
+          "x64": "https://the.earth.li/~sgtatham/putty/{v}/w64/putty-64bit-{v}-installer.msi",
+          "x86": "https://the.earth.li/~sgtatham/putty/{v}/w32/putty-{v}-installer.msi",
+          "arm64": "https://the.earth.li/~sgtatham/putty/{v}/wa64/putty-arm64-{v}-installer.msi"
+        },
+        "checksum": {
+          "page": "https://the.earth.li/~sgtatham/putty/{v}/sha256sums",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\S*/{file}\\n"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "PuTTY\\putty.exe",
+        "PuTTY\\pageant.exe",
+        "PuTTY\\psftp.exe",
+        "PuTTY\\pscp.exe",
+        "PuTTY\\plink.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "homepage": "https://signal.org/",
+      "match": {
+        "display_name": "^Signal(?: \\d[\\d.]*)?$",
+        "publisher": "^Signal Messenger"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://updates.signal.org/desktop/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+\\.\\d+\\.\\d+)\\s*$",
+        "files": {
+          "x64": "https://updates.signal.org/desktop/signal-desktop-win-x64-{v}.exe",
+          "arm64": "https://updates.signal.org/desktop/signal-desktop-win-arm64-{v}.exe"
+        },
+        "checksum": {
+          "page": "https://updates.signal.org/desktop/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "notion",
+      "name": "Notion",
+      "homepage": "https://www.notion.com/",
+      "match": {
+        "display_name": "^Notion(?: \\d[\\d.]*)?$",
+        "publisher": "^Notion Labs"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://desktop-release.notion-static.com/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+\\.\\d+\\.\\d+)\\s*$",
+        "files": {
+          "x64": "https://desktop-release.notion-static.com/Notion%20Setup%20{v}.exe"
+        },
+        "checksum": {
+          "page": "https://desktop-release.notion-static.com/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "wireshark",
+      "name": "Wireshark",
+      "homepage": "https://www.wireshark.org/",
+      "match": {
+        "display_name": "^Wireshark(?: \\d[\\d.]*(?: (?:x64|64-bit))?)?$",
+        "publisher": "^The Wireshark developer community"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.wireshark.org/update/0/Wireshark/4.4.0/Windows/x86-64/en-US/stable.xml",
+        "version": "<title>Version (?P<v>\\d+\\.\\d+\\.\\d+)</title>",
+        "files": {
+          "x64": "https://www.wireshark.org/download/win64/all-versions/Wireshark-{v}-x64.exe"
+        },
+        "checksum": {
+          "page": "https://www.wireshark.org/download/SIGNATURES-{v}.txt",
+          "pattern": "SHA256\\({file}\\)=(?P<sha256>[0-9a-f]{64})"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "krita",
+      "name": "Krita",
+      "homepage": "https://krita.org/",
+      "match": {
+        "display_name": "^Krita(?: \\(x64\\) .*)?$",
+        "publisher": "^Krita"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://download.kde.org/stable/krita/",
+        "version": "href=\"(?P<v>\\d+(?:\\.\\d+)+)/\"",
+        "files": {
+          "x64": "https://download.kde.org/stable/krita/{v}/krita-x64-{v}-setup.exe"
+        },
+        "checksum": {
+          "page": "https://download.kde.org/stable/krita/{v}/krita-x64-{v}-setup.exe.sha256",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
+        },
+        "same_line": 1
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "homepage": "https://go.dev/",
+      "match": {
+        "display_name": "^Go(?: Programming Language (?:amd64|386|arm64) go[\\d.]+)?$",
+        "publisher": "^https://go\\.dev$|^https://golang\\.org$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://go.dev/dl/?mode=json",
+        "version": "\"go(?P<v>\\d+(?:\\.\\d+)+)\\.windows-amd64\\.msi\"",
+        "files": {
+          "x64": "https://go.dev/dl/go{v}.windows-amd64.msi",
+          "x86": "https://go.dev/dl/go{v}.windows-386.msi",
+          "arm64": "https://go.dev/dl/go{v}.windows-arm64.msi"
+        },
+        "checksum": {
+          "page": "https://go.dev/dl/?mode=json",
+          "pattern": "\"{file}\",[^}]*?\"sha256\":\\s*\"(?P<sha256>[0-9a-f]{64})\""
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Go\\bin\\go.exe",
+        "Go\\bin\\gofmt.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "zoom",
+      "name": "Zoom Workplace",
+      "homepage": "https://zoom.us/",
+      "match": {
+        "display_name": "^Zoom(?: Workplace)?(?: ?\\((?:64-bit|64bit)\\))?$",
+        "publisher": "^Zoom"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://zoom.us/rest/download?os=win",
+        "version": "\"zoomX64\":\\{\"version\":\"(?P<v>(?P<a>\\d+)\\.(?P<b>\\d+)\\.\\d+\\.(?P<d>\\d+))\"",
+        "files": {
+          "x64": "https://cdn.zoom.us/prod/{v}/x64/ZoomInstallerFull.msi"
+        },
+        "recorded": "{a}.{b}.{d}"
+      },
+      "installer": "msi",
+      "processes": [
+        "bin\\Zoom.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "vivaldi",
+      "name": "Vivaldi",
+      "homepage": "https://vivaldi.com/",
+      "match": {
+        "display_name": "^Vivaldi$",
+        "publisher": "^Vivaldi Technologies"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://update.vivaldi.com/update/1.0/public/appcast.x64.xml",
+        "version": "/Vivaldi\\.(?P<v>\\d+(?:\\.\\d+){3})\\.x64\\.exe\"",
+        "files": {
+          "x64": "https://downloads.vivaldi.com/stable/Vivaldi.{v}.x64.exe"
+        }
+      },
+      "installer": "exe",
+      "extra_args": [
+        "--vivaldi-silent",
+        "--do-not-launch-chrome"
+      ],
+      "scope_args": {
+        "machine": [
+          "--system-level"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "zotero",
+      "name": "Zotero",
+      "homepage": "https://www.zotero.org/",
+      "match": {
+        "display_name": "^Zotero(?: \\d[\\d.]*)?(?: \\(x64 en-US\\))?$",
+        "publisher": "^Corporation for Digital Scholarship$"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.zotero.org/download/client/version?channel=release",
+        "version": "\"win-x64\":\\s*\"(?P<v>\\d+(?:\\.\\d+)+)\"",
+        "files": {
+          "x64": "https://download.zotero.org/client/release/{v}/Zotero-{v}_x64_setup.exe"
+        }
+      },
+      "installer": "exe",
+      "extra_args": [
+        "/S",
+        "/InstallDirectoryPath={install_dir}"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "bruno",
+      "name": "Bruno",
+      "homepage": "https://www.usebruno.com/",
+      "match": {
+        "display_name": "^Bruno(?: \\d[\\d.]*)?$",
+        "publisher": "(?i)bruno"
+      },
+      "source": {
+        "type": "github",
+        "repo": "usebruno/bruno",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^bruno_[\\d.]+_x64_win\\.exe$",
+          "arm64": "^bruno_[\\d.]+_arm64_win\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "moonlight",
+      "name": "Moonlight",
+      "homepage": "https://moonlight-stream.org/",
+      "match": {
+        "display_name": "^Moonlight(?: Game Streaming Client)?$",
+        "publisher": "^Moonlight"
+      },
+      "source": {
+        "type": "github",
+        "repo": "moonlight-stream/moonlight-qt",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^MoonlightSetup-[\\d.]+\\.exe$",
+          "arm64": "^MoonlightSetup-[\\d.]+\\.exe$"
+        }
+      },
+      "installer": "burn",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "mattermost",
+      "name": "Mattermost",
+      "homepage": "https://mattermost.com/",
+      "match": {
+        "display_name": "^Mattermost$",
+        "publisher": "^Mattermost"
+      },
+      "source": {
+        "type": "github",
+        "repo": "mattermost/desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^mattermost-desktop-[\\d.]+-win-x64\\.msi$",
+          "arm64": "^mattermost-desktop-[\\d.]+-win-arm64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Mattermost.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "beekeeper-studio",
+      "name": "Beekeeper Studio",
+      "homepage": "https://www.beekeeperstudio.io/",
+      "match": {
+        "display_name": "^Beekeeper Studio(?: \\d[\\d.]*)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "beekeeper-studio/beekeeper-studio",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Beekeeper-Studio-Setup-[\\d.]+\\.exe$",
+          "arm64": "^Beekeeper-Studio-Setup-[\\d.]+-arm64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "mongodb-compass",
+      "name": "MongoDB Compass",
+      "homepage": "https://www.mongodb.com/products/tools/compass",
+      "match": {
+        "display_name": "^MongoDB Compass$",
+        "publisher": "^MongoDB"
+      },
+      "source": {
+        "type": "github",
+        "repo": "mongodb-js/compass",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^mongodb-compass-[\\d.]+-win32-x64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "MongoDBCompass.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "bambu-studio",
+      "name": "Bambu Studio",
+      "homepage": "https://bambulab.com/en/download/studio",
+      "match": {
+        "display_name": "^Bambu Studio$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "bambulab/BambuStudio",
+        "tag": "^v(?P<v>\\d+(?:\\.\\d+){3})$",
+        "assets": {
+          "x64": "^Bambu_Studio_v[\\d.]+-\\d+\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "orcaslicer",
+      "name": "OrcaSlicer",
+      "homepage": "https://www.orcaslicer.com/",
+      "match": {
+        "display_name": "^OrcaSlicer$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "OrcaSlicer/OrcaSlicer",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^OrcaSlicer_Windows_Installer_V[\\d.]+_x64\\.exe$",
+          "arm64": "^OrcaSlicer_Windows_Installer_V[\\d.]+_arm64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "openshot",
+      "name": "OpenShot Video Editor",
+      "homepage": "https://www.openshot.org/",
+      "match": {
+        "display_name": "^OpenShot Video Editor(?: version [\\d.]+)?$",
+        "publisher": "^OpenShot"
+      },
+      "source": {
+        "type": "github",
+        "repo": "OpenShot/openshot-qt",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^OpenShot-v[\\d.]+-x86_64\\.exe$",
+          "x86": "^OpenShot-v[\\d.]+-x86\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "yubico-authenticator",
+      "name": "Yubico Authenticator",
+      "homepage": "https://www.yubico.com/products/yubico-authenticator/",
+      "match": {
+        "display_name": "^Yubico Authenticator$",
+        "publisher": "^Yubico"
+      },
+      "source": {
+        "type": "github",
+        "repo": "Yubico/yubioath-flutter",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^yubico-authenticator-[\\d.]+-win-x64\\.msi$",
+          "arm64": "^yubico-authenticator-[\\d.]+-win-arm64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Yubico Authenticator\\authenticator.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "trezor-suite",
+      "name": "Trezor Suite",
+      "homepage": "https://trezor.io/trezor-suite",
+      "match": {
+        "display_name": "^Trezor Suite(?: \\d[\\d.]*)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "trezor/trezor-suite",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Trezor-Suite-[\\d.]+-win-x64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "podman-desktop",
+      "name": "Podman Desktop",
+      "homepage": "https://podman-desktop.io/",
+      "match": {
+        "display_name": "^Podman Desktop(?: \\d[\\d.]*)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "podman-desktop/podman-desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^podman-desktop-[\\d.]+-setup-x64\\.exe$",
+          "arm64": "^podman-desktop-[\\d.]+-setup-arm64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "zed",
+      "name": "Zed",
+      "homepage": "https://zed.dev/",
+      "match": {
+        "display_name": "^Zed$",
+        "publisher": "^Zed Industries"
+      },
+      "source": {
+        "type": "github",
+        "repo": "zed-industries/zed",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Zed-x86_64\\.exe$",
+          "arm64": "^Zed-aarch64\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "rocket-chat",
+      "name": "Rocket.Chat",
+      "homepage": "https://www.rocket.chat/",
+      "match": {
+        "display_name": "^Rocket\\.Chat(?: \\d[\\d.]*)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "RocketChat/Rocket.Chat.Electron",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^rocketchat-[\\d.]+-win-x64\\.exe$",
+          "x86": "^rocketchat-[\\d.]+-win-ia32\\.exe$",
+          "arm64": "^rocketchat-[\\d.]+-win-arm64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "scope_args": {
+        "user": [
+          "/currentuser"
+        ],
+        "machine": [
+          "/allusers"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "git-lfs",
+      "name": "Git LFS",
+      "homepage": "https://git-lfs.com/",
+      "match": {
+        "display_name": "^Git LFS(?: version [\\d.]+)?$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "git-lfs/git-lfs",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^git-lfs-windows-v[\\d.]+\\.exe$",
+          "x86": "^git-lfs-windows-v[\\d.]+\\.exe$",
+          "arm64": "^git-lfs-windows-v[\\d.]+\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "azure-cli",
+      "name": "Microsoft Azure CLI",
+      "homepage": "https://learn.microsoft.com/cli/azure/",
+      "match": {
+        "display_name": "^Microsoft Azure CLI(?: \\(64-bit\\))?$",
+        "publisher": "^Microsoft Corporation$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "Azure/azure-cli",
+        "tag": "^azure-cli-(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^azure-cli-[\\d.]+-x64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "Azure\\CLI2\\python.exe"
+      ],
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "azure-storage-explorer",
+      "name": "Microsoft Azure Storage Explorer",
+      "homepage": "https://azure.microsoft.com/products/storage/storage-explorer/",
+      "match": {
+        "display_name": "^Microsoft Azure Storage Explorer(?: version [\\d.]+)?$",
+        "publisher": "^Microsoft Corporation$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "microsoft/AzureStorageExplorer",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^StorageExplorer-windows-x64\\.exe$",
+          "arm64": "^StorageExplorer-windows-arm64\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "scope_args": {
+        "user": [
+          "/CURRENTUSER"
+        ],
+        "machine": [
+          "/ALLUSERS"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "heidisql",
+      "name": "HeidiSQL",
+      "homepage": "https://www.heidisql.com/",
+      "match": {
+        "display_name": "^HeidiSQL(?: \\d[\\d.]*)?$",
+        "publisher": "^Ansgar Becker$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "HeidiSQL/HeidiSQL",
+        "tag": "^v(?P<v>\\d+(?:\\.\\d+)+)$",
+        "assets": {
+          "x64": "^HeidiSQL_[\\d.]+_Setup\\.exe$"
+        }
+      },
+      "installer": "inno",
+      "scope_args": {
+        "user": [
+          "/CURRENTUSER"
+        ],
+        "machine": [
+          "/ALLUSERS"
+        ]
+      },
+      "signer": "UNPROVEN"
+    },
+    {
+      "id": "anki",
+      "name": "Anki",
+      "homepage": "https://apps.ankiweb.net/",
+      "match": {
+        "display_name": "^Anki$"
+      },
+      "source": {
+        "type": "github",
+        "repo": "ankitects/anki",
+        "tag": "^(?P<v>\\d+\\.\\d+(?:\\.\\d+)?)$",
+        "assets": {
+          "x64": "^anki-[\\d.]+-win-x64\\.msi$",
+          "arm64": "^anki-[\\d.]+-win-arm64\\.msi$"
+        }
+      },
+      "installer": "msi",
+      "processes": [
+        "anki.exe"
+      ],
+      "signer": "UNPROVEN"
+    }
+  ]
 }
