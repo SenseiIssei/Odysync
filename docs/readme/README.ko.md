@@ -63,14 +63,14 @@ Odysync는 내려받은 모든 설치 파일을 검사합니다. 하나라도 �
 4. **체크섬**: 개발사가 공개한 값이 있으면 그 값과 일치합니다.
 5. **서명**: 유효하며 Odysync가 예상한 개발사의 것입니다. 다른 누군가의 유효한 서명으로는 부족합니다.
 
-## 개발사에서 바로 받는 프로그램 66개
+## 개발사에서 바로 받는 프로그램 69개
 
 Windows에서 Odysync는 패키지 관리자 없이도 이 프로그램들을 업데이트할 수 있습니다. winget, Chocolatey, Scoop을 쓴다면 그쪽 프로그램도 업데이트할 수 있습니다. macOS와 Linux에서는 Homebrew, apt, dnf, pacman, Flatpak 등과 함께 작동합니다.
 
 <details>
 <summary>모든 프로그램 보기</summary>
 
-.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 </details>
 

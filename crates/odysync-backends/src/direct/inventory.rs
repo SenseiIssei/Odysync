@@ -70,6 +70,11 @@ pub fn install_dir_from(
 ///
 /// So the program itself is asked, and the folder where it cannot be. Nothing
 /// is read for what lives in the 32-bit program folder, which is most of them.
+///
+/// Bundles of several packages are always listed here, and their icon is that
+/// of the bundle in Windows' package cache. It says nothing about the program:
+/// Moonlight, a 64-bit one, was never updated for it. A bundle chooses what
+/// fits this computer.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn arch_in_32bit_view(
     install_dir: Option<&Path>,
@@ -84,8 +89,14 @@ fn arch_in_32bit_view(
     if within(&folders.x86) {
         return "x86";
     }
-    let program = display_icon
-        .and_then(executable_path)
+    let icon = display_icon.and_then(executable_path);
+    if icon
+        .as_deref()
+        .is_some_and(|path| path.to_ascii_lowercase().contains(r"\package cache\"))
+    {
+        return native;
+    }
+    let program = icon
         // The uninstaller is as 32-bit as the installer that wrote it.
         .filter(|path| !path.to_ascii_lowercase().contains("unins"));
     if let Some(arch) = program.and_then(|p| arch_of_executable(Path::new(&p))) {
@@ -519,6 +530,12 @@ mod tests {
         assert_eq!(arch(r"C:\Program Files\obs-studio", None), "x64");
         assert_eq!(arch(r"c:\program files\HandBrake", None), "x64");
         assert_eq!(arch(r"C:\Program Files (x86)\Old", None), "x86");
+
+        // Moonlight: a bundle, listed with an icon in the package cache.
+        let cache = r"C:\ProgramData\Package Cache\{0b1}";
+        let icon = format!(r"{cache}\MoonlightSetup.exe,0");
+        assert_eq!(arch(cache, Some(&icon)), "x64");
+        assert_eq!(arch(r"C:\Program Files (x86)\Old", Some(&icon)), "x86");
 
         // Anywhere else only the program knows.
         let dir = elsewhere.path();

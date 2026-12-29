@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from the publisher and pass the same checks as an update: checksum, signer
   and version. Before anything is installed Odysync shows what, in which
   version and for whom. A program that is there already is left alone. Offered
-  are 63 of the 66 programs that Odysync updates: those where it is proven for
+  are 66 of the 69 programs that Odysync updates: those where it is proven for
   whom they are installed.
 - **Take your programs along to another computer:** `odysync programs export`
   writes a list, `odysync programs import` shows what of it is missing and
@@ -44,6 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   policies stand, and the list of Windows apps. They cannot close, switch,
   remove or install anything new there, not even with `--allow-changes`, and
   undoing a privacy setting is refused.
+- **Bruno, Moonlight and OpenShot are updated straight from their publisher.**
+  Real installs have shown how Windows lists them.
 
 ## [3.5.0] - 2026-12-28
 
