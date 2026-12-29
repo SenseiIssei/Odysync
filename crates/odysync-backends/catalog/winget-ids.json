@@ -1,13 +1,8 @@
 {
-  "winscp": "WinSCP.WinSCP",
-  "keepass": "DominikReichl.KeePass",
   "wiztree": "AntibodySoftware.WizTree",
   "cpu-z": "CPUID.CPU-Z",
   "hwmonitor": "CPUID.HWMonitor",
   "xnview-mp": "XnSoft.XnViewMP",
-  "reaper": "Cockos.REAPER",
-  "foobar2000": "PeterPawlowski.foobar2000",
-  "typora": "appmakes.Typora",
   "mp3tag": "FlorianHeidenreich.Mp3tag",
   "mediainfo": "MediaArea.MediaInfo.GUI",
   "kdenlive": "KDE.Kdenlive",

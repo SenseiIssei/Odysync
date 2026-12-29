@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "simplenote",
+  "version": "2.27.3",
+  "checked_at": "2026-12-29T18:19:03.7333691Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/Automattic/simplenote-electron/releases/download/v2.27.3/Simplenote-win-2.27.3-x64.exe",
+      "size_bytes": 114254960,
+      "sha256": "62fcec32d8f62ae53eb6cc73828e6af1d82d98297e3e8d044a444eb256f35d5d",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Automattic Inc., O=Automattic Inc., L=San Francisco, S=California, C=US",
+      "kind": "nsis",
+      "file_version": "2.27.3",
+      "product_name": "Simplenote"
+    }
+  ]
+}

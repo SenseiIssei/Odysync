@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "cpu-z",
+  "version": "3.02.1",
+  "checked_at": "2026-12-29T18:15:51.9442873Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.cpuid.com/cpu-z/cpu-z_3.02.1-en.exe",
+      "size_bytes": 4869352,
+      "sha256": "ee46f1ab5a4165bb64a9a51c51cfae579ac1c2f869f976efee245aef11e11a9e",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=CPUID, O=CPUID, S=Nord, C=FR, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FR, SERIALNUMBER=493 590 202 00047",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "CPUID CPU-Z"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download.cpuid.com/cpu-z/cpu-z_3.02.1-en.exe",
+      "size_bytes": 4869352,
+      "sha256": "ee46f1ab5a4165bb64a9a51c51cfae579ac1c2f869f976efee245aef11e11a9e",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=CPUID, O=CPUID, S=Nord, C=FR, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FR, SERIALNUMBER=493 590 202 00047",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "CPUID CPU-Z"
+    }
+  ]
+}

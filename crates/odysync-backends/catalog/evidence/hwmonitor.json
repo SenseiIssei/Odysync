@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "hwmonitor",
+  "version": "1.69",
+  "checked_at": "2026-12-29T18:15:53.4117161Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.cpuid.com/hwmonitor/hwmonitor_1.69.exe",
+      "size_bytes": 3686848,
+      "sha256": "8b0223e66f90f2150a6a44c2524cb9338e41026240c2ea4a163eae5e77f6f176",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=CPUID, O=CPUID, S=Nord, C=FR, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FR, SERIALNUMBER=493 590 202 00047",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "CPUID HWMonitor"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download.cpuid.com/hwmonitor/hwmonitor_1.69.exe",
+      "size_bytes": 3686848,
+      "sha256": "8b0223e66f90f2150a6a44c2524cb9338e41026240c2ea4a163eae5e77f6f176",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=CPUID, O=CPUID, S=Nord, C=FR, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=FR, SERIALNUMBER=493 590 202 00047",
+      "kind": "inno",
+      "file_version": null,
+      "product_name": "CPUID HWMonitor"
+    }
+  ]
+}

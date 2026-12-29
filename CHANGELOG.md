@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   they are an installer and are older than 30 days. Nothing is picked
   beforehand, what you pick goes to the Recycle Bin, and automatic care never
   touches them.
+- **18 more programs are updated straight from their publisher,** and can be
+  installed with `odysync install`: Canva, CPU-Z, FastStone Image Viewer,
+  HWMonitor, Kdenlive, Logseq, MediaInfo, Modrinth App, Mp3tag, Plex,
+  PrusaSlicer, Simplenote, Streamlabs Desktop, TeamSpeak 3, Todoist, Tuta Mail,
+  WizTree and XnView MP. That makes 87.
 
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files

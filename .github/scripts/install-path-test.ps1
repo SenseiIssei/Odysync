@@ -154,7 +154,7 @@ function Find-TextReleases {
     $source = $entry.source
     # Not Invoke-WebRequest: Tuta speaks TLS 1.3 only, which this PowerShell
     # does not know.
-    $page = & curl.exe -fsSL --proto '=https' --max-time 60 $source.page | Out-String
+    $page = & curl.exe -fsSL -A 'Odysync-CI (+https://github.com/SenseiIssei/Odysync)' --proto '=https' --max-time 60 $source.page | Out-String
     if ($LASTEXITCODE) { throw "$($source.page) could not be read: curl ended with $LASTEXITCODE" }
     $found = @([regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
         Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending)
@@ -783,6 +783,7 @@ $runs = @{
     'rustdesk'  = @('RustDesk')
     'greenshot' = @('Greenshot')
     'ollama'    = @('ollama app', 'ollama')
+    'plex'      = @('Plex')
 }
 if ($runs.ContainsKey($App)) {
     $names = $runs[$App]
