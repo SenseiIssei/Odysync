@@ -25,10 +25,24 @@ use crate::open_programs::Program;
 #[cfg(windows)]
 mod registry;
 
-/// The programs `.github/scripts/undo-test.ps1` updates and takes back. They
+/// The programs `.github/scripts/undo-test.ps1` updated and took back. They
 /// keep the user's data outside of their own folder; Telegram, for one, does
-/// not. A program is added here together with its test.
-pub const TRIED: &[&str] = &["dbeaver", "greenshot", "joplin"];
+/// not. And the version before has to read what the newer one has written.
+/// Joplin, Signal, Trezor Suite and Modrinth change their data with some
+/// updates; their older versions then do not start or delete them.
+pub const TRIED: &[&str] = &["dbeaver", "greenshot"];
+
+/// Programs the same script tries, and nobody is offered yet. One moves up to
+/// [`TRIED`] once that was seen to work. What speaks for them:
+///
+/// - `gimp`: an unknown setting is kept and a damaged file is replaced by the
+///   defaults after a backup; every new series has a settings folder of its own.
+/// - `heidisql`: single settings in the registry, read by name, without a
+///   version of their format.
+/// - `podman-desktop`: one `settings.json`, unknown keys are kept.
+/// - `vscode`: Microsoft keeps its data readable for the version before and
+///   tests going back.
+pub const CANDIDATES: &[&str] = &["gimp", "heidisql", "podman-desktop", "vscode"];
 
 fn said(id: &str, en: &str, name: &str) -> Said {
     Said::new(id, en).with("name", name)
@@ -59,6 +73,7 @@ fn with_rights() -> Said {
 pub struct Undo {
     kept: KeptVersions,
     local: PathBuf,
+    candidates: bool,
 }
 
 impl Undo {
@@ -67,7 +82,15 @@ impl Undo {
         Some(Self {
             kept: KeptVersions::at(KeptVersions::default_place()?),
             local: odysync_core::kept_versions::local_data()?,
+            candidates: false,
         })
+    }
+
+    /// With the [`CANDIDATES`] as well. Only for their test.
+    #[must_use]
+    pub fn with_candidates(mut self) -> Self {
+        self.candidates = true;
+        self
     }
 
     pub fn kept(&self) -> &KeptVersions {
@@ -84,7 +107,7 @@ impl Undo {
             let catalog = Catalog::embedded();
             let mut installed = None;
             let why = |c: &UpdateCandidate| {
-                if let Some(why) = never(c) {
+                if let Some(why) = this.never(c) {
                     return Some(why);
                 }
                 // Read once, and only if somebody needs it.
@@ -131,7 +154,7 @@ impl Undo {
 
     /// Keep what is installed of `candidate`, if it can be put back.
     fn keep(&self, candidate: &UpdateCandidate) -> Result<bool> {
-        if never(candidate).is_some() {
+        if self.never(candidate).is_some() {
             return Ok(false);
         }
         let native = &candidate.id.native;
@@ -190,6 +213,11 @@ impl Undo {
         }
         let name = &version.name;
         let native = version.id.strip_prefix("direct:");
+        // It may have been kept before this was known.
+        let entry = native.and_then(parse_native_id).map(|(_, entry, _)| entry);
+        if let Some(why) = entry.and_then(|entry| self.not_offered(entry, name)) {
+            return Err(Error::Said(why));
+        }
         let program = native
             .and_then(|n| Program::find(&Catalog::embedded(), installed.to_vec(), n))
             .ok_or_else(|| changed(name))?;
@@ -247,25 +275,29 @@ impl Undo {
         tracing::info!(id, version = %version.from, "an update was taken back");
         Ok(version)
     }
-}
 
-/// What can be said without looking at the computer.
-fn never(candidate: &UpdateCandidate) -> Option<Said> {
-    let name = &candidate.name;
-    if candidate.id.backend != BackendKind::Direct {
-        return Some(not_tried(name));
+    /// What can be said without looking at the computer.
+    fn never(&self, candidate: &UpdateCandidate) -> Option<Said> {
+        let name = &candidate.name;
+        if candidate.id.backend != BackendKind::Direct {
+            return Some(not_tried(name));
+        }
+        let Some((scope, entry, _)) = parse_native_id(&candidate.id.native) else {
+            return Some(not_tried(name));
+        };
+        if scope == Scope::Machine {
+            let en = "{name} is installed for all users. Such updates cannot be taken back yet.";
+            return Some(said("undo.everyUser", en, name));
+        }
+        self.not_offered(entry, name)
+            .or_else(|| odysync_core::platform::has_rights_the_user_lacks().then(with_rights))
     }
-    let Some((scope, entry, _)) = parse_native_id(&candidate.id.native) else {
-        return Some(not_tried(name));
-    };
-    if scope == Scope::Machine {
-        let en = "{name} is installed for all users. Such updates cannot be taken back yet.";
-        return Some(said("undo.everyUser", en, name));
+
+    /// Why this program is none of those that can be taken back.
+    fn not_offered(&self, entry: &str, name: &str) -> Option<Said> {
+        let known = TRIED.contains(&entry) || (self.candidates && CANDIDATES.contains(&entry));
+        (!cfg!(windows) || !known).then(|| not_tried(name))
     }
-    if !cfg!(windows) || !TRIED.contains(&entry) {
-        return Some(not_tried(name));
-    }
-    odysync_core::platform::has_rights_the_user_lacks().then(with_rights)
 }
 
 fn not_tried(name: &str) -> Said {
@@ -306,7 +338,7 @@ impl KeepsVersions for Undo {
     }
 
     async fn after(&self, candidate: &UpdateCandidate, outcome: &ApplyOutcome) {
-        if never(candidate).is_some() {
+        if self.never(candidate).is_some() {
             return;
         }
         let (this, id) = (self.clone(), candidate.id.to_string());
@@ -342,28 +374,66 @@ mod tests {
         }
     }
 
+    fn undo_in(dir: &Path) -> Undo {
+        Undo {
+            kept: KeptVersions::at(dir.join("kept")),
+            local: dir.join("Local"),
+            candidates: false,
+        }
+    }
+
     #[test]
     fn what_was_not_tried_is_said_before_the_update() {
-        let why = |backend, native| never(&candidate(backend, native)).map(|w| w.id);
-        let direct = |native| why(BackendKind::Direct, native);
-        assert_eq!(direct("machine:joplin").as_deref(), Some("undo.everyUser"));
+        let undo = undo_in(Path::new("nowhere"));
+        let why = |backend, native: &str| undo.never(&candidate(backend, native)).map(|w| w.id);
+        let direct = |native: &str| why(BackendKind::Direct, native);
+        assert_eq!(direct("machine:dbeaver").as_deref(), Some("undo.everyUser"));
+        assert_eq!(direct("user:joplin").as_deref(), Some("undo.notTried"));
         assert_eq!(
             direct("user:telegram-desktop").as_deref(),
             Some("undo.notTried")
         );
-        assert_eq!(direct("joplin").as_deref(), Some("undo.notTried"));
+        assert_eq!(direct("dbeaver").as_deref(), Some("undo.notTried"));
         let winget = why(BackendKind::Winget, "Joplin.Joplin");
         assert_eq!(winget.as_deref(), Some("undo.notTried"));
         if cfg!(windows) && !odysync_core::platform::has_rights_the_user_lacks() {
-            assert_eq!(direct("user:joplin"), None);
+            assert_eq!(direct("user:dbeaver"), None);
         }
+    }
+
+    #[test]
+    fn a_candidate_is_offered_to_nobody_but_its_test() {
+        let undo = undo_in(Path::new("nowhere"));
+        for id in CANDIDATES {
+            assert!(!TRIED.contains(id), "{id}");
+            let candidate = candidate(BackendKind::Direct, &format!("user:{id}"));
+            let why = |undo: &Undo| undo.never(&candidate).map(|w| w.id);
+            assert_eq!(why(&undo).as_deref(), Some("undo.notTried"), "{id}");
+            if cfg!(windows) && !odysync_core::platform::has_rights_the_user_lacks() {
+                assert_eq!(why(&undo.clone().with_candidates()), None, "{id}");
+            }
+        }
+    }
+
+    /// Kept by a version of Odysync that still offered it.
+    #[test]
+    fn what_is_kept_of_a_program_no_longer_offered_is_not_put_back() {
+        if odysync_core::platform::has_rights_the_user_lacks() {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let id = PackageId::new(BackendKind::Direct, "user:joplin");
+        let entry = odysync_core::kept_versions::Entry::default();
+        let kept = KeptVersion::new(&id, "Joplin", "1", dir.path().join("Joplin"), entry);
+        let why = undo_in(dir.path()).ready(&kept, &[]).unwrap_err();
+        assert_eq!(why.said().id, "undo.notTried");
     }
 
     /// The kind of installer decides whether its folder is all there is.
     #[test]
     fn every_program_that_was_tried_is_one_that_can_be() {
         let catalog = Catalog::embedded();
-        for id in TRIED {
+        for id in TRIED.iter().chain(CANDIDATES) {
             let app = catalog.find(id).expect(id).example(Scope::User, "x64");
             assert!(
                 matches!(app.technology, Technology::Inno | Technology::Other),
@@ -376,12 +446,9 @@ mod tests {
     fn an_install_in_an_unusual_place_is_not_touched() {
         let dir = tempfile::tempdir().unwrap();
         let local = dir.path().join("Local");
-        let undo = Undo {
-            kept: KeptVersions::at(dir.path().join("kept")),
-            local: local.clone(),
-        };
+        let undo = undo_in(dir.path());
         let mut app = Catalog::embedded()
-            .find("joplin")
+            .find("dbeaver")
             .unwrap()
             .example(Scope::User, "x64");
         let mut why = |place: Option<PathBuf>, technology| {

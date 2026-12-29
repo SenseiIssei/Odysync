@@ -121,11 +121,22 @@ function New-Release([string] $version, [string] $url, [string] $digest, [string
     }
 }
 
-# What the catalogue itself asks. It names only the newest version.
+# What the catalogue itself asks. It names only the newest version, which is all
+# a first install needs.
 function Find-JsonRelease {
     $endpoint = $entry.source.endpoints.PSObject.Properties | Where-Object { $_.Name -like '*-x64' } | Select-Object -First 1
     $answer = Invoke-RestMethod $endpoint.Value -TimeoutSec 60
-    New-Release (Get-Field $answer $entry.source.version_field) (Get-Field $answer $entry.source.url_field)
+    $newest = New-Release (Get-Field $answer $entry.source.version_field) (Get-Field $answer $entry.source.url_field)
+    $newest
+    if ($App -ne 'vscode') { return }
+    # Microsoft lists every version and answers for each like for the newest.
+    $api = 'https://update.code.visualstudio.com/api'
+    # Unrolled by the assignment, as above.
+    $all = Invoke-RestMethod "$api/releases/stable" -TimeoutSec 60
+    $before = $all | Where-Object { (ConvertTo-Version $_) -lt $newest.Version } | Select-Object -First 1
+    if (-not $before) { return }
+    $answer = Invoke-RestMethod "$api/versions/$before/win32-x64-user/stable" -TimeoutSec 60
+    New-Release $answer.productVersion $answer.url "sha256:$($answer.sha256hash)"
 }
 
 # The page the catalogue reads names the newest version, and the address of a
