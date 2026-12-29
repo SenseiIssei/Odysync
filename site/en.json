@@ -11,11 +11,11 @@
 "yes": "Installed", "no": "Refused", "wrong": "someone else",
 "does_head": "What it takes care of",
 "does": [
-["Programs", "Finds new versions and installs them. If a program is open, Odysync asks it to close or waits until you are done. You can uninstall programs here too."],
+["Programs", "Finds new versions and installs them. If a program is open, Odysync asks it to close or waits until you are done. You can also install new programs here, and uninstall old ones."],
 ["Drivers", "From Windows Update, or from NVIDIA directly. The current driver is saved first, and nothing is installed until you say so."],
-["Junk files", "Temporary files, caches, large and duplicate files. You see the size first, and choose what goes."],
+["Junk files", "Temporary files, caches, large and duplicate files, and what uninstalled programs left behind. You see the size first, and choose what goes."],
 ["All of it by itself", "Daily or weekly, while nobody is at the computer. Not on battery, and not during a game, film or presentation."],
-["An overview", "Which devices are in your computer and which driver they use, which folders take up the space, and what starts along with Windows."]
+["An overview", "Which devices are in your computer and which driver they use, which folders take up the space, which program is using a file, and what starts along with Windows."]
 ],
 "home_alt": "Start page of Odysync: three updates are ready and 7 GB can be cleared",
 "home_note": "The start page says how the computer is doing and what is waiting for you. Shown with sample data.",

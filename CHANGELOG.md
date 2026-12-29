@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-29
+
 ### Added
 - **Which program uses this file?** Choose a file or a folder and see the
   programs that have it open, and ask them to close (Windows). Nothing is

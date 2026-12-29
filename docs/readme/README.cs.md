@@ -25,19 +25,19 @@ Zdarma a open source. Žádné reklamy, žádný účet, žádná telemetrie.
 ## O co se postará
 
 **Programy**<br>
-Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat.
+Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i nainstalovat a odinstalovat.
 
 **Ovladače**<br>
 Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje.
 
 **Nepotřebné soubory**<br>
-Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí.
+Dočasné soubory, mezipaměti, velké a duplicitní soubory a to, co zbylo po odinstalovaných programech. Nejdřív vidíte velikost, pak vyberete, co zmizí.
 
 **Všechno samo**<br>
 Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci.
 
 **Přehled**<br>
-Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo a co se spouští s Windows.
+Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo, který program používá určitý soubor a co se spouští s Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-cs-dark.webp">

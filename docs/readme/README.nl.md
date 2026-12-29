@@ -25,19 +25,19 @@ Gratis en open source. Geen reclame, geen account, geen telemetrie.
 ## Waar het voor zorgt
 
 **Programma’s**<br>
-Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Verwijderen kan hier ook.
+Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Installeren en verwijderen kan hier ook.
 
 **Stuurprogramma’s**<br>
 Via Windows Update of rechtstreeks van NVIDIA. Het huidige stuurprogramma wordt eerst bewaard, en er wordt niets geïnstalleerd zonder jouw akkoord.
 
 **Overbodige bestanden**<br>
-Tijdelijke bestanden, caches, grote en dubbele bestanden. Je ziet eerst de grootte en kiest dan wat weg mag.
+Tijdelijke bestanden, caches, grote en dubbele bestanden, en wat verwijderde programma’s achterlaten. Je ziet eerst de grootte en kiest dan wat weg mag.
 
 **Alles vanzelf**<br>
 Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie.
 
 **Een overzicht**<br>
-Welke apparaten in je computer zitten en welk stuurprogramma ze gebruiken, welke mappen ruimte innemen en wat met Windows mee opstart.
+Welke apparaten in je computer zitten en welk stuurprogramma ze gebruiken, welke mappen ruimte innemen, welk programma een bestand gebruikt en wat met Windows mee opstart.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-nl-dark.webp">

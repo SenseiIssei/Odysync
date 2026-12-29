@@ -11,11 +11,11 @@
 "yes": "Zainstalowano", "no": "Odrzucono", "wrong": "ktoś inny",
 "does_head": "Czym się zajmuje",
 "does": [
-["Programy", "Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy."],
+["Programy", "Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też instalować i odinstalowywać programy."],
 ["Sterowniki", "Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje."],
-["Zbędne pliki", "Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć."],
+["Zbędne pliki", "Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki oraz to, co zostało po odinstalowanych programach. Najpierw widzisz rozmiar, potem wybierasz, co usunąć."],
 ["Wszystko automatycznie", "Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji."],
-["Przegląd", "Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce i co uruchamia się razem z Windows."]
+["Przegląd", "Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce, który program używa danego pliku i co uruchamia się razem z Windows."]
 ],
 "home_alt": "Strona główna Odysync: trzy aktualizacje są gotowe, można zwolnić 7 GB",
 "home_note": "Strona główna mówi, w jakim stanie jest komputer i co na ciebie czeka. Tu z przykładowymi danymi.",

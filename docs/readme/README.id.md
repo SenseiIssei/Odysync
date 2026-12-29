@@ -25,19 +25,19 @@ Gratis dan sumber terbuka. Tanpa iklan, tanpa akun, tanpa telemetri.
 ## Yang diurusnya
 
 **Program**<br>
-Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini.
+Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dipasang dan dihapus dari sini.
 
 **Driver**<br>
 Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju.
 
 **File sampah**<br>
-File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
+File sementara, cache, file besar, file ganda, dan sisa program yang sudah dihapus. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
 
 **Semuanya otomatis**<br>
 Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi.
 
 **Ringkasan**<br>
-Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, dan apa yang ikut berjalan bersama Windows.
+Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, program mana yang sedang memakai suatu file, dan apa yang ikut berjalan bersama Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-id-dark.webp">

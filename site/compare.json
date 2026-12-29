@@ -23,7 +23,7 @@
 "fits_head": "Which one fits you",
 "fits": [
 ["Update as many Windows programs as possible, without a package manager", "Patch My PC Home Updater", "It is free and names over 500 programs. [pmp]"],
-["Find, install and remove software from package managers", "UniGetUI", "It can also save your list of programs and install it again on a new computer. [uni]"],
+["Find, install and remove software from package managers", "UniGetUI", "It can save your list of programs and install it again on a new computer. [uni]"],
 ["Update everything with one command", "Topgrade", "It finds the update tools you already have and runs them. [top]"],
 ["Only clean up, but thoroughly", "BleachBit", "It also manages cookies, and can load thousands of extra cleaning rules. [bb]"],
 ["Programs, drivers and junk files in one app that checks who signed an installer", "Odysync", "That is what I build it for. [ody]"]
@@ -34,8 +34,8 @@
 "rows": [
 ["Programs", "{count} straight from the maker. With winget, Chocolatey or Scoop, what those know as well [ody]", "What your package managers offer, among them WinGet, Scoop and Chocolatey [uni]", "Over 500, portable ones too [pmp]", "Over 1,100 [su]"],
 ["Updates by itself", "Yes, daily or weekly [ody]", "Yes, on a schedule [uni]", "Yes, on a schedule [pmp]", "Only in the paid version [su]"],
-["Installs new programs", "No", "Yes [uni]", "Yes [pmp]", "Yes [su]"],
-["Uninstalls programs", "Yes, with the program’s own uninstaller [ody]", "Yes, several at once [uni]", "Yes, several at once [pmp]", "Not mentioned. IObit has a separate program for it [su]"],
+["Installs new programs", "Yes, those on its own list, on Windows [ody]", "Yes [uni]", "Yes [pmp]", "Yes [su]"],
+["Uninstalls programs", "Yes, with the program’s own uninstaller. Then it shows what was left behind [ody]", "Yes, several at once [uni]", "Yes, several at once [pmp]", "Not mentioned. IObit has a separate program for it [su]"],
 ["Checks before installing", "Version, address and the signature of the expected maker, for every installer it downloads itself [ody]", "The package manager compares the checksum, if there is one. With WinGet, UniGetUI warns when the download moves to another server [trust] [age]", "Not mentioned", "Not described. It promises official sources only [su]"],
 ["Holds back very new versions", "Yes, three days when it updates by itself. Security updates do not wait [ody]", "Yes, for 1 to 30 days or as long as you like. Off at first [age]", "Not mentioned", "Not mentioned"],
 ["Drivers", "Yes, from Windows Update and NVIDIA. The current one is saved first [ody]", "Not mentioned", "Not mentioned", "In a separate program, Driver Booster [su]"],
@@ -44,7 +44,7 @@
 "behind_head": "Where Odysync is behind",
 "behind": [
 "Its own list is short: {count} programs, against over 500 and over 1,100. [pmp] [su]",
-"It installs no new programs and cannot carry your list of programs over to another computer.",
+"It only installs programs from its own list, and only on Windows. UniGetUI also finds and installs what your package managers offer. [uni]",
 "Only three programs can go back to the version before, for up to 7 days.",
 "Odysync itself is not signed yet. Windows and macOS warn you, and you install new versions by hand.",
 "Windows is tested best, macOS and Linux less.",
@@ -77,7 +77,7 @@
 "fits_head": "Was zu dir passt",
 "fits": [
 ["Möglichst viele Windows-Programme aktualisieren, ohne Paketmanager", "Patch My PC Home Updater", "Er ist kostenlos und nennt über 500 Programme. [pmp]"],
-["Software aus Paketmanagern suchen, installieren und entfernen", "UniGetUI", "Es kann auch deine Programmliste sichern und auf einem neuen Rechner wieder installieren. [uni]"],
+["Software aus Paketmanagern suchen, installieren und entfernen", "UniGetUI", "Es kann deine Programmliste sichern und auf einem neuen Rechner wieder installieren. [uni]"],
 ["Alles mit einem Befehl aktualisieren", "Topgrade", "Es findet die Update-Werkzeuge, die du schon hast, und startet sie. [top]"],
 ["Nur aufräumen, das aber gründlich", "BleachBit", "Es verwaltet auch Cookies und kann Tausende zusätzliche Reinigungsregeln laden. [bb]"],
 ["Programme, Treiber und Datenmüll in einer App, die prüft, wer einen Installer signiert hat", "Odysync", "Dafür entwickle ich es. [ody]"]
@@ -88,8 +88,8 @@
 "rows": [
 ["Programme", "{count} direkt vom Hersteller. Mit winget, Chocolatey oder Scoop auch deren Programme [ody]", "Was deine Paketmanager anbieten, darunter WinGet, Scoop und Chocolatey [uni]", "Über 500, auch portable [pmp]", "Über 1.100 [su]"],
 ["Aktualisiert von selbst", "Ja, täglich oder wöchentlich [ody]", "Ja, nach Zeitplan [uni]", "Ja, nach Zeitplan [pmp]", "Nur in der Bezahlversion [su]"],
-["Installiert neue Programme", "Nein", "Ja [uni]", "Ja [pmp]", "Ja [su]"],
-["Deinstalliert Programme", "Ja, mit dem Deinstallierer des Programms [ody]", "Ja, auch mehrere auf einmal [uni]", "Ja, auch mehrere auf einmal [pmp]", "Nicht genannt. IObit hat dafür ein eigenes Programm [su]"],
+["Installiert neue Programme", "Ja, die aus der eigenen Liste, unter Windows [ody]", "Ja [uni]", "Ja [pmp]", "Ja [su]"],
+["Deinstalliert Programme", "Ja, mit dem Deinstallierer des Programms. Danach zeigt es, was übrig geblieben ist [ody]", "Ja, auch mehrere auf einmal [uni]", "Ja, auch mehrere auf einmal [pmp]", "Nicht genannt. IObit hat dafür ein eigenes Programm [su]"],
 ["Prüft vor dem Installieren", "Version, Adresse und die Signatur des erwarteten Herstellers, bei jedem selbst geladenen Installer [ody]", "Der Paketmanager vergleicht die Prüfsumme, sofern es eine gibt. Bei WinGet warnt UniGetUI, wenn der Download auf einen anderen Server umzieht [trust] [age]", "Nicht genannt", "Nicht beschrieben. Versprochen werden nur offizielle Quellen [su]"],
 ["Hält ganz neue Versionen zurück", "Ja, drei Tage, wenn es von selbst aktualisiert. Sicherheitsupdates warten nicht [ody]", "Ja, 1 bis 30 Tage oder so lange du willst. Anfangs ausgeschaltet [age]", "Nicht genannt", "Nicht genannt"],
 ["Treiber", "Ja, über Windows Update und von NVIDIA. Der alte wird vorher gesichert [ody]", "Nicht genannt", "Nicht genannt", "In einem eigenen Programm, Driver Booster [su]"],
@@ -98,7 +98,7 @@
 "behind_head": "Wo Odysync zurückliegt",
 "behind": [
 "Die eigene Liste ist kurz: {count} Programme, gegenüber über 500 und über 1.100. [pmp] [su]",
-"Es installiert keine neuen Programme und kann deine Programmliste nicht auf einen anderen Rechner mitnehmen.",
+"Es installiert nur Programme aus der eigenen Liste und nur unter Windows. UniGetUI findet und installiert auch, was deine Paketmanager anbieten. [uni]",
 "Nur drei Programme können zur vorigen Version zurück, bis zu 7 Tage lang.",
 "Odysync selbst ist noch nicht signiert. Windows und macOS warnen deshalb, und neue Versionen installierst du von Hand.",
 "Windows ist am besten getestet, macOS und Linux weniger.",
