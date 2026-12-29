@@ -873,8 +873,8 @@
       },
       "source": {
         "type": "text",
-        "page": "https://www.chiark.greenend.org.uk/~sgtatham/putty/latest.html",
-        "version": "latest release \\((?P<v>\\d+\\.\\d+)\\)",
+        "page": "https://the.earth.li/~sgtatham/putty/latest/w64/",
+        "version": "\"putty-64bit-(?P<v>\\d+\\.\\d+)-installer\\.msi\"",
         "files": {
           "x64": "https://the.earth.li/~sgtatham/putty/{v}/w64/putty-64bit-{v}-installer.msi",
           "x86": "https://the.earth.li/~sgtatham/putty/{v}/w32/putty-{v}-installer.msi",
