@@ -31,7 +31,7 @@ Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysyn
 Via Windows Update of rechtstreeks van NVIDIA. Het huidige stuurprogramma wordt eerst bewaard, en er wordt niets geïnstalleerd zonder jouw akkoord.
 
 **Overbodige bestanden**<br>
-Tijdelijke bestanden, caches, grote en dubbele bestanden, en wat verwijderde programma’s achterlaten. Je ziet eerst de grootte en kiest dan wat weg mag.
+Tijdelijke bestanden, caches, grote en dubbele bestanden, oude installatiebestanden, en wat verwijderde programma’s achterlaten. Je ziet eerst de grootte en kiest dan wat weg mag.
 
 **Alles vanzelf**<br>
 Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie.

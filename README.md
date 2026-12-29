@@ -31,7 +31,7 @@ Finds new versions and installs them. If a program is open, Odysync asks it to c
 From Windows Update, or from NVIDIA directly. The current driver is saved first, and nothing is installed until you say so.
 
 **Junk files**<br>
-Temporary files, caches, large and duplicate files, and what uninstalled programs left behind. You see the size first, and choose what goes.
+Temporary files, caches, large and duplicate files, old installers, and what uninstalled programs left behind. You see the size first, and choose what goes.
 
 **All of it by itself**<br>
 Daily or weekly, while nobody is at the computer. Not on battery, and not during a game, film or presentation.

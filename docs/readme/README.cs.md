@@ -31,7 +31,7 @@ Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požád
 Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje.
 
 **Nepotřebné soubory**<br>
-Dočasné soubory, mezipaměti, velké a duplicitní soubory a to, co zbylo po odinstalovaných programech. Nejdřív vidíte velikost, pak vyberete, co zmizí.
+Dočasné soubory, mezipaměti, velké a duplicitní soubory, staré instalátory a to, co zbylo po odinstalovaných programech. Nejdřív vidíte velikost, pak vyberete, co zmizí.
 
 **Všechno samo**<br>
 Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci.

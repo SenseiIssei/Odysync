@@ -31,7 +31,7 @@ Trova le nuove versioni e le installa. Se un programma è aperto, Odysync gli ch
 Da Windows Update o direttamente da NVIDIA. Prima viene salvato il driver attuale, e niente si installa finché non lo dici tu.
 
 **File inutili**<br>
-File temporanei, cache, file grandi e duplicati, e ciò che lasciano i programmi disinstallati. Prima vedi quanto occupano, poi scegli cosa eliminare.
+File temporanei, cache, file grandi e duplicati, vecchi file di installazione e ciò che lasciano i programmi disinstallati. Prima vedi quanto occupano, poi scegli cosa eliminare.
 
 **Tutto da solo**<br>
 Ogni giorno o ogni settimana, quando nessuno è al computer. Non a batteria, e non durante un gioco, un film o una presentazione.

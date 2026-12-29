@@ -13,7 +13,7 @@
 "does": [
 ["Programlar", "Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca buradan program kurabilir ve kaldırabilirsiniz."],
 ["Sürücüler", "Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz."],
-["Gereksiz dosyalar", "Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar ile kaldırılan programlardan geriye kalanlar. Önce boyutu görür, sonra neyin silineceğini seçersiniz."],
+["Gereksiz dosyalar", "Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar, eski kurulum dosyaları ile kaldırılan programlardan geriye kalanlar. Önce boyutu görür, sonra neyin silineceğini seçersiniz."],
 ["Hepsi kendiliğinden", "Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil."],
 ["Genel bakış", "Bilgisayarda hangi aygıtların olduğu ve hangi sürücüyü kullandıkları, hangi klasörlerin yer kapladığı, bir dosyayı hangi programın kullandığı ve Windows ile birlikte nelerin başladığı."]
 ],

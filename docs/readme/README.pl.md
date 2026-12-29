@@ -31,7 +31,7 @@ Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi 
 Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje.
 
 **Zbędne pliki**<br>
-Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki oraz to, co zostało po odinstalowanych programach. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
+Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki, stare instalatory oraz to, co zostało po odinstalowanych programach. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
 
 **Wszystko automatycznie**<br>
 Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji.

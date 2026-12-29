@@ -31,7 +31,7 @@ Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync m
 Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju.
 
 **File sampah**<br>
-File sementara, cache, file besar, file ganda, dan sisa program yang sudah dihapus. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
+File sementara, cache, file besar, file ganda, penginstal lama, dan sisa program yang sudah dihapus. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus.
 
 **Semuanya otomatis**<br>
 Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi.
