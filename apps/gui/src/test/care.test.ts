@@ -38,6 +38,7 @@ const clean: CareInput = {
   defender: null,
   safeCleanup: safeCleanup([]),
   health: null,
+  fullDrives: [],
 };
 
 const ids = (over: Partial<CareInput>) => assess({ ...clean, ...over }).map((i) => i.id);
@@ -51,6 +52,22 @@ describe("what there is to do", () => {
     expect(
       ids({ updates: [update("VS Code"), update("Git")], devices: 1, safeCleanup: safeCleanup([cleanupItem({})]) }),
     ).toEqual(["devices", "updates", "cleanup"]);
+  });
+
+  it("stays calm about a full drive, and leaves one without Windows as a note", () => {
+    const GB = 1024 ** 3;
+    const drive = (path: string, system: boolean, level: "low" | "critical") => ({
+      path, system, level, free_bytes: 4 * GB, total_bytes: 400 * GB,
+    });
+    const of = (...d: Parameters<typeof drive>) => assess({ ...clean, fullDrives: [drive(...d)] })[0];
+    expect(of("C:\\", true, "low")).toMatchObject({
+      title: "Drive C: is almost full", tone: "info", who: "person", tab: "maintenance",
+    });
+    expect(of("C:\\", true, "critical")).toMatchObject({ tone: "warning", who: "person" });
+    expect(of("C:\\", true, "critical").detail).toMatch(/Windows updates may fail/);
+    expect(of("D:\\", false, "low")).toMatchObject({ who: "note", tab: "folders" });
+    expect(of("D:\\", false, "critical")).toMatchObject({ who: "person" });
+    expect(of("D:\\", false, "critical").detail).not.toMatch(/Windows updates/);
   });
 
   it("gives the one button safe updates and junk files, and nothing else", () => {

@@ -64,6 +64,8 @@ import type {
   BlockingFound,
   InstallChoice,
   InstallPlan,
+  FullDrive,
+  InstallerReport,
 } from "../types";
 
 const GB = 1024 * 1024 * 1024;
@@ -859,6 +861,28 @@ const largeFiles: LargeFileReport = {
   ],
 };
 
+const installers: InstallerReport = {
+  folder: "C:\\Users\\demo\\Downloads",
+  older_than_days: 30,
+  total_bytes: 503 * MB,
+  truncated: false,
+  can_trash: true,
+  files: [
+    { id: 51, path: "C:\\Users\\demo\\Downloads\\ExampleOffice-Setup.exe", bytes: 412 * MB, modified: "2026-04-11T10:00:00Z", stays: null },
+    { id: 52, path: "C:\\Users\\demo\\Downloads\\example-player-3.1.msi", bytes: 59 * MB, modified: "2026-07-02T10:00:00Z", stays: null },
+    { id: 53, path: "C:\\Users\\demo\\Downloads\\ExampleMailInstaller.exe", bytes: 32 * MB, modified: "2026-08-16T10:00:00Z", stays: null },
+  ],
+};
+
+/** `?full` has a drive of every kind. */
+const fullDrives: FullDrive[] = new URLSearchParams(window.location.search).has("full")
+  ? [
+      { path: "C:\\", system: true, level: "critical", free_bytes: Math.round(3.8 * GB), total_bytes: 476 * GB },
+      { path: "D:\\", system: false, level: "low", free_bytes: 17 * GB, total_bytes: 1863 * GB },
+    ]
+  : [];
+if (fullDrives.length > 0) autoReports[0].full_drives = fullDrives;
+
 /** `?warn` adds enough of them to scroll through. */
 const manyDuplicates: DuplicateReport["groups"] = Array.from({ length: WARN ? 300 : 0 }, (_, i) => ({
   bytes: (400 - i) * 1024 * 1024,
@@ -1482,6 +1506,13 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "large_files":
       await wait(600);
       return answer(largeFiles);
+    case "full_drives":
+      return answer(fullDrives);
+    case "old_installers": {
+      const before = filesStopped;
+      for (let i = 0; i < 6 && filesStopped === before; i++) await wait(150);
+      return answer(filesStopped === before ? installers : { ...installers, truncated: true, files: installers.files.slice(0, 1) });
+    }
     case "duplicate_files": {
       const total = 14 * GB;
       const before = filesStopped;
@@ -1516,7 +1547,7 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
       const { ids } = args as { ids: number[] };
       const before = filesStopped;
       const sizes = new Map<number | null, number>([
-        ...largeFiles.files.map((f) => [f.id, f.bytes] as const),
+        ...[...largeFiles.files, ...installers.files].map((f) => [f.id, f.bytes] as const),
         ...[...duplicateFiles.groups, ...manyDuplicates].flatMap((g) =>
           g.files.map((f) => [f.id, g.bytes] as const),
         ),

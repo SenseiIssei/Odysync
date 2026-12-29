@@ -16,8 +16,9 @@ import type {
   DefenderStatusDto,
   HealthReportDto,
   UpdateDto,
+  FullDrive,
 } from "./types";
-import { formatSize } from "./format";
+import { formatSize, joinSentences } from "./format";
 import { t, tn } from "./i18n";
 import { saidOr } from "./i18n/backend";
 import { isCancelled, nameList, type ScanHealth } from "./scan-health";
@@ -74,6 +75,7 @@ export interface CareInput {
   /** What is safe to clear without asking. */
   safeCleanup: SafeCleanup;
   health: HealthReportDto | null;
+  fullDrives: FullDrive[];
 }
 
 /** Below this, clearing caches is not worth a line. */
@@ -111,6 +113,9 @@ export function safeCleanup(items: CleanupItemDto[]): SafeCleanup {
   }
   return out;
 }
+
+/** "Drive C: is almost full", without the backslash Windows puts there. */
+export const driveFull = (d: FullDrive) => t("care.driveFull", { path: d.path.replace(/\\$/, "") });
 
 /** Everything there is to say, the most urgent first. */
 export function assess(input: CareInput): CareIssue[] {
@@ -197,6 +202,27 @@ export function assess(input: CareInput): CareIssue[] {
         tab: "hardware",
       });
     }
+  }
+
+  for (const drive of input.fullDrives) {
+    const free = t("hardware.free", {
+      free: formatSize(drive.free_bytes),
+      size: formatSize(drive.total_bytes),
+    });
+    const critical = drive.level === "critical";
+    add({
+      id: `full-${drive.path}`,
+      title: driveFull(drive),
+      detail: joinSentences([
+        t("word.sentence", { text: free }),
+        critical && drive.system ? t("care.driveFullUpdates") : "",
+      ]),
+      tone: critical ? "warning" : "info",
+      // A drive for games may well be full for years.
+      who: critical || drive.system ? "person" : "note",
+      // Cleaning up only looks at the drive with Windows and the user's folder.
+      tab: drive.system ? "maintenance" : "folders",
+    });
   }
 
   if (input.seriousFindings > 0) {

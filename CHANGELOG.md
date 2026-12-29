@@ -8,14 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- **A warning when a drive is almost full**, in the overview and once after an
-  automatic care run. It starts below a tenth of the drive, but never with more
-  than 20 GB free, so a large drive does not warn too early. The same drive is
-  not reported again after every run.
-- **Old installers in the download folder can be shown.** Only files that say
-  themselves that they are an installer and are older than 30 days. Nothing is
-  ticked beforehand, what you pick goes to the Recycle Bin, and automatic care
-  never touches them.
+- **Home says when a drive is almost full**, with the way to where space can be
+  freed (Windows). It starts below a tenth of the drive, but never with more
+  than 20 GB free, so a large drive does not warn too early. Automatic care
+  says so too, but not again after every run.
+- **Old installers in the downloads folder** can be shown under "Large files",
+  or with `odysync large-files --installers`: files that say themselves that
+  they are an installer and are older than 30 days. Nothing is picked
+  beforehand, what you pick goes to the Recycle Bin, and automatic care never
+  touches them.
 
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files
