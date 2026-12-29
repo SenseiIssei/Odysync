@@ -211,6 +211,59 @@ fn real_values_go_and_come_back() {
     assert!(values.get(DiagnosticData).is_err());
 }
 
+/// The three switches of this computer, from every state they can be found in.
+#[test]
+#[ignore = "writes to the registry; CI only"]
+fn the_real_switches_go_and_come_back() {
+    assert!(
+        std::env::var_os("GITHUB_ACTIONS").is_some(),
+        "this test changes the machine and only runs in CI"
+    );
+    struct Restore(Vec<(PrivacyPolicy, Option<u32>)>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            for (id, value) in &self.0 {
+                let _ = place().values.put(*id, *value);
+            }
+        }
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let log = ChangeLog::at(dir.path().join("changes.json"));
+    let mut switches = place();
+    println!("the user is signed in: {}", switches.own_session);
+    // A service has nobody signed in, but the user is the same.
+    switches.own_session = true;
+    let all = PrivacyPolicy::ALL;
+    let now = || all.map(|id| place().values.get(id).unwrap());
+    let restore = Restore(all.into_iter().zip(now()).collect());
+    println!("before: {:?}", restore.0);
+
+    for id in all {
+        let set = match id {
+            DiagnosticData => 3,
+            AdvertisingId | TailoredExperiences => 0,
+        };
+        for start in [None, Some(set)] {
+            switches.values.put(id, start).unwrap();
+            let before = now();
+            switches.set(&log, id, true).unwrap();
+            let report = switches.report(&log).unwrap();
+            let switch = report.switches.iter().find(|s| s.id == id).unwrap();
+            assert!(switch.on && switch.can_switch, "{switch:?}");
+            // This one and no other.
+            for ((other, value), was) in all.into_iter().zip(now()).zip(before) {
+                assert_eq!(value, if other == id { Some(ON) } else { was });
+            }
+            switches.set(&log, id, false).unwrap();
+            assert_eq!(now(), before, "{id:?} from {start:?}");
+            assert!(!switches.look(&log, id).unwrap().0.on);
+        }
+    }
+    let was: Vec<_> = restore.0.iter().map(|(_, value)| *value).collect();
+    drop(restore);
+    assert_eq!(now().to_vec(), was);
+}
+
 /// Every newer Windows lists "Cloud Authority" and others as if it were
 /// enrolled. The test computers have them, and nobody manages those.
 #[test]
