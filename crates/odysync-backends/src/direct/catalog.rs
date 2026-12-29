@@ -79,6 +79,7 @@ impl Catalog {
     ///
     /// The first match wins, and the tests assert no installed program can
     /// match two entries, so order never decides anything.
+    #[cfg(test)]
     pub fn match_installed(&self, app: &InstalledApp) -> Option<&CatalogApp> {
         self.apps.iter().find(|entry| entry.matches(app))
     }
