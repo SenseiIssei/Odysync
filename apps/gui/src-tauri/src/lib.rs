@@ -1,8 +1,10 @@
 mod automation;
 mod background;
+mod blocking;
 mod care_state;
 mod commands;
 mod file_finds;
+mod fresh_installs;
 mod open_programs;
 mod programs;
 mod scanning;
@@ -58,7 +60,9 @@ pub fn run() {
     tauri::Builder::default()
         .manage(state::AppState::new())
         .manage(file_finds::FileFinds::default())
+        .manage(programs::Removed::default())
         .manage(open_programs::OpenPrograms::default())
+        .manage(blocking::Blocking::default())
         .setup(|app| {
             // Launched by the Windows "Run" key with --minimized: stay in the
             // tray instead of stealing focus during login, without a window.
@@ -156,6 +160,10 @@ pub fn run() {
             tools::background_items,
             programs::installed_details,
             programs::uninstall_program,
+            programs::find_leftovers,
+            programs::trash_leftovers,
+            programs::windows_apps,
+            programs::remove_windows_app,
             tools::reveal_path,
             tools::open_kofi,
             tools::components_status,
@@ -164,6 +172,15 @@ pub fn run() {
             tools::device_health,
             tools::hardware,
             tools::open_hardware_page,
+            tools::privacy_switches,
+            tools::set_privacy_switch,
+            tools::open_privacy_settings,
+            fresh_installs::installable_programs,
+            fresh_installs::plan_installs,
+            fresh_installs::install_programs,
+            fresh_installs::export_program_list,
+            fresh_installs::read_program_list,
+            fresh_installs::open_program_page,
             commands::optional_drivers,
             commands::install_optional_driver,
             tools::driver_backups,
@@ -175,6 +192,10 @@ pub fn run() {
             tools::disk_optimization_run,
             tools::disk_optimization_schedule,
             tools::boot_times,
+            blocking::blocking_pick,
+            blocking::blocking_find,
+            blocking::blocking_close,
+            blocking::blocking_cancel,
             open_programs::open_program,
             open_programs::close_and_update,
             open_programs::wait_and_update,

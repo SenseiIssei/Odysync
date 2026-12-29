@@ -134,7 +134,10 @@ export default function History() {
                   </div>
                   <div className="text-sm text-muted">
                     {/* Windows Update has no versions, only "not there" and "there". */}
-                    {e.from_version !== "0" && (
+                    {e.from_version === "" && e.status === "updated" && (
+                      <span className="selectable">{t("history.fresh", { version: e.to_version })} · </span>
+                    )}
+                    {e.from_version !== "0" && e.from_version !== "" && (
                       <span className="selectable">
                         {t("home.versionJump", { from: e.from_version, to: e.to_version })} ·{" "}
                       </span>

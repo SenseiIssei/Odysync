@@ -44,15 +44,22 @@ impl ProgressEmitter for Reporter {
     }
 }
 
+/// Who updates, and who installs anew.
+pub struct Sources<'a> {
+    pub update: &'a dyn Backend,
+    pub fresh: &'a dyn Backend,
+}
+
 /// Answer the one request that comes over `stream`.
 ///
-/// `look_up` finds the installed programs behind the items, in their order;
-/// `backend` updates them. Both are the real ones except in tests.
+/// `look_up` finds the programs behind the items, in their order: those that
+/// are installed, or, if it is told `true`, those that are not and may be.
+/// `sources` handle them. Both are the real ones except in tests.
 pub async fn serve<S, F>(
     stream: S,
     known: impl Fn(&str) -> bool,
-    look_up: impl FnOnce(Vec<(String, String)>) -> F,
-    backend: &dyn Backend,
+    look_up: impl FnOnce(bool, Vec<(String, String)>) -> F,
+    sources: Sources<'_>,
     elevated: bool,
 ) -> Served
 where
@@ -66,6 +73,7 @@ where
         _ => None,
     };
     let Some(Message::Update {
+        fresh,
         items,
         restore_point,
     }) = request
@@ -116,9 +124,9 @@ where
         let work = work(
             items,
             restore_point,
-            look_up,
-            backend,
-            elevated,
+            |asked| look_up(fresh, asked),
+            if fresh { sources.fresh } else { sources.update },
+            (fresh, elevated),
             Arc::clone(&cancel),
             &reporter,
         );
@@ -159,7 +167,7 @@ async fn work<F: Future<Output = Vec<Result<UpdateCandidate>>>>(
     restore_point: bool,
     look_up: impl FnOnce(Vec<(String, String)>) -> F,
     backend: &dyn Backend,
-    elevated: bool,
+    (fresh, elevated): (bool, bool),
     cancel: Arc<AtomicBool>,
     reporter: &Reporter,
 ) -> Vec<Event> {
@@ -193,7 +201,11 @@ async fn work<F: Future<Output = Vec<Result<UpdateCandidate>>>>(
         elevated,
         ..Policy::default()
     };
-    let plan = policy.plan(candidates);
+    let plan = if fresh {
+        policy.plan_installs(candidates)
+    } else {
+        policy.plan(candidates)
+    };
     let mut report = RunReport::new();
     Runner::new([backend], false)
         .with_cancel(cancel)

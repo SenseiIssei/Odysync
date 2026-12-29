@@ -64,7 +64,10 @@ client gives up on tools sooner, raise its time limit for this server.
 | `list_holds` | Packages that are held or excluded |
 | `preview_cleanup` | How much each cleanup category would free |
 | `find_duplicates` | Files with the same content in a local folder |
-| `find_leftovers` | Dead shortcuts and entries of programs that are gone (Windows) |
+| `find_leftovers` | Dead shortcuts and entries of programs that are gone, or the folders one program left behind (Windows) |
+| `who_uses_file` | Which programs have a file, or anything in a folder, in use (Windows) |
+| `privacy_settings` | Whether policies restrict the advertising ID, tailored experiences and diagnostic data (Windows) |
+| `list_windows_apps` | Your apps from the Microsoft Store and others in its format (Windows) |
 | `disk_health` | Condition, temperature and wear of the disks and the battery |
 | `list_hardware` | BIOS, graphics, network, drives, printers and more, with driver or firmware version and who has updates |
 | `source_status` | Which update sources are there, switched on or paused |
@@ -73,6 +76,15 @@ client gives up on tools sooner, raise its time limit for this server.
 
 Long lists come in pages of 25, duplicates in pages of 10 groups. `page` picks
 one. Further pages of a search come from the same search for five minutes.
+
+To see what a program leaves behind, let the agent ask `find_leftovers` for it by
+name **before** you uninstall it, and again afterwards. What tells its folders
+from others is in its entry in the list of programs, and that is gone by then.
+The server remembers the last 16 programs, only in memory and only while it
+runs.
+
+`who_uses_file` looks at up to 20,000 files and folders for up to 30 seconds and
+says whether that was all, and how many it was not allowed to look at.
 
 What these tools return, such as program names, paths of files and the
 condition of your disks, goes to your client and from there to whatever model it
@@ -134,6 +146,11 @@ where the installer puts it. Anywhere else these updates are listed as blocked.
 - Skip a check. Signatures, checksums, holds, exclusions and the rule never to
   downgrade are the same as in the app, and there is no argument to turn one
   off.
+- Install a program that is not there yet. It only updates; new programs take
+  you, in the app or with `odysync install`.
+- Close a program that uses a file, switch a privacy setting on or off, or
+  remove a Windows app. Undoing a privacy setting is refused as well. All of that
+  takes you, in the app.
 - Change settings. The only thing it can write there is a hold, and only with
   `--allow-changes`.
 - Switch on a source that is off or paused.

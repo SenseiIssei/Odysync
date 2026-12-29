@@ -8,7 +8,7 @@
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use odysync_auto::helper::call::{Cancel, update};
+use odysync_auto::helper::call::{Cancel, install, update};
 use odysync_auto::helper::windows::{Listener, NO_RIGHTS, Name};
 use odysync_core::model::{BackendKind, PackageId, UpdateCandidate};
 use odysync_core::{RunReport, Version};
@@ -179,4 +179,35 @@ async fn it_updates_several_programs_in_one_go() {
         })
         .count();
     assert_eq!(left, 0, "downloads were left behind");
+}
+
+/// A first install, with administrator rights, on a machine of the CI. As an
+/// update the helper refuses the same program.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "installs programs; only for machines that are thrown away"]
+async fn it_installs_a_program_that_is_not_there() {
+    let hosted = std::env::var("RUNNER_ENVIRONMENT").is_ok_and(|v| v == "github-hosted");
+    assert!(hosted, "this installs programs");
+    let plans = odysync_backends::direct::fresh::plan(&["putty".into()]).await;
+    let plan = plans.unwrap().remove(0);
+    let new = [plan.candidate.unwrap()];
+    let never = Cancel::default();
+    for fresh in [false, true] {
+        let name = Name::random().unwrap();
+        let listener = Listener::new(&name).unwrap();
+        let child = helper(EXE, &["helper", name.as_str()]);
+        let id = child.id();
+        let connect = || listener.accept(id);
+        let mut report = RunReport::new();
+        if fresh {
+            install(&new, false, &never, None, connect, &mut report, None).await;
+        } else {
+            update(&new, false, &never, None, connect, &mut report, None).await;
+        }
+        assert_eq!(report.updated(), usize::from(fresh), "{:?}", report.entries);
+        let code = tokio::task::spawn_blocking(|| ended(child)).await.unwrap();
+        assert_eq!(code, Some(0));
+    }
+    let done = format!("putty={}\n", new[0].available.raw());
+    std::fs::write(std::env::var_os("ODYSYNC_HELPER_FRESH").unwrap(), done).unwrap();
 }

@@ -307,6 +307,104 @@ fn without_the_switch_nothing_can_be_changed() {
     assert!(!client.config().exists());
 }
 
+/// What can be changed is this and nothing else, whatever Odysync learns to do
+/// elsewhere. A new name here is a decision: installing programs that are not
+/// there yet, closing programs, switching privacy settings and removing apps or
+/// folders are left to people.
+#[test]
+fn there_is_no_tool_for_what_is_left_to_people() {
+    let mut client = Client::with_session(&["--allow-changes"]);
+    let list = client.ask("tools/list", json!({}));
+    let mut changing = names(&list);
+    changing.retain(|n| n.starts_with("plan_") || *n == "execute_plan");
+    assert_eq!(
+        changing,
+        [
+            "plan_updates",
+            "plan_cleanup",
+            "plan_hold",
+            "plan_release",
+            "plan_undo",
+            "execute_plan"
+        ]
+    );
+    let others = names(&list).len() - changing.len();
+    assert_eq!(others, if cfg!(windows) { 14 } else { 10 });
+    client.close();
+}
+
+#[cfg(windows)]
+#[test]
+fn what_uses_a_file_is_named_and_stays_open() {
+    use std::os::windows::process::CommandExt;
+
+    let mut client = Client::with_session(&[]);
+    let folder = client.dir.path().join("used");
+    std::fs::create_dir(&folder).unwrap();
+    let file = folder.join("log.txt");
+    // A console of its own that nobody sees.
+    let mut user = Command::new("cmd")
+        .args(["/d", "/c", "more"])
+        .stdin(Stdio::piped())
+        .stdout(std::fs::File::create(&file).unwrap())
+        .creation_flags(0x0800_0000)
+        .spawn()
+        .unwrap();
+
+    let one = client.call("who_uses_file", json!({ "path": file }));
+    assert_eq!(
+        (&one["is_folder"], &one["complete"]),
+        (&json!(false), &json!(true))
+    );
+    assert!(one["total"].as_u64().unwrap() >= 1, "{one}");
+    assert!(one["items"][0].get("files").is_none());
+    let all = client.call("who_uses_file", json!({ "path": folder }));
+    let items = all["items"].as_array().unwrap();
+    assert!(
+        items
+            .iter()
+            .any(|i| i["files"].as_array().unwrap().contains(&json!("log.txt"))),
+        "{all}"
+    );
+    assert!(user.try_wait().unwrap().is_none(), "it was only looked at");
+    let _ = user.kill();
+    let _ = user.wait();
+
+    client.refused("who_uses_file", json!({}));
+    client.refused("who_uses_file", json!({ "path": "//server/share/a" }));
+    client.refused("who_uses_file", json!({ "path": folder.join("none") }));
+    client.close();
+}
+
+#[cfg(windows)]
+#[test]
+fn leftovers_privacy_and_apps_are_only_shown() {
+    let mut client = Client::with_session(&[]);
+    let unknown = json!({ "program": "No program is called this" });
+    let why = client.refused("find_leftovers", unknown);
+    assert!(why.contains("still installed"), "{why}");
+    client.refused("find_leftovers", json!({ "program": " " }));
+
+    let privacy = client.call("privacy_settings", json!({}));
+    let settings: Vec<&str> = privacy["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["setting"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        settings,
+        ["advertising_id", "tailored_experiences", "diagnostic_data"]
+    );
+    client.refused("privacy_settings", json!({ "advertising_id": true }));
+
+    let apps = client.call("list_windows_apps", json!({}));
+    for app in apps["items"].as_array().unwrap() {
+        assert!(app["name"].is_string() && app.get("key").is_none());
+    }
+    client.close();
+}
+
 #[test]
 fn a_change_takes_a_plan_and_works_once() {
     let mut client = Client::with_session(&["--allow-changes"]);

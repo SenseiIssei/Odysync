@@ -56,10 +56,11 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets
 
-      # `--bins` as well: the command line is a binary without a library, and
-      # with `--lib` alone none of its tests ever ran here.
+      # Without `--lib` and the like, so nothing is left out: also the tests in
+      # `crates/*/tests`, which start the finished programs, and the example
+      # they need for that. What changes a computer is `#[ignore]`d.
       - name: Test
-        run: cargo test --workspace --lib --bins
+        run: cargo test --workspace
 
       # Registers, finds and removes a real scheduled task. Only here, on a
       # machine that is thrown away afterwards; the test refuses to run
@@ -78,10 +79,29 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test -p odysync-backends --lib -- --ignored a_real_entry_goes_and_comes_back
 
-      # Installs a program made for this test and removes it again.
+      # Installs three programs made for this test, removes one, and puts the
+      # folders it leaves behind into the Recycle Bin, but not those of the
+      # other two, whose names are almost the same.
       - name: Uninstall test (Windows)
         if: runner.os == 'Windows'
-        run: cargo test -p odysync-backends --lib -- --ignored a_real_program_is_uninstalled
+        run: cargo test -p odysync-backends --lib -- --ignored --nocapture a_real_program_is_uninstalled
+
+      # Puts a folder made for this test into the real Recycle Bin.
+      - name: Leftover folder test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test -p odysync-backends --lib -- --ignored the_real_bin_takes_a_leftover_folder
+
+      # Writes and restores values, first below a registry key of its own and
+      # then the real ones.
+      - name: Privacy switch test (Windows)
+        if: runner.os == 'Windows'
+        run: cargo test -p odysync-backends --lib -- --ignored --nocapture privacy::windows
+
+      # Installs two apps made and signed for this test and removes one.
+      - name: Windows app test (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./.github/scripts/windows-app-test.ps1
 
       - name: Build release (CLI only)
         run: cargo build --release -p odysync-cli

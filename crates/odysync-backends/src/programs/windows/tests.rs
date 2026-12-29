@@ -330,6 +330,9 @@ fn the_first_process_says_how_it_ended() {
 
 const FOLDER: &str = "Odysync Test Program";
 const COPY: &str = "odysync-test-uninstaller-copy.exe";
+const MAKER: &str = "Odysync Test Maker";
+/// In every folder of these programs. Nothing else has a file of this name.
+const KEPT: &str = "kept by the odysync test.ini";
 
 fn only_in_ci() {
     assert!(
@@ -357,6 +360,8 @@ fn pretend_to_be_an_uninstaller() {
     } else if own.file_name().unwrap() == COPY {
         std::thread::sleep(Duration::from_secs(3));
         let folder = PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join(FOLDER);
+        // Everything else stays, as it does with many real ones.
+        std::fs::remove_file(folder.join("Leave it.exe")).unwrap();
         std::fs::remove_file(folder.join("Remove it.exe")).unwrap();
         RegKey::predef(HKEY_LOCAL_MACHINE)
             .delete_subkey_all(format!(r"{UNINSTALL}\{FOLDER}"))
@@ -364,30 +369,96 @@ fn pretend_to_be_an_uninstaller() {
     }
 }
 
+/// A program in the list, with a folder for itself and two for its settings.
+/// All of it goes with the test.
+struct Installed {
+    name: &'static str,
+    entry: RegKey,
+    /// The first is where the program is.
+    folders: [PathBuf; 3],
+}
+
+impl Installed {
+    fn new(name: &'static str) -> Self {
+        let root = |variable: &str| PathBuf::from(std::env::var_os(variable).unwrap());
+        let folders = [
+            root("ProgramFiles").join(name),
+            root("APPDATA").join(name),
+            root("ProgramData").join(MAKER).join(name),
+        ];
+        let (entry, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
+            .create_subkey(format!(r"{UNINSTALL}\{name}"))
+            .unwrap();
+        let new = Self {
+            name,
+            entry,
+            folders,
+        };
+        for folder in &new.folders {
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(folder.join(KEPT), name).unwrap();
+        }
+        let place = new.folders[0].display().to_string();
+        new.entry.set_value("DisplayName", &name).unwrap();
+        new.entry.set_value("Publisher", &MAKER).unwrap();
+        new.entry.set_value("InstallLocation", &place).unwrap();
+        new
+    }
+
+    fn leave_the_list(&self) {
+        let list = RegKey::predef(HKEY_LOCAL_MACHINE);
+        let _ = list.delete_subkey_all(format!(r"{UNINSTALL}\{}", self.name));
+    }
+
+    fn is_untouched(&self) -> bool {
+        let is_whole =
+            |f: &PathBuf| std::fs::read_to_string(f.join(KEPT)).is_ok_and(|text| text == self.name);
+        self.folders.iter().all(is_whole)
+    }
+}
+
+impl Drop for Installed {
+    fn drop(&mut self) {
+        self.leave_the_list();
+        for folder in &self.folders {
+            let _ = std::fs::remove_dir_all(folder);
+        }
+        // Only once it is empty.
+        let _ = std::fs::remove_dir(self.folders[2].parent().unwrap());
+        let _ = std::fs::remove_file(std::env::temp_dir().join(COPY));
+    }
+}
+
+/// How many folders of the program with this name are in the Recycle Bin of
+/// the drive of `folder`.
+fn in_the_bin(folder: &Path, name: &str) -> usize {
+    let bin = folder.ancestors().last().unwrap().join("$Recycle.Bin");
+    std::fs::read_dir(bin)
+        .unwrap()
+        // The bins of others cannot be read.
+        .filter_map(|user| std::fs::read_dir(user.ok()?.path()).ok())
+        .flatten()
+        .filter_map(|thrown| std::fs::read_to_string(thrown.ok()?.path().join(KEPT)).ok())
+        .filter(|text| text == name)
+        .count()
+}
+
 #[test]
 #[ignore = "installs and removes a program; CI only"]
 fn a_real_program_is_uninstalled() {
+    use crate::programs::leftovers::{Leftovers, remember};
+
     only_in_ci();
-    struct Clean(PathBuf);
-    impl Drop for Clean {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-            let _ = std::fs::remove_file(std::env::temp_dir().join(COPY));
-            let list = RegKey::predef(HKEY_LOCAL_MACHINE);
-            let _ = list.delete_subkey_all(format!(r"{UNINSTALL}\{FOLDER}"));
-        }
-    }
-    let folder = PathBuf::from(std::env::var_os("ProgramFiles").unwrap()).join(FOLDER);
-    let _clean = Clean(folder.clone());
-    std::fs::create_dir_all(&folder).unwrap();
-    let (entry, _) = RegKey::predef(HKEY_LOCAL_MACHINE)
-        .create_subkey(format!(r"{UNINSTALL}\{FOLDER}"))
-        .unwrap();
-    entry.set_value("DisplayName", &FOLDER).unwrap();
+    let program = Installed::new(FOLDER);
+    // Its name goes on where the other one ends, once in the same word.
+    let similar = Installed::new("Odysync Test Programmer");
+    let longer = Installed::new("Odysync Test Program Plus");
+    let (folder, entry) = (&program.folders[0], &program.entry);
     entry.set_value("EstimatedSize", &2u32).unwrap();
     entry.set_value("InstallDate", &"20261224").unwrap();
     let key = format!(r"machine\{FOLDER}");
     let listed = || here().list().into_iter().find(|p| p.key == key);
+    let mut leftovers = Leftovers::default();
 
     // Without quotes, as many write it. The first one changes nothing.
     for (name, outcome) in [
@@ -405,8 +476,47 @@ fn a_real_program_is_uninstalled() {
         assert!(program.can_uninstall);
         assert_eq!(program.size_bytes, Some(2048));
         assert_eq!(program.installed_on.as_deref(), Some("2026-12-24"));
+        let before = remember(&key).expect("in the list");
         assert_eq!(here().uninstall(&key), outcome.into(), "{name}");
+        leftovers.was_removed(before);
+        if outcome == Outcome::StillThere {
+            let why = leftovers.find(&key).problem.unwrap();
+            assert_eq!(why.id, "leftover.stillThere");
+        }
     }
     assert_eq!(listed(), None);
     assert!(!folder.join("Remove it.exe").exists());
+    assert!(program.is_untouched(), "it leaves its folders behind");
+
+    // As long as "... Plus" is installed, they could be meant for that one.
+    let report = leftovers.find(&key);
+    assert_eq!((report.problem, report.folders), (None, Vec::new()));
+    longer.leave_the_list();
+
+    let report = leftovers.find(&key);
+    assert_eq!(report.problem, None);
+    assert_eq!(report.name, FOLDER);
+    let mut found: Vec<_> = report.folders.iter().map(|f| f.path.clone()).collect();
+    let mut left = program.folders.to_vec();
+    found.sort();
+    left.sort();
+    assert_eq!(found, left);
+
+    // With rights the user lacks, what the user could swap stays.
+    let may_stay = odysync_core::platform::has_rights_the_user_lacks();
+    let picked: Vec<u32> = report.folders.iter().map(|f| f.id).collect();
+    let moved = leftovers.move_to_trash(&picked);
+    assert_eq!(moved.len(), 3);
+    let mut thrown = 0;
+    for moved in &moved {
+        let shown = report.folders.iter().find(|f| f.id == moved.id).unwrap();
+        println!("{}: {:?}", shown.path.display(), moved.stays);
+        assert_eq!(moved.stays, shown.stays);
+        assert_eq!(shown.path.exists(), moved.stays.is_some());
+        assert!(may_stay || moved.stays.is_none());
+        thrown += usize::from(moved.stays.is_none());
+    }
+    assert!(!folder.exists(), "nobody but administrators could swap it");
+    assert_eq!(in_the_bin(folder, FOLDER), thrown);
+    assert!(similar.is_untouched() && longer.is_untouched());
 }

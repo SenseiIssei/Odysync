@@ -29,7 +29,7 @@ use crate::startup_items::{expand, known_folder};
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 const UNINSTALL32: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
 
-const LISTS: [(UninstallList, &str); 3] = [
+pub(super) const LISTS: [(UninstallList, &str); 3] = [
     (UninstallList::User, "user"),
     (UninstallList::Machine, "machine"),
     (UninstallList::Machine32, "machine32"),
@@ -149,9 +149,9 @@ fn date(raw: &str) -> Option<String> {
 
 pub(super) struct Machine {
     user: RegKey,
-    machine: RegKey,
+    pub(super) machine: RegKey,
     /// What this process starts gets rights the programs of the user lack.
-    more_rights: bool,
+    pub(super) more_rights: bool,
 }
 
 pub(super) fn here() -> Machine {
@@ -163,7 +163,7 @@ pub(super) fn here() -> Machine {
 }
 
 impl Machine {
-    fn open(&self, list: UninstallList, rights: u32) -> std::io::Result<RegKey> {
+    pub(super) fn open(&self, list: UninstallList, rights: u32) -> std::io::Result<RegKey> {
         let (hive, path) = match list {
             UninstallList::User => (&self.user, UNINSTALL),
             UninstallList::Machine => (&self.machine, UNINSTALL),
@@ -307,7 +307,7 @@ fn package_of(
 }
 
 /// The list and the name of exactly one entry in it.
-fn parse_key(key: &str) -> Option<(UninstallList, &str)> {
+pub(super) fn parse_key(key: &str) -> Option<(UninstallList, &str)> {
     let (place, name) = key.split_once('\\')?;
     let (list, _) = LISTS.into_iter().find(|(_, p)| *p == place)?;
     let plain = !name.is_empty() && !name.contains(['\\', '\0']);

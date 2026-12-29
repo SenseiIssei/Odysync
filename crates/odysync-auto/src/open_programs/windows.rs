@@ -54,6 +54,31 @@ impl Process {
     pub fn id(&self) -> u32 {
         self.id.dwProcessId
     }
+
+    pub(crate) fn has_ended(&self) -> bool {
+        let [mut started, mut ended, mut kernel, mut user] = [FILETIME::default(); 4];
+        // SAFETY: the handle is open.
+        let known = unsafe {
+            GetProcessTimes(
+                HANDLE(self.handle.as_raw_handle()),
+                &mut started,
+                &mut ended,
+                &mut kernel,
+                &mut user,
+            )
+        };
+        known.is_ok() && ended != FILETIME::default()
+    }
+
+    /// Of two processes with a number in common, only the older one can be the
+    /// parent of the other.
+    pub(crate) fn started_before(&self, other: &Self) -> bool {
+        let at = |p: &Self| {
+            let time = p.id.ProcessStartTime;
+            (time.dwHighDateTime, time.dwLowDateTime)
+        };
+        at(self) <= at(other)
+    }
 }
 
 /// The processes whose file `belongs`. Those Windows shows nobody are left
@@ -61,6 +86,21 @@ impl Process {
 pub fn processes(belongs: impl Fn(&PathBuf) -> bool) -> Result<Vec<Process>> {
     let mut found = Vec::new();
     let mut path = vec![0u16; 32_768];
+    each(|entry| {
+        let pid = entry.th32ProcessID;
+        // Never this one, whatever the catalog says.
+        if pid != std::process::id()
+            && let Some((process, exe)) = look_at(pid, &mut path)
+            && belongs(&exe)
+        {
+            found.push(process);
+        }
+    })?;
+    Ok(found)
+}
+
+/// Everything that runs, as Windows lists it.
+pub(crate) fn each(mut see: impl FnMut(&PROCESSENTRY32W)) -> Result<()> {
     let mut entry = PROCESSENTRY32W {
         dwSize: size_of::<PROCESSENTRY32W>() as u32,
         ..Default::default()
@@ -70,7 +110,7 @@ pub fn processes(belongs: impl Fn(&PathBuf) -> bool) -> Result<Vec<Process>> {
         let list = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map_err(unknown)?;
         let mut more = Process32FirstW(list, &mut entry);
         while more.is_ok() {
-            found.extend(look_at(entry.th32ProcessID, &mut path, &belongs));
+            see(&entry);
             more = Process32NextW(list, &mut entry);
         }
         let _ = CloseHandle(list);
@@ -78,7 +118,7 @@ pub fn processes(belongs: impl Fn(&PathBuf) -> bool) -> Result<Vec<Process>> {
     };
     match end {
         Err(e) if e.code() != ERROR_NO_MORE_FILES.to_hresult() => Err(unknown(e)),
-        _ => Ok(found),
+        _ => Ok(()),
     }
 }
 
@@ -87,7 +127,8 @@ fn unknown(e: windows::core::Error) -> Error {
     Error::Said(Said::new("apply.runningUnknown", en).with("detail", e.to_string()))
 }
 
-fn look_at(pid: u32, path: &mut [u16], belongs: impl Fn(&PathBuf) -> bool) -> Option<Process> {
+/// A process and its file. `path` is only room to work in.
+pub(crate) fn look_at(pid: u32, path: &mut [u16]) -> Option<(Process, PathBuf)> {
     let open = |access: PROCESS_ACCESS_RIGHTS| {
         // SAFETY: a new handle, which is owned from here on.
         unsafe {
@@ -118,18 +159,15 @@ fn look_at(pid: u32, path: &mut [u16], belongs: impl Fn(&PathBuf) -> bool) -> Op
         GetProcessTimes(process, &mut started, ended, kernel, user).ok()?;
     }
     let exe = PathBuf::from(OsString::from_wide(path.get(..len as usize)?));
-    // Never this one, whatever the catalog says.
-    if pid == std::process::id() || !belongs(&exe) {
-        return None;
-    }
-    Some(Process {
+    let process = Process {
         id: RM_UNIQUE_PROCESS {
             dwProcessId: pid,
             ProcessStartTime: started,
         },
         handle,
         awaitable,
-    })
+    };
+    Some((process, exe))
 }
 
 /// Returns once the process has ended. Nothing runs until then: a thread of
@@ -255,14 +293,22 @@ fn not_closed(name: &str, e: windows::core::Error) -> Error {
     Error::Said(said.with("detail", e.message()))
 }
 
+/// What Windows says about each of `processes`. `false`: some are out of reach.
+pub(crate) fn described(name: &str, processes: &[Process]) -> Result<(Vec<RM_PROCESS_INFO>, bool)> {
+    let ids: Vec<_> = processes.iter().map(|p| p.id).collect();
+    Session::about(&ids)
+        .and_then(|session| session.list())
+        .map_err(|e| not_closed(name, e))
+}
+
+pub(crate) fn any_window(list: &[RM_PROCESS_INFO]) -> bool {
+    list.iter()
+        .any(|p| [RmMainWindow, RmOtherWindow].contains(&p.ApplicationType))
+}
+
 /// The processes with windows, if all of them can be asked to close.
 fn windowed(name: &str, processes: &[Process]) -> Result<(Vec<RM_UNIQUE_PROCESS>, bool)> {
-    let ids: Vec<_> = processes.iter().map(|p| p.id).collect();
-    let failed = |e| not_closed(name, e);
-    let (list, in_reach) = Session::about(&ids)
-        .map_err(failed)?
-        .list()
-        .map_err(failed)?;
+    let (list, in_reach) = described(name, processes)?;
     if !in_reach {
         return Err(not_yours(name));
     }

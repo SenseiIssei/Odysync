@@ -183,12 +183,12 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
             Other,
             "zotero",
         ),
-        ("Bruno 4.4.0", "Bruno Software Inc", Other, ""),
+        ("Bruno 4.4.0", "Anoop M D", Other, "bruno"),
         (
             "Moonlight Game Streaming Client",
             "Moonlight Game Streaming Project",
             Burn,
-            "",
+            "moonlight",
         ),
         ("Mattermost", "Mattermost, Inc.", Msi, "mattermost"),
         (
@@ -202,10 +202,10 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("Bambu Studio", "BambuLab", Other, "bambu-studio"),
         ("OrcaSlicer", "SoftFever", Other, "orcaslicer"),
         (
-            "OpenShot Video Editor version 4.3.0",
+            "OpenShot Video Editor 4.3.0",
             "OpenShot Studios, LLC",
             Inno,
-            "",
+            "openshot",
         ),
         (
             "Yubico Authenticator",

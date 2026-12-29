@@ -54,6 +54,9 @@ on:
       apps:
         description: "Only these apps, separated by spaces (empty: all)"
         default: ""
+      fresh:
+        description: "First installs of these, drafts as well (empty: one of each kind)"
+        default: ""
 
 permissions:
   contents: read
@@ -66,6 +69,7 @@ jobs:
     runs-on: windows-latest
     outputs:
       apps: ${{ steps.apps.outputs.apps }}
+      fresh: ${{ steps.fresh.outputs.apps }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -114,7 +118,7 @@ jobs:
             apps="$apps,"'"vlc","libreoffice","gimp","putty","signal","notion","wireshark","krita","go","zoom"'
             apps="$apps,"'"vivaldi","zotero","mattermost","beekeeper-studio","mongodb-compass"'
             apps="$apps,"'"bambu-studio","orcaslicer","yubico-authenticator","trezor-suite","podman-desktop"'
-            apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki"'
+            apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki","bruno","moonlight","openshot"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then
@@ -123,6 +127,16 @@ jobs:
             exit 0
           fi
           echo "apps=[$apps]" >> "$GITHUB_OUTPUT"
+
+      # Two kinds for every user, two for one user, and Mozilla's own.
+      - name: Choose the first installs
+        id: fresh
+        shell: bash
+        env:
+          ONLY: ${{ inputs.fresh }}
+        run: |
+          fresh=$(jq -cn --arg only "${ONLY:-putty vlc signal heidisql firefox}" '$only | [scan("[a-z0-9-]+")]')
+          echo "apps=$fresh" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -154,6 +168,27 @@ jobs:
           ./.github/scripts/install-path-test.ps1 -App ${{ matrix.app }}
           -Odysync "$PWD\out\odysync.exe"
           -WrongSignerOdysync "$PWD\out\odysync-wrong-signer.exe"
+
+  fresh:
+    name: new, ${{ matrix.app }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.build.outputs.fresh) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: odysync-install-test
+          path: out
+      - name: First install, registry, and not a second time
+        shell: powershell
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./.github/scripts/install-path-test.ps1 -App ${{ matrix.app }} -Odysync "$PWD\out\odysync.exe" -Fresh
 
   helper:
     name: several programs through the helper
@@ -258,7 +293,7 @@ jobs:
 
   alert:
     name: report a failing weekly run
-    needs: [build, install, helper, open-programs, undo, signatures, rights]
+    needs: [build, install, fresh, helper, open-programs, undo, signatures, rights]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:

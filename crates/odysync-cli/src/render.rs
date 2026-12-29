@@ -361,7 +361,11 @@ pub fn summary(report: &RunReport, style: &Style) -> String {
         let (mark, text) = match &entry.outcome {
             ApplyOutcome::Updated { from, to } => (
                 style.green("ok"),
-                format!("{} {} -> {}", entry.name, from, to),
+                if from.is_empty() {
+                    format!("{} {to} installed", entry.name)
+                } else {
+                    format!("{} {from} -> {to}", entry.name)
+                },
             ),
             ApplyOutcome::DidNotConverge { expected, actual } => (
                 style.red("!!"),

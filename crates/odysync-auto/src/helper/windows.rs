@@ -34,11 +34,13 @@ use windows::Win32::UI::Shell::{
 use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
 use windows::core::{HSTRING, PCWSTR, PWSTR, w};
 
-use odysync_backends::direct::{DirectBackend, catalog::Catalog, machine_candidates};
+use odysync_backends::direct::catalog::Catalog;
+use odysync_backends::direct::fresh::{FreshBackend, machine_installs};
+use odysync_backends::direct::{DirectBackend, machine_candidates};
 use odysync_core::protected::{ANY_CHANGE, REPLACE, only_administrators_have};
 
 use super::call::NotStarted;
-use super::serve::{Served, serve};
+use super::serve::{Served, Sources, serve};
 
 /// The word that makes `odysync-background` a helper.
 pub const COMMAND: &str = "helper";
@@ -127,8 +129,17 @@ pub fn main(args: impl Iterator<Item = OsString>) -> ExitCode {
         let served = serve(
             pipe,
             |id| catalog.find_install_id(id).is_some(),
-            |asked| async move { machine_candidates(&asked).await },
-            &DirectBackend::new(),
+            |fresh, asked| async move {
+                if fresh {
+                    machine_installs(&asked).await
+                } else {
+                    machine_candidates(&asked).await
+                }
+            },
+            Sources {
+                update: &DirectBackend::new(),
+                fresh: &FreshBackend::new(),
+            },
             odysync_core::platform::is_elevated(),
         )
         .await;

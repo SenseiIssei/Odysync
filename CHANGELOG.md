@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Which program uses this file?** Choose a file or a folder and see the
+  programs that have it open, and ask them to close (Windows). Nothing is
+  forced: a program that stays open is named. Services, Windows itself and
+  consoles are only shown.
+- **After a program was uninstalled, Odysync can show what it left behind.**
+  It looks only once the program is really gone from the list, and only shows
+  folders with exactly its name that no other program uses. Each comes with its
+  size, its newest change and a warning where your own files or a wallet may be
+  in it. Nothing is ticked beforehand, and what you pick goes to the Recycle
+  Bin.
+- **Three privacy switches for Windows**: no advertising ID, no tailored
+  experiences, and only the required diagnostic data. Each can be switched off
+  again and then puts back exactly what was there before. They need
+  administrator rights. What somebody else has set stays, and on Windows Home
+  and on computers of an organization they are only shown.
+- **Odysync installs programs that are not there yet** (Windows), in the app
+  or with `odysync install vlc firefox`. Installers come straight
+  from the publisher and pass the same checks as an update: checksum, signer
+  and version. Before anything is installed Odysync shows what, in which
+  version and for whom. A program that is there already is left alone. Offered
+  are 66 of the 69 programs that Odysync updates: those where it is proven for
+  whom they are installed.
+- **Take your programs along to another computer:** `odysync programs export`
+  writes a list, `odysync programs import` shows what of it is missing and
+  installs that. The list holds nothing but the names Odysync has for these
+  programs, no versions, folders or names of people or computers. A list from
+  somebody else can only pick programs that Odysync knows; an address in it is
+  never used.
+- **Windows apps can be uninstalled**, those from the Microsoft Store and
+  others in its format. Only for the signed-in user, and parts of Windows, the
+  store itself and what other apps need are not in the list.
+- **Agents can look at more** (`odysync mcp`, Windows): which programs use a
+  file or folder, the folders a program left behind, how the three privacy
+  policies stand, and the list of Windows apps. They cannot close, switch,
+  remove or install anything new there, not even with `--allow-changes`, and
+  undoing a privacy setting is refused.
+- **Bruno, Moonlight and OpenShot are updated straight from their publisher.**
+  Real installs have shown how Windows lists them.
+
 ## [3.5.0] - 2026-12-28
 
 ### Added

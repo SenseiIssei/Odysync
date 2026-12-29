@@ -141,7 +141,7 @@ function rustSources(): Map<string, string> {
   for (const root of ["../../crates", "src-tauri/src"]) {
     for (const file of readdirSync(root, { recursive: true, encoding: "utf8" })) {
       const path = `${root}/${file.replaceAll("\\", "/")}`;
-      if (!path.endsWith(".rs") || !path.includes("/src/")) continue;
+      if (!path.endsWith(".rs") || !path.includes("/src/") || path.endsWith("/tests.rs")) continue;
       const text = readFileSync(path, "utf8").replaceAll("\r\n", "\n");
       found.set(path, text.replace(/#\[cfg\((?:all\()?test[^\n]*\n(?:#[^\n]*\n)*mod \w+ \{\n[^]*?\n\}\n/g, ""));
     }
@@ -149,8 +149,8 @@ function rustSources(): Map<string, string> {
   return found;
 }
 
-/** Looks like an id and is none: the names of files, programs and settings, and what makers leave in for a name. */
-const NO_ID = /^(?:com|org|io)\.|^o\.e\.m$|\.(?:json|exe|dll|toml|log|lnk|desktop|conf|sqlite|db|rs|ps1|plist|tmp|lock|bin)$/;
+/** Looks like an id and is none: the names of files, programs and settings, and short forms such as `o.e.m` and `s.r.o`. */
+const NO_ID = /^(?:com|org|io)\.|^[a-z](?:\.[a-z])+$|\.(?:json|exe|dll|toml|log|lnk|desktop|conf|sqlite|db|rs|ps1|plist|tmp|lock|bin)$/;
 
 describe("words from the Rust side", () => {
   const sources = rustSources();
@@ -196,6 +196,8 @@ describe("words from the Rust side", () => {
     const gone = Object.keys(en)
       .filter((k) => said.test(k) || cleaning.test(k))
       .map((k) => baseOf(k).slice("rust.".length))
+      // New ones may be here before the Rust side that sends them.
+      .filter((id) => !UNTRANSLATED.includes(`rust.${id}`))
       // Said by the app itself, and the form of `reason.held` with a note.
       .filter((id) => !["reason.released", "reason.heldNote", "reason.takenBack", "reason.tooNew"].includes(id) && !ids.has(id));
     expect(gone).toEqual([]);

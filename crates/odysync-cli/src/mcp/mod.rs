@@ -9,6 +9,8 @@
 //!
 //! stdout carries nothing but the protocol; the log goes to stderr.
 
+#[cfg(windows)]
+mod look;
 mod plans;
 mod protocol;
 mod rights;
@@ -59,6 +61,9 @@ struct Server {
     /// The last search with more than one page. Behind an `Arc` for the one
     /// that clears it away.
     last: Arc<Mutex<Option<tools::Found>>>,
+    /// For telling what they leave behind.
+    #[cfg(windows)]
+    watched: Arc<Mutex<look::Watched>>,
 }
 
 /// One call of a tool.
@@ -144,6 +149,8 @@ pub async fn run(config_path: PathBuf, allow_changes: bool) -> std::io::Result<u
         plans: Mutex::default(),
         declined: Mutex::default(),
         last: Arc::default(),
+        #[cfg(windows)]
+        watched: Arc::default(),
     });
 
     // A thread of its own that sleeps in `read`, so that waiting costs nothing.

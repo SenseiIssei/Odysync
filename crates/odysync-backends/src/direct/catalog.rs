@@ -32,7 +32,7 @@ use serde::Deserialize;
 use super::signer::Signer;
 
 /// The catalog shipped inside the binary.
-const EMBEDDED: &str = include_str!("catalog.json");
+pub(super) const EMBEDDED: &str = include_str!("catalog.json");
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Catalog {
@@ -102,6 +102,10 @@ pub struct CatalogApp {
     /// it a per-user program could be installed a second time for everybody.
     #[serde(default)]
     pub scope_args: BTreeMap<String, Vec<String>>,
+    /// Whom a first install is for. Only where a real one, or a real computer,
+    /// has shown it; without it the program is updated but not installed anew.
+    #[serde(default)]
+    pub installs_for: Option<Scope>,
     /// Subject CN or O the installer's code signature must carry.
     pub signer: String,
     /// The organisation in the same certificate, where the signer's name is
@@ -391,6 +395,17 @@ pub struct TextSource {
     /// leading version numbers make a line.
     #[serde(default)]
     pub same_line: Option<usize>,
+    /// Where the publisher says which version a newcomer should take, if that
+    /// is not the highest one. A first install starts on its line.
+    #[serde(default)]
+    pub recommended: Option<Recommended>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Recommended {
+    pub page: String,
+    /// Regex with a group `v`. The first one counts.
+    pub version: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -468,7 +483,8 @@ pub enum Technology {
 }
 
 /// Who an installed program was installed for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Scope {
     /// `HKEY_LOCAL_MACHINE`: every user; updating needs administrator rights.
     Machine,
@@ -1134,6 +1150,12 @@ mod tests {
             ("cryptomator", MSI.to_string()),
             ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
             ("vlc", NSIS.to_string()),
+            ("bruno", NSIS.to_string()),
+            (
+                "moonlight",
+                "file.bin /install /quiet /norestart".to_string(),
+            ),
+            ("openshot", INNO.to_string()),
             ("libreoffice", MSI.to_string()),
             ("gimp", INNO.to_string()),
             ("putty", MSI.to_string()),
@@ -1176,13 +1198,13 @@ mod tests {
                 " /ALLUSERS"
             }
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
-                | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
+                | "trezor-suite" | "podman-desktop" | "rocket-chat",
                 Scope::User,
             ) => " /currentuser",
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "beekeeper-studio" | "trezor-suite"
-                | "podman-desktop" | "rocket-chat",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
+                | "trezor-suite" | "podman-desktop" | "rocket-chat",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",

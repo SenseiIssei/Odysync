@@ -135,6 +135,8 @@ export interface ApplyState {
   close: (program: OpenProgram, restorePoint: boolean) => Promise<OpenProgramResult>;
   /** Install one optional driver, as the one run that may be going. */
   optionalDriver: (id: string, restorePoint: boolean) => Promise<ApplyResultDto>;
+  /** Install programs that are not there yet, as the one run that may be going. */
+  newPrograms: (items: { id: string; version: string }[], restorePoint: boolean) => Promise<ApplyResultDto>;
   /** Rejects with "apply-running" when a run is already going. */
   run: (request: ApplyRequest) => Promise<ApplyOutcome>;
   cancel: () => Promise<void>;
