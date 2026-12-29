@@ -5,7 +5,8 @@
 //! no, or says yes and then stays, like one that asks about unsaved work.
 //! Windows starts it again with `again`, and then it leaves `file` behind.
 //! `used` is a file it keeps open, and which nobody can delete meanwhile. With `family` instead of `agree`, a second
-//! process without a window does that, and ends with the first.
+//! process without a window does that, and ends with the first. With `map` it
+//! only has `used` in its memory.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(not(windows))]
@@ -33,12 +34,17 @@ fn main() {
         std::fs::write(file, "again").unwrap();
         return;
     }
-    let _open = used.filter(|_| mode != "family").map(|used| {
-        use std::os::windows::fs::OpenOptionsExt;
-        // FILE_SHARE_READ and FILE_SHARE_WRITE, but not FILE_SHARE_DELETE.
-        let mut how = std::fs::OpenOptions::new();
-        how.read(true).share_mode(3).open(used).unwrap()
-    });
+    let _open = used
+        .filter(|_| mode != "family" && mode != "map")
+        .map(|used| {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_SHARE_READ and FILE_SHARE_WRITE, but not FILE_SHARE_DELETE.
+            let mut how = std::fs::OpenOptions::new();
+            how.read(true).share_mode(3).open(used).unwrap()
+        });
+    if let Some(used) = used.filter(|_| mode == "map") {
+        map(used);
+    }
     if mode == "helper" {
         println!("ready");
         std::io::stdout().flush().unwrap();
@@ -97,6 +103,28 @@ fn main() {
         while GetMessageW(&mut message, None, 0, 0).as_bool() {
             DispatchMessageW(&message);
         }
+    }
+}
+
+/// Every handle is closed again, and the file is in use all the same.
+#[cfg(windows)]
+fn map(used: &str) {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows::Win32::System::Memory::{
+        CreateFileMappingW, FILE_MAP_READ, MapViewOfFile, PAGE_READONLY,
+    };
+    let file = std::fs::File::open(used).unwrap();
+    // SAFETY: the view is never looked at, and ends with the program.
+    unsafe {
+        let whole = HANDLE(file.as_raw_handle());
+        let section = CreateFileMappingW(whole, None, PAGE_READONLY, 0, 0, None).unwrap();
+        assert!(
+            !MapViewOfFile(section, FILE_MAP_READ, 0, 0, 0)
+                .Value
+                .is_null()
+        );
+        CloseHandle(section).unwrap();
     }
 }
 

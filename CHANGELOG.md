@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Finding out who uses a large folder takes less of the processor.** Files
+  that nobody has open are no longer asked about one by one. In a folder
+  with 11,000 files that took a twelfth of the processor time; where there are
+  many folders and program files it is about half. The search now uses at most
+  four processor cores instead of eight, and lets other programs go first.
+
 ## [3.6.0] - 2026-12-29
 
 ### Added

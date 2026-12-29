@@ -188,6 +188,65 @@ fn a_search_keeps_to_its_limits_and_says_so() {
     assert_eq!(stopped.checked, 1);
 }
 
+/// In a large folder not every file is asked about. Those that are in use are
+/// found all the same, however they are, and nobody is kept from the others.
+#[test]
+fn in_a_large_folder_nothing_in_use_is_missed() {
+    let dir = tempfile::tempdir().unwrap();
+    let below = dir.path().join("Straße");
+    std::fs::create_dir(&below).unwrap();
+    for n in 0..600 {
+        std::fs::write(below.join(format!("{n}.txt")), "x").unwrap();
+    }
+    let other = tempfile::tempdir().unwrap();
+    let (opened, mapped) = (below.join("Z open.txt"), below.join("Z Mapped.data"));
+    let program = below.join("Z runs.exe");
+    std::fs::write(&opened, "x").unwrap();
+    std::fs::write(&mapped, "x").unwrap();
+    std::fs::copy(test_window(), &program).unwrap();
+    // One program, so that each of them has a name of its own.
+    let own = |name: &str| {
+        let exe = other.path().join(name);
+        std::fs::copy(test_window(), &exe).unwrap();
+        exe
+    };
+    let (opens, maps) = (own("odysync_opens.exe"), own("odysync_maps.exe"));
+    let again = other.path().join("again");
+    let _opens = start(&opens, "refuse", &again, &opened);
+    let _maps = start(&maps, "map", &again, &mapped);
+    let _runs = start(
+        &program,
+        "refuse",
+        &again,
+        &other.path().join("odysync_maps.exe"),
+    );
+
+    // Somebody who opens, writes and deletes files all the while.
+    let done = AtomicBool::new(false);
+    let found = std::thread::scope(|scope| {
+        let busy = scope.spawn(|| {
+            let mut rounds = 0;
+            while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                for n in 500..600 {
+                    std::fs::write(below.join(format!("{n}.txt")), "y").unwrap();
+                }
+                rounds += 1;
+            }
+            rounds
+        });
+        let found = search(dir.path());
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert!(busy.join().unwrap() > 0);
+        found
+    });
+    assert!(found.found.complete);
+    assert_eq!((found.found.checked, found.found.unchecked), (605, 0));
+    for (exe, file) in [(&opens, &opened), (&maps, &mapped), (&program, &program)] {
+        let files = of(&found, exe).map(|p| p.files.as_slice());
+        assert_eq!(files, Some(std::slice::from_ref(file)));
+    }
+}
+
 /// What the test itself has open is not a program somebody could close, and a
 /// link does not lead a search out of its folder.
 #[test]

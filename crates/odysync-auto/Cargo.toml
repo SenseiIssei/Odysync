@@ -68,6 +68,9 @@ windows = { version = "0.101", features = [
     # `blocking`: who uses a file, and choosing one.
     "Wdk_Storage_FileSystem",
     "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Memory",
+    "Win32_System_ProcessStatus",
     "Win32_UI_Shell_Common",
 ] }
 
