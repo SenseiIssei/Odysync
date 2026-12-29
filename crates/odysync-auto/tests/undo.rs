@@ -185,7 +185,13 @@ async fn a_real_update_is_taken_back() {
     let after = installed(entry);
     assert_eq!(after.display_version.as_deref(), Some(old.as_str()));
     assert_eq!(after.uninstall, before.uninstall);
-    assert!(contents(&folder) == files, "every file is as it was");
+    let now = contents(&folder);
+    let other: Vec<_> = files
+        .keys()
+        .chain(now.keys())
+        .filter(|path| files.get(*path) != now.get(*path))
+        .collect();
+    assert!(other.is_empty(), "not as they were: {other:?}");
     assert!(undo.list().is_empty());
     // With the data the newer version has left behind.
     use_once(&exe, &folder);
