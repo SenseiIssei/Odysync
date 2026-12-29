@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-29
+
 ### Added
 - **Home says when a drive is almost full**, with the way to where space can be
   freed (Windows). It starts below a tenth of the drive, but never with more
@@ -29,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with 11,000 files that took a twelfth of the processor time; where there are
   many folders and program files it is about half. The search now uses at most
   four processor cores instead of eight, and lets other programs go first.
+- **Simplified Chinese addresses you the same way everywhere.** Some of the
+  newest texts were more formal than the rest.
+- The Rust libraries are up to date.
 
 ## [3.6.0] - 2026-12-29
 

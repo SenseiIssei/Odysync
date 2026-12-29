@@ -31,7 +31,7 @@ Encontra novas versões e as instala. Se um programa estiver aberto, o Odysync p
 Pelo Windows Update ou direto da NVIDIA. O driver atual é salvo antes, e nada é instalado sem você concordar.
 
 **Arquivos desnecessários**<br>
-Arquivos temporários, caches, arquivos grandes e duplicados, e o que programas desinstalados deixaram para trás. Primeiro você vê o tamanho, depois escolhe o que sai.
+Arquivos temporários, caches, arquivos grandes e duplicados, instaladores antigos e o que programas desinstalados deixaram para trás. Primeiro você vê o tamanho, depois escolhe o que sai.
 
 **Tudo sozinho**<br>
 Todo dia ou toda semana, quando ninguém está no computador. Não na bateria, nem durante um jogo, filme ou apresentação.

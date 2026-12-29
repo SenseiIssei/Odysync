@@ -31,7 +31,7 @@ Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya
 Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz.
 
 **Gereksiz dosyalar**<br>
-Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar ile kaldırılan programlardan geriye kalanlar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
+Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar, eski kurulum dosyaları ile kaldırılan programlardan geriye kalanlar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
 
 **Hepsi kendiliğinden**<br>
 Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil.

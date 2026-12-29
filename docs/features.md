@@ -21,6 +21,8 @@
 | Cleanup: temp files, caches, trash, GPU shader caches, recent-files list; measure first, ask before anything permanent | yes | yes | yes |
 | Caches program by program, never while the program is open: browsers, and on Windows Discord, Steam, VS Code, npm and more | yes | browsers | browsers |
 | Large and duplicate files in your home folder; on Windows the ones you pick go to the Recycle Bin | yes | list only | list only |
+| Old installers in the downloads folder: only files that say themselves that they are one, older than 30 days, never picked beforehand | yes | list only | list only |
+| Drives that are almost full: said on Home and once by automatic care (`odysync full-drives`) | yes | no | no |
 | Leftovers of programs that are gone: broken shortcuts and entries, removed only when you pick them, with undo | yes | no | no |
 | Programs that are open: ask them to close and update them, or wait until you close them; nothing is forced | yes | no | no |
 | Installed programs: publisher, size and date, and uninstalling with the program's own uninstaller | yes | no | no |

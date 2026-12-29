@@ -31,7 +31,7 @@ Trouve les nouvelles versions et les installe. Si un programme est ouvert, Odysy
 Depuis Windows Update ou directement chez NVIDIA. Le pilote actuel est d’abord sauvegardé, et rien n’est installé sans votre accord.
 
 **Fichiers inutiles**<br>
-Fichiers temporaires, caches, gros fichiers, doublons et restes de programmes désinstallés. Vous voyez d’abord la taille, puis vous choisissez ce qui part.
+Fichiers temporaires, caches, gros fichiers, doublons, anciens fichiers d’installation et restes de programmes désinstallés. Vous voyez d’abord la taille, puis vous choisissez ce qui part.
 
 **Le tout sans vous**<br>
 Chaque jour ou chaque semaine, quand personne n’utilise l’ordinateur. Jamais sur batterie, ni pendant un jeu, un film ou une présentation.

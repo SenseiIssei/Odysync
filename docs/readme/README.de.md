@@ -31,7 +31,7 @@ Findet neue Versionen und installiert sie. Ist ein Programm offen, bittet Odysyn
 Über Windows Update oder direkt von NVIDIA. Der alte Treiber wird vorher gesichert, und installiert wird erst, wenn du zustimmst.
 
 **Datenmüll**<br>
-Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien und was deinstallierte Programme zurücklassen. Du siehst zuerst die Größe und entscheidest, was weg kann.
+Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien, alte Installationsdateien und was deinstallierte Programme zurücklassen. Du siehst zuerst die Größe und entscheidest, was weg kann.
 
 **Alles von selbst**<br>
 Täglich oder wöchentlich, während niemand am Rechner sitzt. Nicht im Akkubetrieb und nicht bei Spiel, Film oder Präsentation.

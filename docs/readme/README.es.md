@@ -31,7 +31,7 @@ Busca versiones nuevas y las instala. Si un programa está abierto, Odysync le p
 Desde Windows Update o directamente de NVIDIA. Antes se guarda el controlador actual, y no se instala nada hasta que lo apruebes.
 
 **Archivos basura**<br>
-Archivos temporales, cachés, archivos grandes y duplicados, y lo que dejan los programas desinstalados. Primero ves cuánto ocupan y luego decides qué se borra.
+Archivos temporales, cachés, archivos grandes y duplicados, instaladores antiguos y lo que dejan los programas desinstalados. Primero ves cuánto ocupan y luego decides qué se borra.
 
 **Todo por sí solo**<br>
 Cada día o cada semana, cuando no hay nadie delante del equipo. No con batería, ni durante un juego, una película o una presentación.
