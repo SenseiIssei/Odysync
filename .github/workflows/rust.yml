@@ -79,20 +79,29 @@ jobs:
         if: runner.os == 'Windows'
         run: cargo test -p odysync-backends --lib -- --ignored a_real_entry_goes_and_comes_back
 
-      # Installs a program made for this test and removes it again.
+      # Installs three programs made for this test, removes one, and puts the
+      # folders it leaves behind into the Recycle Bin, but not those of the
+      # other two, whose names are almost the same.
       - name: Uninstall test (Windows)
         if: runner.os == 'Windows'
-        run: cargo test -p odysync-backends --lib -- --ignored a_real_program_is_uninstalled
+        run: cargo test -p odysync-backends --lib -- --ignored --nocapture a_real_program_is_uninstalled
 
       # Puts a folder made for this test into the real Recycle Bin.
       - name: Leftover folder test (Windows)
         if: runner.os == 'Windows'
         run: cargo test -p odysync-backends --lib -- --ignored the_real_bin_takes_a_leftover_folder
 
-      # Writes and restores values below a registry key of its own.
+      # Writes and restores values, first below a registry key of its own and
+      # then the real ones.
       - name: Privacy switch test (Windows)
         if: runner.os == 'Windows'
-        run: cargo test -p odysync-backends --lib -- --ignored real_values_go_and_come_back
+        run: cargo test -p odysync-backends --lib -- --ignored --nocapture privacy::windows
+
+      # Installs two apps made and signed for this test and removes one.
+      - name: Windows app test (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./.github/scripts/windows-app-test.ps1
 
       - name: Build release (CLI only)
         run: cargo build --release -p odysync-cli

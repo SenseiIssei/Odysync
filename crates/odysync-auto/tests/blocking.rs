@@ -74,6 +74,7 @@ async fn a_program_that_agrees_lets_go_of_the_file() {
     let mut program = start(&exe, "agree", &again, &file);
     let found = search(&file);
     assert!(!found.found.folder && found.found.complete);
+    assert!(std::fs::remove_file(&file).is_err(), "it is locked");
     let blocker = of(&found, &exe).unwrap();
     assert_eq!((blocker.kind, blocker.processes), (Kind::Program, 1));
     assert_eq!(blocker.files, std::slice::from_ref(&file));
@@ -87,6 +88,7 @@ async fn a_program_that_agrees_lets_go_of_the_file() {
     assert!(of(&search(&file), &exe).is_none());
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert!(!again.exists(), "it must not come back");
+    std::fs::remove_file(&file).unwrap();
 }
 
 #[tokio::test]
@@ -102,6 +104,9 @@ async fn a_program_that_refuses_is_named() {
     assert!(!done[0].closed);
     assert_eq!(done[0].why.as_ref().unwrap().id, "blocked.staysOpen");
     assert!(program.runs());
+    let still = search(&file);
+    assert!(of(&still, &exe).is_some(), "and still has the file");
+    assert!(std::fs::remove_file(&file).is_err());
 }
 
 /// The one that uses the file has no window, the one that started it does.

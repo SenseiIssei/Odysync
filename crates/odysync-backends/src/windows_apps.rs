@@ -121,6 +121,10 @@ mod windows_only {
 
     pub(super) fn list() -> Result<Vec<WindowsApp>, Said> {
         may_ask()?;
+        list_for_me()
+    }
+
+    pub(super) fn list_for_me() -> Result<Vec<WindowsApp>, Said> {
         let mut apps = manager()
             .and_then(|manager| installed(&manager))
             .map_err(|e| failed(&e))?;
@@ -196,6 +200,11 @@ mod windows_only {
 
     pub(super) fn remove(key: &str) -> Result<Uninstalled, Said> {
         may_ask()?;
+        remove_for_me(key)
+    }
+
+    /// For the user this process runs as.
+    pub(super) fn remove_for_me(key: &str) -> Result<Uninstalled, Said> {
         let manager = manager().map_err(|e| failed(&e))?;
         let is_there = || {
             let apps = installed(&manager).map_err(|e| failed(&e))?;
@@ -272,6 +281,40 @@ mod tests {
         // Not on the list, so not removed.
         let why = remove("Microsoft.WindowsStore_1.0.0.0_x64__8wekyb3d8bbwe").detail;
         assert_eq!(why.unwrap().id, "app.gone");
+    }
+
+    /// `.github/scripts/windows-app-test.ps1` installs the app, and compares
+    /// every other package before and after.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "removes an app; CI only"]
+    fn a_real_app_is_removed() {
+        assert!(
+            std::env::var_os("GITHUB_ACTIONS").is_some(),
+            "this test changes the machine and only runs in CI"
+        );
+        let signed_in = crate::session::is_of_signed_in_user();
+        println!("the user is signed in: {signed_in}");
+        let apps = windows_only::list_for_me().unwrap();
+        let app = apps.iter().find(|a| a.name == "Odysync Test App");
+        let app = app.unwrap_or_else(|| panic!("not in the list: {apps:#?}"));
+        assert_eq!(app.publisher.as_deref(), Some("Odysync Test Maker"));
+        assert_eq!(app.version, "1.2.3.0");
+        assert!(app.installed_on.is_some() && !app.from_store);
+        // Nobody is signed in where a service does this, and then only the
+        // part behind that question can be tried.
+        let result = if signed_in {
+            remove(&app.key)
+        } else {
+            assert_eq!(remove(&app.key).detail.unwrap().id, "session.otherUser");
+            windows_only::remove_for_me(&app.key).unwrap()
+        };
+        assert_eq!(result, crate::programs::Outcome::Gone.into());
+        let left = windows_only::list_for_me().unwrap();
+        let others: Vec<_> = apps.iter().filter(|a| a.key != app.key).collect();
+        assert_eq!(left.iter().collect::<Vec<_>>(), others);
+        let again = windows_only::remove_for_me(&app.key).unwrap_err();
+        assert_eq!(again.id, "app.gone");
     }
 
     #[cfg(windows)]
