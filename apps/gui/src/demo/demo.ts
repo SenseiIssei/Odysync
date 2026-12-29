@@ -516,7 +516,7 @@ function findLeftovers(key: string): LeftoverReport {
       folder(3, "C:\\Users\\demo\\AppData\\Local\\Notepad++", "data", 4, 9),
     ].concat(new URLSearchParams(window.location.search).has("wallet") ? [
       folder(4, "C:\\Users\\demo\\Documents\\Notepad++", "data", 1, 3, {
-        cautions: [says("leftover.caution.wallet", "May contain a wallet or keys. Without them, what they give access to is lost.")],
+        cautions: [says("leftover.caution.wallet", "May contain a digital wallet or keys. Without them, what they give access to is lost.")],
       }),
     ] : []),
   };

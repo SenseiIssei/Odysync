@@ -266,7 +266,7 @@ describe("privacy", () => {
     expect(screen.getByText(/does not list this for Windows Home/)).toBeTruthy();
     // Said before anything is switched.
     expect(screen.getByText(/your organization manages the setting/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /page for Only required/ }));
+    fireEvent.click(screen.getByRole("button", { name: /page for “Only required/ }));
     expect(api.openPrivacySettings).toHaveBeenCalledWith("diagnostic_data");
     expect(api.setPrivacySwitch).not.toHaveBeenCalled();
   });

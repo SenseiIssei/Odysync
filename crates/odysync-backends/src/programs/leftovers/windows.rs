@@ -638,7 +638,7 @@ impl Computer {
         if inside.has_wallet {
             cautions.push(Said::new(
                 "leftover.caution.wallet",
-                "May contain a wallet or keys. Without them, what they give access to is lost.",
+                "May contain a digital wallet or keys. Without them, what they give access to is lost.",
             ));
         }
         if inside.has_own {
