@@ -155,7 +155,6 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("Signal 8.39.3", "Signal Messenger, LLC", Other, "signal"),
         ("Signal Beta 8.40.0", "Signal Messenger, LLC", Other, ""),
         ("Notion 7.48.0", "Notion Labs, Inc", Other, "notion"),
-        ("Notion Calendar 1.130.0", "Notion Labs, Inc", Other, ""),
         (
             "Wireshark 5.0.1 x64",
             "The Wireshark developer community, https://www.wireshark.org",
@@ -277,6 +276,84 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ),
         ("HeidiSQL 12.23.0.7453", "Ansgar Becker", Inno, "heidisql"),
         ("Anki", "Anki Software LLC", Msi, "anki"),
+        // Drafts, named after what winget and the installers say.
+        ("XnConvert (x64)", "Pierre-e Gougelet", Inno, "xnconvert"),
+        (
+            "FastStone Photo Resizer 4.5",
+            "FastStone Corporation",
+            Other,
+            "faststone-resizer",
+        ),
+        (
+            "MusicBrainz Picard",
+            "MusicBrainz",
+            Other,
+            "musicbrainz-picard",
+        ),
+        ("AusweisApp", "Governikus Service GmbH", Msi, "ausweisapp"),
+        ("AusweisApp", "Governikus GmbH & Co. KG", Msi, "ausweisapp"),
+        ("Vortex", "Black Tree Gaming Ltd.", Other, "vortex"),
+        (
+            "NAPS2 - Not Another PDF Scanner",
+            "NAPS2 Software",
+            Inno,
+            "naps2",
+        ),
+        ("Gpg4win (5.1.2)", "The Gpg4win Project", Other, "gpg4win"),
+        (
+            "Revo Uninstaller 2.7.5",
+            "VS Revo Group, Ltd.",
+            Inno,
+            "revo-uninstaller",
+        ),
+        (
+            "Revo Uninstaller Pro 5.5.6",
+            "VS Revo Group, Ltd.",
+            Inno,
+            "",
+        ),
+        ("Cyberduck", "iterate GmbH", Burn, "cyberduck"),
+        (
+            "Notion Calendar 1.144.0",
+            "Notion Labs, Inc.",
+            Other,
+            "notion-calendar",
+        ),
+        ("Beeper 4.3.462", "Beeper Inc.", Other, "beeper"),
+        ("ente 2.0.1", "ente", Other, "ente-photos"),
+        ("Ente Auth version 4.4.27+1158", "ente", Inno, ""),
+        ("Thorium 3.5.1", "EDRLab", Other, "thorium-reader"),
+        // A browser of the same name.
+        ("Thorium", "The Chromium Authors", Other, ""),
+        (
+            "PDF-XChange Editor",
+            "PDF-XChange Co Ltd.",
+            Msi,
+            "pdf-xchange-editor",
+        ),
+        ("PDF-XChange Editor Plus", "PDF-XChange Co Ltd.", Msi, ""),
+        ("PDFgear 3.0.2", "PDFgear", Inno, "pdfgear"),
+        (
+            "Pale Moon 35.1.1 (x64 en-US)",
+            "Moonchild Productions",
+            Other,
+            "pale-moon",
+        ),
+        ("PicPick", "NGWIN", Other, "picpick"),
+        (
+            "XMedia Recode 64bit version 3.6.4.4",
+            "XMedia Recode",
+            Inno,
+            "xmedia-recode",
+        ),
+        (
+            "Portfolio Performance",
+            "Andreas Buchen",
+            Other,
+            "portfolio-performance",
+        ),
+        ("Session 1.19.2", "Session Foundation", Other, "session"),
+        ("Session Manager 2.0", "Somebody", Other, ""),
     ];
     for (name, publisher, technology, wanted) in cases {
         let app = catalog::InstalledApp {

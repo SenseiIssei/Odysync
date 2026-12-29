@@ -94,6 +94,26 @@ reason that no longer holds is a reason to look again.
 | REAPER | The silent installer says "cancelled" (1223) although it did install, so every update would look failed. |
 | foobar2000 | Signed by Illustrate Ltd, the maker of dBpoweramp. We found no word from the author that it signs for them. |
 | Typora | Release 1.14.8 records itself as 1.14.1. After such an update Odysync would call it failed and offer it again and again. |
+| BleachBit | The page says 6.0.6, the installer calls itself 6.0.6.633. The page does not name the last part. |
+| iMazing | A licence is for one major version, and the publisher's feed lists version 3 only, so an owner of version 2 would be moved off it. |
+| MakeMKV, Proton Mail, Proton Authenticator, Total Commander | Their servers hand out whole files only, so the signer has not been read yet. A reason to look again. |
+| Bandizip, Honeyview, PotPlayer, Lunacy, Ocenaudio, Free Download Manager, Garmin Express, FreeOffice | One fixed address without a version in it. Not tried as `latest`. |
+| PeaZip, Bulk Crap Uninstaller, GnuCash, SeaMonkey, Twinkle Tray, RawTherapee, MarkText, PCSX2, DuckStation, mGBA, DOSBox Staging, Hydra, Steam ROM Manager, YouTube Music, Mod Organizer 2 | The installer is not signed. |
+| Floorp, SABnzbd, Mudlet | Signed by SignPath Foundation, see above. |
+| Duplicati, TightVNC, Sunshine | Come with a service that is likely to run all the time. Not tried. |
+| Recuva, Speccy, FileZilla, CDBurnerXP, Geekbench | Their pages refuse automated visitors (403). We do not get around that. |
+| CrystalDiskInfo, CrystalDiskMark | Handed out by SourceForge, see WinSCP. |
+| Mixxx | Signed by a private person. We have not found the project naming them. |
+| ScreenToGif | Signed by "N-Tech", which nothing we read ties to the author. |
+| Lunar Client | Its feed names 3.4.9, winget has 3.7.28. |
+| Creality Print | GitHub marks 7.3.3 as the latest, winget already has 8.0.0. |
+| Unity Hub | Its feed now leads to a converter for the MSIX package. |
+| KDE Connect | Its file name has no version and names the compiler, and winget's version once differed from the folder. |
+| GeoGebra | The version is written `6-0-940-0` only, which our reader does not take. |
+| Synology Drive Client | `4.2.1-20062` is recorded as `8.2.1.20062`, and no page says so. |
+| Ente Auth | Shares its releases with the phone apps, so the latest one is often not the desktop program. |
+| Betterbird | Versions such as `153.9.0esr-bb15`. What Windows records was not found out. |
+| AIMP | The address winget has answers 404, and we found no other with the version in it. |
 | HWiNFO | Its download page asks automated visitors to prove that they are human. We do not get around that. |
 | K-Lite Codec Pack, Kodi, digiKam, Subtitle Edit, Sigil, ImgBurn, Jitsi Meet, Ferdium, Avidemux, DevToys | The installer is not signed. |
 | LibreWolf, MKVToolNix, Zen Browser, Prism Launcher, Zettlr | Signed by a signing service, another company or a private person. Whether the project itself names them was not looked into. |
