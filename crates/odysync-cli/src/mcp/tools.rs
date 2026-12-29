@@ -15,10 +15,12 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+#[cfg(windows)]
+use super::look;
 use super::plans::{self, Action};
 use super::{Job, Server};
 
-const PER_PAGE: usize = 25;
+pub const PER_PAGE: usize = 25;
 /// Of files that come in groups.
 const GROUPS_PER_PAGE: usize = 10;
 const COPIES_SHOWN: usize = 10;
@@ -121,7 +123,51 @@ pub const TOOLS: &[Tool] = &[
         name: "find_leftovers",
         title: "Find leftovers",
         description: "List shortcuts that lead nowhere and entries of programs that are gone. \
-                      Only reports.",
+                      With program, list the folders that one left behind instead: ask once \
+                      before the user uninstalls it and again afterwards. Only reports.",
+        takes: || {
+            paged(json!({
+                "program": { "type": "string", "maxLength": 300,
+                    "description": "Name of the program exactly as Windows lists it." },
+            }))
+        },
+        needs: Needs::Turn,
+        online: false,
+    },
+    #[cfg(windows)]
+    Tool {
+        name: "who_uses_file",
+        title: "Who uses this file?",
+        description: "List the programs that have a file, or anything in a folder, in use. Closes \
+                      nothing. A folder can take 30 seconds. An empty list only means nobody if \
+                      complete is true and not_readable is 0.",
+        takes: || {
+            let mut takes = paged(json!({
+                "path": { "type": "string",
+                    "description": "Full path of a local file or folder." },
+            }));
+            takes["required"] = json!(["path"]);
+            takes
+        },
+        needs: Needs::Turn,
+        online: false,
+    },
+    #[cfg(windows)]
+    Tool {
+        name: "privacy_settings",
+        title: "Privacy settings",
+        description: "Whether Windows policies restrict the advertising ID, tailored experiences \
+                      and diagnostic data. Cannot switch them.",
+        takes: || object(json!({}), &[]),
+        needs: Needs::Nothing,
+        online: false,
+    },
+    #[cfg(windows)]
+    Tool {
+        name: "list_windows_apps",
+        title: "Windows apps",
+        description: "List the user's apps from the Microsoft Store and others in its format, \
+                      without parts of Windows. Cannot remove them.",
         takes: || paged(json!({})),
         needs: Needs::Turn,
         online: false,
@@ -254,7 +300,8 @@ pub const TOOLS: &[Tool] = &[
     Tool {
         name: "plan_undo",
         title: "Plan an undo",
-        description: "Plan to put back one change from list_changes. Returns a plan_id.",
+        description: "Plan to put back one change from list_changes, except privacy settings. \
+                      Returns a plan_id.",
         takes: || {
             object(
                 json!({ "change_id": { "type": "string", "maxLength": 100 } }),
@@ -351,6 +398,24 @@ struct FindDuplicates {
     page: usize,
 }
 
+#[cfg(windows)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FindLeftovers {
+    program: Option<String>,
+    #[serde(default = "first")]
+    page: usize,
+}
+
+#[cfg(windows)]
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WhoUsesFile {
+    path: PathBuf,
+    #[serde(default = "first")]
+    page: usize,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SourceStatus {
@@ -427,7 +492,7 @@ pub struct Found {
 pub const KEPT_FOR: Duration = Duration::from_secs(5 * 60);
 
 impl Found {
-    fn new(what: String, about: Value, items: Vec<Value>, per_page: usize) -> Self {
+    pub fn new(what: String, about: Value, items: Vec<Value>, per_page: usize) -> Self {
         Self {
             what,
             at: Instant::now(),
@@ -470,14 +535,14 @@ fn list(about: Value, items: Vec<Value>, page: usize) -> Answer {
 }
 
 /// A further page of the last search, if it was the same one.
-fn from_last(server: &Server, what: &str, page: usize) -> Option<Answer> {
+pub fn from_last(server: &Server, what: &str, page: usize) -> Option<Answer> {
     let last = server.last.lock().unwrap_or_else(|e| e.into_inner());
     let last = last.as_ref()?;
     (page > 1 && last.what == what && !last.is_old()).then(|| last.page(page))
 }
 
 /// Answer with `page` and keep the rest, if there is any, for a while.
-fn keep(server: &Server, found: Found, page: usize) -> Answer {
+pub fn keep(server: &Server, found: Found, page: usize) -> Answer {
     let answer = found.page(page);
     let more = found.pages() > 1;
     *server.last.lock().unwrap_or_else(|e| e.into_inner()) = more.then_some(found);
@@ -523,7 +588,28 @@ pub async fn call(server: &Server, name: &str, arguments: Value, job: &Job) -> A
         }
         "find_duplicates" => find_duplicates(server, read(arguments)?, job).await,
         #[cfg(windows)]
-        "find_leftovers" => find_leftovers(server, read(arguments)?).await,
+        "find_leftovers" => {
+            let FindLeftovers { program, page } = read(arguments)?;
+            match program {
+                Some(program) => look::folders_of(server, &program).await,
+                None => find_leftovers(server, page).await,
+            }
+        }
+        #[cfg(windows)]
+        "who_uses_file" => {
+            let WhoUsesFile { path, page } = read(arguments)?;
+            look::who_uses(server, path, page, job).await
+        }
+        #[cfg(windows)]
+        "privacy_settings" => {
+            let Nothing {} = read(arguments)?;
+            look::privacy_settings().await
+        }
+        #[cfg(windows)]
+        "list_windows_apps" => {
+            let Page { page } = read(arguments)?;
+            look::windows_apps(server, page).await
+        }
         "disk_health" => {
             let Nothing {} = read(arguments)?;
             Ok(disk_health().await)
@@ -752,7 +838,7 @@ async fn preview_cleanup() -> Answer {
 
 /// A folder on a drive of this machine. Merely looking at a network path
 /// would log on to whatever computer it names.
-fn is_local(folder: &Path) -> bool {
+pub fn is_local(folder: &Path) -> bool {
     if !folder.is_absolute() {
         return false;
     }
@@ -811,7 +897,7 @@ async fn find_duplicates(server: &Server, args: FindDuplicates, job: &Job) -> An
 }
 
 #[cfg(windows)]
-async fn find_leftovers(server: &Server, Page { page }: Page) -> Answer {
+async fn find_leftovers(server: &Server, page: usize) -> Answer {
     if let Some(answer) = from_last(server, "leftovers", page) {
         return answer;
     }
