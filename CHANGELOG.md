@@ -14,10 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Moon, PDFgear, PDF-XChange Editor, PicPick, Portfolio Performance, Revo
   Uninstaller, Session, Thorium Reader, Vortex, XMedia Recode and XnConvert.
   That makes 106.
+- **Updates of HeidiSQL and Podman Desktop can be taken back** as well, for up to 7
+  days.
 
 ### Changed
 - **Looking for updates needs about a quarter less memory at its peak** on the
   command line, and new programs in the catalog hardly add to it.
+
+### Fixed
+- **Taking back an update of DBeaver** no longer carries over files that the newer
+  version had written for itself into its program folder.
+- **PuTTY's updates are found again** when its website does not answer. Odysync now
+  asks the server the installers come from.
 
 ### Removed
 - **Updates of Joplin can no longer be taken back.** Some of its updates change
