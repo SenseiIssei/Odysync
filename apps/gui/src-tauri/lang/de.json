@@ -14,6 +14,7 @@
   "nothing": "Es wurde nichts installiert.",
   "restart": "Zum Abschließen ist ein Neustart nötig.",
   "care.freed": "{size} frei gemacht.",
+  "care.fullDrive": "{drive} ist fast voll: noch {size} frei.",
   "care.openOne": "{name} wartet, weil es geöffnet ist.",
   "care.open.one": "{n} Update wartet auf ein geöffnetes Programm.",
   "care.open.other": "{n} Updates warten auf geöffnete Programme.",

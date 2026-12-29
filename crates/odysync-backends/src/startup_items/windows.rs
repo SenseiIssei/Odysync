@@ -532,6 +532,16 @@ fn shortcut_target(link: &Path) -> Option<PathBuf> {
 /// The company a program names in its own version details. Its own claim: only
 /// a signature proves it.
 pub(super) fn company_of(program: &Path) -> Option<String> {
+    version_details(program, &["CompanyName"]).pop()
+}
+
+/// What a program says about itself under these names, without those it does
+/// not have.
+pub(crate) fn version_details(program: &Path, names: &[&str]) -> Vec<String> {
+    read_details(program, names).unwrap_or_default()
+}
+
+fn read_details(program: &Path, names: &[&str]) -> Option<Vec<String>> {
     use windows::Win32::Storage::FileSystem::{
         GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
     };
@@ -565,12 +575,15 @@ pub(super) fn company_of(program: &Path) -> Option<String> {
             return None;
         }
         let (language, codepage) = (language.read_unaligned(), language.add(1).read_unaligned());
-        let (text, length) = query(&format!(
-            r"\StringFileInfo\{language:04x}{codepage:04x}\CompanyName"
-        ))?;
-        let text = String::from_utf16_lossy(std::slice::from_raw_parts(text, length));
-        let text = text.trim_end_matches('\0').trim();
-        (!text.is_empty()).then(|| text.to_string())
+        let texts = names.iter().filter_map(|name| {
+            let (text, length) = query(&format!(
+                r"\StringFileInfo\{language:04x}{codepage:04x}\{name}"
+            ))?;
+            let text = String::from_utf16_lossy(std::slice::from_raw_parts(text, length));
+            let text = text.trim_end_matches('\0').trim();
+            (!text.is_empty()).then(|| text.to_string())
+        });
+        Some(texts.collect())
     }
 }
 

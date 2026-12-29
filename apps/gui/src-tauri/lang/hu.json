@@ -14,6 +14,7 @@
   "nothing": "Semmi sem lett telepítve.",
   "restart": "A befejezéshez újraindítás szükséges.",
   "care.freed": "{size} felszabadítva.",
+  "care.fullDrive": "A(z) {drive} majdnem megtelt: {size} szabad.",
   "care.openOne": "{name} várakozik, mert meg van nyitva.",
   "care.open.one": "{n} frissítés egy megnyitott program bezárására vár.",
   "care.open.other": "{n} frissítés megnyitott programok bezárására vár.",

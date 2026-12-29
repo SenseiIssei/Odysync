@@ -14,6 +14,7 @@
   "nothing": "No s'ha instal·lat res.",
   "restart": "Cal reiniciar per acabar.",
   "care.freed": "Espai alliberat: {size}.",
+  "care.fullDrive": "{drive} és gairebé ple: espai lliure {size}.",
   "care.openOne": "{name}: l'actualització s'espera perquè el programa és obert.",
   "care.open.one": "{n} actualització espera un programa obert.",
   "care.open.other": "{n} actualitzacions esperen programes oberts.",

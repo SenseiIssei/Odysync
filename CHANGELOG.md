@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A warning when a drive is almost full**, in the overview and once after an
+  automatic care run. It starts below a tenth of the drive, but never with more
+  than 20 GB free, so a large drive does not warn too early. The same drive is
+  not reported again after every run.
+- **Old installers in the download folder can be shown.** Only files that say
+  themselves that they are an installer and are older than 30 days. Nothing is
+  ticked beforehand, what you pick goes to the Recycle Bin, and automatic care
+  never touches them.
+
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files
   that nobody has open are no longer asked about one by one. In a folder

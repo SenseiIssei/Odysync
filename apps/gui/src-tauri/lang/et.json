@@ -14,6 +14,7 @@
   "nothing": "Midagi ei installitud.",
   "restart": "Lõpetamiseks on vaja arvuti taaskäivitada.",
   "care.freed": "Vabastatud: {size}.",
+  "care.fullDrive": "{drive} on peaaegu täis: vaba {size}.",
   "care.openOne": "{name}: värskendus ootab, sest programm on avatud.",
   "care.open.one": "{n} värskendus ootab avatud programmi sulgemist.",
   "care.open.other": "{n} värskendust ootab avatud programmide sulgemist.",

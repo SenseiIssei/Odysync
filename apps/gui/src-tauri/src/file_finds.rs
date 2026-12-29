@@ -10,7 +10,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use odysync_backends::files::folders::{self, FolderPlace, FolderReport};
+use odysync_backends::files::installers::{self, InstallerReport};
 use odysync_backends::files::{self, DuplicateReport, Found, LargeFileReport, Moved, Until};
+use odysync_backends::full_drives::{self, FullDrive};
 use odysync_backends::orphans::{self, Orphans, Removed};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, State};
@@ -19,6 +21,7 @@ use tauri::{AppHandle, Emitter, State};
 const DUPLICATE_BUDGET: Duration = Duration::from_secs(30 * 60);
 const FOLDER_BUDGET: Duration = Duration::from_secs(30 * 60);
 const LARGE_BUDGET: Duration = Duration::from_secs(120);
+const INSTALLER_BUDGET: Duration = Duration::from_secs(30);
 
 /// What the last search of one kind found, and how to stop its work.
 #[derive(Default)]
@@ -31,6 +34,7 @@ struct Finds {
 pub struct FileFinds {
     large: Arc<Finds>,
     duplicates: Arc<Finds>,
+    installers: Arc<Finds>,
     orphans: Arc<Mutex<orphans::Found>>,
     /// Only for stopping: nothing can be picked there.
     folders: Arc<Finds>,
@@ -67,6 +71,7 @@ impl Finds {
 pub enum FileList {
     Large,
     Duplicates,
+    Installers,
 }
 
 impl FileFinds {
@@ -74,6 +79,7 @@ impl FileFinds {
         Arc::clone(match list {
             FileList::Large => &self.large,
             FileList::Duplicates => &self.duplicates,
+            FileList::Installers => &self.installers,
         })
     }
 }
@@ -135,6 +141,26 @@ pub async fn duplicate_files(
         report
     })
     .await
+}
+
+/// Old installers in the download folder. Only looks.
+#[tauri::command]
+pub async fn old_installers(finds: State<'_, FileFinds>) -> Result<InstallerReport, String> {
+    let finds = finds.of(FileList::Installers);
+    blocking(move || {
+        let mine = finds.begin();
+        let until = Until::stopped(&mine).or_after(INSTALLER_BUDGET);
+        let (report, found) = installers::find_installers(installers::downloads(), until);
+        finds.keep(&mine, found);
+        report
+    })
+    .await
+}
+
+/// Drives that are almost full. Asked once, when the overview opens.
+#[tauri::command]
+pub async fn full_drives() -> Result<Vec<FullDrive>, String> {
+    blocking(full_drives::check).await
 }
 
 /// Stop the search or the move that is going on for a list.

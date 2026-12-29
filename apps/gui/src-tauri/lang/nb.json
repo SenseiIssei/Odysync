@@ -14,6 +14,7 @@
   "nothing": "Ingenting ble installert.",
   "restart": "En omstart er nødvendig for å fullføre.",
   "care.freed": "{size} frigjort.",
+  "care.fullDrive": "{drive} er nesten full: {size} ledig.",
   "care.openOne": "{name} venter fordi programmet er åpent.",
   "care.open.one": "{n} oppdatering venter på et åpent program.",
   "care.open.other": "{n} oppdateringer venter på åpne programmer.",

@@ -14,6 +14,7 @@
   "nothing": "Nada foi instalado.",
   "restart": "É preciso reiniciar para concluir.",
   "care.freed": "Espaço libertado: {size}.",
+  "care.fullDrive": "{drive} está quase cheio: espaço livre {size}.",
   "care.openOne": "A atualização de {name} está à espera porque o programa está aberto.",
   "care.open.one": "{n} atualização está à espera de que um programa aberto seja fechado.",
   "care.open.other": "{n} atualizações estão à espera de que programas abertos sejam fechados.",

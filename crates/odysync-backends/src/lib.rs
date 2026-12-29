@@ -26,6 +26,7 @@ pub mod driver_backup;
 pub mod exploited;
 pub mod files;
 pub mod flatpak;
+pub mod full_drives;
 pub mod fwupd;
 // NVIDIA's driver; the adapters it belongs to come from WMI.
 #[cfg(windows)]

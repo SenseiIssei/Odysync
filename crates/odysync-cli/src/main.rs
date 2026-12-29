@@ -351,7 +351,15 @@ enum Command {
         /// Ignore files smaller than this many megabytes.
         #[arg(long, default_value_t = 100)]
         min_mb: u64,
+
+        /// Only old installers in the download folder, of any size above 1 MB.
+        #[arg(long, conflicts_with_all = ["limit", "min_mb"])]
+        installers: bool,
     },
+
+    /// List built-in drives that are almost full.
+    #[cfg(windows)]
+    FullDrives,
 
     /// List shortcuts that lead nowhere and entries of programs that are gone.
     /// Reports only; removes nothing.
@@ -1262,7 +1270,36 @@ async fn run(cli: Cli) -> Result<u8> {
             Ok(0)
         }
 
-        Command::LargeFiles { limit, min_mb } => {
+        #[cfg(windows)]
+        Command::FullDrives => {
+            let drives = tokio::task::spawn_blocking(odysync_backends::full_drives::check).await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&drives)?);
+            } else {
+                print!("{}", render::full_drives(&drives, &style));
+            }
+            Ok(0)
+        }
+
+        Command::LargeFiles {
+            installers: true, ..
+        } => {
+            use odysync_backends::files::{Until, installers};
+            let report = tokio::task::spawn_blocking(|| {
+                let stop = std::sync::atomic::AtomicBool::new(false);
+                let until = Until::stopped(&stop).or_after(std::time::Duration::from_secs(30));
+                installers::find_installers(installers::downloads(), until).0
+            })
+            .await?;
+            if cli.json {
+                println!("{}", serde_json::to_string_pretty(&report)?);
+            } else {
+                print!("{}", render::installers(&report, &style));
+            }
+            Ok(0)
+        }
+
+        Command::LargeFiles { limit, min_mb, .. } => {
             let report = odysync_backends::cleanup::largest_files(
                 limit,
                 min_mb.saturating_mul(1024 * 1024),

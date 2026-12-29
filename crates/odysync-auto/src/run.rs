@@ -140,7 +140,9 @@ fn run_on(computer: &Computer, options: &Options) -> Result<(End, Option<AutoRep
         (Some(stopped), _) => stopped,
         (None, end) => end,
     };
-    let report = summarise(started, end, options.dry_run, work);
+    let mut report = summarise(started, end, options.dry_run, work);
+    // Now, when what was cleaned away no longer counts.
+    report.full_drives = odysync_backends::full_drives::check();
     if keep {
         let mut log = store.log();
         log.add(report.clone());
@@ -284,6 +286,7 @@ fn nothing_done(started: Timestamp, end: End, dry_run: bool) -> AutoReport {
         unreachable: Vec::new(),
         reclaimed_bytes: 0,
         reboot_required: false,
+        full_drives: Vec::new(),
     }
 }
 

@@ -11,6 +11,7 @@
   "nothing": "没有安装任何更新。",
   "restart": "需要重启才能完成。",
   "care.freed": "已释放 {size}。",
+  "care.fullDrive": "{drive} 即将用完：剩余 {size}。",
   "care.openOne": "{name} 正在运行，因此其更新仍在等待。",
   "care.open.other": "{n} 个更新正在等待相关程序关闭。",
   "care.restarted": "重启后，上次的更新已全部完成。",

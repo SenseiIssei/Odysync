@@ -14,6 +14,7 @@
   "nothing": "Inget installerades.",
   "restart": "En omstart krävs för att slutföra.",
   "care.freed": "{size} har frigjorts.",
+  "care.fullDrive": "{drive} är nästan full: {size} ledigt.",
   "care.openOne": "{name} väntar eftersom programmet är öppet.",
   "care.open.one": "{n} uppdatering väntar på ett öppet program.",
   "care.open.other": "{n} uppdateringar väntar på öppna program.",
