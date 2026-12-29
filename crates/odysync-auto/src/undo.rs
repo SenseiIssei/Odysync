@@ -30,19 +30,19 @@ mod registry;
 /// not. And the version before has to read what the newer one has written.
 /// Joplin, Signal, Trezor Suite and Modrinth change their data with some
 /// updates; their older versions then do not start or delete them.
-pub const TRIED: &[&str] = &["dbeaver", "greenshot"];
+///
+/// HeidiSQL keeps single settings in the registry, read by name, and Podman
+/// Desktop one `settings.json` in which unknown keys stay.
+pub const TRIED: &[&str] = &["dbeaver", "greenshot", "heidisql", "podman-desktop"];
 
 /// Programs the same script tries, and nobody is offered yet. One moves up to
 /// [`TRIED`] once that was seen to work. What speaks for them:
 ///
 /// - `gimp`: an unknown setting is kept and a damaged file is replaced by the
 ///   defaults after a backup; every new series has a settings folder of its own.
-/// - `heidisql`: single settings in the registry, read by name, without a
-///   version of their format.
-/// - `podman-desktop`: one `settings.json`, unknown keys are kept.
 /// - `vscode`: Microsoft keeps its data readable for the version before and
 ///   tests going back.
-pub const CANDIDATES: &[&str] = &["gimp", "heidisql", "podman-desktop", "vscode"];
+pub const CANDIDATES: &[&str] = &["gimp", "vscode"];
 
 fn said(id: &str, en: &str, name: &str) -> Said {
     Said::new(id, en).with("name", name)
@@ -261,7 +261,9 @@ impl Undo {
         }
         let written = write_entry(&version.entry).map_err(|e| failed(name, e));
         let put_back = written.and_then(|()| {
-            self.kept.put_back(&version).map_err(|e| match e {
+            let entry = id.strip_prefix("direct:").and_then(parse_native_id);
+            let own = entry.map_or(&[][..], |(_, entry, _)| own_folders(entry));
+            self.kept.put_back(&version, own).map_err(|e| match e {
                 NotPutBack::InUse(_) => in_use(),
                 NotPutBack::Failed(e) => failed(name, e),
             })
@@ -297,6 +299,16 @@ impl Undo {
     fn not_offered(&self, entry: &str, name: &str) -> Option<Said> {
         let known = TRIED.contains(&entry) || (self.candidates && CANDIDATES.contains(&entry));
         (!cfg!(windows) || !known).then(|| not_tried(name))
+    }
+}
+
+/// Folders in which the program writes for the version that runs. DBeaver keeps
+/// the state of its plugins in there, numbered, and the highest number counts:
+/// that of the newer version would name plugins the older one does not have.
+fn own_folders(entry: &str) -> &'static [&'static str] {
+    match entry {
+        "dbeaver" => &["configuration"],
+        _ => &[],
     }
 }
 

@@ -37,7 +37,7 @@
 | What startup programs cost: memory, data read and processor time, measured on your computer | yes | no | no |
 | Devices: maker, model and driver or firmware version of what is built in and plugged in (`odysync hardware`) | yes | no | yes |
 | Optional drivers from Windows Update, one at a time and only when you pick one | yes | no | no |
-| Taking an update back: at first DBeaver and Greenshot, installed for one user only | yes | no | no |
+| Taking an update back: at first DBeaver, Greenshot, HeidiSQL and Podman Desktop, installed for one user only | yes | no | no |
 | Disk space: every folder with all that is in it, largest first | yes | yes | yes |
 | Tasks and services that start with Windows, shown only | yes | no | no |
 | Waiting three days before automatic care installs a new version; security updates do not wait | yes | yes | yes |

@@ -262,8 +262,13 @@ impl KeptVersions {
     ///
     /// Two renames on one drive. If the second fails the first is reversed, so
     /// the program is there afterwards either way. Files somebody put into the
-    /// folder after the update come along.
-    pub fn put_back(&self, version: &KeptVersion) -> std::result::Result<(), NotPutBack> {
+    /// folder after the update come along, except for what is in `own`: folders
+    /// where the program itself writes, for the version that is running.
+    pub fn put_back(
+        &self,
+        version: &KeptVersion,
+        own: &[&str],
+    ) -> std::result::Result<(), NotPutBack> {
         let (files, replaced) = (version.files_folder(), version.replaced_folder());
         // Fails while any file in there is open.
         std::fs::rename(&version.place, &replaced).map_err(NotPutBack::InUse)?;
@@ -274,7 +279,7 @@ impl KeptVersions {
             });
         }
         if let Some(updated) = version.updated_at
-            && let Err(e) = bring_along(&replaced, &version.place, at(updated))
+            && let Err(e) = bring_along(&replaced, &version.place, at(updated), own)
         {
             // They stay in `replaced`, which is left alone then.
             tracing::warn!(error = %e, "newer files were not brought along");
@@ -319,7 +324,8 @@ pub fn local_data() -> Option<PathBuf> {
 }
 
 /// Whether `place` is the folder of one program below `local`, the user's
-/// folder for local data, and nothing in between leads elsewhere.
+/// folder for local data, and nothing in between leads elsewhere. One program:
+/// it is in there itself or, like GIMP, in `bin`.
 pub fn is_program_folder(place: &Path, local: &Path) -> bool {
     let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
     let (small, small_local) = (lower(place), lower(local));
@@ -340,13 +346,15 @@ pub fn is_program_folder(place: &Path, local: &Path) -> bool {
     };
     let is_folder = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
     let above = place.ancestors().take(names.len());
-    let has_program = || {
-        let files = std::fs::read_dir(place).into_iter().flatten().flatten();
+    let has_program = |folder: &Path| {
+        let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
         files
             .map(|f| f.path())
             .any(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")))
     };
-    own && above.into_iter().all(is_folder) && has_program()
+    let bin = place.join("bin");
+    let programs = || has_program(place) || (is_folder(&bin) && has_program(&bin));
+    own && above.into_iter().all(is_folder) && programs()
 }
 
 /// Calls `each` with everything in `folder`, folders before what is in them. A
@@ -402,8 +410,8 @@ fn copy_folder(from: &Path, to: &Path) -> io::Result<()> {
 }
 
 /// Move what was created in `from` after `since` to the same place in `to`,
-/// unless there is something.
-fn bring_along(from: &Path, to: &Path, since: SystemTime) -> io::Result<()> {
+/// unless there is something or it is below one of `except`.
+fn bring_along(from: &Path, to: &Path, since: SystemTime, except: &[&str]) -> io::Result<()> {
     let mut newer = Vec::new();
     walk(from, &mut |path, meta| {
         if meta.is_file() && meta.created()? > since {
@@ -415,6 +423,10 @@ fn bring_along(from: &Path, to: &Path, since: SystemTime) -> io::Result<()> {
         let Ok(below) = path.strip_prefix(from) else {
             continue;
         };
+        let first = below.components().next().map(|c| c.as_os_str());
+        if first.is_some_and(|f| except.iter().any(|e| f.eq_ignore_ascii_case(e))) {
+            continue;
+        }
         let target = to.join(below);
         if target.exists() {
             continue;
@@ -480,7 +492,7 @@ mod tests {
         let kept = p.kept.find("a").unwrap();
         assert_eq!((kept.to.as_str(), kept.files, kept.bytes), ("2.0", 2, 6));
         assert!(kept.is_whole());
-        p.kept.put_back(&kept).unwrap();
+        p.kept.put_back(&kept, &[]).unwrap();
         assert_eq!(read_to_string(p.program.join("App.exe")).unwrap(), "one");
         assert_eq!(
             read_to_string(p.program.join("lib").join("old.dll")).unwrap(),
@@ -492,6 +504,22 @@ mod tests {
         }
         assert!(p.kept.all().is_empty());
         assert_eq!(std::fs::read_dir(&p.kept.root).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn what_the_newer_version_wrote_for_itself_does_not_come_along() {
+        let p = place();
+        update(&p);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let state = p.program.join("Configuration").join("cache");
+        create_dir_all(&state).unwrap();
+        write(state.join("framework.info.2"), "of 2.0").unwrap();
+        write(p.program.join("configuration.txt"), "mine").unwrap();
+        let kept = p.kept.find("a").unwrap();
+        p.kept.put_back(&kept, &["configuration"]).unwrap();
+        assert!(!p.program.join("Configuration").exists());
+        assert!(p.program.join("configuration.txt").exists() || !cfg!(windows));
+        assert!(p.kept.all().is_empty());
     }
 
     #[test]
@@ -516,10 +544,13 @@ mod tests {
             .open(p.program.join("App.exe"))
             .unwrap();
         let kept = p.kept.find("a").unwrap();
-        assert!(matches!(p.kept.put_back(&kept), Err(NotPutBack::InUse(_))));
+        assert!(matches!(
+            p.kept.put_back(&kept, &[]),
+            Err(NotPutBack::InUse(_))
+        ));
         drop(open);
         assert_eq!(read_to_string(p.program.join("App.exe")).unwrap(), "two!");
-        p.kept.put_back(&kept).unwrap();
+        p.kept.put_back(&kept, &[]).unwrap();
         assert_eq!(read_to_string(p.program.join("App.exe")).unwrap(), "one");
     }
 
@@ -600,6 +631,12 @@ mod tests {
         assert!(!fine(&p.local.join("Programs")));
         assert!(!fine(&p.program.join("lib")), "no program in it");
         assert!(!fine(&p.program.join("..").join("App")));
+        let gimp = p.local.join("Programs").join("GIMP 3");
+        create_dir_all(gimp.join("bin")).unwrap();
+        assert!(!fine(&gimp), "no program in it");
+        write(gimp.join("bin").join("gimp-3.exe"), "").unwrap();
+        assert!(fine(&gimp));
+        assert!(!fine(&p.local.join("Programs")), "two programs");
         assert!(!fine(p.local.parent().unwrap()));
         for theirs in ["Microsoft", "Temp", "Packages"] {
             let folder = p.local.join(theirs);
