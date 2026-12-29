@@ -443,13 +443,15 @@ fn offered(
 }
 
 /// A checksum in hex or, as Electron's update feeds have it, in base64.
+/// KeePass writes it in groups of eight.
 fn digest(text: &str, bytes: usize) -> Option<String> {
     use base64::Engine;
+    let text: String = text.split_whitespace().collect();
     if text.len() == bytes * 2 && text.bytes().all(|b| b.is_ascii_hexdigit()) {
         return Some(text.to_ascii_lowercase());
     }
     let raw = base64::engine::general_purpose::STANDARD
-        .decode(text)
+        .decode(&text)
         .ok()?;
     (raw.len() == bytes).then(|| hex::encode(raw))
 }
@@ -831,6 +833,13 @@ mod tests {
             named_checksums(pattern, &feed.replace(&sha512, "c2hvcnQ="), url),
             None
         );
+
+        // KeePass: capitals in groups of eight.
+        let page = format!("SHA-256: <code>{}</code>", ["ABCDEF01"; 8].join(" "));
+        let pattern = r"SHA-256: <code>(?P<sha256>[0-9A-F ]+)</code>";
+        let of = |page: &str| named_checksums(pattern, page, url);
+        assert_eq!(of(&page), Some((Some("abcdef01".repeat(8)), None)));
+        assert_eq!(of(&page.replace("01 ", " ")), None);
     }
 
     #[test]
