@@ -120,7 +120,7 @@ jobs:
             apps="$apps,"'"vivaldi","zotero","mattermost","beekeeper-studio","mongodb-compass"'
             apps="$apps,"'"bambu-studio","orcaslicer","yubico-authenticator","trezor-suite","podman-desktop"'
             apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki","bruno","moonlight","openshot"'
-            apps="$apps,"'"wiztree","cpu-z","hwmonitor","typora","mp3tag","mediainfo","kdenlive","todoist","canva"'
+            apps="$apps,"'"wiztree","cpu-z","hwmonitor","xnview-mp","mp3tag","mediainfo","kdenlive","todoist","canva"'
             apps="$apps,"'"streamlabs-desktop","tuta","simplenote","logseq","prusaslicer","teamspeak3","plex"'
             apps="$apps,"'"faststone-viewer","modrinth"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'

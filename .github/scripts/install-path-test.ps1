@@ -783,6 +783,7 @@ $runs = @{
     'rustdesk'  = @('RustDesk')
     'greenshot' = @('Greenshot')
     'ollama'    = @('ollama app', 'ollama')
+    'plex'      = @('Plex')
 }
 if ($runs.ContainsKey($App)) {
     $names = $runs[$App]

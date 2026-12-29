@@ -1433,23 +1433,26 @@
       "signer": "CPUID"
     },
     {
-      "id": "typora",
-      "name": "Typora",
-      "homepage": "https://typora.io/",
-      "match": { "display_name": "^Typora(?: \\d[\\d.]*)?$", "publisher": "^typora" },
+      "id": "xnview-mp",
+      "name": "XnView MP",
+      "homepage": "https://www.xnview.com/en/xnview-mp/",
+      "match": {
+        "display_name": "^XnView ?MP(?: \\d[\\d.]*)?(?: \\((?:x64|64 ?bit)\\))?$",
+        "publisher": "(?i)Gougelet"
+      },
       "source": {
         "type": "text",
-        "page": "https://typora.io/releases/windows_64.json",
-        "version": "\"version\": \"(?P<v>\\d+(?:\\.\\d+)+)\"",
-        "files": {
-          "x64": "https://downloads.typora.io/windows/typora-setup-x64-{v}.exe",
-          "x86": "https://downloads.typora.io/windows/typora-setup-ia32-{v}.exe"
+        "page": "https://www.xnview.com/en/xnview-mp/",
+        "version": "Download <strong>XnView MP (?P<v>\\d+(?:\\.\\d+)+)<",
+        "files": { "x64": "https://download.xnview.com/old_versions/XnView_MP/XnView_MP-{v}-win-x64.exe" },
+        "checksum": {
+          "page": "https://download.xnview.com/versions/XnView_MP/XnView_MP-CHECKSUMS.txt",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
         }
       },
       "installer": "inno",
-      "installs_for": "user",
-      "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
-      "signer": "Qiyun (Shanghai) Technology Co., Ltd."
+      "installs_for": "machine",
+      "signer": "GOUGELET PIERRE-EMMANUEL"
     },
     {
       "id": "mp3tag",

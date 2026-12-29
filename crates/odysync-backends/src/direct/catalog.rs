@@ -1153,7 +1153,7 @@ mod tests {
             ("wiztree", INNO.to_string()),
             ("cpu-z", INNO.to_string()),
             ("hwmonitor", INNO.to_string()),
-            ("typora", INNO.to_string()),
+            ("xnview-mp", INNO.to_string()),
             ("mp3tag", NSIS.to_string()),
             ("mediainfo", NSIS.to_string()),
             ("kdenlive", NSIS.to_string()),
@@ -1210,21 +1210,11 @@ mod tests {
         // These ask who the program is for unless they are told.
         let for_whom = |id: &str, scope: Scope| match (id, scope) {
             (
-                "greenshot"
-                | "gimp"
-                | "azure-storage-explorer"
-                | "heidisql"
-                | "typora"
-                | "teamspeak3",
+                "greenshot" | "gimp" | "azure-storage-explorer" | "heidisql" | "teamspeak3",
                 Scope::User,
             ) => " /CURRENTUSER",
             (
-                "greenshot"
-                | "gimp"
-                | "azure-storage-explorer"
-                | "heidisql"
-                | "typora"
-                | "teamspeak3",
+                "greenshot" | "gimp" | "azure-storage-explorer" | "heidisql" | "teamspeak3",
                 Scope::Machine,
             ) => " /ALLUSERS",
             ("kdenlive", Scope::User) => " /CurrentUser",

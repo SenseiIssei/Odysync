@@ -1,29 +1,4 @@
 {
   "schema": 1,
-  "apps": [
-    {
-      "id": "xnview-mp",
-      "name": "XnView MP",
-      "homepage": "https://www.xnview.com/en/xnview-mp/",
-      "match": {
-        "display_name": "^XnView ?MP(?: \\d[\\d.]*)?(?: \\((?:x64|64 ?bit)\\))?$",
-        "publisher": "(?i)Gougelet"
-      },
-      "source": {
-        "type": "text",
-        "page": "https://www.xnview.com/en/xnview-mp/",
-        "version": "Download <strong>XnView MP (?P<v>\\d+(?:\\.\\d+)+)<",
-        "files": {
-          "x64": "https://download.xnview.com/old_versions/XnView_MP/XnView_MP-{v}-win-x64.exe"
-        },
-        "checksum": {
-          "page": "https://download.xnview.com/versions/XnView_MP/XnView_MP-CHECKSUMS.txt",
-          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
-        }
-      },
-      "installer": "inno",
-      "installs_for": "machine",
-      "signer": "UNPROVEN"
-    }
-  ]
+  "apps": []
 }

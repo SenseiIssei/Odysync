@@ -191,7 +191,7 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
             "moonlight",
         ),
         ("Mattermost", "Mattermost, Inc.", Msi, "mattermost"),
-        // As real installs of 2026-12-29 registered them. XnView MP is a draft.
+        // As real installs of 2026-12-29 registered them.
         ("WizTree v4.35", "Antibody Software", Inno, "wiztree"),
         ("CPUID CPU-Z 3.02.1", "CPUID, Inc.", Inno, "cpu-z"),
         ("CPUID CPU-Z MSI 2.19", "CPUID, Inc.", Inno, ""),
@@ -199,7 +199,6 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("CPUID HWMonitorPro 1.55", "CPUID, Inc.", Inno, ""),
         ("XnView MP (x64)", "Gougelet Pierre-e", Inno, "xnview-mp"),
         ("XnView 2.52", "Gougelet Pierre-e", Inno, ""),
-        ("Typora", "typora.io", Inno, "typora"),
         ("Mp3tag v3.37.2", "Florian Heidenreich", Other, "mp3tag"),
         ("MediaInfo 26.12", "MediaArea.net", Other, "mediainfo"),
         ("Kdenlive", "KDE e.V.", Other, "kdenlive"),

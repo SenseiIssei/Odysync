@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   installed with `odysync install`: Canva, CPU-Z, FastStone Image Viewer,
   HWMonitor, Kdenlive, Logseq, MediaInfo, Modrinth App, Mp3tag, Plex,
   PrusaSlicer, Simplenote, Streamlabs Desktop, TeamSpeak 3, Todoist, Tuta Mail,
-  Typora and WizTree. That makes 87.
+  WizTree and XnView MP. That makes 87.
 
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files

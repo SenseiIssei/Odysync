@@ -93,6 +93,7 @@ reason that no longer holds is a reason to look again.
 | WinSCP, KeePass | SourceForge hands out the installers. On a CI machine another file came than the publisher's checksum names, and some of its mirrors broke off. |
 | REAPER | The silent installer says "cancelled" (1223) although it did install, so every update would look failed. |
 | foobar2000 | Signed by Illustrate Ltd, the maker of dBpoweramp. We found no word from the author that it signs for them. |
+| Typora | Release 1.14.8 records itself as 1.14.1. After such an update Odysync would call it failed and offer it again and again. |
 | HWiNFO | Its download page asks automated visitors to prove that they are human. We do not get around that. |
 | K-Lite Codec Pack, Kodi, digiKam, Subtitle Edit, Sigil, ImgBurn, Jitsi Meet, Ferdium, Avidemux, DevToys | The installer is not signed. |
 | LibreWolf, MKVToolNix, Zen Browser, Prism Launcher, Zettlr | Signed by a signing service, another company or a private person. Whether the project itself names them was not looked into. |
