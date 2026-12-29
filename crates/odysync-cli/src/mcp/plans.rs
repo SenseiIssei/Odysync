@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use odysync_auto::helper::call::{self, Cancel, NotStarted, Part};
 use odysync_backends::startup_items;
+use odysync_core::changes::{ChangeLog, Step};
 use odysync_core::cleanup::{CleanupCategory, CleanupFinding, unattended};
 use odysync_core::config::Config;
 use odysync_core::model::BackendKind;
@@ -479,12 +480,21 @@ pub fn change_holds(path: &Path, action: &Action) -> Result<Value, String> {
 
 // ── Undo ────────────────────────────────────────────────────────────────────
 
+/// Undoing it would make Windows pass on more about the user.
+fn is_for_people(steps: &[Step]) -> bool {
+    steps.iter().any(|s| matches!(s, Step::Privacy { .. }))
+}
+
 pub async fn plan_undo(id: &str) -> Result<Action, String> {
     let changes = startup_items::changes().await.map_err(|e| e.to_string())?;
     let change = changes
         .into_iter()
         .find(|c| c.id == id)
         .ok_or("There is no such change; list_changes shows them.")?;
+    let log = ChangeLog::open().entries().map_err(|e| e.to_string())?;
+    if log.iter().any(|c| c.id == id && is_for_people(&c.steps)) {
+        return Err("Privacy settings are switched by a person in the Odysync app.".into());
+    }
     if change.undoable {
         return Ok(Action::Undo {
             id: change.id,
@@ -724,6 +734,34 @@ mod tests {
         }
     }
 
+    /// What installs programs that are not there yet. Nothing here may get to it.
+    struct Never;
+
+    #[async_trait::async_trait]
+    impl Backend for Never {
+        fn kind(&self) -> BackendKind {
+            BackendKind::Direct
+        }
+        fn display_name(&self) -> &str {
+            "Never"
+        }
+        async fn is_available(&self) -> bool {
+            true
+        }
+        async fn scan(&self) -> odysync_core::Result<Vec<UpdateCandidate>> {
+            Ok(Vec::new())
+        }
+        async fn apply(&self, c: &UpdateCandidate) -> odysync_core::Result<()> {
+            panic!("{} was installed anew", c.id)
+        }
+        async fn installed_version(
+            &self,
+            _: &UpdateCandidate,
+        ) -> odysync_core::Result<Option<String>> {
+            Ok(None)
+        }
+    }
+
     /// Install both, planned as `version`. Returns what this process and what
     /// the helper installed, and how often Windows asked.
     async fn install_both(
@@ -761,7 +799,7 @@ mod tests {
                 };
                 let sources = odysync_auto::helper::serve::Sources {
                     update: &helper,
-                    fresh: &helper,
+                    fresh: &Never,
                 };
                 odysync_auto::helper::serve::serve(theirs, |_| true, look_up, sources, true).await
             });
@@ -804,6 +842,90 @@ mod tests {
         assert_eq!(done.unwrap_err(), CHANGED);
         assert!(here.is_empty() && there.is_empty());
         assert_eq!(asked, 0);
+    }
+
+    /// Odysync can install programs that are not there yet, but only for a
+    /// person at the app or the command line. Not even with every right does
+    /// one get into a plan, and one that got there would not be carried out.
+    #[tokio::test]
+    async fn a_program_that_is_not_there_is_never_installed_from_here() {
+        struct Offers(Vec<UpdateCandidate>);
+        #[async_trait::async_trait]
+        impl Backend for Offers {
+            fn kind(&self) -> BackendKind {
+                BackendKind::Direct
+            }
+            fn display_name(&self) -> &str {
+                "Offers"
+            }
+            async fn is_available(&self) -> bool {
+                true
+            }
+            async fn scan(&self) -> odysync_core::Result<Vec<UpdateCandidate>> {
+                Ok(self.0.clone())
+            }
+            async fn apply(&self, c: &UpdateCandidate) -> odysync_core::Result<()> {
+                panic!("{} was installed anew", c.id)
+            }
+            async fn installed_version(
+                &self,
+                _: &UpdateCandidate,
+            ) -> odysync_core::Result<Option<String>> {
+                Ok(None)
+            }
+        }
+
+        let new = Direct::offers("2.0.0")
+            .into_iter()
+            .map(|c| UpdateCandidate {
+                installed: Version::parse(""),
+                ..c
+            });
+        let new: Vec<UpdateCandidate> = new.collect();
+        for (elevated, asks_for_rights) in [(false, false), (false, true), (true, false)] {
+            let mut config = Config::default();
+            config.policy.elevated = elevated;
+            config.policy.asks_for_rights = asks_for_rights;
+            // Nothing else is in its way.
+            let as_new = config.policy.plan_installs(new.clone());
+            assert!(as_new.iter().any(PlannedUpdate::is_actionable));
+
+            let ids: Vec<PackageId> = new.iter().map(|c| c.id.clone()).collect();
+            let fresh = config.policy.plan(new.clone());
+            for id in &ids {
+                assert!(pick_updates(std::slice::from_ref(id), &fresh).is_err());
+                assert!(pick_updates(std::slice::from_ref(id), &[]).is_err());
+            }
+
+            let Action::Install(forced) = install_action(&as_new) else {
+                unreachable!()
+            };
+            let dir = tempfile::tempdir().unwrap();
+            let shared = Shared {
+                lock: &|| ApplyLock::acquire_at(&dir.path().join("apply.lock")),
+                history: &|| UpdateHistory::load_from(dir.path().join("history.json")),
+                undo: None,
+            };
+            let backends: Vec<Box<dyn Backend>> = vec![Box::new(Offers(new.clone()))];
+            let start = || async { panic!("Windows was made to ask") as NoHelper };
+            let cancel = Cancel::default();
+            let done = install(&forced, &config, &backends, &shared, &cancel, &Quiet, start).await;
+            assert_eq!(done.unwrap_err(), CHANGED);
+        }
+    }
+
+    #[test]
+    fn a_privacy_setting_is_not_switched_back_from_here() {
+        let privacy = Step::Privacy {
+            policy: odysync_core::changes::PrivacyPolicy::DiagnosticData,
+            before: None,
+        };
+        let agent = Step::LaunchAgent {
+            label: "a".into(),
+            enabled: true,
+        };
+        assert!(!is_for_people(std::slice::from_ref(&agent)));
+        assert!(is_for_people(&[agent, privacy]));
     }
 
     #[test]

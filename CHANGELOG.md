@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Windows apps can be uninstalled**, those from the Microsoft Store and
   others in its format. Only for the signed-in user, and parts of Windows, the
   store itself and what other apps need are not in the list.
+- **Agents can look at more** (`odysync mcp`, Windows): which programs use a
+  file or folder, the folders a program left behind, how the three privacy
+  policies stand, and the list of Windows apps. They cannot close, switch,
+  remove or install anything new there, not even with `--allow-changes`, and
+  undoing a privacy setting is refused.
 
 ## [3.5.0] - 2026-12-28
 
