@@ -114,6 +114,7 @@ reason that no longer holds is a reason to look again.
 | Ente Auth | Shares its releases with the phone apps, so the latest one is often not the desktop program. |
 | Betterbird | Versions such as `153.9.0esr-bb15`. What Windows records was not found out. |
 | AIMP | The address winget has answers 404, and we found no other with the version in it. |
+| Gpg4win | On a PC with a long PATH, the GnuPG inside it shows an error window even when silent, and waits for a click. Seen in a real install on 2026-12-29. |
 | HWiNFO | Its download page asks automated visitors to prove that they are human. We do not get around that. |
 | K-Lite Codec Pack, Kodi, digiKam, Subtitle Edit, Sigil, ImgBurn, Jitsi Meet, Ferdium, Avidemux, DevToys | The installer is not signed. |
 | LibreWolf, MKVToolNix, Zen Browser, Prism Launcher, Zettlr | Signed by a signing service, another company or a private person. Whether the project itself names them was not looked into. |

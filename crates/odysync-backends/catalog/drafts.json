@@ -2,23 +2,20 @@
   "schema": 1,
   "apps": [
     {
-      "id": "gpg4win",
-      "name": "Gpg4win",
-      "homepage": "https://www.gpg4win.org/",
+      "id": "picpick",
+      "name": "PicPick",
+      "homepage": "https://picpick.app/",
       "match": {
-        "display_name": "^Gpg4win(?: \\(?\\d[\\d.]*\\)?)?$",
-        "publisher": "Gpg4win"
+        "display_name": "^PicPick(?: \\d[\\d.]*)?$",
+        "publisher": "^NGWIN"
       },
       "source": {
         "type": "text",
-        "page": "https://www.gpg4win.org/package-integrity.html",
-        "version": "gpg4win-(?P<v>\\d+(?:\\.\\d+)+)\\.exe",
+        "page": "https://picpick.app/en/changelog/",
+        "version": "<h2>(?P<v>\\d+\\.\\d+\\.\\d+) \\(\\d{4}-\\d\\d-\\d\\d\\)</h2>",
         "files": {
-          "x64": "https://files.gpg4win.org/gpg4win-{v}.exe"
-        },
-        "checksum": {
-          "page": "https://www.gpg4win.org/package-integrity.html",
-          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+{file}"
+          "x64": "https://download.picpick.net/{v}/picpick_inst.exe",
+          "x86": "https://download.picpick.net/{v}/picpick_inst.exe"
         }
       },
       "installer": "nsis",

@@ -2000,21 +2000,6 @@
       "signer": "Moonchild Productions"
     },
     {
-      "id": "picpick",
-      "name": "PicPick",
-      "homepage": "https://picpick.app/",
-      "match": { "display_name": "^PicPick(?: \\d[\\d.]*)?$", "publisher": "^NGWIN" },
-      "source": {
-        "type": "text",
-        "page": "https://picpick.app/en/changelog/",
-        "version": "<h2>(?P<v>\\d+\\.\\d+\\.\\d+) \\(\\d{4}-\\d\\d-\\d\\d\\)</h2>",
-        "files": { "x64": "https://download.picpick.net/{v}/picpick_inst.exe" }
-      },
-      "installer": "nsis",
-      "installs_for": "machine",
-      "signer": "NGWIN Software co."
-    },
-    {
       "id": "xmedia-recode",
       "name": "XMedia Recode",
       "homepage": "https://www.xmedia-recode.de/",
@@ -2044,7 +2029,7 @@
         "assets": { "x64": "^PortfolioPerformance-[\\d.]+-setup\\.exe$" }
       },
       "installer": "nsis",
-      "installs_for": "machine",
+      "installs_for": "user",
       "signer": "Andreas Buchen"
     },
     {

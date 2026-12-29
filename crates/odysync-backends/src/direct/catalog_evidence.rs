@@ -276,7 +276,7 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ),
         ("HeidiSQL 12.23.0.7453", "Ansgar Becker", Inno, "heidisql"),
         ("Anki", "Anki Software LLC", Msi, "anki"),
-        // As real installs of 2026-12-29 registered them. Gpg4win is a draft.
+        // As real installs of 2026-12-29 registered them.
         ("XnConvert (x64)", "Pierre-e Gougelet", Inno, "xnconvert"),
         (
             "FastStone Photo Resizer 4.5",
@@ -294,7 +294,6 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("AusweisApp", "Governikus GmbH & Co. KG", Msi, "ausweisapp"),
         ("Vortex", "Black Tree Gaming Ltd.", Other, "vortex"),
         ("NAPS2", "NAPS2 Software", Inno, "naps2"),
-        ("Gpg4win (5.1.2)", "The Gpg4win Project", Other, "gpg4win"),
         (
             "Revo Uninstaller 2.7.5",
             "VS Revo Group, Ltd.",

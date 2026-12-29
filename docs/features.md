@@ -10,7 +10,7 @@
 | Automatic care: the same, daily or weekly, on its own (`odysync care`) | yes | yes | yes |
 | Automatic care without a console window, with a pause and a report of the last runs | yes | no | no |
 | Disk and battery health: SMART/NVMe status, wear, temperature, battery capacity | yes | yes | yes (smartctl) |
-| Programs, direct from the publisher: signature-pinned installers from GitHub releases and vendor feeds | 106 programs | Sparkle apps | no |
+| Programs, direct from the publisher: signature-pinned installers from GitHub releases and vendor feeds | 105 programs | Sparkle apps | no |
 | System package managers: Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | yes | yes | yes |
 | Language ecosystems: pip, npm, cargo and Go tools; PowerShell modules on Windows | yes | yes | yes |
 | OS updates: Windows Update (security, quality, Defender), `softwareupdate` | yes | yes | via package manager |
@@ -75,7 +75,7 @@ Package managers are asked again right before installing: if the version on offe
 
 ## Where Odysync is weaker today
 
-- **Few programs of its own.** The catalog has [106 entries](../crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
+- **Few programs of its own.** The catalog has [105 entries](../crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
 - **No code signature**, and because of that no updates of Odysync itself: you install new versions by hand.
 - **Windows is the best tested system.** Real installs run on Windows test machines before a release. Updating other apps on macOS has only been tested with made-up app bundles, and most Linux package managers only against their documented output.
 - **A way back for few programs.** Drivers are always saved first. Of the programs, three can be taken back so far. For the others there is at most a Windows restore point, and only when Odysync runs as administrator and System Protection is on.
