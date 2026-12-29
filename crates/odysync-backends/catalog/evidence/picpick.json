@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "picpick",
+  "version": "7.8.0",
+  "checked_at": "2026-12-29T21:15:08.041441Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52614968839",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.picpick.net/7.8.0/picpick_inst.exe",
+      "size_bytes": 113058232,
+      "sha256": "3ffc9a188888d9727c0ea466b48a2866aa7d7d54175b52fb545751189a2e9edf",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=NGWIN Software co., O=NGWIN Software co., L=Burnaby, S=British Columbia, C=CA",
+      "kind": "nsis",
+      "file_version": "7.8.0",
+      "product_name": "PicPick"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download.picpick.net/7.8.0/picpick_inst.exe",
+      "size_bytes": 113058232,
+      "sha256": "3ffc9a188888d9727c0ea466b48a2866aa7d7d54175b52fb545751189a2e9edf",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=NGWIN Software co., O=NGWIN Software co., L=Burnaby, S=British Columbia, C=CA",
+      "kind": "nsis",
+      "file_version": "7.8.0",
+      "product_name": "PicPick"
+    }
+  ]
+}

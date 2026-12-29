@@ -2046,6 +2046,24 @@
       "installer": "nsis",
       "installs_for": "user",
       "signer": "Session Technology Stiftung"
+    },
+    {
+      "id": "picpick",
+      "name": "PicPick",
+      "homepage": "https://picpick.app/",
+      "match": { "display_name": "^PicPick(?: \\d[\\d.]*)?$", "publisher": "^NGWIN" },
+      "source": {
+        "type": "text",
+        "page": "https://picpick.app/en/changelog/",
+        "version": "<h2>(?P<v>\\d+\\.\\d+\\.\\d+) \\(\\d{4}-\\d\\d-\\d\\d\\)</h2>",
+        "files": {
+          "x64": "https://download.picpick.net/{v}/picpick_inst.exe",
+          "x86": "https://download.picpick.net/{v}/picpick_inst.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "NGWIN Software co."
     }
   ]
 }
