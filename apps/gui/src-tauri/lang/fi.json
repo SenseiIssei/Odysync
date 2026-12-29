@@ -14,6 +14,7 @@
   "nothing": "Mitään ei asennettu.",
   "restart": "Viimeistely vaatii uudelleenkäynnistyksen.",
   "care.freed": "{size} vapautettu.",
+  "care.fullDrive": "{drive} on lähes täynnä: vapaana {size}.",
   "care.openOne": "{name} odottaa, koska se on auki.",
   "care.open.one": "{n} päivitys odottaa avoinna olevan ohjelman sulkemista.",
   "care.open.other": "{n} päivitystä odottaa avoinna olevien ohjelmien sulkemista.",

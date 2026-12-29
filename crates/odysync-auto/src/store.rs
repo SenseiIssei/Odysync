@@ -12,6 +12,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
+use odysync_backends::full_drives::FullDrive;
 use odysync_core::Said;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -90,6 +91,9 @@ pub struct AutoReport {
     pub unreachable: Vec<Left>,
     pub reclaimed_bytes: u64,
     pub reboot_required: bool,
+    /// Drives that were almost full when it ended.
+    #[serde(default)]
+    pub full_drives: Vec<FullDrive>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -189,6 +193,7 @@ mod tests {
             unreachable: Vec::new(),
             reclaimed_bytes: 0,
             reboot_required: false,
+            full_drives: Vec::new(),
         }
     }
 
@@ -233,6 +238,15 @@ mod tests {
         store.save_log(&log).unwrap();
         assert_eq!(store.settings().unwrap(), settings);
         assert_eq!(store.log(), log);
+    }
+
+    /// Reports from before 3.7 say nothing about drives.
+    #[test]
+    fn an_older_report_can_still_be_read() {
+        let new = report(End::Complete, false, 0);
+        let mut old = serde_json::to_value(&new).unwrap();
+        old.as_object_mut().unwrap().remove("full_drives").unwrap();
+        assert_eq!(serde_json::from_value::<AutoReport>(old).unwrap(), new);
     }
 
     #[test]

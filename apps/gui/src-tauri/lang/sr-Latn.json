@@ -17,6 +17,7 @@
   "nothing": "Ništa nije instalirano.",
   "restart": "Za dovršetak je potrebno ponovno pokretanje.",
   "care.freed": "Oslobođeno: {size}.",
+  "care.fullDrive": "{drive} je skoro pun: slobodno {size}.",
   "care.openOne": "{name}: ažuriranje čeka jer je program otvoren.",
   "care.open.one": "{n} ažuriranje čeka da se zatvori otvoreni program.",
   "care.open.few": "{n} ažuriranja čekaju da se zatvore otvoreni programi.",

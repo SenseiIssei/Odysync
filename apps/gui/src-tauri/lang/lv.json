@@ -17,6 +17,7 @@
   "nothing": "Nekas netika instalēts.",
   "restart": "Lai pabeigtu, vajadzīga restartēšana.",
   "care.freed": "Atbrīvots: {size}.",
+  "care.fullDrive": "{drive} ir gandrīz pilns: brīvi {size}.",
   "care.openOne": "{name}: atjauninājums gaida, jo programma ir atvērta.",
   "care.open.zero": "{n} atjauninājumi gaida, līdz tiks aizvērtas atvērtās programmas.",
   "care.open.one": "{n} atjauninājums gaida, līdz tiks aizvērta atvērtā programma.",

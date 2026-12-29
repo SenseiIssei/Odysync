@@ -14,6 +14,7 @@
   "nothing": "Walang na-install.",
   "restart": "Kailangang mag-restart para matapos.",
   "care.freed": "{size} ang nabakante.",
+  "care.fullDrive": "Halos puno na ang {drive}: {size} ang libre.",
   "care.openOne": "Naghihintay ang {name} dahil bukas ito.",
   "care.open.one": "{n} update ang naghihintay sa mga bukas na program.",
   "care.open.other": "{n} update ang naghihintay sa mga bukas na program.",

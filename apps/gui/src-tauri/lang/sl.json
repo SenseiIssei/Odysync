@@ -20,6 +20,7 @@
   "nothing": "Nič ni bilo nameščeno.",
   "restart": "Za dokončanje je potreben vnovični zagon.",
   "care.freed": "Sproščeno: {size}.",
+  "care.fullDrive": "{drive} je skoraj poln: prosto {size}.",
   "care.openOne": "{name}: posodobitev čaka, ker je program odprt.",
   "care.open.one": "{n} posodobitev čaka, da se zapre odprti program.",
   "care.open.two": "{n} posodobitvi čakata, da se zaprejo odprti programi.",

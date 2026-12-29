@@ -17,6 +17,7 @@
   "nothing": "Nic nie zainstalowano.",
   "restart": "Aby dokończyć, trzeba ponownie uruchomić komputer.",
   "care.freed": "Zwolniono {size}.",
+  "care.fullDrive": "Dysk {drive} jest prawie pełny: wolne {size}.",
   "care.openOne": "{name}: aktualizacja czeka, bo program jest otwarty.",
   "care.open.one": "{n} aktualizacja czeka na zamknięcie otwartego programu.",
   "care.open.few": "{n} aktualizacje czekają na zamknięcie otwartych programów.",

@@ -11,6 +11,7 @@
   "nothing": "아무것도 설치되지 않았습니다.",
   "restart": "마무리하려면 다시 시작해야 합니다.",
   "care.freed": "{size}를 확보했습니다.",
+  "care.fullDrive": "{drive} 드라이브가 거의 찼습니다. 남은 공간: {size}",
   "care.openOne": "{name} 프로그램이 열려 있어 업데이트가 기다리고 있습니다.",
   "care.open.other": "업데이트 {n}개가 열려 있는 프로그램이 닫히기를 기다리고 있습니다.",
   "care.restarted": "다시 시작하여 지난 업데이트가 마무리되었습니다.",

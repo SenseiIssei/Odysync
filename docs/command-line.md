@@ -21,6 +21,8 @@ odysync programs import list.json    # show what is missing here, ask, install i
 odysync clean                        # measure reclaimable space; deletes nothing
 odysync clean --apply                # remove the safe-by-default categories
 odysync large-files --min-mb 500     # the biggest files in your home folder
+odysync large-files --installers     # old installers in the download folder; deletes nothing
+odysync full-drives                  # drives that are almost full (Windows)
 odysync duplicates                   # files with the same content; deletes nothing
 odysync leftovers                    # broken shortcuts and entries of programs that are gone (Windows)
 

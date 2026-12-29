@@ -14,6 +14,7 @@
   "nothing": "Non è stato installato nulla.",
   "restart": "Per completare è necessario un riavvio.",
   "care.freed": "{size} di spazio liberato.",
+  "care.fullDrive": "{drive} è quasi pieno: spazio libero {size}.",
   "care.openOne": "{name}: aggiornamento in attesa perché il programma è aperto.",
   "care.open.one": "{n} aggiornamento attende la chiusura di un programma.",
   "care.open.other": "{n} aggiornamenti attendono la chiusura di programmi aperti.",

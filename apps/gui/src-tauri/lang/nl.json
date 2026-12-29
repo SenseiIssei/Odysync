@@ -14,6 +14,7 @@
   "nothing": "Er is niets geïnstalleerd.",
   "restart": "Start de pc opnieuw op om alles af te ronden.",
   "care.freed": "{size} vrijgemaakt.",
+  "care.fullDrive": "{drive} is bijna vol: nog {size} vrij.",
   "care.openOne": "{name} wacht omdat het geopend is.",
   "care.open.one": "{n} update wacht op een geopend programma.",
   "care.open.other": "{n} updates wachten op geopende programma's.",

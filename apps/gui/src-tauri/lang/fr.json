@@ -14,6 +14,7 @@
   "nothing": "Rien n’a été installé.",
   "restart": "Un redémarrage est nécessaire pour terminer.",
   "care.freed": "{size} d’espace libéré.",
+  "care.fullDrive": "{drive} est presque plein : {size} libres.",
   "care.openOne": "{name} : mise à jour en attente, car le programme est ouvert.",
   "care.open.one": "{n} mise à jour attend la fermeture d’un programme.",
   "care.open.other": "{n} mises à jour attendent la fermeture de programmes.",

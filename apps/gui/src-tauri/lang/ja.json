@@ -11,6 +11,7 @@
   "nothing": "何もインストールされませんでした。",
   "restart": "完了するには再起動が必要です。",
   "care.freed": "{size}の空き容量を増やしました。",
+  "care.fullDrive": "{drive} の空き容量が残りわずかです: {size}",
   "care.openOne": "{name}は開いているため、更新を待機しています。",
   "care.open.other": "{n}件の更新が、開いているアプリの終了を待っています。",
   "care.restarted": "再起動により、前回の更新が完了しました。",

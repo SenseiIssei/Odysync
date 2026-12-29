@@ -150,6 +150,8 @@ pub fn run() {
             tools::cleanup_run,
             file_finds::large_files,
             file_finds::duplicate_files,
+            file_finds::old_installers,
+            file_finds::full_drives,
             file_finds::stop_files,
             file_finds::trash_files,
             file_finds::find_orphans,

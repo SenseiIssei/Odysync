@@ -11,6 +11,7 @@
   "nothing": "Tiada apa-apa yang dipasang.",
   "restart": "Perlu dimulakan semula untuk selesai.",
   "care.freed": "{size} dikosongkan.",
+  "care.fullDrive": "{drive} hampir penuh: {size} kosong.",
   "care.openOne": "{name} menunggu kerana ia sedang terbuka.",
   "care.open.other": "{n} kemas kini menunggu program yang terbuka.",
   "care.restarted": "Permulaan semula telah menyelesaikan kemas kini yang terakhir.",

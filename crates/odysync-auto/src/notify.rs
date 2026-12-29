@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use anyhow::Result;
 use jiff::Timestamp;
+use odysync_backends::full_drives::FullDrive;
 use odysync_core::config::Config;
 use odysync_core::language;
 
@@ -262,6 +263,20 @@ fn is_news(report: &AutoReport, before: Option<&AutoReport>) -> bool {
             || report.failed.iter().any(|f| !known(&f.name)))
 }
 
+/// Drives that no earlier report has as full as they are now. One that stays
+/// full, or keeps crossing the line, is told once and not after every run.
+fn newly_full<'a>(report: &'a AutoReport, earlier: &[AutoReport]) -> Vec<&'a FullDrive> {
+    let known = |drive: &FullDrive| {
+        earlier
+            .iter()
+            .filter(|run| !run.dry_run)
+            .flat_map(|run| &run.full_drives)
+            .any(|then| then.path == drive.path && then.level >= drive.level)
+    };
+    let drives = report.full_drives.iter();
+    drives.filter(|drive| !known(drive)).collect()
+}
+
 /// A restart matters to somebody whose programs were just updated. Windows may
 /// also be waiting for one because of something else.
 fn needs_restart(report: &AutoReport) -> bool {
@@ -269,7 +284,12 @@ fn needs_restart(report: &AutoReport) -> bool {
 }
 
 /// One whole sentence per line: languages join sentences differently.
-fn sentences(texts: &Texts, report: &AutoReport, size: &dyn Fn(u64) -> String) -> String {
+fn sentences(
+    texts: &Texts,
+    report: &AutoReport,
+    full: &[&FullDrive],
+    size: &dyn Fn(u64) -> String,
+) -> String {
     let mut lines = Vec::new();
     if report.end != End::Complete {
         // The names of `End` are its ids.
@@ -302,6 +322,14 @@ fn sentences(texts: &Texts, report: &AutoReport, size: &dyn Fn(u64) -> String) -
         [one] => lines.push(texts.get("care.openOne").replace("{name}", &one.name)),
         more => lines.push(texts.count("care.open", more.len())),
     }
+    for drive in full {
+        let name = drive.path.to_string_lossy();
+        let line = texts
+            .get("care.fullDrive")
+            .replace("{drive}", name.trim_end_matches('\\'))
+            .replace("{size}", &size(drive.free_bytes));
+        lines.push(line);
+    }
     lines.join("\n")
 }
 
@@ -319,10 +347,18 @@ pub fn after_run(options: &Options, report: &AutoReport) -> Result<()> {
     if needs_restart(report) {
         on_this_computer::remember_restart()?;
     }
-    let before = store.log().runs.into_iter().nth(1);
-    if !options.silent && (options.now || is_news(report, before.as_ref())) {
+    // The first one is this run.
+    let runs = store.log().runs;
+    let earlier = runs.get(1..).unwrap_or_default();
+    let full = if options.now {
+        report.full_drives.iter().collect()
+    } else {
+        newly_full(report, earlier)
+    };
+    let is_news = !full.is_empty() || is_news(report, earlier.first());
+    if !options.silent && (options.now || is_news) {
         let texts = Texts::load(config.language.as_deref());
-        let body = sentences(&texts, report, &on_this_computer::size);
+        let body = sentences(&texts, report, &full, &on_this_computer::size);
         on_this_computer::show(&body)?;
     }
     Ok(())
@@ -531,6 +567,7 @@ mod on_this_computer {
 mod tests {
     use super::*;
     use crate::store::{Left, Reason, Updated};
+    use odysync_backends::full_drives::FullLevel;
     use std::collections::BTreeSet;
 
     fn left(name: &str, id: &str) -> Left {
@@ -562,11 +599,15 @@ mod tests {
             unreachable: Vec::new(),
             reclaimed_bytes: 0,
             reboot_required: false,
+            full_drives: Vec::new(),
         }
     }
 
     fn said(language: &str, report: &AutoReport) -> String {
-        sentences(&Texts::load(Some(language)), report, &|_| "1,2 GB".into())
+        let full: Vec<_> = report.full_drives.iter().collect();
+        sentences(&Texts::load(Some(language)), report, &full, &|_| {
+            "1,2 GB".into()
+        })
     }
 
     #[test]
@@ -595,6 +636,45 @@ mod tests {
         assert_eq!(
             said("en", &run),
             "Automatic care stopped: the computer runs on battery or saves energy."
+        );
+    }
+
+    fn full(path: &str, level: FullLevel) -> FullDrive {
+        FullDrive {
+            path: path.into(),
+            system: false,
+            level,
+            free_bytes: 1,
+            total_bytes: 2,
+        }
+    }
+
+    #[test]
+    fn a_full_drive_is_told_once_and_again_when_it_gets_worse() {
+        use FullLevel::{Critical, Low};
+        let run = |drives: &[FullDrive]| AutoReport {
+            full_drives: drives.to_vec(),
+            ..report(0)
+        };
+        let now = run(&[full(r"C:\", Low), full(r"D:\", Low)]);
+        assert_eq!(newly_full(&now, &[]).len(), 2);
+        // Also when it had room for a run in between.
+        let earlier = [run(&[]), run(&[full(r"D:\", Low)])];
+        assert_eq!(newly_full(&now, &earlier), [&now.full_drives[0]]);
+        assert!(newly_full(&now, std::slice::from_ref(&now)).is_empty());
+
+        let worse = run(&[full(r"C:\", Critical)]);
+        assert_eq!(newly_full(&worse, std::slice::from_ref(&now)).len(), 1);
+        assert!(newly_full(&now, &[worse, now.clone()]).is_empty());
+        // Nobody was told about that one.
+        let mut dry = now.clone();
+        dry.dry_run = true;
+        assert_eq!(newly_full(&now, &[dry]).len(), 2);
+
+        let text = said("de", &run(&[full(r"C:\", Low)]));
+        assert!(
+            text.ends_with("\nC: ist fast voll: noch 1,2 GB frei."),
+            "{text}"
         );
     }
 
@@ -662,7 +742,13 @@ mod tests {
                 run.end = end;
                 assert!(!said(tag, &run).contains("care."), "{tag}: {end:?}");
             }
-            for key in ["care.restarted", "care.freed", "care.openOne", "restart"] {
+            for key in [
+                "care.restarted",
+                "care.freed",
+                "care.openOne",
+                "care.fullDrive",
+                "restart",
+            ] {
                 assert_ne!(texts.get(key), key, "{tag}");
             }
         }

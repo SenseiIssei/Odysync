@@ -17,6 +17,7 @@
   "nothing": "Nu s-a instalat nimic.",
   "restart": "Este necesară o repornire pentru finalizare.",
   "care.freed": "Spațiu eliberat: {size}.",
+  "care.fullDrive": "{drive} este aproape plin: spațiu liber {size}.",
   "care.openOne": "Actualizarea pentru {name} așteaptă, deoarece programul este deschis.",
   "care.open.one": "{n} actualizare așteaptă închiderea unui program.",
   "care.open.few": "{n} actualizări așteaptă închiderea unor programe.",

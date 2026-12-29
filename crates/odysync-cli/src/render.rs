@@ -88,6 +88,61 @@ pub fn large_files(report: &odysync_backends::cleanup::LargeFileReport, style: &
     out
 }
 
+/// `odysync large-files --installers`.
+pub fn installers(
+    report: &odysync_backends::files::installers::InstallerReport,
+    style: &Style,
+) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Old installers\n\n");
+    let Some(folder) = &report.folder else {
+        out.push_str("  There is no download folder.\n");
+        return out;
+    };
+    for f in &report.files {
+        let size = human_bytes(f.bytes);
+        let _ = writeln!(out, "  {size:>10}  {}", f.path.display());
+    }
+    if report.files.is_empty() {
+        out.push_str("  None found.\n");
+    }
+    let summary = format!(
+        "{} in {}, older than {} days{}. Nothing was deleted.",
+        human_bytes(report.total_bytes),
+        folder.display(),
+        report.older_than_days,
+        if report.truncated {
+            "; stopped early at the time limit"
+        } else {
+            ""
+        }
+    );
+    let _ = writeln!(out, "\n{}", style.dim(&summary));
+    out
+}
+
+/// `odysync full-drives`.
+#[cfg(windows)]
+pub fn full_drives(drives: &[odysync_backends::full_drives::FullDrive], style: &Style) -> String {
+    use std::fmt::Write;
+
+    let mut out = style.bold("Drives that are almost full\n\n");
+    if drives.is_empty() {
+        out.push_str("  None.\n");
+    }
+    for drive in drives {
+        let _ = writeln!(
+            out,
+            "  {}  {} of {} free",
+            drive.path.display(),
+            human_bytes(drive.free_bytes),
+            human_bytes(drive.total_bytes)
+        );
+    }
+    out
+}
+
 /// `odysync leftovers`.
 #[cfg(windows)]
 pub fn leftovers(found: &odysync_backends::orphans::Orphans, style: &Style) -> String {
