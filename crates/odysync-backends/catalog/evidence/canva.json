@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "canva",
+  "version": "1.130.0",
+  "checked_at": "2026-12-29T18:17:43.6382436Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://desktop-release.canva.com/Canva%20Setup%201.130.0.exe",
+      "size_bytes": 233990272,
+      "sha256": "bc0bed84d3bbdae1c225c2a7254660939b7e79bef893be53d914081f7a732822",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=Canva, O=Canva, S=New South Wales, C=AU",
+      "kind": "nsis",
+      "file_version": "1.130.0",
+      "product_name": "Canva"
+    }
+  ]
+}

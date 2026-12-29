@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "modrinth",
+  "version": "0.25.1",
+  "checked_at": "2026-12-29T18:19:28.8071791Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://launcher-files.modrinth.com/versions/0.25.1/windows/Modrinth%20App_0.25.1_x64-setup.exe",
+      "size_bytes": 34408064,
+      "sha256": "40314cfb14dc39217ced85c0bb8b4fc0f96503365907c4a21b4cf84e203482c5",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=\"Rinth, Inc.\", O=\"Rinth, Inc.\", L=Chandler, S=Arizona, C=US, SERIALNUMBER=6260755, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "0.25.1",
+      "product_name": "Modrinth App"
+    }
+  ]
+}

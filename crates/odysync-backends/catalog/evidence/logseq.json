@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "logseq",
+  "version": "2.0.4",
+  "checked_at": "2026-12-29T18:19:13.1522061Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/logseq/logseq/releases/download/2.0.4/Logseq-win-arm64-2.0.4-nsis.exe",
+      "size_bytes": 151987768,
+      "sha256": "c01b47a0f9583495e989b6c477b84d52388bb079f98248fdd645da213dd08cf3",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Logseq, Inc.\", O=\"Logseq, Inc.\", L=New York, S=New York, C=US",
+      "kind": "nsis",
+      "file_version": "2.0.4",
+      "product_name": "Logseq"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/logseq/logseq/releases/download/2.0.4/Logseq-win-x64-2.0.4-nsis.exe",
+      "size_bytes": 156858056,
+      "sha256": "06e958c0f3b493dfdbcb58307bc80151bee0f63ddb05415c1968ec7ad69021be",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Logseq, Inc.\", O=\"Logseq, Inc.\", L=New York, S=New York, C=US",
+      "kind": "nsis",
+      "file_version": "2.0.4",
+      "product_name": "Logseq"
+    }
+  ]
+}

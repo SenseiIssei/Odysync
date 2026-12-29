@@ -1373,6 +1373,348 @@
       "installer": "inno",
       "installs_for": "machine",
       "signer": "OpenShot Studios, LLC"
+    },
+    {
+      "id": "wiztree",
+      "name": "WizTree",
+      "homepage": "https://diskanalyzer.com/",
+      "match": { "display_name": "^WizTree(?: v?\\d[\\d.]*)?$", "publisher": "^Antibody Software" },
+      "source": {
+        "type": "text",
+        "page": "https://diskanalyzer.com/download",
+        "version": "WizTree (?P<v>(?P<a>\\d+)\\.(?P<b>\\d+))\\b",
+        "files": {
+          "x64": "https://diskanalyzer.com/files/wiztree_{a}_{b}_setup.exe",
+          "x86": "https://diskanalyzer.com/files/wiztree_{a}_{b}_setup.exe"
+        },
+        "checksum": {
+          "page": "https://diskanalyzer.com/download",
+          "pattern": "files/{file}(?s:.{0,1500}?)SHA-256: (?P<sha256>[0-9A-F]{64})"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "Antibody Software Limited"
+    },
+    {
+      "id": "cpu-z",
+      "name": "CPU-Z",
+      "homepage": "https://www.cpuid.com/softwares/cpu-z.html",
+      "match": { "display_name": "^(?:CPUID )?CPU-Z(?: \\d[\\d.]*)?$", "publisher": "^CPUID" },
+      "source": {
+        "type": "text",
+        "page": "https://www.cpuid.com/softwares/cpu-z.html",
+        "version": "cpu-z_(?P<v>\\d+(?:\\.\\d+)+)-en\\.exe",
+        "files": {
+          "x64": "https://download.cpuid.com/cpu-z/cpu-z_{v}-en.exe",
+          "x86": "https://download.cpuid.com/cpu-z/cpu-z_{v}-en.exe"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "CPUID"
+    },
+    {
+      "id": "hwmonitor",
+      "name": "HWMonitor",
+      "homepage": "https://www.cpuid.com/softwares/hwmonitor.html",
+      "match": { "display_name": "^(?:CPUID )?HWMonitor(?: \\d[\\d.]*)?$", "publisher": "^CPUID" },
+      "source": {
+        "type": "text",
+        "page": "https://www.cpuid.com/softwares/hwmonitor.html",
+        "version": "hwmonitor_(?P<v>\\d+(?:\\.\\d+)+)\\.exe",
+        "files": {
+          "x64": "https://download.cpuid.com/hwmonitor/hwmonitor_{v}.exe",
+          "x86": "https://download.cpuid.com/hwmonitor/hwmonitor_{v}.exe"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "CPUID"
+    },
+    {
+      "id": "typora",
+      "name": "Typora",
+      "homepage": "https://typora.io/",
+      "match": { "display_name": "^Typora(?: \\d[\\d.]*)?$", "publisher": "^typora" },
+      "source": {
+        "type": "text",
+        "page": "https://typora.io/releases/windows_64.json",
+        "version": "\"version\": \"(?P<v>\\d+(?:\\.\\d+)+)\"",
+        "files": {
+          "x64": "https://downloads.typora.io/windows/typora-setup-x64-{v}.exe",
+          "x86": "https://downloads.typora.io/windows/typora-setup-ia32-{v}.exe"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "user",
+      "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
+      "signer": "Qiyun (Shanghai) Technology Co., Ltd."
+    },
+    {
+      "id": "mp3tag",
+      "name": "Mp3tag",
+      "homepage": "https://www.mp3tag.de/",
+      "match": { "display_name": "^Mp3tag(?: v?\\d[\\d.]*)?$", "publisher": "^Florian Heidenreich$" },
+      "source": {
+        "type": "text",
+        "page": "https://www.mp3tag.de/en/download.html",
+        "version": "mp3tag-v(?P<v>\\d+(?:\\.\\d+)+)-x64-setup\\.exe",
+        "files": {
+          "x64": "https://download.mp3tag.de/mp3tag-v{v}-x64-setup.exe",
+          "x86": "https://download.mp3tag.de/mp3tag-v{v}-setup.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "Florian Heidenreich"
+    },
+    {
+      "id": "mediainfo",
+      "name": "MediaInfo",
+      "homepage": "https://mediaarea.net/en/MediaInfo",
+      "match": { "display_name": "^MediaInfo(?: \\d[\\d.]*)?$", "publisher": "^MediaArea" },
+      "source": {
+        "type": "text",
+        "page": "https://mediaarea.net/en/MediaInfo/Download/Windows",
+        "version": "MediaInfo_GUI_(?P<v>\\d+(?:\\.\\d+)+)_Windows_x64\\.exe",
+        "files": {
+          "x64": "https://mediaarea.net/download/binary/mediainfo-gui/{v}/MediaInfo_GUI_{v}_Windows_x64.exe",
+          "x86": "https://mediaarea.net/download/binary/mediainfo-gui/{v}/MediaInfo_GUI_{v}_Windows_i386.exe",
+          "arm64": "https://mediaarea.net/download/binary/mediainfo-gui/{v}/MediaInfo_GUI_{v}_Windows_ARM64.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "MEDIAAREA.NET"
+    },
+    {
+      "id": "kdenlive",
+      "name": "Kdenlive",
+      "homepage": "https://kdenlive.org/",
+      "match": { "display_name": "(?i)^Kdenlive(?: \\d[\\d.]*)?$", "publisher": "^KDE" },
+      "source": {
+        "type": "text",
+        "page": "https://kdenlive.org/download/",
+        "version": "stable/kdenlive/(?P<line>\\d+\\.\\d+)/windows/kdenlive-(?P<v>\\d+\\.\\d+\\.\\d+)\\.exe",
+        "files": { "x64": "https://download.kde.org/stable/kdenlive/{line}/windows/kdenlive-{v}.exe" },
+        "checksum": {
+          "page": "https://download.kde.org/stable/kdenlive/{line}/windows/kdenlive-{v}.exe.sha256",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "scope_args": { "user": ["/CurrentUser"], "machine": ["/AllUsers"] },
+      "signer": "K Desktop Environment e.V."
+    },
+    {
+      "id": "todoist",
+      "name": "Todoist",
+      "homepage": "https://www.todoist.com/",
+      "match": { "display_name": "^Todoist(?: \\d[\\d.]*)?$", "publisher": "^Doist" },
+      "source": {
+        "type": "text",
+        "page": "https://electron-dl.todoist.net/windows/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+(?:\\.\\d+)+)\\s*$",
+        "files": {
+          "x64": "https://electron-dl.todoist.net/windows/Todoist-win32-{v}-x64-latest.exe",
+          "arm64": "https://electron-dl.todoist.net/windows/Todoist-win32-{v}-arm64-latest.exe"
+        },
+        "checksum": {
+          "page": "https://electron-dl.todoist.net/windows/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?:>-\\s+)?(?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Doist Inc."
+    },
+    {
+      "id": "canva",
+      "name": "Canva",
+      "homepage": "https://www.canva.com/",
+      "match": { "display_name": "^Canva(?: \\d[\\d.]*)?$", "publisher": "^Canva" },
+      "source": {
+        "type": "text",
+        "page": "https://desktop-release.canva.com/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+(?:\\.\\d+)+)\\s*$",
+        "files": { "x64": "https://desktop-release.canva.com/Canva%20Setup%20{v}.exe" },
+        "checksum": {
+          "page": "https://desktop-release.canva.com/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?:>-\\s+)?(?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Canva"
+    },
+    {
+      "id": "streamlabs-desktop",
+      "name": "Streamlabs Desktop",
+      "homepage": "https://streamlabs.com/",
+      "match": { "display_name": "^Streamlabs Desktop(?: \\d[\\d.]*)?$" },
+      "source": {
+        "type": "text",
+        "page": "https://slobs-cdn.streamlabs.com/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+(?:\\.\\d+)+)\\s*$",
+        "files": { "x64": "https://slobs-cdn.streamlabs.com/Streamlabs%20Desktop%20Setup%20{v}.exe" },
+        "checksum": {
+          "page": "https://slobs-cdn.streamlabs.com/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?:>-\\s+)?(?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "Logitech Inc"
+    },
+    {
+      "id": "tuta",
+      "name": "Tuta Mail",
+      "homepage": "https://tuta.com/",
+      "match": {
+        "display_name": "^Tuta(?: Mail| Desktop|nota Desktop)?(?: \\d[\\d.]*)?$",
+        "publisher": "^Tutao"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://app.tuta.com/desktop/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+(?:\\.\\d+)+)\\s*$",
+        "files": {
+          "x64": "https://github.com/tutao/tutanota/releases/download/tutanota-desktop-release-{v}/tutanota-desktop-win.exe"
+        },
+        "checksum": {
+          "page": "https://app.tuta.com/desktop/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?:>-\\s+)?(?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
+      "signer": "Tutao GmbH"
+    },
+    {
+      "id": "simplenote",
+      "name": "Simplenote",
+      "homepage": "https://simplenote.com/",
+      "match": { "display_name": "^Simplenote(?: \\d[\\d.]*)?$", "publisher": "^Automattic" },
+      "source": {
+        "type": "github",
+        "repo": "Automattic/simplenote-electron",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^Simplenote-win-[\\d.]+-x64\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Automattic Inc."
+    },
+    {
+      "id": "logseq",
+      "name": "Logseq",
+      "homepage": "https://logseq.com/",
+      "match": { "display_name": "^Logseq(?: \\d[\\d.]*)?$" },
+      "source": {
+        "type": "github",
+        "repo": "logseq/logseq",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Logseq-win-x64-[\\d.]+-nsis\\.exe$",
+          "arm64": "^Logseq-win-arm64-[\\d.]+-nsis\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
+      "signer": "Logseq, Inc."
+    },
+    {
+      "id": "prusaslicer",
+      "name": "PrusaSlicer",
+      "homepage": "https://www.prusa3d.com/prusaslicer/",
+      "match": { "display_name": "^PrusaSlicer(?: (?:version )?\\d[\\d.]*)?$", "publisher": "^Prusa" },
+      "source": {
+        "type": "github",
+        "repo": "prusa3d/PrusaSlicer",
+        "tag": "^version_(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^PrusaSlicer-[\\d.]+-setup\\.exe$" }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "Prusa Research a.s."
+    },
+    {
+      "id": "teamspeak3",
+      "name": "TeamSpeak 3 Client",
+      "homepage": "https://teamspeak.com/",
+      "match": { "display_name": "^TeamSpeak 3 Client$", "publisher": "^TeamSpeak Systems" },
+      "source": {
+        "type": "text",
+        "page": "https://teamspeak.com/versions/client.json",
+        "version": "\"windows\":\\{\"x86_64\":\\{\"version\":\"(?P<v>\\d+(?:\\.\\d+)+)\"",
+        "files": {
+          "x64": "https://files.teamspeak-services.com/releases/client/{v}/TeamSpeak3-Client-win64-{v}.exe"
+        },
+        "checksum": {
+          "page": "https://teamspeak.com/versions/client.json",
+          "pattern": "\"windows\":\\{\"x86_64\":\\{\"version\":\"[^\"]+\",\"checksum\":\"(?P<sha256>[0-9a-f]{64})\"[^}]*{file}"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "scope_args": { "user": ["/CURRENTUSER"], "machine": ["/ALLUSERS"] },
+      "signer": "TeamSpeak Systems GmbH"
+    },
+    {
+      "id": "plex",
+      "name": "Plex",
+      "homepage": "https://www.plex.tv/",
+      "match": { "display_name": "^Plex(?: \\d[\\d.]*)?$", "publisher": "^Plex" },
+      "source": {
+        "type": "text",
+        "page": "https://plex.tv/api/downloads/6.json",
+        "version": "plex-desktop/(?P<v>\\d+\\.\\d+\\.\\d+)\\.(?P<build>\\d+-[0-9a-f]+)/windows/",
+        "files": {
+          "x64": "https://downloads.plex.tv/plex-desktop/{v}.{build}/windows/Plex-{v}.{build}-x86_64.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "Plex, Inc."
+    },
+    {
+      "id": "faststone-viewer",
+      "name": "FastStone Image Viewer",
+      "homepage": "https://www.faststone.org/",
+      "match": { "display_name": "^FastStone Image Viewer(?: \\d[\\d.]*)?$", "publisher": "^FastStone" },
+      "source": {
+        "type": "text",
+        "page": "https://www.faststone.org/FSIVDownload.htm",
+        "version": "FastStone Image Viewer (?P<v>(?P<a>\\d+)\\.(?P<b>\\d+))",
+        "files": {
+          "x64": "https://www.faststonesoft.net/DN/FSViewerSetup{a}{b}.exe",
+          "x86": "https://www.faststonesoft.net/DN/FSViewerSetup{a}{b}.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "FastStone Corporation"
+    },
+    {
+      "id": "modrinth",
+      "name": "Modrinth App",
+      "homepage": "https://modrinth.com/app",
+      "match": { "display_name": "^Modrinth App$", "publisher": "^Modrinth" },
+      "source": {
+        "type": "text",
+        "page": "https://launcher-files.modrinth.com/updates.json",
+        "version": "\"version\":\"(?P<v>\\d+\\.\\d+\\.\\d+)\"",
+        "files": {
+          "x64": "https://launcher-files.modrinth.com/versions/{v}/windows/Modrinth%20App_{v}_x64-setup.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Rinth, Inc."
     }
   ]
 }

@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "id": "mp3tag",
+  "version": "3.37.2",
+  "checked_at": "2026-12-29T18:16:18.5748966Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.mp3tag.de/mp3tag-v3.37.2-x64-setup.exe",
+      "size_bytes": 6082032,
+      "sha256": "66071d4230620d924e83935491b9880f0e34241549e16061030184bba8704db1",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=Florian Heidenreich, O=Florian Heidenreich, S=Sachsen, C=DE",
+      "kind": "nsis",
+      "file_version": "3.37.2.100",
+      "product_name": "Mp3tag"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://download.mp3tag.de/mp3tag-v3.37.2-setup.exe",
+      "size_bytes": 5551232,
+      "sha256": "25634ff90b7fea928da4893d33cdb82b99f686a02460414411ba2beba312b229",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=Florian Heidenreich, O=Florian Heidenreich, S=Sachsen, C=DE",
+      "kind": "nsis",
+      "file_version": "3.37.2.100",
+      "product_name": "Mp3tag"
+    }
+  ]
+}

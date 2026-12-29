@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "plex",
+  "version": "1.115.0",
+  "checked_at": "2026-12-29T18:19:25.957657Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://downloads.plex.tv/plex-desktop/1.115.0.426-4e960a1d/windows/Plex-1.115.0.426-4e960a1d-x86_64.exe",
+      "size_bytes": 187490496,
+      "sha256": "979971f001a45909aeeda9bfa72125dc5ec8d3779250bc5a3da4e9504513f193",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=\"Plex, Inc.\", O=\"Plex, Inc.\", L=Campbell, S=California, C=US",
+      "kind": "nsis",
+      "file_version": null,
+      "product_name": null
+    }
+  ]
+}
