@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "cyberduck",
+  "version": "9.7.0.46636",
+  "checked_at": "2026-12-29T20:51:55.2355592Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://update.cyberduck.io/windows/Cyberduck-Installer-9.7.0.46636.exe",
+      "size_bytes": 176979640,
+      "sha256": "0d9dc9e9f45111f616f500d168adda9e1bfffe7db42d1a4b055bfe770acd4781",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=iterate GmbH, O=iterate GmbH, S=Bern, C=CH",
+      "kind": "burn",
+      "file_version": "9.7.0.46636",
+      "product_name": "Cyberduck"
+    }
+  ]
+}

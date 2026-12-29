@@ -276,7 +276,7 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ),
         ("HeidiSQL 12.23.0.7453", "Ansgar Becker", Inno, "heidisql"),
         ("Anki", "Anki Software LLC", Msi, "anki"),
-        // Drafts, named after what winget and the installers say.
+        // As real installs of 2026-12-29 registered them. Gpg4win is a draft.
         ("XnConvert (x64)", "Pierre-e Gougelet", Inno, "xnconvert"),
         (
             "FastStone Photo Resizer 4.5",
@@ -293,12 +293,7 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("AusweisApp", "Governikus Service GmbH", Msi, "ausweisapp"),
         ("AusweisApp", "Governikus GmbH & Co. KG", Msi, "ausweisapp"),
         ("Vortex", "Black Tree Gaming Ltd.", Other, "vortex"),
-        (
-            "NAPS2 - Not Another PDF Scanner",
-            "NAPS2 Software",
-            Inno,
-            "naps2",
-        ),
+        ("NAPS2", "NAPS2 Software", Inno, "naps2"),
         ("Gpg4win (5.1.2)", "The Gpg4win Project", Other, "gpg4win"),
         (
             "Revo Uninstaller 2.7.5",
@@ -319,8 +314,8 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
             Other,
             "notion-calendar",
         ),
-        ("Beeper 4.3.462", "Beeper Inc.", Other, "beeper"),
-        ("ente 2.0.1", "ente", Other, "ente-photos"),
+        ("Beeper 4.3.462", "Automattic, Inc.", Other, "beeper"),
+        ("ente 2.0.1", "Ente", Other, "ente-photos"),
         ("Ente Auth version 4.4.27+1158", "ente", Inno, ""),
         ("Thorium 3.5.1", "EDRLab", Other, "thorium-reader"),
         // A browser of the same name.
@@ -341,8 +336,8 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ),
         ("PicPick", "NGWIN", Other, "picpick"),
         (
-            "XMedia Recode 64bit version 3.6.4.4",
-            "XMedia Recode",
+            "XMedia Recode 64bit",
+            "XMedia Recode 64bit",
             Inno,
             "xmedia-recode",
         ),

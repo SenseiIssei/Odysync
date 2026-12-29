@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "session",
+  "version": "1.19.2",
+  "checked_at": "2026-12-29T20:54:09.9650388Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/session-foundation/session-desktop/releases/download/v1.19.2/session-desktop-win-x64-1.19.2.exe",
+      "size_bytes": 128029904,
+      "sha256": "837b017d3db53626ef785a84e9fb86f20a8ba281ac3e87ad4a712bb341dc8124",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Session Technology Stiftung, O=Session Technology Stiftung, S=Zug, C=CH, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=CH, SERIALNUMBER=CHE-360.761.156",
+      "kind": "nsis",
+      "file_version": "1.19.2",
+      "product_name": "Session"
+    }
+  ]
+}

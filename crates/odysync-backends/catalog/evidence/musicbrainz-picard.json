@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "musicbrainz-picard",
+  "version": "3.0.6",
+  "checked_at": "2026-12-29T20:51:24.4707275Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/metabrainz/picard/releases/download/release-3.0.6/picard-setup-3.0.6.exe",
+      "size_bytes": 64953120,
+      "sha256": "fda9c393df094fb65b8224ca668f5f437460985a9d23706ff85ba83116c285d6",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=MetaBrainz Foundation Inc., O=MetaBrainz Foundation Inc., L=Covina, S=California, C=US",
+      "kind": "nsis",
+      "file_version": "3.0.6",
+      "product_name": "MusicBrainz Picard"
+    }
+  ]
+}

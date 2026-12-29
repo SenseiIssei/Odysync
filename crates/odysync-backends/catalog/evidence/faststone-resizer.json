@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "faststone-resizer",
+  "version": "4.5",
+  "checked_at": "2026-12-29T20:51:21.5725542Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://www.faststonesoft.net/DN/FSResizerSetup45.exe",
+      "size_bytes": 2201688,
+      "sha256": "c4a40b3bc9479b2aaf7e1645ce4a1fecd61352d720744cf5414cf3bca0868588",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=FastStone Corporation, O=FastStone Corporation, L=Calgary, S=Alberta, C=CA, SERIALNUMBER=2023017896, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Alberta, OID.1.3.6.1.4.1.311.60.2.1.3=CA",
+      "kind": "nsis",
+      "file_version": "4.5.0.0",
+      "product_name": "FastStone Photo Resizer"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://www.faststonesoft.net/DN/FSResizerSetup45.exe",
+      "size_bytes": 2201688,
+      "sha256": "c4a40b3bc9479b2aaf7e1645ce4a1fecd61352d720744cf5414cf3bca0868588",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=FastStone Corporation, O=FastStone Corporation, L=Calgary, S=Alberta, C=CA, SERIALNUMBER=2023017896, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Alberta, OID.1.3.6.1.4.1.311.60.2.1.3=CA",
+      "kind": "nsis",
+      "file_version": "4.5.0.0",
+      "product_name": "FastStone Photo Resizer"
+    }
+  ]
+}

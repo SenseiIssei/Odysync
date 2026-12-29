@@ -63,6 +63,8 @@ $inWinget = @{
 }
 # Named differently up to the release before the newest one.
 $formerAssets = @{ 'bambu-studio' = '^Bambu_Studio_win-v[\d.]+-\d+\.exe$' }
+# One earlier version of what Windows' package list does not have.
+$earlier = @{ 'faststone-resizer' = '4.4' }
 # Where the publisher puts what is no longer the newest.
 $archives = @{
     'libreoffice' = 'https://downloadarchive.documentfoundation.org/libreoffice/old/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi'
@@ -164,7 +166,7 @@ function Find-TextReleases {
     $ids = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\winget-ids.json') | ConvertFrom-Json
     # Windows does not list every program.
     $id = Get-Field $ids $App
-    $known = @(if ($id) { Get-WingetVersions $id })
+    $known = @($(if ($id) { Get-WingetVersions $id } else { $earlier[$App] }) | Where-Object { $_ })
     # Odysync stays on the line that is installed. The newest one may have had
     # a single release so far, then the one below it is updated.
     $line = [int] (Get-Field $source 'same_line')
