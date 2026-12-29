@@ -70,8 +70,10 @@ $archives = @{
     'libreoffice' = 'https://downloadarchive.documentfoundation.org/libreoffice/old/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi'
 }
 
+# Read by the trap below, also when this ends before there is anything.
+$known = $null
 if ($entry.source.type -notin 'github', 'mozilla', 'chrome', 'dotnet-desktop', 'latest', 'text' -and
-    -not ($entry.source.type -eq 'json' -and ($Fresh -or $inWinget.ContainsKey($App)))) {
+    -not ($entry.source.type -eq 'json' -and ($Fresh -or $App -eq 'vscode' -or $inWinget.ContainsKey($App)))) {
     throw "this script cannot find the previous version of $App"
 }
 
@@ -701,7 +703,6 @@ if ($Expect) {
     exit 0
 }
 
-$known = $null
 $releases = @(Find-Releases)
 if ($releases.Count -eq 0) { throw "no stable release of $App found" }
 $sameLine = Get-Field $entry.source 'same_line'
