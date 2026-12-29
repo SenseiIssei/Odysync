@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Play } from "lucide-react";
 import * as api from "../api";
 import { errorText, formatRecent, formatSize, joinSentences } from "../format";
+import { driveFull } from "../care";
 import { ENDS } from "../automatic-care";
 import { t, tn } from "../i18n";
 import { said } from "../i18n/backend";
@@ -59,6 +60,16 @@ export function CareReports() {
         <div className="space-y-4 text-sm">
           <p className="text-fg">{summary(last)}</p>
           {last.reboot_required && <p className="text-warning">{t("auto.reboot")}</p>}
+          {(last.full_drives ?? []).map((d) => (
+            <p key={d.path} className="text-fg">
+              {joinSentences([
+                t("word.sentence", { text: driveFull(d) }),
+                t("word.sentence", {
+                  text: t("hardware.free", { free: formatSize(d.free_bytes), size: formatSize(d.total_bytes) }),
+                }),
+              ])}
+            </p>
+          ))}
           {last.updated.length > 0 && (
             <section>
               <h3 className="font-medium text-fg mb-1.5">{t("auto.updated")}</h3>

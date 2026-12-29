@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Brush,
@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import * as api from "../api";
-import { useStore, type AnyResource } from "../store-context";
+import { usePageActive, useStore, type AnyResource } from "../store-context";
 import { Button, Card } from "../components/ui";
 import { AutomaticCareRow } from "../components/AutomaticCareRow";
 import { OutcomeIcon } from "../components/OutcomeIcon";
@@ -39,7 +39,7 @@ import { nameList } from "../scan-health";
 import { saidOr } from "../i18n/backend";
 import { OpenProgramActions, WaitedResults, WaitingUpdates } from "../components/OpenPrograms";
 import type { Tab } from "../nav";
-import type { ApplyEntryDto, HistoryEntryDto } from "../types";
+import type { ApplyEntryDto, FullDrive, HistoryEntryDto } from "../types";
 
 interface FixOutcome {
   updated: number;
@@ -64,6 +64,22 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
   const automatic = store.automaticCare.status;
   const caring = automatic?.enabled && !automatic.paused_until;
   const windows = sysInfo.data?.platform === "windows";
+
+  // Only takes milliseconds, so it is asked whenever Home is opened: on the way
+  // back from cleaning up there may be room again.
+  const [drives, setDrives] = useState<{ full: FullDrive[]; error: string | null }>({ full: [], error: null });
+  const active = usePageActive();
+  const checkDrives = useCallback(
+    () =>
+      api.fullDrives().then(
+        (full) => setDrives({ full, error: null }),
+        (e: unknown) => setDrives({ full: [], error: errorText(e) }),
+      ),
+    [],
+  );
+  useEffect(() => {
+    if (active) void checkDrives();
+  }, [active, checkDrives]);
 
   // ── What the machine looks like ──────────────────────────────────────────
   // After a failed scan the list in hand is an old one. It cannot be installed
@@ -93,6 +109,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       failedCheck("runtimes", "check.runtimes", components, "drivers"),
       failedCheck("cleanup", "check.junk", cleanup, "maintenance"),
       failedCheck("health", "check.health", health, "hardware"),
+      failedCheck("drives", "check.drives", drives, "folders"),
       // Elsewhere these two have nothing to look at.
       windows ? failedCheck("defender", "check.defender", defender, "security") : null,
       windows ? failedCheck("security", "check.security", security, "security") : null,
@@ -119,6 +136,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       defender: windows ? defender.data : null,
       safeCleanup,
       health: health.data,
+      fullDrives: drives.full,
     });
   }, [
     scan.health,
@@ -136,6 +154,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     security,
     safeCleanup,
     health,
+    drives,
   ]);
   const ready = issues.filter((i) => i.who === "button");
   const waiting = issues.filter((i) => i.who === "person");
@@ -168,7 +187,8 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
     for (const r of [scan, devices, components, cleanup, defender, security, health]) {
       void r.refresh();
     }
-  }, [scan, devices, components, cleanup, defender, security, health]);
+    void checkDrives();
+  }, [scan, devices, components, cleanup, defender, security, health, checkDrives]);
 
   // ── The one button ───────────────────────────────────────────────────────
   const [fixing, setFixing] = useState<{ step: Key; progress: number } | null>(null);
@@ -213,6 +233,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
         // The install already started a fresh scan; this waits for it.
         toInstall.length > 0 ? scan.refresh() : null,
         cleanup.reload(),
+        checkDrives(),
       ]);
     } catch (e) {
       done.error = errorText(e);
@@ -220,7 +241,7 @@ export default function Dashboard({ onNavigate }: { onNavigate: (tab: Tab) => vo
       setFixing(null);
       setOutcome(done);
     }
-  }, [updates, safeCleanup, config.data, apply, scan, cleanup]);
+  }, [updates, safeCleanup, config.data, apply, scan, cleanup, checkDrives]);
 
   // An install started on another page shows here too.
   const installing = apply.running && !apply.dryRun;
@@ -447,7 +468,7 @@ const percent = (part: number) => (
 function failedCheck(
   id: string,
   label: Key,
-  resource: AnyResource,
+  resource: Pick<AnyResource, "error">,
   tab: Tab,
 ): FailedCheck | null {
   return resource.error === null ? null : { id, label: t(label), error: resource.error, tab };

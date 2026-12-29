@@ -127,3 +127,40 @@ describe("large files", () => {
     expect(screen.getByText(/^In the Recycle Bin: 1 file/)).toBeTruthy();
   });
 });
+
+describe("old installers", () => {
+  const show = () => fireEvent.click(screen.getByRole("radio", { name: "Old installers" }));
+
+  it("are looked for only when asked, keep the other list and pick nothing", async () => {
+    const search = vi.spyOn(api, "oldInstallers");
+    const trash = vi.spyOn(api, "trashFiles");
+    render(<LargeFiles />);
+    fireEvent.click(button("Find large files"));
+    await screen.findByText("docker_data.vhdx");
+    expect(search).not.toHaveBeenCalled();
+    show();
+    await screen.findByText("ExampleOffice-Setup.exe", undefined, { timeout: 3000 });
+    expect(boxes().map((b) => b.checked)).toEqual([false, false, false]);
+    expect(screen.queryByText("docker_data.vhdx")).toBeNull();
+    fireEvent.click(boxes()[2]);
+    fireEvent.click(button(/^Move to the Recycle Bin: 1 file/));
+    await waitFor(() => expect(screen.queryByText("ExampleMailInstaller.exe")).toBeNull());
+    expect(trash.mock.calls[0].slice(0, 2)).toEqual(["installers", [53]]);
+    fireEvent.click(screen.getByRole("radio", { name: "Largest" }));
+    expect(screen.getByText("docker_data.vhdx")).toBeTruthy();
+    show();
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call an empty list clean, and says when the folder is missing", async () => {
+    const none = { folder: "C:\\Dl", older_than_days: 30, files: [], total_bytes: 0, truncated: true, can_trash: true };
+    const search = vi.spyOn(api, "oldInstallers").mockResolvedValue(none);
+    render(<LargeFiles />);
+    show();
+    await screen.findByText("No old installers in C:\\Dl.");
+    expect(screen.getByText(/Not everything was looked at/)).toBeTruthy();
+    search.mockResolvedValue({ ...none, folder: null });
+    fireEvent.click(button("Search again"));
+    await screen.findByText("Your downloads folder was not found.");
+  });
+});

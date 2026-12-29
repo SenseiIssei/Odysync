@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Home says when a drive is almost full**, with the way to where space can be
+  freed. The last run of automatic care says so too.
+- **Old installers in the downloads folder** can be shown under "Large files":
+  setup files that have been there for more than 30 days. Nothing is picked
+  beforehand, and what you pick goes to the Recycle Bin.
+
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files
   that nobody has open are no longer asked about one by one. In a folder
