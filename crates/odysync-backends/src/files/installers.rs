@@ -105,15 +105,30 @@ fn find_at(folder: Option<PathBuf>, until: Until<'_>, now: SystemTime) -> (Insta
     (report, found)
 }
 
-/// By the later of both times: a download can keep the date of the server, and
+/// By the latest of these times: a download can keep the date of the server, and
 /// a copy keeps the date of the original.
 fn is_old(meta: &Metadata, now: SystemTime) -> bool {
-    [meta.created().ok(), meta.modified().ok()]
+    [arrived(meta), meta.created().ok(), meta.modified().ok()]
         .into_iter()
         .flatten()
         .max()
         .and_then(|newest| now.duration_since(newest).ok())
         .is_some_and(|age| age >= Duration::from_secs(OLD_DAYS * 24 * 60 * 60))
+}
+
+/// When the file last got a new date, name or place. macOS moves the date of
+/// creation back together with the date of the last change, but not this one.
+#[cfg(unix)]
+fn arrived(meta: &Metadata) -> Option<SystemTime> {
+    use std::os::unix::fs::MetadataExt;
+    let seconds = u64::try_from(meta.ctime()).ok()?;
+    SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(seconds))
+}
+
+/// On Windows the date of creation says it.
+#[cfg(not(unix))]
+fn arrived(_: &Metadata) -> Option<SystemTime> {
+    None
 }
 
 /// Whether the rest of it lies beside it. Taking one part away would only
@@ -365,9 +380,7 @@ mod tests {
         let file = File::options().write(true).open(&path).unwrap();
         file.set_modified(long_ago).unwrap();
         drop(file);
-        if std::fs::metadata(&path).unwrap().created().is_ok() {
-            assert_eq!(names(dir.path(), in_days(1)), [""; 0]);
-        }
+        assert_eq!(names(dir.path(), in_days(1)), [""; 0]);
         assert_eq!(names(dir.path(), in_days(31)), ["a.msi"]);
     }
 
