@@ -11,11 +11,11 @@
 "yes": "Geïnstalleerd", "no": "Geweigerd", "wrong": "iemand anders",
 "does_head": "Waar het voor zorgt",
 "does": [
-["Programma’s", "Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Verwijderen kan hier ook."],
+["Programma’s", "Vindt nieuwe versies en installeert ze. Is een programma open, dan vraagt Odysync het om te sluiten of wacht het tot je klaar bent. Installeren en verwijderen kan hier ook."],
 ["Stuurprogramma’s", "Via Windows Update of rechtstreeks van NVIDIA. Het huidige stuurprogramma wordt eerst bewaard, en er wordt niets geïnstalleerd zonder jouw akkoord."],
-["Overbodige bestanden", "Tijdelijke bestanden, caches, grote en dubbele bestanden. Je ziet eerst de grootte en kiest dan wat weg mag."],
+["Overbodige bestanden", "Tijdelijke bestanden, caches, grote en dubbele bestanden, en wat verwijderde programma’s achterlaten. Je ziet eerst de grootte en kiest dan wat weg mag."],
 ["Alles vanzelf", "Dagelijks of wekelijks, als er niemand achter de computer zit. Niet op de accu en niet tijdens een spel, film of presentatie."],
-["Een overzicht", "Welke apparaten in je computer zitten en welk stuurprogramma ze gebruiken, welke mappen ruimte innemen en wat met Windows mee opstart."]
+["Een overzicht", "Welke apparaten in je computer zitten en welk stuurprogramma ze gebruiken, welke mappen ruimte innemen, welk programma een bestand gebruikt en wat met Windows mee opstart."]
 ],
 "home_alt": "Startpagina van Odysync: drie updates staan klaar en er kan 7 GB worden vrijgemaakt",
 "home_note": "De startpagina vertelt hoe het met de computer gaat en wat er op je wacht. Hier met voorbeeldgegevens.",

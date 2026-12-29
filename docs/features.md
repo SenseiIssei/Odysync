@@ -24,6 +24,11 @@
 | Leftovers of programs that are gone: broken shortcuts and entries, removed only when you pick them, with undo | yes | no | no |
 | Programs that are open: ask them to close and update them, or wait until you close them; nothing is forced | yes | no | no |
 | Installed programs: publisher, size and date, and uninstalling with the program's own uninstaller | yes | no | no |
+| Installing programs of the catalog that are not there yet, and a list of programs to take along to another computer | yes | no | no |
+| What an uninstalled program left behind: folders with exactly its name, nothing ticked, moved to the Recycle Bin | yes | no | no |
+| Windows apps: a list without the parts of Windows, and uninstalling for the signed-in user | yes | no | no |
+| Which programs use a file or folder, and asking them to close | yes | no | no |
+| Privacy: advertising ID off, no tailored experiences, only required diagnostic data, each with its way back | yes, not Home | no | no |
 | Startup programs: turn them off and take the change back | yes | LaunchAgents | XDG autostart |
 | Security audit: persistence, tampering, network exposure, hardening, Microsoft Defender | yes | no | no |
 | Restore points, disk optimisation, system file repair | yes | no | no |
@@ -38,7 +43,7 @@
 | Access for agents: `odysync mcp`, a [Model Context Protocol server](mcp.md) without a port; it only looks unless you allow changes | yes | yes | yes |
 | 48 languages in the app, following your system; the command line is in English | yes | yes | yes |
 
-Everything is in the app and on the command line, except the security audit, the update history, taking an update back and the list of restore points. Those are in the app only.
+Everything is in the app and on the command line, except the security audit, the update history, taking an update back, the list of restore points, leftover folders, Windows apps, files in use and the privacy settings. Those are in the app only.
 
 ## Before an installer runs
 

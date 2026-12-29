@@ -25,19 +25,19 @@ Odysync programları ve sürücüleri günceller, gereksiz dosyaları temizler; 
 ## Nelerle ilgilenir
 
 **Programlar**<br>
-Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca programları buradan kaldırabilirsiniz.
+Yeni sürümleri bulur ve kurar. Program açıksa Odysync kapanmasını ister ya da işinizin bitmesini bekler. Ayrıca buradan program kurabilir ve kaldırabilirsiniz.
 
 **Sürücüler**<br>
 Windows Update’ten ya da doğrudan NVIDIA’dan. Önce mevcut sürücü saklanır, siz onaylamadan hiçbir şey kurulmaz.
 
 **Gereksiz dosyalar**<br>
-Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
+Geçici dosyalar, önbellekler, büyük ve yinelenen dosyalar ile kaldırılan programlardan geriye kalanlar. Önce boyutu görür, sonra neyin silineceğini seçersiniz.
 
 **Hepsi kendiliğinden**<br>
 Her gün ya da her hafta, bilgisayarın başında kimse yokken. Pille çalışırken değil; oyun, film ya da sunum sırasında da değil.
 
 **Genel bakış**<br>
-Bilgisayarda hangi aygıtların olduğu ve hangi sürücüyü kullandıkları, hangi klasörlerin yer kapladığı ve Windows ile birlikte nelerin başladığı.
+Bilgisayarda hangi aygıtların olduğu ve hangi sürücüyü kullandıkları, hangi klasörlerin yer kapladığı, bir dosyayı hangi programın kullandığı ve Windows ile birlikte nelerin başladığı.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-tr-dark.webp">

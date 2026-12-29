@@ -25,19 +25,19 @@ Za darmo i open source. Bez reklam, bez konta, bez telemetrii.
 ## Czym się zajmuje
 
 **Programy**<br>
-Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też odinstalować programy.
+Znajduje nowe wersje i je instaluje. Jeśli program jest otwarty, Odysync prosi go o zamknięcie albo czeka, aż skończysz. Tutaj możesz też instalować i odinstalowywać programy.
 
 **Sterowniki**<br>
 Z Windows Update albo prosto od NVIDII. Najpierw zapisywany jest obecny sterownik, a bez twojej zgody nic się nie instaluje.
 
 **Zbędne pliki**<br>
-Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
+Pliki tymczasowe, pamięć podręczna, duże i powtarzające się pliki oraz to, co zostało po odinstalowanych programach. Najpierw widzisz rozmiar, potem wybierasz, co usunąć.
 
 **Wszystko automatycznie**<br>
 Codziennie albo co tydzień, gdy nikogo nie ma przy komputerze. Nie na baterii i nie podczas gry, filmu ani prezentacji.
 
 **Przegląd**<br>
-Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce i co uruchamia się razem z Windows.
+Jakie urządzenia są w komputerze i jakich sterowników używają, które foldery zajmują miejsce, który program używa danego pliku i co uruchamia się razem z Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-pl-dark.webp">

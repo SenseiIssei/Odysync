@@ -25,19 +25,19 @@ Grátis e de código aberto. Sem anúncios, sem conta, sem telemetria.
 ## Do que ele cuida
 
 **Programas**<br>
-Encontra novas versões e as instala. Se um programa estiver aberto, o Odysync pede que ele feche ou espera você terminar. Também dá para desinstalar programas aqui.
+Encontra novas versões e as instala. Se um programa estiver aberto, o Odysync pede que ele feche ou espera você terminar. Também dá para instalar e desinstalar programas aqui.
 
 **Drivers**<br>
 Pelo Windows Update ou direto da NVIDIA. O driver atual é salvo antes, e nada é instalado sem você concordar.
 
 **Arquivos desnecessários**<br>
-Arquivos temporários, caches, arquivos grandes e duplicados. Primeiro você vê o tamanho, depois escolhe o que sai.
+Arquivos temporários, caches, arquivos grandes e duplicados, e o que programas desinstalados deixaram para trás. Primeiro você vê o tamanho, depois escolhe o que sai.
 
 **Tudo sozinho**<br>
 Todo dia ou toda semana, quando ninguém está no computador. Não na bateria, nem durante um jogo, filme ou apresentação.
 
 **Uma visão geral**<br>
-Quais dispositivos estão no computador e qual driver usam, quais pastas ocupam o espaço e o que inicia com o Windows.
+Quais dispositivos estão no computador e qual driver usam, quais pastas ocupam o espaço, qual programa está usando um arquivo e o que inicia com o Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-pt-dark.webp">

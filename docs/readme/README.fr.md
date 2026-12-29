@@ -25,19 +25,19 @@ Gratuit et open source. Pas de publicité, pas de compte, pas de télémétrie.
 ## Ce dont il s’occupe
 
 **Programmes**<br>
-Trouve les nouvelles versions et les installe. Si un programme est ouvert, Odysync lui demande de se fermer ou attend que vous ayez fini. Vous pouvez aussi désinstaller des programmes ici.
+Trouve les nouvelles versions et les installe. Si un programme est ouvert, Odysync lui demande de se fermer ou attend que vous ayez fini. Vous pouvez aussi installer et désinstaller des programmes ici.
 
 **Pilotes**<br>
 Depuis Windows Update ou directement chez NVIDIA. Le pilote actuel est d’abord sauvegardé, et rien n’est installé sans votre accord.
 
 **Fichiers inutiles**<br>
-Fichiers temporaires, caches, gros fichiers et doublons. Vous voyez d’abord la taille, puis vous choisissez ce qui part.
+Fichiers temporaires, caches, gros fichiers, doublons et restes de programmes désinstallés. Vous voyez d’abord la taille, puis vous choisissez ce qui part.
 
 **Le tout sans vous**<br>
 Chaque jour ou chaque semaine, quand personne n’utilise l’ordinateur. Jamais sur batterie, ni pendant un jeu, un film ou une présentation.
 
 **Une vue d’ensemble**<br>
-Quels périphériques se trouvent dans l’ordinateur et quel pilote ils utilisent, quels dossiers prennent de la place et ce qui démarre avec Windows.
+Quels périphériques se trouvent dans l’ordinateur et quel pilote ils utilisent, quels dossiers prennent de la place, quel programme utilise un fichier et ce qui démarre avec Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-fr-dark.webp">

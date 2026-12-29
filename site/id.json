@@ -11,11 +11,11 @@
 "yes": "Terpasang", "no": "Ditolak", "wrong": "pihak lain",
 "does_head": "Yang diurusnya",
 "does": [
-["Program", "Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dihapus dari sini."],
+["Program", "Menemukan versi baru dan memasangnya. Kalau programnya sedang terbuka, Odysync meminta program itu ditutup atau menunggu sampai Anda selesai. Program juga bisa dipasang dan dihapus dari sini."],
 ["Driver", "Dari Windows Update atau langsung dari NVIDIA. Driver yang ada disimpan dulu, dan tidak ada yang dipasang sebelum Anda setuju."],
-["File sampah", "File sementara, cache, file besar, dan file ganda. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus."],
+["File sampah", "File sementara, cache, file besar, file ganda, dan sisa program yang sudah dihapus. Anda melihat ukurannya dulu, lalu memilih apa yang dihapus."],
 ["Semuanya otomatis", "Setiap hari atau setiap minggu, saat tidak ada orang di depan komputer. Tidak saat memakai baterai, dan tidak saat ada game, film, atau presentasi."],
-["Ringkasan", "Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, dan apa yang ikut berjalan bersama Windows."]
+["Ringkasan", "Perangkat apa saja yang ada di komputer dan driver yang dipakainya, folder mana yang memakan ruang, program mana yang sedang memakai suatu file, dan apa yang ikut berjalan bersama Windows."]
 ],
 "home_alt": "Halaman awal Odysync: tiga pembaruan siap dan 7 GB bisa dikosongkan",
 "home_note": "Halaman awal memberi tahu keadaan komputer dan apa yang menunggu Anda. Di sini dengan data contoh.",

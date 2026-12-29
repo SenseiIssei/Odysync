@@ -11,11 +11,11 @@
 "yes": "Instalado", "no": "Rechazado", "wrong": "otro firmante",
 "does_head": "De qué se encarga",
 "does": [
-["Programas", "Busca versiones nuevas y las instala. Si un programa está abierto, Odysync le pide que se cierre o espera a que termines. También puedes desinstalar programas aquí."],
+["Programas", "Busca versiones nuevas y las instala. Si un programa está abierto, Odysync le pide que se cierre o espera a que termines. Aquí también puedes instalar y desinstalar programas."],
 ["Controladores", "Desde Windows Update o directamente de NVIDIA. Antes se guarda el controlador actual, y no se instala nada hasta que lo apruebes."],
-["Archivos basura", "Archivos temporales, cachés, archivos grandes y duplicados. Primero ves cuánto ocupan y luego decides qué se borra."],
+["Archivos basura", "Archivos temporales, cachés, archivos grandes y duplicados, y lo que dejan los programas desinstalados. Primero ves cuánto ocupan y luego decides qué se borra."],
 ["Todo por sí solo", "Cada día o cada semana, cuando no hay nadie delante del equipo. No con batería, ni durante un juego, una película o una presentación."],
-["Una vista general", "Qué dispositivos tiene el equipo y qué controlador usan, qué carpetas ocupan el espacio y qué se inicia con Windows."]
+["Una vista general", "Qué dispositivos tiene el equipo y qué controlador usan, qué carpetas ocupan el espacio, qué programa está usando un archivo y qué se inicia con Windows."]
 ],
 "home_alt": "Página de inicio de Odysync: hay tres actualizaciones listas y se pueden liberar 7 GB",
 "home_note": "La página de inicio dice cómo está el equipo y qué tienes pendiente. Aquí con datos de ejemplo.",

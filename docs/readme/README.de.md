@@ -25,19 +25,19 @@ Kostenlos und Open Source. Keine Werbung, kein Konto, keine Telemetrie.
 ## Darum kümmert es sich
 
 **Programme**<br>
-Findet neue Versionen und installiert sie. Ist ein Programm offen, bittet Odysync es, sich zu schließen, oder wartet, bis du fertig bist. Deinstallieren geht hier auch.
+Findet neue Versionen und installiert sie. Ist ein Programm offen, bittet Odysync es, sich zu schließen, oder wartet, bis du fertig bist. Neue installieren und alte deinstallieren geht hier auch.
 
 **Treiber**<br>
 Über Windows Update oder direkt von NVIDIA. Der alte Treiber wird vorher gesichert, und installiert wird erst, wenn du zustimmst.
 
 **Datenmüll**<br>
-Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien. Du siehst zuerst die Größe und entscheidest, was weg kann.
+Temporäre Dateien, Zwischenspeicher, große und doppelte Dateien und was deinstallierte Programme zurücklassen. Du siehst zuerst die Größe und entscheidest, was weg kann.
 
 **Alles von selbst**<br>
 Täglich oder wöchentlich, während niemand am Rechner sitzt. Nicht im Akkubetrieb und nicht bei Spiel, Film oder Präsentation.
 
 **Überblick**<br>
-Welche Geräte im Rechner stecken und welchen Treiber sie nutzen, welche Ordner den Platz belegen und was mit Windows startet.
+Welche Geräte im Rechner stecken und welchen Treiber sie nutzen, welche Ordner den Platz belegen, welches Programm eine Datei benutzt und was mit Windows startet.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../../site/img/updates-de-dark.webp">

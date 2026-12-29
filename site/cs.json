@@ -11,11 +11,11 @@
 "yes": "Nainstalováno", "no": "Odmítnuto", "wrong": "někdo jiný",
 "does_head": "O co se postará",
 "does": [
-["Programy", "Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i odinstalovat."],
+["Programy", "Najde nové verze a nainstaluje je. Je-li program otevřený, Odysync ho požádá o zavření, nebo počká, až skončíte. Programy tu můžete i nainstalovat a odinstalovat."],
 ["Ovladače", "Z Windows Update nebo přímo od NVIDIE. Současný ovladač se nejdřív uloží a bez vašeho souhlasu se nic neinstaluje."],
-["Nepotřebné soubory", "Dočasné soubory, mezipaměti, velké a duplicitní soubory. Nejdřív vidíte velikost, pak vyberete, co zmizí."],
+["Nepotřebné soubory", "Dočasné soubory, mezipaměti, velké a duplicitní soubory a to, co zbylo po odinstalovaných programech. Nejdřív vidíte velikost, pak vyberete, co zmizí."],
 ["Všechno samo", "Denně nebo týdně, když u počítače nikdo není. Ne na baterii a ne při hře, filmu nebo prezentaci."],
-["Přehled", "Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo a co se spouští s Windows."]
+["Přehled", "Jaká zařízení jsou v počítači a jaký ovladač používají, které složky zabírají místo, který program používá určitý soubor a co se spouští s Windows."]
 ],
 "home_alt": "Úvodní stránka Odysync: tři aktualizace jsou připravené a lze uvolnit 7 GB",
 "home_note": "Úvodní stránka říká, jak je na tom počítač a co na vás čeká. Zde s ukázkovými daty.",
