@@ -80,18 +80,17 @@ impl Mapped {
     /// `None`: Windows does not say what the folder is called.
     pub fn below(root: &Path, folder: &File) -> Option<Self> {
         let mut name = vec![0u16; 32_768];
-        // SAFETY: the handle is open.
-        let len = unsafe {
-            GetFinalPathNameByHandleW(HANDLE(folder.as_raw_handle()), &mut name, VOLUME_NAME_NT)
-        };
-        let start = name.get(..len as usize).filter(|n| !n.is_empty())?;
-        let mut start = String::from_utf16_lossy(start).to_lowercase();
+        let mut start = full_name(folder, &mut name)?.to_lowercase();
         if !start.ends_with('\\') {
             start.push('\\');
         }
         let mut files = HashSet::new();
         each(|entry| {
             in_memory(entry.th32ProcessID, &mut name, |file| {
+                // It is called what the program called it, and that may be a
+                // short name like `PROGRA~1`.
+                let full = file.contains('~').then(|| long_name(file)).flatten();
+                let file = full.as_deref().unwrap_or(file);
                 if let Some(rest) = file.to_lowercase().strip_prefix(&start) {
                     files.insert(rest.to_owned());
                 }
@@ -109,6 +108,25 @@ impl Mapped {
             !self.files.is_empty() && self.files.contains(&rest.to_string_lossy().to_lowercase())
         })
     }
+}
+
+/// What Windows calls an open file, short names written out.
+fn full_name(file: &File, room: &mut [u16]) -> Option<String> {
+    // SAFETY: the handle is open.
+    let len =
+        unsafe { GetFinalPathNameByHandleW(HANDLE(file.as_raw_handle()), room, VOLUME_NAME_NT) };
+    let name = room.get(..len as usize).filter(|n| !n.is_empty())?;
+    Some(String::from_utf16_lossy(name))
+}
+
+fn long_name(file: &str) -> Option<String> {
+    let flags = FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT;
+    let file = std::fs::OpenOptions::new()
+        .access_mode(FILE_READ_ATTRIBUTES.0)
+        .custom_flags(flags.0)
+        .open(format!(r"\\?\GLOBALROOT{file}"))
+        .ok()?;
+    full_name(&file, &mut vec![0; 32_768])
 }
 
 /// Every file this process has mapped, as far as it may be looked at.
@@ -184,6 +202,17 @@ mod tests {
         assert!(!no_handle(&dir.path().join("missing.txt")));
     }
 
+    fn short(path: &Path) -> PathBuf {
+        use std::os::windows::ffi::OsStringExt;
+        let mut name = [0u16; 1024];
+        let path = windows::core::HSTRING::from(path);
+        // SAFETY: both texts outlive the call.
+        let len = unsafe {
+            windows::Win32::Storage::FileSystem::GetShortPathNameW(&path, Some(&mut name))
+        };
+        std::ffi::OsString::from_wide(&name[..len as usize]).into()
+    }
+
     #[test]
     fn a_file_without_a_handle_is_found_in_memory() {
         let dir = tempfile::tempdir().unwrap();
@@ -200,7 +229,8 @@ mod tests {
         let mapped = || Mapped::below(dir.path(), &folder).unwrap();
         assert!(!mapped().has(&used));
 
-        let file = File::open(&used).unwrap();
+        // The way old programs may name it, where the disk has such names.
+        let file = File::open(short(&used)).unwrap();
         // SAFETY: the view is never looked at, and given back below.
         let view = unsafe {
             let whole = HANDLE(file.as_raw_handle());
