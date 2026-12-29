@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "naps2",
+  "version": "8.6.1",
+  "checked_at": "2026-12-29T20:51:40.2986834Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/cyanfish/naps2/releases/download/v8.6.1/naps2-8.6.1-win-arm64.exe",
+      "size_bytes": 44292176,
+      "sha256": "39aff569dbd42d23a9833a023846f060edec0b1cad6639dc5b26e5b796c45a8a",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "E=admin@naps2.com, CN=NAPS2 Software, O=NAPS2 Software, L=Vancouver, S=British Columbia, C=CA, OID.1.3.6.1.4.1.311.60.2.1.2=British Columbia, OID.1.3.6.1.4.1.311.60.2.1.3=CA, SERIALNUMBER=FM1012131, OID.2.5.4.15=Private Organization",
+      "kind": "inno",
+      "file_version": "8.6.1",
+      "product_name": "NAPS2"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/cyanfish/naps2/releases/download/v8.6.1/naps2-8.6.1-win-x64.exe",
+      "size_bytes": 47584136,
+      "sha256": "0aa5ab6797367a10e01063deff0e4e34c2163480038ec6570742e5cd213ee57d",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "E=admin@naps2.com, CN=NAPS2 Software, O=NAPS2 Software, L=Vancouver, S=British Columbia, C=CA, OID.1.3.6.1.4.1.311.60.2.1.2=British Columbia, OID.1.3.6.1.4.1.311.60.2.1.3=CA, SERIALNUMBER=FM1012131, OID.2.5.4.15=Private Organization",
+      "kind": "inno",
+      "file_version": "8.6.1",
+      "product_name": "NAPS2"
+    }
+  ]
+}

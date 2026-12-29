@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "pale-moon",
+  "version": "35.1.1",
+  "checked_at": "2026-12-29T20:53:26.8858974Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://rm-eu.palemoon.org/release/palemoon-35.1.1.win64.installer.exe",
+      "size_bytes": 36388208,
+      "sha256": "e6643ffb5d947f17388daa06b4a093ac43e0af88ad3799dc4294a3f74469475c",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Moonchild Productions, O=Moonchild Productions, L=Bastuträsk, S=Västerbotten, C=SE",
+      "kind": "other",
+      "file_version": "31.0.0.0",
+      "product_name": "Pale Moon installer"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://rm-eu.palemoon.org/release/palemoon-35.1.1.win32.installer.exe",
+      "size_bytes": 31071784,
+      "sha256": "b8c9f03bf4d3410bb0e2af48f750f7d38406c7d4ef8edbcb746e84d816aa59cd",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Moonchild Productions, O=Moonchild Productions, L=Bastuträsk, S=Västerbotten, C=SE",
+      "kind": "other",
+      "file_version": "31.0.0.0",
+      "product_name": "Pale Moon installer"
+    }
+  ]
+}

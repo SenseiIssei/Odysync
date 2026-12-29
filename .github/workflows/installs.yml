@@ -124,6 +124,9 @@ jobs:
             apps="$apps,"'"wiztree","cpu-z","hwmonitor","xnview-mp","mp3tag","mediainfo","kdenlive","todoist","canva"'
             apps="$apps,"'"streamlabs-desktop","tuta","simplenote","logseq","prusaslicer","teamspeak3","plex"'
             apps="$apps,"'"faststone-viewer","modrinth"'
+            apps="$apps,"'"xnconvert","faststone-resizer","musicbrainz-picard","ausweisapp","vortex","naps2","revo-uninstaller"'
+            apps="$apps,"'"cyberduck","notion-calendar","beeper","ente-photos","thorium-reader","pdf-xchange-editor","pdfgear"'
+            apps="$apps,"'"pale-moon","picpick","xmedia-recode","portfolio-performance","session"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then

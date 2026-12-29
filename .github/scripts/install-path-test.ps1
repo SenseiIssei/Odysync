@@ -63,6 +63,8 @@ $inWinget = @{
 }
 # Named differently up to the release before the newest one.
 $formerAssets = @{ 'bambu-studio' = '^Bambu_Studio_win-v[\d.]+-\d+\.exe$' }
+# One earlier version of what Windows' package list does not have.
+$earlier = @{ 'faststone-resizer' = '4.4' }
 # Where the publisher puts what is no longer the newest.
 $archives = @{
     'libreoffice' = 'https://downloadarchive.documentfoundation.org/libreoffice/old/{v}/win/x86_64/LibreOffice_{v}_Win_x86-64.msi'
@@ -152,25 +154,30 @@ function New-TextRelease([string] $version, [string] $address, [string] $again, 
             }
         }
         $text = $text.Replace('{v}', $version).Replace('{again}', $again).Replace('{line}', ($parts[0..1] -join '.'))
-        $text.Replace('{a}', $parts[0]).Replace('{b}', $parts[1]).Replace('{d}', $parts[-1]) }
+        $text.Replace('{a}', $parts[0]).Replace('{b}', $parts[1]).Replace('{c}', $parts[2]).Replace('{d}', $parts[-1]) }
     $release = New-Release $version (& $fill $address)
     $recorded = Get-Field $entry.source 'recorded'
     if ($recorded) { $release.Text = & $fill $recorded; $release.Version = ConvertTo-Version $release.Text }
     $release
 }
+$agent = 'Odysync-CI (+https://github.com/SenseiIssei/Odysync)'
 function Test-Address([string] $url) {
-    try { $null = Invoke-WebRequest $url -Method Head -UseBasicParsing -TimeoutSec 60; $true } catch { $false }
+    # curl for the same reason as below: some speak newer TLS only.
+    $null = & curl.exe -fsLI -A $agent --proto '=https' --max-time 30 $url
+    $LASTEXITCODE -eq 0
 }
 function Find-TextReleases {
     $source = $entry.source
     # Not Invoke-WebRequest: Tuta speaks TLS 1.3 only, which this PowerShell
     # does not know.
-    $page = & curl.exe -fsSL -A 'Odysync-CI (+https://github.com/SenseiIssei/Odysync)' --proto '=https' --max-time 60 $source.page | Out-String
+    $page = & curl.exe -fsSL -A $agent --proto '=https' --max-time 60 $source.page | Out-String
     if ($LASTEXITCODE) { throw "$($source.page) could not be read: curl ended with $LASTEXITCODE" }
     $found = @([regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
         Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending)
     $ids = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\winget-ids.json') | ConvertFrom-Json
-    $known = @(Get-WingetVersions (Get-Field $ids $App))
+    # Windows does not list every program.
+    $id = Get-Field $ids $App
+    $known = @($(if ($id) { Get-WingetVersions $id } else { $earlier[$App] }) | Where-Object { $_ })
     # Odysync stays on the line that is installed. The newest one may have had
     # a single release so far, then the one below it is updated.
     $line = [int] (Get-Field $source 'same_line')
@@ -186,7 +193,7 @@ function Find-TextReleases {
         foreach ($version in $before) {
             # The list fills short versions up with zeros, and it knows what is
             # written into Windows, where one number may be left out.
-            $written = @($version, ($version -replace '(?<=\.\d+)(\.0)+$', ''))
+            $written = @($version, ($version -replace '(?<=\.\d+)(\.0)+$', ''), ($version -replace '^(\d+\.\d+\.\d+)\.0$', '$1'))
             if (Get-Field $source 'recorded') { $written = @($version -replace '^(\d+\.\d+)\.(\d+)$', '$1.0.$2') }
             foreach ($one in $written | Select-Object -Unique) {
                 foreach ($address in @($source.files.x64, $archives[$App] | Where-Object { $_ })) {
@@ -643,7 +650,9 @@ function Show-Running([string] $when) {
 
 function Install-Release($release, [string] $folder) {
     $file = Join-Path $folder $release.Asset.name
-    Invoke-WebRequest -Uri $release.Asset.browser_download_url -OutFile $file -UseBasicParsing -TimeoutSec 600
+    $url = $release.Asset.browser_download_url
+    & curl.exe -fsSL -A $agent --proto '=https' --retry 2 --max-time 600 -o $file $url
+    if ($LASTEXITCODE) { throw "$url could not be downloaded: curl ended with $LASTEXITCODE" }
     $digest = Get-Field $release.Asset 'digest'
     if ($digest) {
         $algorithm = ($digest -split ':')[0]

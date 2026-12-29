@@ -1169,6 +1169,31 @@ mod tests {
             ("plex", NSIS.to_string()),
             ("faststone-viewer", NSIS.to_string()),
             ("modrinth", NSIS.to_string()),
+            ("xnconvert", INNO.to_string()),
+            ("faststone-resizer", NSIS.to_string()),
+            ("musicbrainz-picard", NSIS.to_string()),
+            ("ausweisapp", MSI.to_string()),
+            ("vortex", NSIS.to_string()),
+            ("naps2", INNO.to_string()),
+            ("revo-uninstaller", INNO.to_string()),
+            (
+                "cyberduck",
+                "file.bin /install /quiet /norestart".to_string(),
+            ),
+            ("notion-calendar", NSIS.to_string()),
+            ("beeper", NSIS.to_string()),
+            ("ente-photos", NSIS.to_string()),
+            ("thorium-reader", NSIS.to_string()),
+            ("pdf-xchange-editor", MSI.to_string()),
+            ("pdfgear", INNO.to_string()),
+            (
+                "pale-moon",
+                "file.bin /S /PreventRebootRequired=true".to_string(),
+            ),
+            ("picpick", NSIS.to_string()),
+            ("xmedia-recode", INNO.to_string()),
+            ("portfolio-performance", NSIS.to_string()),
+            ("session", NSIS.to_string()),
             ("bruno", NSIS.to_string()),
             (
                 "moonlight",
@@ -1222,12 +1247,14 @@ mod tests {
             ("kdenlive", Scope::Machine) => " /AllUsers",
             (
                 "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq",
+                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq"
+                | "thorium-reader",
                 Scope::User,
             ) => " /currentuser",
             (
                 "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq",
+                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq"
+                | "thorium-reader",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",

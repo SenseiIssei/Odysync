@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "pdfgear",
+  "version": "3.0.2",
+  "checked_at": "2026-12-29T20:53:13.7028399Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://downloadfiles.pdfgear.com/releases/windows/pdfgear_setup_v3.0.2.exe",
+      "size_bytes": 146572424,
+      "sha256": "64b3d97b18328ecf3c4f033946efa92e394e4e8ad6cdc65c8a0fc9f23a94b050",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "OID.1.3.6.1.4.1.311.60.2.1.3=SG, OID.2.5.4.15=Private Organization, CN=PDF GEAR TECH PTE. LTD., SERIALNUMBER=202026788N, O=PDF GEAR TECH PTE. LTD., L=Singapore, C=SG",
+      "kind": "inno",
+      "file_version": "3.0.2",
+      "product_name": "PDFgear"
+    }
+  ]
+}

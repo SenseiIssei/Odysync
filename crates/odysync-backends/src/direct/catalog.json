@@ -1718,6 +1718,352 @@
       "installer": "nsis",
       "installs_for": "user",
       "signer": "Rinth, Inc."
+    },
+    {
+      "id": "xnconvert",
+      "name": "XnConvert",
+      "homepage": "https://www.xnview.com/en/xnconvert/",
+      "match": {
+        "display_name": "^XnConvert(?: \\d[\\d.]*)?(?: \\((?:x64|64 ?bit)\\))?$",
+        "publisher": "(?i)Gougelet"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.xnview.com/en/xnconvert/",
+        "version": "\"softwareVersion\": \"(?P<v>\\d+(?:\\.\\d+)+)\"",
+        "files": { "x64": "https://download.xnview.com/old_versions/XnConvert/XnConvert-{v}-win-x64.exe" },
+        "checksum": {
+          "page": "https://download.xnview.com/versions/XnConvert/XnConvert-CHECKSUMS.txt",
+          "pattern": "(?P<sha256>[0-9a-f]{64})\\s+\\*?{file}"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "GOUGELET PIERRE-EMMANUEL"
+    },
+    {
+      "id": "faststone-resizer",
+      "name": "FastStone Photo Resizer",
+      "homepage": "https://www.faststone.org/",
+      "match": { "display_name": "^FastStone Photo Resizer(?: \\d[\\d.]*)?$", "publisher": "^FastStone" },
+      "source": {
+        "type": "text",
+        "page": "https://www.faststone.org/FSResizerDownload.htm",
+        "version": "FastStone Photo Resizer (?P<v>(?P<a>\\d+)\\.(?P<b>\\d+))",
+        "files": {
+          "x64": "https://www.faststonesoft.net/DN/FSResizerSetup{a}{b}.exe",
+          "x86": "https://www.faststonesoft.net/DN/FSResizerSetup{a}{b}.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "FastStone Corporation"
+    },
+    {
+      "id": "musicbrainz-picard",
+      "name": "MusicBrainz Picard",
+      "homepage": "https://picard.musicbrainz.org/",
+      "match": { "display_name": "^MusicBrainz Picard(?: \\d[\\d.]*)?$", "publisher": "^MusicBrainz" },
+      "source": {
+        "type": "github",
+        "repo": "metabrainz/picard",
+        "tag": "^release-(?P<v>\\d+(?:\\.\\d+)+)$",
+        "assets": { "x64": "^picard-setup-[\\d.]+\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "MetaBrainz Foundation Inc."
+    },
+    {
+      "id": "ausweisapp",
+      "name": "AusweisApp",
+      "homepage": "https://www.ausweisapp.bund.de/",
+      "match": { "display_name": "^AusweisApp(?: \\d[\\d.]*)?$", "publisher": "^Governikus" },
+      "source": {
+        "type": "github",
+        "repo": "Governikus/AusweisApp",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^AusweisApp-[\\d.]+(?:-AMD64)?\\.msi$" }
+      },
+      "installer": "msi",
+      "installs_for": "machine",
+      "processes": ["AusweisApp.exe"],
+      "signer": "Governikus Software GmbH"
+    },
+    {
+      "id": "vortex",
+      "name": "Vortex",
+      "homepage": "https://www.nexusmods.com/about/vortex/",
+      "match": { "display_name": "^Vortex(?: \\d[\\d.]*)?$", "publisher": "^Black Tree Gaming" },
+      "source": {
+        "type": "github",
+        "repo": "Nexus-Mods/Vortex",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^vortex-setup-[\\d.]+\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "Black Tree Gaming Ltd"
+    },
+    {
+      "id": "naps2",
+      "name": "NAPS2",
+      "homepage": "https://www.naps2.com/",
+      "match": {
+        "display_name": "^NAPS2(?: - Not Another PDF Scanner)?(?: (?:version )?\\d[\\d.]*)?$",
+        "publisher": "NAPS2|Olden-Cooligan"
+      },
+      "source": {
+        "type": "github",
+        "repo": "cyanfish/naps2",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^naps2-[\\d.]+-win-x64\\.exe$", "arm64": "^naps2-[\\d.]+-win-arm64\\.exe$" }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "NAPS2 Software"
+    },
+    {
+      "id": "revo-uninstaller",
+      "name": "Revo Uninstaller",
+      "homepage": "https://www.revouninstaller.com/",
+      "match": { "display_name": "^Revo Uninstaller(?: \\d[\\d.]*)?$", "publisher": "^VS Revo Group" },
+      "source": {
+        "type": "text",
+        "page": "https://www.revouninstaller.com/version-history/",
+        "version": "Revo Uninstaller Freeware <span class=\"badge badge-success\"> Version (?P<v>(?P<a>\\d+)\\.(?P<b>\\d+)\\.(?P<c>\\d+)) <",
+        "files": {
+          "x64": "https://revouninstaller.b-cdn.net/ruf{a}{b}{c}/revosetup.exe",
+          "x86": "https://revouninstaller.b-cdn.net/ruf{a}{b}{c}/revosetup.exe"
+        }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "VS REVO GROUP OOD"
+    },
+    {
+      "id": "cyberduck",
+      "name": "Cyberduck",
+      "homepage": "https://cyberduck.io/",
+      "match": { "display_name": "^Cyberduck(?: \\d[\\d.]*)?$", "publisher": "^iterate" },
+      "source": {
+        "type": "text",
+        "page": "https://cyberduck.io/download/",
+        "version": "Cyberduck-Installer-(?P<v>\\d+(?:\\.\\d+){3})\\.exe",
+        "files": { "x64": "https://update.cyberduck.io/windows/Cyberduck-Installer-{v}.exe" },
+        "checksum": {
+          "page": "https://cyberduck.io/download/",
+          "pattern": "<small>{file}</small> <br> <small>SHA-256 <small><tt>(?P<sha256>[0-9a-f]{64})"
+        }
+      },
+      "installer": "burn",
+      "installs_for": "machine",
+      "signer": "iterate GmbH"
+    },
+    {
+      "id": "notion-calendar",
+      "name": "Notion Calendar",
+      "homepage": "https://www.notion.com/product/calendar",
+      "match": { "display_name": "^Notion Calendar(?: \\d[\\d.]*)?$", "publisher": "^Notion Labs" },
+      "source": {
+        "type": "text",
+        "page": "https://calendar-desktop-release.notion-static.com/latest.yml",
+        "version": "(?m)^version: (?P<v>\\d+(?:\\.\\d+)+)\\s*$",
+        "files": {
+          "x64": "https://calendar-desktop-release.notion-static.com/Notion%20Calendar%20Setup%20{v}.exe"
+        },
+        "checksum": {
+          "page": "https://calendar-desktop-release.notion-static.com/latest.yml",
+          "pattern": "url: {file}\\s+sha512: (?P<sha512>\\S+)"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Notion Labs, Inc."
+    },
+    {
+      "id": "beeper",
+      "name": "Beeper",
+      "homepage": "https://www.beeper.com/",
+      "match": { "display_name": "^Beeper(?: \\d[\\d.]*)?$", "publisher": "Beeper|Automattic" },
+      "source": {
+        "type": "text",
+        "page": "https://api.beeper.com/desktop/update-feed.json?bundleID=com.automattic.beeper.desktop&platform=windows&arch=x64&channel=stable",
+        "version": "\"version\":\"(?P<v>\\d+(?:\\.\\d+)+)\"",
+        "files": { "x64": "https://beeper-desktop.download.beeper.com/builds/Beeper%20x64%20{v}.exe" },
+        "checksum": {
+          "page": "https://api.beeper.com/desktop/update-feed.json?bundleID=com.automattic.beeper.desktop&platform=windows&arch=x64&channel=stable",
+          "pattern": "\"sha512\":\"(?P<sha512>[^\"]+)\""
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Automattic Inc."
+    },
+    {
+      "id": "ente-photos",
+      "name": "Ente Photos",
+      "homepage": "https://ente.com/",
+      "match": { "display_name": "^(?:Ente Photos|ente)(?: \\d[\\d.]*)?$", "publisher": "(?i)ente" },
+      "source": {
+        "type": "github",
+        "repo": "ente/photos-desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^ente-[\\d.]+-x64\\.exe$", "arm64": "^ente-[\\d.]+-arm64\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "ENTE TECHNOLOGIES, INC."
+    },
+    {
+      "id": "thorium-reader",
+      "name": "Thorium Reader",
+      "homepage": "https://thorium.edrlab.org/",
+      "match": {
+        "display_name": "^Thorium(?: Reader)?(?: \\d[\\d.]*)?$",
+        "publisher": "EDRLab|European Digital Reading Lab"
+      },
+      "source": {
+        "type": "github",
+        "repo": "edrlab/thorium-reader",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": {
+          "x64": "^Thorium(?:-|\\.Setup\\.)[\\d.]+(?:-x64)?\\.exe$",
+          "arm64": "^Thorium(?:-|\\.Setup\\.)[\\d.]+-arm64\\.exe$"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "scope_args": { "user": ["/currentuser"], "machine": ["/allusers"] },
+      "signer": "European Digital Reading Lab"
+    },
+    {
+      "id": "pdf-xchange-editor",
+      "name": "PDF-XChange Editor",
+      "homepage": "https://www.pdf-xchange.com/product/pdf-xchange-editor",
+      "match": { "display_name": "^PDF-XChange Editor$", "publisher": "PDF-XChange|Tracker Software" },
+      "source": {
+        "type": "text",
+        "page": "https://www.pdf-xchange.com/product/pdf-xchange-editor/history",
+        "version": "data-build-number=\"(?P<v>(?P<a>\\d+)\\.\\d+\\.\\d+\\.\\d+)\"",
+        "files": {
+          "x64": "https://downloads.pdf-xchange.com/{v}/EditorV{a}.x64.msi",
+          "x86": "https://downloads.pdf-xchange.com/{v}/EditorV{a}.x86.msi",
+          "arm64": "https://downloads.pdf-xchange.com/{v}/EditorV{a}.ARM64.msi"
+        },
+        "same_line": 1
+      },
+      "installer": "msi",
+      "installs_for": "machine",
+      "processes": ["PXCEditor.exe", "PDFXEdit.exe"],
+      "signer": "TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED"
+    },
+    {
+      "id": "pdfgear",
+      "name": "PDFgear",
+      "homepage": "https://www.pdfgear.com/",
+      "match": { "display_name": "^PDFgear(?: \\d[\\d.]*)?$", "publisher": "^PDFgear" },
+      "source": {
+        "type": "text",
+        "page": "https://www.pdfgear.com/download/",
+        "version": "pdfgear_setup_v(?P<v>\\d+(?:\\.\\d+)+)\\.exe",
+        "files": { "x64": "https://downloadfiles.pdfgear.com/releases/windows/pdfgear_setup_v{v}.exe" }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "PDF GEAR TECH PTE. LTD."
+    },
+    {
+      "id": "pale-moon",
+      "name": "Pale Moon",
+      "homepage": "https://www.palemoon.org/",
+      "match": {
+        "display_name": "^Pale Moon(?: \\d[\\d.]*)?(?: \\((?P<arch>x64|x86) en-US\\))?$",
+        "publisher": "^Moonchild Productions"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.palemoon.org/download.shtml",
+        "version": "palemoon-(?P<v>\\d+(?:\\.\\d+)+)\\.win64\\.installer\\.exe",
+        "files": {
+          "x64": "https://rm-eu.palemoon.org/release/palemoon-{v}.win64.installer.exe",
+          "x86": "https://rm-eu.palemoon.org/release/palemoon-{v}.win32.installer.exe"
+        },
+        "checksum": {
+          "page": "https://www.palemoon.org/download.shtml",
+          "pattern": "{file}\\s+(?P<sha256>[0-9a-f]{64})"
+        }
+      },
+      "installer": "exe",
+      "installs_for": "machine",
+      "extra_args": ["/S", "/PreventRebootRequired=true"],
+      "signer": "Moonchild Productions"
+    },
+    {
+      "id": "xmedia-recode",
+      "name": "XMedia Recode",
+      "homepage": "https://www.xmedia-recode.de/",
+      "match": {
+        "display_name": "^XMedia Recode(?: 64 ?bit)?(?: (?:version )?\\d[\\d.]*)?$",
+        "publisher": "XMedia Recode|Sebastian D"
+      },
+      "source": {
+        "type": "text",
+        "page": "https://www.xmedia-recode.de/en/download.php",
+        "version": "<td>Version:</td>\\s*<td>(?P<v>(?P<a>\\d+)\\.(?P<b>\\d+)\\.(?P<c>\\d+)\\.(?P<d>\\d+))\\b",
+        "files": { "x64": "https://www.xmedia-recode.de/download/XMediaRecode{a}{b}{c}{d}_x64_setup.exe" }
+      },
+      "installer": "inno",
+      "installs_for": "machine",
+      "signer": "Sebastian Dörfler"
+    },
+    {
+      "id": "portfolio-performance",
+      "name": "Portfolio Performance",
+      "homepage": "https://www.portfolio-performance.info/",
+      "match": { "display_name": "^Portfolio Performance(?: \\d[\\d.]*)?$", "publisher": "^Andreas Buchen" },
+      "source": {
+        "type": "github",
+        "repo": "portfolio-performance/portfolio",
+        "tag": "^(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^PortfolioPerformance-[\\d.]+-setup\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Andreas Buchen"
+    },
+    {
+      "id": "session",
+      "name": "Session",
+      "homepage": "https://getsession.org/",
+      "match": { "display_name": "^Session(?: \\d[\\d.]*)?$", "publisher": "Session|Oxen" },
+      "source": {
+        "type": "github",
+        "repo": "session-foundation/session-desktop",
+        "tag": "^v(?P<v>\\d+\\.\\d+\\.\\d+)$",
+        "assets": { "x64": "^session-desktop-win-x64-[\\d.]+\\.exe$" }
+      },
+      "installer": "nsis",
+      "installs_for": "user",
+      "signer": "Session Technology Stiftung"
+    },
+    {
+      "id": "picpick",
+      "name": "PicPick",
+      "homepage": "https://picpick.app/",
+      "match": { "display_name": "^PicPick(?: \\d[\\d.]*)?$", "publisher": "^NGWIN" },
+      "source": {
+        "type": "text",
+        "page": "https://picpick.app/en/changelog/",
+        "version": "<h2>(?P<v>\\d+\\.\\d+\\.\\d+) \\(\\d{4}-\\d\\d-\\d\\d\\)</h2>",
+        "files": {
+          "x64": "https://download.picpick.net/{v}/picpick_inst.exe",
+          "x86": "https://download.picpick.net/{v}/picpick_inst.exe"
+        }
+      },
+      "installer": "nsis",
+      "installs_for": "machine",
+      "signer": "NGWIN Software co."
     }
   ]
 }

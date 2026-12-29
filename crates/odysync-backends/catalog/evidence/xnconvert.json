@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "xnconvert",
+  "version": "1.118.0",
+  "checked_at": "2026-12-29T20:51:19.5599485Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.xnview.com/old_versions/XnConvert/XnConvert-1.118.0-win-x64.exe",
+      "size_bytes": 27219000,
+      "sha256": "5dd127ae5083ad0502277cfd4f8d1cfc65c84bbc07b61fd785906ba3e0dedea6",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=GOUGELET PIERRE-EMMANUEL, O=GOUGELET PIERRE-EMMANUEL, L=Betheny, C=FR",
+      "kind": "inno",
+      "file_version": "1.118.0.0",
+      "product_name": "XnConvert"
+    }
+  ]
+}
