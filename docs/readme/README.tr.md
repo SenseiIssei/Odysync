@@ -63,14 +63,14 @@ Odysync indirdiği her kurulum dosyasını denetler. Bunlardan biri tutmazsa dur
 4. **Sağlama toplamı**: Üretici yayımlıyorsa onunkiyle aynıdır.
 5. **İmza**: Geçerlidir ve Odysync’in beklediği üreticiye aittir. Başka birinin geçerli imzası yetmez.
 
-## Doğrudan üreticisinden 69 program
+## Doğrudan üreticisinden 87 program
 
 Windows’ta Odysync bu programları hiçbir paket yöneticisi olmadan tanır. winget, Chocolatey ya da Scoop kullanıyorsanız onların programlarını da güncelleyebilir. macOS ve Linux’ta Homebrew, apt, dnf, pacman, Flatpak ve diğerleriyle çalışır.
 
 <details>
 <summary>Tüm programları göster</summary>
 
-.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, Canva, CMake, CPU-Z, Cryptomator, DBeaver Community, draw.io, FastStone Image Viewer, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, HWMonitor, Joplin, Kdenlive, KeePassXC, Krita, LibreOffice, LocalSend, Logseq, Mattermost, MediaInfo, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, Modrinth App, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, Mp3tag, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Plex, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PrusaSlicer, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Simplenote, Slack, Streamlabs Desktop, TeamSpeak 3 Client, Telegram Desktop, Todoist, Trezor Suite, Tuta Mail, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, WizTree, XnView MP, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 </details>
 

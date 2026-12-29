@@ -63,14 +63,14 @@ Odysync vérifie chaque installeur qu’il télécharge. Si un seul de ces point
 4. **La somme de contrôle**: Elle correspond à celle de l’éditeur, s’il en publie une.
 5. **La signature**: Elle est valide et appartient à l’éditeur attendu. Une signature valide de quelqu’un d’autre ne suffit pas.
 
-## 69 programmes, directement de l’éditeur
+## 87 programmes, directement de l’éditeur
 
 Sous Windows, Odysync connaît ces programmes sans aucun gestionnaire de paquets. Si vous utilisez winget, Chocolatey ou Scoop, il peut aussi mettre à jour les leurs. Sous macOS et Linux, il fonctionne avec Homebrew, apt, dnf, pacman, Flatpak et d’autres.
 
 <details>
 <summary>Afficher tous les programmes</summary>
 
-.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, Canva, CMake, CPU-Z, Cryptomator, DBeaver Community, draw.io, FastStone Image Viewer, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, HWMonitor, Joplin, Kdenlive, KeePassXC, Krita, LibreOffice, LocalSend, Logseq, Mattermost, MediaInfo, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, Modrinth App, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, Mp3tag, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Plex, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PrusaSlicer, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Simplenote, Slack, Streamlabs Desktop, TeamSpeak 3 Client, Telegram Desktop, Todoist, Trezor Suite, Tuta Mail, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, WizTree, XnView MP, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 </details>
 

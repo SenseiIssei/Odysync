@@ -63,14 +63,14 @@ Odysync checks every installer it downloads. If one of these is wrong, it stops.
 4. **The checksum**: It matches the one the maker published, where there is one.
 5. **The signature**: It is valid and belongs to the maker Odysync expects. A valid signature from anyone else is not enough.
 
-## 69 programs, straight from the maker
+## 87 programs, straight from the maker
 
 On Windows, Odysync knows these programs without any package manager. If you use winget, Chocolatey or Scoop, it can update what those know as well. On macOS and Linux it works with Homebrew, apt, dnf, pacman, Flatpak and others.
 
 <details>
 <summary>Show all programs</summary>
 
-.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, CMake, Cryptomator, DBeaver Community, draw.io, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, Joplin, KeePassXC, Krita, LibreOffice, LocalSend, Mattermost, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Slack, Telegram Desktop, Trezor Suite, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, Yubico Authenticator, Zed, Zoom Workplace, Zotero
+.NET Desktop Runtime, Anki, Audacity, Bambu Studio, Beekeeper Studio, Bruno, calibre, Canva, CMake, CPU-Z, Cryptomator, DBeaver Community, draw.io, FastStone Image Viewer, GIMP, Git for Windows, Git LFS, GitHub CLI, Go, Google Chrome, Greenshot, HandBrake, HeidiSQL, HWMonitor, Joplin, Kdenlive, KeePassXC, Krita, LibreOffice, LocalSend, Logseq, Mattermost, MediaInfo, Microsoft Azure CLI, Microsoft Azure Storage Explorer, Microsoft Visual C++ v14 Redistributable, Modrinth App, MongoDB Compass, Moonlight, Mozilla Firefox, Mozilla Firefox ESR, Mozilla Thunderbird, Mozilla Thunderbird ESR, Mp3tag, MuseScore Studio, Nextcloud Desktop, Node.js, Notepad++, Notion, OBS Studio, Obsidian, Ollama, ONLYOFFICE Desktop Editors, OpenShot Video Editor, OrcaSlicer, PDFsam Basic, Plex, Podman Desktop, PowerShell 7, PowerToys, Proton VPN, PrusaSlicer, PuTTY, Rocket.Chat, RustDesk, Shotcut, Signal, Simplenote, Slack, Streamlabs Desktop, TeamSpeak 3 Client, Telegram Desktop, Todoist, Trezor Suite, Tuta Mail, Visual Studio Code, Vivaldi, VLC media player, WinDirStat, WinMerge, Wireshark, WizTree, XnView MP, Yubico Authenticator, Zed, Zoom Workplace, Zotero
 
 </details>
 
