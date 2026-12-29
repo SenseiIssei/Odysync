@@ -5,9 +5,9 @@ use std::fs::{File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::io::AsRawHandle;
 use std::path::{Component, Path, PathBuf, Prefix};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::sync_channel;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 
 use odysync_core::{Error, Result, Said};
@@ -26,19 +26,30 @@ use windows::Win32::System::IO::IO_STATUS_BLOCK;
 use windows::Win32::System::RestartManager::{
     RM_PROCESS_INFO, RmConsole, RmCritical, RmExplorer, RmService,
 };
+use windows::Win32::System::Threading::{
+    GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+};
 use windows::Win32::UI::Shell::{
     FOS_DONTADDTORECENT, FOS_FORCEFILESYSTEM, FOS_NOCHANGEDIR, FOS_PICKFOLDERS, FileOpenDialog,
     IFileOpenDialog, SIGDN_FILESYSPATH,
 };
 use windows::core::PCWSTR;
 
+use self::quick::{Mapped, may_be_loaded, no_handle};
 use super::{Blocker, Closing, EXAMPLES, Found, Kind, Limits, Search};
 use crate::helper::call::Cancel;
 use crate::open_programs::windows::{Process, close as ask_to_close, described, each, look_at};
 use crate::open_programs::{no_window, not_yours};
 
+#[path = "quick.rs"]
+mod quick;
+
 /// The processes behind each number of a search.
 pub type Held = HashMap<u32, Vec<Process>>;
+
+/// Up to here every file is asked about. Only then is it worth finding out
+/// what all the processes have in memory, which takes half a second.
+const FEW: u32 = 150;
 
 const DRIVE_REMOTE: u32 = 4;
 /// The number of the process that is Windows' kernel.
@@ -167,9 +178,10 @@ impl Asked {
 /// Everything below a folder, and whether that was all of it.
 ///
 /// For each file Windows goes through everything that is open anywhere, which
-/// takes it up to 20 ms. Several threads ask at once, but not all the
-/// processor has, and what is nearest to the folder comes first.
-fn below(root: &Path, limits: Limits, stop: &AtomicBool) -> (Asked, bool) {
+/// takes it 4 to 20 ms. In a large folder only those are asked about that
+/// somebody may use. Several threads ask at once, but not all the processor
+/// has and after everybody else, and what is nearest to the folder comes first.
+fn below(root: &Path, handle: &File, limits: Limits, stop: &AtomicBool) -> (Asked, bool) {
     let started = Instant::now();
     let cut = AtomicBool::new(false);
     let over = || {
@@ -179,20 +191,38 @@ fn below(root: &Path, limits: Limits, stop: &AtomicBool) -> (Asked, bool) {
         }
         over
     };
-    let threads = std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 8));
-    let (give, take) = sync_channel::<PathBuf>(64);
+    let threads = std::thread::available_parallelism().map_or(1, |n| (n.get() / 2).clamp(1, 4));
+    let files = AtomicU32::new(0);
+    let mapped = OnceLock::new();
+    let unused = |path: &Path| {
+        files.fetch_add(1, Ordering::Relaxed) >= FEW
+            && !may_be_loaded(path)
+            && no_handle(path)
+            && mapped
+                .get_or_init(|| Mapped::below(root, handle))
+                .as_ref()
+                .is_some_and(|m| !m.has(path))
+    };
+    let (give, take) = sync_channel::<(PathBuf, bool)>(64);
     let take = Mutex::new(take);
     let mut all = Asked::new();
     std::thread::scope(|scope| {
         let work = || {
+            // SAFETY: only about this thread, which ends with the search.
+            let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
             let mut asked = Asked::new();
             loop {
                 let next = take.lock().unwrap_or_else(PoisonError::into_inner).recv();
-                let Ok(path) = next else {
+                let Ok((path, folder)) = next else {
                     return asked;
                 };
                 // Still taken off, so that the search below comes to its end.
-                if !over() {
+                if over() {
+                    continue;
+                }
+                if !folder && unused(&path) {
+                    asked.checked += 1;
+                } else {
                     asked.look(&path);
                 }
             }
@@ -221,10 +251,11 @@ fn below(root: &Path, limits: Limits, stop: &AtomicBool) -> (Asked, bool) {
                     continue;
                 };
                 // A link counts as neither, so a search never leaves the folder.
-                if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                let folder = entry.file_type().is_ok_and(|t| t.is_dir());
+                if folder {
                     folders.push_back(entry.path());
                 }
-                if give.send(entry.path()).is_err() {
+                if give.send((entry.path(), folder)).is_err() {
                     break 'search;
                 }
             }
@@ -268,10 +299,9 @@ pub fn find(path: &Path, limits: Limits, stop: &AtomicBool) -> Result<Search> {
     asked
         .ask(path, &root)
         .map_err(|e| unreadable(e.message()))?;
-    drop(root);
     let mut complete = true;
     if folder {
-        let (all, everything) = below(path, limits, stop);
+        let (all, everything) = below(path, &root, limits, stop);
         asked.add(all);
         complete = everything;
     }
