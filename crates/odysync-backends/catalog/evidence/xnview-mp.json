@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "xnview-mp",
+  "version": "1.12.4",
+  "checked_at": "2026-12-29T18:15:58.657479Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://download.xnview.com/old_versions/XnView_MP/XnView_MP-1.12.4-win-x64.exe",
+      "size_bytes": 76059480,
+      "sha256": "c3c95623d1d50239371d84768a1ace3fa621da7d3e50388b55d43dc33dfca8aa",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=GOUGELET PIERRE-EMMANUEL, O=GOUGELET PIERRE-EMMANUEL, L=Betheny, C=FR",
+      "kind": "inno",
+      "file_version": "1.12.4.0",
+      "product_name": "XnView MP"
+    }
+  ]
+}

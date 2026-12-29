@@ -1150,6 +1150,24 @@ mod tests {
             ("cryptomator", MSI.to_string()),
             ("pdfsam", format!("{MSI} SKIPTHANKSPAGE=Yes")),
             ("vlc", NSIS.to_string()),
+            ("wiztree", INNO.to_string()),
+            ("cpu-z", INNO.to_string()),
+            ("hwmonitor", INNO.to_string()),
+            ("xnview-mp", INNO.to_string()),
+            ("mp3tag", NSIS.to_string()),
+            ("mediainfo", NSIS.to_string()),
+            ("kdenlive", NSIS.to_string()),
+            ("todoist", NSIS.to_string()),
+            ("canva", NSIS.to_string()),
+            ("streamlabs-desktop", NSIS.to_string()),
+            ("tuta", NSIS.to_string()),
+            ("simplenote", NSIS.to_string()),
+            ("logseq", NSIS.to_string()),
+            ("prusaslicer", INNO.to_string()),
+            ("teamspeak3", NSIS.to_string()),
+            ("plex", NSIS.to_string()),
+            ("faststone-viewer", NSIS.to_string()),
+            ("modrinth", NSIS.to_string()),
             ("bruno", NSIS.to_string()),
             (
                 "moonlight",
@@ -1191,20 +1209,24 @@ mod tests {
         ]);
         // These ask who the program is for unless they are told.
         let for_whom = |id: &str, scope: Scope| match (id, scope) {
-            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::User) => {
-                " /CURRENTUSER"
-            }
-            ("greenshot" | "gimp" | "azure-storage-explorer" | "heidisql", Scope::Machine) => {
-                " /ALLUSERS"
-            }
+            (
+                "greenshot" | "gimp" | "azure-storage-explorer" | "heidisql" | "teamspeak3",
+                Scope::User,
+            ) => " /CURRENTUSER",
+            (
+                "greenshot" | "gimp" | "azure-storage-explorer" | "heidisql" | "teamspeak3",
+                Scope::Machine,
+            ) => " /ALLUSERS",
+            ("kdenlive", Scope::User) => " /CurrentUser",
+            ("kdenlive", Scope::Machine) => " /AllUsers",
             (
                 "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq",
                 Scope::User,
             ) => " /currentuser",
             (
                 "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat",
+                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",

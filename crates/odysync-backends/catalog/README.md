@@ -18,6 +18,8 @@ people who maintain it and never reaches the app.
 2. CI runs `catalog_tool prove --drafts`. It downloads each installer, compares
    its hash, reads its signature, kind, version and name, and deletes it again.
    Nothing is run. An unsigned installer ends here.
+   `installs.yml` installs every draft for real, prints how Windows lists it
+   and fails if the draft does not recognise it.
 3. A person checks that the signer is the publisher, moves
    `<id>.entry.json` from the CI artifact into `catalog.json`, puts
    `<id>.json` into `evidence/`, and takes the draft out.
@@ -58,7 +60,7 @@ release. Similar names are not enough: ONLYOFFICE Workspace, MongoDB Server and
 
 ## Looked at and left out
 
-Read on 2026-12-24 and 2026-12-28 from the publishers' own files and winget's manifests. A
+Read on 2026-12-24, 2026-12-28 and 2026-12-29 from the publishers' own files and winget's manifests. A
 reason that no longer holds is a reason to look again.
 
 | App | Why not |
@@ -88,4 +90,21 @@ reason that no longer holds is a reason to look again.
 | Brave | Installs as `159.1.101.68`, the tag says `1.101.68`. |
 | VeraCrypt | The usual installer has no silent switch we could prove. |
 | FreeCAD | A new version is installed beside the old one. |
+| WinSCP, KeePass | SourceForge hands out the installers. On a CI machine another file came than the publisher's checksum names, and some of its mirrors broke off. |
+| REAPER | The silent installer says "cancelled" (1223) although it did install, so every update would look failed. |
+| foobar2000 | Signed by Illustrate Ltd, the maker of dBpoweramp. We found no word from the author that it signs for them. |
+| Typora | Release 1.14.8 records itself as 1.14.1. After such an update Odysync would call it failed and offer it again and again. |
+| HWiNFO | Its download page asks automated visitors to prove that they are human. We do not get around that. |
+| K-Lite Codec Pack, Kodi, digiKam, Subtitle Edit, Sigil, ImgBurn, Jitsi Meet, Ferdium, Avidemux, DevToys | The installer is not signed. |
+| LibreWolf, MKVToolNix, Zen Browser, Prism Launcher, Zettlr | Signed by a signing service, another company or a private person. Whether the project itself names them was not looked into. |
+| DuckDuckGo, Proton Pass, eM Client, 1Password | Only as MSIX, or winget knows only that. The catalog has no such kind. |
+| paint.net, Voicemeeter, MSI Afterburner | The installer comes inside a ZIP. |
+| UltiMaker Cura | Each version seems to get a folder of its own. Not tried. |
+| TreeSize Free | The file at the fixed address calls itself 4.8.1.610, Windows lists 4.8.1. |
+| Inkscape | The address of each installer has a part of its own that no page names in advance. |
+| Scratch, TIDAL, Deezer, Evernote, LM Studio | The addresses we tried name no version. |
+| Stremio | The new line 5 uses another kind of installer than 4, which most people still have. |
+| CurseForge | Its feed names `0.224.1-10030`, which reads like a preview. |
+| PDF24, NordPass, MEGAsync, pCloud, Elgato Stream Deck, NVDA | Likely to run all the time from their own folder, so an update would always be refused. Not tried. |
+| Steam, Epic Games Launcher, GOG Galaxy, EA app, Ubisoft Connect, Battle.net, Opera, Figma, GitKraken, Mailspring, balenaEtcher | They keep themselves up to date, as far as we know. |
 | Slack for everybody (MSI) | Slack's own interface names a package that answers 404. The entry covers the installer for one user. |

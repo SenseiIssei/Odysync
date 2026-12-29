@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "streamlabs-desktop",
+  "version": "1.22.6",
+  "checked_at": "2026-12-29T18:18:36.3203812Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://slobs-cdn.streamlabs.com/Streamlabs%20Desktop%20Setup%201.22.6.exe",
+      "size_bytes": 336665112,
+      "sha256": "92ba1371ed649e1a9b2eb7c1aea2ac27d7b56dd2d45d4748cb998be5b5c47080",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Logitech Inc, O=Logitech Inc, L=Newark, S=California, C=US, SERIALNUMBER=1067879, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=California, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "1.22.6",
+      "product_name": "Streamlabs Desktop"
+    }
+  ]
+}

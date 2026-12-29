@@ -63,6 +63,8 @@ import type {
   ClosingResult,
   InstallChoice,
   InstallPlan,
+  FullDrive,
+  InstallerReport,
 } from "./types";
 
 /**
@@ -483,6 +485,16 @@ export async function cleanupRun(
 }
 
 /** The largest files in the user's home folder. Report only. */
+/** Drives with little space left, the one with Windows first; mostly none. */
+export async function fullDrives(): Promise<FullDrive[]> {
+  return invoke<FullDrive[]>("full_drives");
+}
+
+/** Installers that have been in the downloads folder for long. Only looks. */
+export async function oldInstallers(): Promise<InstallerReport> {
+  return invoke<InstallerReport>("old_installers");
+}
+
 export async function largeFiles(limit: number, minMb: number): Promise<LargeFileReport> {
   return invoke<LargeFileReport>("large_files", { limit, minMb });
 }

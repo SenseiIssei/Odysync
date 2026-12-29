@@ -203,6 +203,18 @@ export interface AutoReport {
   unreachable: { name: string; reason: Reason }[];
   reclaimed_bytes: number;
   reboot_required: boolean;
+  /** How it was at the end; older reports do not have it. */
+  full_drives?: FullDrive[];
+}
+
+/** A built-in drive with little space left. */
+export interface FullDrive {
+  path: string;
+  /** Windows is on it. */
+  system: boolean;
+  level: "low" | "critical";
+  free_bytes: number;
+  total_bytes: number;
 }
 
 // ── Hardware health ─────────────────────────────────────────────────────────
@@ -906,8 +918,20 @@ export interface LargeFileReport {
   can_trash: boolean;
 }
 
-/** The two lists files can be picked from. */
-export type FileListName = "large" | "duplicates";
+export interface InstallerReport {
+  /** The downloads folder, or null when it was not found. */
+  folder: string | null;
+  older_than_days: number;
+  /** Largest first. */
+  files: LargeFileDto[];
+  total_bytes: number;
+  /** Not everything was looked at. */
+  truncated: boolean;
+  can_trash: boolean;
+}
+
+/** The lists files can be picked from. */
+export type FileListName = "large" | "duplicates" | "installers";
 
 export interface DuplicateFileDto {
   id: number;

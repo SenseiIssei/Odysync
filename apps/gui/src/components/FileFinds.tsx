@@ -12,13 +12,13 @@ import type {
   DuplicateReport,
   DuplicatesProgressEvent,
   FileListName,
-  LargeFileReport,
+  LargeFileDto,
   MovedFileDto,
   Said,
 } from "../types";
 import { More } from "./More";
 import { CancelButton } from "./Progress";
-import { Badge, Button, Card, Checkbox, ErrorBar, Meter, SuccessBar, WarningBar } from "./ui";
+import { Badge, Button, Card, Checkbox, ErrorBar, Meter, Segmented, SuccessBar, WarningBar } from "./ui";
 
 const LARGE_SHOWN = 25;
 const LARGE_MB = 100;
@@ -207,55 +207,45 @@ function FileRow({
   );
 }
 
-export function LargeFiles() {
-  const [report, setReport] = useState<LargeFileReport | null>(null);
+/** Files found by one search, each to be picked on its own. */
+function useFound<R extends { files: LargeFileDto[]; can_trash: boolean }>(
+  list: FileListName,
+  search: () => Promise<R>,
+) {
+  const [report, setReport] = useState<R | null>(null);
   const [busy, setBusy] = useState(false);
-  const files = usePicked("large", (gone) =>
+  const files = usePicked(list, (gone) =>
     setReport((r) => r && { ...r, files: r.files.filter((f) => f.id === null || !gone.has(f.id)) }),
   );
-  const { picked, moving, refused, setError } = files;
-
   const find = async () => {
     setBusy(true);
     files.reset();
     try {
-      setReport(await api.largeFiles(LARGE_SHOWN, LARGE_MB));
+      setReport(await search());
     } catch (e) {
-      setError(errorText(e));
+      files.setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
+  return { list, report, busy, files, find };
+}
 
+type Found = Pick<ReturnType<typeof useFound>, "list" | "report" | "busy" | "files">;
+
+function FoundFiles({ found, none, note }: { found: Found; none: string; note: ReactNode }) {
+  const { list, report, busy, files } = found;
+  const { picked, moving, refused, setError } = files;
   const bytes = (report?.files ?? []).reduce(
     (sum, f) => (f.id !== null && picked.has(f.id) ? sum + f.bytes : sum),
     0,
   );
   return (
-    <Card
-      title={t("large.title")}
-      description={t("large.hint")}
-      padded={false}
-      actions={
-        <Button
-          size="sm"
-          onClick={() => void find()}
-          busy={busy}
-          disabled={moving}
-          icon={<FileSearch className="w-3.5 h-3.5" />}
-        >
-          {t(report ? "large.again" : "large.find")}
-        </Button>
-      }
-    >
+    <>
       {report && (
         <>
           <ul className="divide-y divide-line border-t border-line">
-            {report.files.length === 0 && (
-              <li className="px-5 py-4 text-sm text-muted">
-                {t("large.none", { size: formatSize(LARGE_MB * 1024 * 1024) })}
-              </li>
-            )}
+            {report.files.length === 0 && <li className="px-5 py-4 text-sm text-muted">{none}</li>}
             {report.files.map((f) => {
               const { id } = f;
               return (
@@ -284,16 +274,89 @@ export function LargeFiles() {
               );
             })}
           </ul>
-          <p className="px-5 py-3 border-t border-line text-xs text-faint">
-            {tn(report.truncated ? "large.stopped" : "large.looked", report.scanned)}
-          </p>
+          {note && <p className="px-5 py-3 border-t border-line text-xs text-faint">{note}</p>}
         </>
       )}
       <Footer files={files}>
         {report?.can_trash && report.files.some((f) => f.id !== null) && (
-          <MoveBar list="large" files={files} bytes={bytes} />
+          <MoveBar list={list} files={files} bytes={bytes} />
         )}
       </Footer>
+    </>
+  );
+}
+
+const findLarge = () => api.largeFiles(LARGE_SHOWN, LARGE_MB);
+
+/** The largest files, or only the old installers; each search keeps its list. */
+export function LargeFiles() {
+  const [only, setOnly] = useState<"large" | "installers">("large");
+  const large = useFound("large", findLarge);
+  const installers = useFound("installers", api.oldInstallers);
+  const { stopping, stop } = useStop("installers", installers.busy);
+  const old = only === "installers";
+  const shown = old ? installers : large;
+
+  const choose = (value: typeof only) => {
+    setOnly(value);
+    if (value === "installers" && !installers.report && !installers.busy) void installers.find();
+  };
+
+  const seen = large.report;
+  const setups = installers.report;
+  return (
+    <Card
+      title={t("large.title")}
+      description={t(old ? "installers.hint" : "large.hint")}
+      padded={false}
+      actions={
+        <Button
+          size="sm"
+          onClick={() => void shown.find()}
+          busy={shown.busy}
+          disabled={shown.files.moving}
+          icon={<FileSearch className="w-3.5 h-3.5" />}
+        >
+          {t(shown.report ? "large.again" : old ? "installers.find" : "large.find")}
+        </Button>
+      }
+    >
+      <div className="px-5 pb-4">
+        <Segmented
+          label={t("large.which")}
+          value={only}
+          onChange={choose}
+          options={[
+            { value: "large", label: t("large.biggest") },
+            { value: "installers", label: t("installers.tab") },
+          ]}
+        />
+      </div>
+      {old && installers.busy && (
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-t border-line text-sm text-muted">
+          <p role="status" className="flex-1 min-w-52">{t("installers.finding")}</p>
+          <CancelButton label={t("action.cancel")} cancelling={stopping} onCancel={stop} />
+        </div>
+      )}
+      {old ? (
+        <FoundFiles
+          found={installers}
+          none={setups?.folder ? t("installers.none", { folder: setups.folder }) : t("installers.noFolder")}
+          note={
+            setups?.folder &&
+            joinSentences([
+              tn("installers.shown", setups.older_than_days),
+              setups.truncated ? t("installers.stopped") : "",
+            ])
+          }
+        />
+      ) : (
+        <FoundFiles
+          found={large}
+          none={t("large.none", { size: formatSize(LARGE_MB * 1024 * 1024) })}
+          note={seen && tn(seen.truncated ? "large.stopped" : "large.looked", seen.scanned)}
+        />
+      )}
     </Card>
   );
 }

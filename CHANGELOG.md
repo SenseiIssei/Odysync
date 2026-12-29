@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Home says when a drive is almost full**, with the way to where space can be
+  freed (Windows). It starts below a tenth of the drive, but never with more
+  than 20 GB free, so a large drive does not warn too early. Automatic care
+  says so too, but not again after every run.
+- **Old installers in the downloads folder** can be shown under "Large files",
+  or with `odysync large-files --installers`: files that say themselves that
+  they are an installer and are older than 30 days. Nothing is picked
+  beforehand, what you pick goes to the Recycle Bin, and automatic care never
+  touches them.
+- **18 more programs are updated straight from their publisher,** and can be
+  installed with `odysync install`: Canva, CPU-Z, FastStone Image Viewer,
+  HWMonitor, Kdenlive, Logseq, MediaInfo, Modrinth App, Mp3tag, Plex,
+  PrusaSlicer, Simplenote, Streamlabs Desktop, TeamSpeak 3, Todoist, Tuta Mail,
+  WizTree and XnView MP. That makes 87.
+
 ### Changed
 - **Finding out who uses a large folder takes less of the processor.** Files
   that nobody has open are no longer asked about one by one. In a folder

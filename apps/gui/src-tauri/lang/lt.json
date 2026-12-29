@@ -17,6 +17,7 @@
   "nothing": "Nieko neįdiegta.",
   "restart": "Kad būtų užbaigta, reikia paleisti iš naujo.",
   "care.freed": "Atlaisvinta {size}.",
+  "care.fullDrive": "{drive} beveik pilnas: laisva {size}.",
   "care.openOne": "{name}: naujinimas laukia, nes programa atidaryta.",
   "care.open.one": "{n} naujinimas laukia, kol bus uždaryta atidaryta programa.",
   "care.open.few": "{n} naujinimai laukia, kol bus uždarytos atidarytos programos.",

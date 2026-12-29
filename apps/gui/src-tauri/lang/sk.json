@@ -17,6 +17,7 @@
   "nothing": "Nič sa nenainštalovalo.",
   "restart": "Na dokončenie je potrebný reštart.",
   "care.freed": "Uvoľnené: {size}.",
+  "care.fullDrive": "Jednotka {drive} je takmer plná: voľných {size}.",
   "care.openOne": "{name}: aktualizácia čaká, pretože program je otvorený.",
   "care.open.one": "{n} aktualizácia čaká na zatvorenie otvoreného programu.",
   "care.open.few": "{n} aktualizácie čakajú na zatvorenie otvorených programov.",

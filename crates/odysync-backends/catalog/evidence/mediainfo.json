@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "mediainfo",
+  "version": "26.12",
+  "checked_at": "2026-12-29T18:16:21.2244343Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://mediaarea.net/download/binary/mediainfo-gui/26.12/MediaInfo_GUI_26.12_Windows_ARM64.exe",
+      "size_bytes": 10347608,
+      "sha256": "d259d9100ebac3bb06df37299b9796a346dea0788a732b23bf6c4f031aca7282",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=MEDIAAREA.NET, O=MEDIAAREA.NET, L=Curienne, S=Auvergne-Rhône-Alpes, C=FR",
+      "kind": "nsis",
+      "file_version": "26.12.0.0",
+      "product_name": "MediaInfo"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://mediaarea.net/download/binary/mediainfo-gui/26.12/MediaInfo_GUI_26.12_Windows_x64.exe",
+      "size_bytes": 7778280,
+      "sha256": "7d2252f159cbb58021b00546f5a064772c4f32b35af18fb15600ed9f28954493",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=MEDIAAREA.NET, O=MEDIAAREA.NET, L=Curienne, S=Auvergne-Rhône-Alpes, C=FR",
+      "kind": "nsis",
+      "file_version": "26.12.0.0",
+      "product_name": "MediaInfo"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://mediaarea.net/download/binary/mediainfo-gui/26.12/MediaInfo_GUI_26.12_Windows_i386.exe",
+      "size_bytes": 6964080,
+      "sha256": "7100dcd5eec3dae8cdab02ea397cf0d1cad87123346b6e9d87e90d7f452ddd0c",
+      "hash_confirmed_by": [],
+      "signer_subject": "CN=MEDIAAREA.NET, O=MEDIAAREA.NET, L=Curienne, S=Auvergne-Rhône-Alpes, C=FR",
+      "kind": "nsis",
+      "file_version": "26.12.0.0",
+      "product_name": "MediaInfo"
+    }
+  ]
+}

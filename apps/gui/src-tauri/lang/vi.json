@@ -11,6 +11,7 @@
   "nothing": "Không có gì được cài đặt.",
   "restart": "Cần khởi động lại máy để hoàn tất.",
   "care.freed": "Đã giải phóng {size}.",
+  "care.fullDrive": "{drive} gần đầy: còn trống {size}.",
   "care.openOne": "{name} đang chờ vì chương trình này đang mở.",
   "care.open.other": "{n} bản cập nhật đang chờ bạn đóng các chương trình đang mở.",
   "care.restarted": "Lần khởi động lại đã hoàn tất các bản cập nhật gần nhất.",

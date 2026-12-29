@@ -1,0 +1,39 @@
+{
+  "schema": 1,
+  "id": "todoist",
+  "version": "9.37.0",
+  "checked_at": "2026-12-29T18:17:06.5841358Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://electron-dl.todoist.net/windows/Todoist-win32-9.37.0-arm64-latest.exe",
+      "size_bytes": 119001512,
+      "sha256": "0708881b400d26d544bc3591808cbfb9ea80dec9ea07a76e75578f8ae2d4190a",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=Doist Inc., O=Doist Inc., L=Palo Alto, S=California, C=US, SERIALNUMBER=7231133, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "9.37.0",
+      "product_name": "Todoist"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://electron-dl.todoist.net/windows/Todoist-win32-9.37.0-x64-latest.exe",
+      "size_bytes": 125052200,
+      "sha256": "8cb5819687e213ff414ea65b6fa97e399e901570e59cd40d8401aabb356c3dcd",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=Doist Inc., O=Doist Inc., L=Palo Alto, S=California, C=US, SERIALNUMBER=7231133, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.2=Delaware, OID.1.3.6.1.4.1.311.60.2.1.3=US",
+      "kind": "nsis",
+      "file_version": "9.37.0",
+      "product_name": "Todoist"
+    }
+  ]
+}

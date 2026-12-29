@@ -25,7 +25,8 @@ param(
     [switch] $PlanOnly,
     # Installs the newest release with `odysync install` where there is none, in
     # place of all of the above. A draft, which Odysync does not know yet, is
-    # installed by this script, which then says what that added to the registry.
+    # installed by this script, which then says what that added to the registry
+    # and whether the draft recognises it.
     [switch] $Fresh
 )
 
@@ -58,6 +59,7 @@ if (-not $entry) { throw "$App is not in the catalogue" }
 $inWinget = @{
     'slack'   = @{ Id = 'SlackTechnologies.Slack'; From = 'https://downloads.slack-edge.com/desktop-releases/windows/x64/' }
     'calibre' = @{ Id = 'calibre.calibre'; From = 'https://download.calibre-ebook.com/' }
+    'plex'    = @{ Id = 'Plex.Plex'; From = 'https://downloads.plex.tv/plex-desktop/' }
 }
 # Named differently up to the release before the newest one.
 $formerAssets = @{ 'bambu-studio' = '^Bambu_Studio_win-v[\d.]+-\d+\.exe$' }
@@ -129,9 +131,15 @@ function Find-JsonRelease {
 # The page the catalogue reads names the newest version, and the address of a
 # file follows from its version. Which versions there were before is in Windows'
 # own package list; the files come from the publisher.
-function New-TextRelease([string] $version, [string] $address, [string] $again) {
+function New-TextRelease([string] $version, [string] $address, [string] $again, $found) {
     $parts = $version -split '\.'
     $fill = { param($text)
+        # What only the page knows, such as Plex's build, comes from the page.
+        if ($found) {
+            foreach ($name in [regex]::Matches($text, '\{(\w+)\}') | ForEach-Object { $_.Groups[1].Value }) {
+                if ($found.Groups[$name].Success) { $text = $text.Replace("{$name}", $found.Groups[$name].Value) }
+            }
+        }
         $text = $text.Replace('{v}', $version).Replace('{again}', $again).Replace('{line}', ($parts[0..1] -join '.'))
         $text.Replace('{a}', $parts[0]).Replace('{b}', $parts[1]).Replace('{d}', $parts[-1]) }
     $release = New-Release $version (& $fill $address)
@@ -144,8 +152,10 @@ function Test-Address([string] $url) {
 }
 function Find-TextReleases {
     $source = $entry.source
-    $page = (Invoke-WebRequest $source.page -UseBasicParsing -TimeoutSec 60).Content
-    if ($page -is [byte[]]) { $page = [Text.Encoding]::UTF8.GetString($page) }
+    # Not Invoke-WebRequest: Tuta speaks TLS 1.3 only, which this PowerShell
+    # does not know.
+    $page = & curl.exe -fsSL -A 'Odysync-CI (+https://github.com/SenseiIssei/Odysync)' --proto '=https' --max-time 60 $source.page | Out-String
+    if ($LASTEXITCODE) { throw "$($source.page) could not be read: curl ended with $LASTEXITCODE" }
     $found = @([regex]::Matches($page, $source.version.Replace('(?P<', '(?<')) |
         Sort-Object { ConvertTo-Version $_.Groups['v'].Value } -Descending)
     $ids = Get-Content -Raw (Join-Path $PSScriptRoot '..\..\crates\odysync-backends\catalog\winget-ids.json') | ConvertFrom-Json
@@ -155,9 +165,11 @@ function Find-TextReleases {
     $line = [int] (Get-Field $source 'same_line')
     $starts = @($found | ForEach-Object {
         if ($line) { (($_.Groups['v'].Value -split '\.')[0..($line - 1)] -join '.') + '.' } else { '' } } | Select-Object -Unique)
+    $first = $null
     foreach ($start in $starts) {
         $match = $found | Where-Object { $_.Groups['v'].Value.StartsWith($start) } | Select-Object -First 1
-        $newest = New-TextRelease $match.Groups['v'].Value $source.files.x64 $match.Groups['again'].Value
+        $newest = New-TextRelease $match.Groups['v'].Value $source.files.x64 $match.Groups['again'].Value $match
+        if (-not $first) { $first = $newest }
         $before = @($known | Where-Object {
             $_.StartsWith($start) -and (ConvertTo-Version $_) -lt $newest.Version } | Select-Object -First 8)
         foreach ($version in $before) {
@@ -173,6 +185,8 @@ function Find-TextReleases {
             }
         }
     }
+    # A first install needs no earlier one, and some are found elsewhere.
+    if ($Fresh -or $inWinget.ContainsKey($App)) { $first }
 }
 
 # Newest first.
@@ -719,6 +733,8 @@ if ($Fresh -and $draft) {
     # Some installers write their entry after they have returned.
     Start-Sleep -Seconds 20
     Show-NewEntries $known
+    # Installed but not recognised is how Bruno and OpenShot went wrong.
+    Assert-Installed $newest 'after its own installer'
     exit 0
 }
 if ($Fresh) {
@@ -767,6 +783,7 @@ $runs = @{
     'rustdesk'  = @('RustDesk')
     'greenshot' = @('Greenshot')
     'ollama'    = @('ollama app', 'ollama')
+    'plex'      = @('Plex')
 }
 if ($runs.ContainsKey($App)) {
     $names = $runs[$App]

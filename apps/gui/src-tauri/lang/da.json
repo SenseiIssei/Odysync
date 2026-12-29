@@ -14,6 +14,7 @@
   "nothing": "Intet blev installeret.",
   "restart": "En genstart er nødvendig for at gøre det færdigt.",
   "care.freed": "{size} er frigjort.",
+  "care.fullDrive": "{drive} er næsten fuldt: {size} ledig.",
   "care.openOne": "{name} venter, fordi programmet er åbent.",
   "care.open.one": "{n} opdatering venter på et åbent program.",
   "care.open.other": "{n} opdateringer venter på åbne programmer.",

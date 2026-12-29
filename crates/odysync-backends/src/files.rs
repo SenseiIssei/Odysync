@@ -10,6 +10,7 @@
 
 mod duplicates;
 pub mod folders;
+pub mod installers;
 #[cfg(windows)]
 mod recycle_bin;
 

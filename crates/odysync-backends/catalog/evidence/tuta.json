@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "tuta",
+  "version": "377.261215.0",
+  "checked_at": "2026-12-29T18:18:59.7672597Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52583061580",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/tutao/tutanota/releases/download/tutanota-desktop-release-377.261215.0/tutanota-desktop-win.exe",
+      "size_bytes": 144824488,
+      "sha256": "c48f34fd3a0a9f4bbd2992e367e1209f998784313d3e4deb2885bb830b6aab89",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=Tutao GmbH, O=Tutao GmbH, S=Niedersachsen, C=DE, OID.2.5.4.15=Private Organization, OID.1.3.6.1.4.1.311.60.2.1.3=DE, SERIALNUMBER=HRB 208014",
+      "kind": "nsis",
+      "file_version": "377.261215.0.1516",
+      "product_name": "Tuta"
+    }
+  ]
+}

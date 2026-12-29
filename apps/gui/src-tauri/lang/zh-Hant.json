@@ -11,6 +11,7 @@
   "nothing": "沒有安裝任何更新。",
   "restart": "需要重新啟動才能完成。",
   "care.freed": "已釋出 {size}。",
+  "care.fullDrive": "{drive} 即將用完：剩餘 {size}。",
   "care.openOne": "{name} 正在執行，因此其更新仍在等候。",
   "care.open.other": "{n} 個更新正在等候相關程式關閉。",
   "care.restarted": "重新啟動後，上次的更新已全部完成。",

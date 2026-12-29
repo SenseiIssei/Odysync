@@ -11,6 +11,7 @@
   "nothing": "Tidak ada yang diinstal.",
   "restart": "Perlu mulai ulang untuk menyelesaikannya.",
   "care.freed": "{size} dikosongkan.",
+  "care.fullDrive": "{drive} hampir penuh: tersisa {size}.",
   "care.openOne": "Pembaruan {name} menunggu karena programnya sedang terbuka.",
   "care.open.other": "{n} pembaruan menunggu program yang terbuka ditutup.",
   "care.restarted": "Pembaruan terakhir telah selesai setelah mulai ulang.",

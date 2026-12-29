@@ -14,6 +14,7 @@
   "nothing": "Hiçbir şey yüklenmedi.",
   "restart": "Tamamlamak için yeniden başlatma gerekiyor.",
   "care.freed": "{size} yer açıldı.",
+  "care.fullDrive": "{drive} neredeyse dolu: {size} boş.",
   "care.openOne": "{name} açık olduğu için bekliyor.",
   "care.open.one": "{n} güncelleme bir programın kapatılmasını bekliyor.",
   "care.open.other": "{n} güncelleme bazı programların kapatılmasını bekliyor.",
