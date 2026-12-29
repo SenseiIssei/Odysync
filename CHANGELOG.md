@@ -14,8 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Moon, PDFgear, PDF-XChange Editor, PicPick, Portfolio Performance, Revo
   Uninstaller, Session, Thorium Reader, Vortex, XMedia Recode and XnConvert.
   That makes 106.
-- **Updates of HeidiSQL and Podman Desktop can be taken back** as well, for up to 7
-  days.
+- **Updates of GIMP, HeidiSQL, Podman Desktop and Visual Studio Code can be taken
+  back** as well, for up to 7 days, if they are installed for you only.
 
 ### Changed
 - **Looking for updates needs about a quarter less memory at its peak** on the

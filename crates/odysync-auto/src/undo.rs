@@ -32,17 +32,22 @@ mod registry;
 /// updates; their older versions then do not start or delete them.
 ///
 /// HeidiSQL keeps single settings in the registry, read by name, and Podman
-/// Desktop one `settings.json` in which unknown keys stay.
-pub const TRIED: &[&str] = &["dbeaver", "greenshot", "heidisql", "podman-desktop"];
+/// Desktop one `settings.json` in which unknown keys stay. GIMP keeps an unknown
+/// setting and replaces a damaged file by the defaults after a backup; every new
+/// series has a settings folder of its own. Microsoft keeps the data of Visual
+/// Studio Code readable for the version before and tests going back.
+pub const TRIED: &[&str] = &[
+    "dbeaver",
+    "gimp",
+    "greenshot",
+    "heidisql",
+    "podman-desktop",
+    "vscode",
+];
 
 /// Programs the same script tries, and nobody is offered yet. One moves up to
-/// [`TRIED`] once that was seen to work. What speaks for them:
-///
-/// - `gimp`: an unknown setting is kept and a damaged file is replaced by the
-///   defaults after a backup; every new series has a settings folder of its own.
-/// - `vscode`: Microsoft keeps its data readable for the version before and
-///   tests going back.
-pub const CANDIDATES: &[&str] = &["gimp", "vscode"];
+/// [`TRIED`] once that was seen to work.
+pub const CANDIDATES: &[&str] = &[];
 
 fn said(id: &str, en: &str, name: &str) -> Said {
     Said::new(id, en).with("name", name)
