@@ -118,7 +118,7 @@ jobs:
             apps="$apps,"'"vlc","libreoffice","gimp","putty","signal","notion","wireshark","krita","go","zoom"'
             apps="$apps,"'"vivaldi","zotero","mattermost","beekeeper-studio","mongodb-compass"'
             apps="$apps,"'"bambu-studio","orcaslicer","yubico-authenticator","trezor-suite","podman-desktop"'
-            apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki"'
+            apps="$apps,"'"zed","rocket-chat","git-lfs","azure-cli","azure-storage-explorer","heidisql","anki","bruno","moonlight","openshot"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then

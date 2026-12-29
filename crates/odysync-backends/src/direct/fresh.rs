@@ -24,7 +24,9 @@ use odysync_core::model::{BackendKind, UpdateCandidate};
 use odysync_core::program_list::{self, Wanted};
 use odysync_core::{InstalledPackage, Said};
 
-use super::catalog::{Catalog, CatalogApp, InstalledApp, Release, Scope, Source};
+use super::catalog::{
+    Catalog, CatalogApp, InstalledApp, Recommended, Release, Scope, Source, TextSource,
+};
 use super::http::{self, Purpose};
 use super::{DirectBackend, candidate_for, installed_apps, resolve};
 
@@ -358,6 +360,11 @@ fn nodejs_line(index: &serde_json::Value) -> Option<String> {
         .map(|v| v.trim_start_matches('v').to_string())
 }
 
+fn recommended_version(recommended: &Recommended, page: &str) -> Option<String> {
+    let pattern = regex::Regex::new(&recommended.version).ok()?;
+    Some(pattern.captures(page)?.name("v")?.as_str().to_string())
+}
+
 /// What a first install of `entry` would be, and its installer.
 async fn find(
     client: &reqwest::Client,
@@ -387,6 +394,21 @@ async fn find(
             let Some(version) = nodejs_line(&index) else {
                 return Ok(None);
             };
+            app.display_version = Some(version);
+        }
+        Source::Text(TextSource {
+            recommended: Some(recommended),
+            ..
+        }) => {
+            let page = http::get_text_for(client, &recommended.page, purpose).await?;
+            // Without an answer nothing is installed: the highest version may
+            // be one the publisher does not mean for everybody yet.
+            let version = recommended_version(recommended, &page).ok_or_else(|| {
+                Error::parse(
+                    format!("{} versions", entry.id),
+                    "no version is recommended",
+                )
+            })?;
             app.display_version = Some(version);
         }
         _ => {}
@@ -755,6 +777,20 @@ mod tests {
         assert_eq!(nodejs_line(&index).as_deref(), Some("26.4.0"));
         let none = serde_json::json!([{ "version": "v27.1.0", "lts": false }]);
         assert_eq!(nodejs_line(&none), None);
+    }
+
+    /// Krita lists 6.0 beside 5.3 and offers 5.3 to everybody.
+    #[test]
+    fn krita_starts_on_the_line_its_publisher_recommends() {
+        let catalog = Catalog::embedded();
+        let Source::Text(source) = &catalog.find("krita").unwrap().source else {
+            panic!("krita is read from a page");
+        };
+        let recommended = source.recommended.as_ref().unwrap();
+        let of = |page: &str| recommended_version(recommended, page);
+        let page = "<h1 style=\"margin:.25rem 0\">Download Krita 5.3.5</h1> Krita 6.0.5";
+        assert_eq!(of(page).as_deref(), Some("5.3.5"));
+        assert_eq!(of("<h1>Krita 6.0.5</h1>"), None);
     }
 
     #[test]
