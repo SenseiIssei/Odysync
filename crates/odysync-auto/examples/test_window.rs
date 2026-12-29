@@ -4,7 +4,7 @@
 //! `test_window agree|refuse|question <file> [<used>]`: closes when it is asked to, says
 //! no, or says yes and then stays, like one that asks about unsaved work.
 //! Windows starts it again with `again`, and then it leaves `file` behind.
-//! `used` is a file it keeps open. With `family` instead of `agree`, a second
+//! `used` is a file it keeps open, and which nobody can delete meanwhile. With `family` instead of `agree`, a second
 //! process without a window does that, and ends with the first.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -33,9 +33,12 @@ fn main() {
         std::fs::write(file, "again").unwrap();
         return;
     }
-    let _open = used
-        .filter(|_| mode != "family")
-        .map(|used| std::fs::File::open(used).unwrap());
+    let _open = used.filter(|_| mode != "family").map(|used| {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_SHARE_READ and FILE_SHARE_WRITE, but not FILE_SHARE_DELETE.
+        let mut how = std::fs::OpenOptions::new();
+        how.read(true).share_mode(3).open(used).unwrap()
+    });
     if mode == "helper" {
         println!("ready");
         std::io::stdout().flush().unwrap();
