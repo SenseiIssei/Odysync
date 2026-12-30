@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-30
+
 ### Added
 - **19 more programs are updated straight from their publisher,** and can be
   installed with `odysync install`: AusweisApp, Beeper, Cyberduck, Ente Photos,
@@ -16,10 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   That makes 106.
 - **Updates of GIMP, HeidiSQL, Podman Desktop and Visual Studio Code can be taken
   back** as well, for up to 7 days, if they are installed for you only.
+- A link to support Odysync with PayPal, next to the one to Ko-fi.
 
 ### Changed
 - **Looking for updates needs about a quarter less memory at its peak** on the
   command line, and new programs in the catalog hardly add to it.
+- Libraries raised within their ranges, among them the window layer on Windows,
+  Linux and macOS.
 
 ### Fixed
 - **Taking back an update of DBeaver** no longer carries over files that the newer
