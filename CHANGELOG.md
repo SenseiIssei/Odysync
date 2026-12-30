@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A program on a drive made with `subst`, or behind a junction, is no longer
+  updated while it is open.** Windows names a running program by its real path,
+  and Odysync only compared the other one.
+- **npm and Cargo no longer count as failed** when nothing was ever installed
+  with `npm install -g` (Windows) or `cargo install`.
+
 ## [3.8.0] - 2026-12-30
 
 ### Added
