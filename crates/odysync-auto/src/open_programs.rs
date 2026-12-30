@@ -139,18 +139,20 @@ impl Program {
     /// Whether this file being run is what stands in the way of an update. The
     /// same question the update itself asks.
     #[cfg_attr(not(windows), allow(dead_code))]
-    fn owns(&self, exe: &std::path::PathBuf) -> bool {
-        let exe = std::slice::from_ref(exe);
-        self.app
-            .install_dir
-            .as_deref()
-            .is_some_and(|dir| inventory::running_inside(dir, exe).is_some())
-            || inventory::running_named(&self.entry.processes, exe).is_some()
+    fn owner(&self) -> impl Fn(&std::path::PathBuf) -> bool + '_ {
+        let dir = self.app.install_dir.as_deref();
+        let folders = dir.map(inventory::folders_of).unwrap_or_default();
+        move |exe| {
+            let exe = std::slice::from_ref(exe);
+            let inside = |dir: &std::path::PathBuf| inventory::running_inside(dir, exe).is_some();
+            folders.iter().any(inside)
+                || inventory::running_named(&self.entry.processes, exe).is_some()
+        }
     }
 
     #[cfg(windows)]
     fn processes(&self) -> Result<Vec<Process>> {
-        processes(|exe| self.owns(exe))
+        processes(self.owner())
     }
 
     #[cfg(windows)]
@@ -242,8 +244,9 @@ mod tests {
     fn only_its_own_files_are_the_program() {
         let (catalog, app) = npp("8.1");
         let program = Program::find(&catalog, vec![app], "machine:notepad-plus-plus").unwrap();
-        assert!(program.owns(&r"C:\Program Files\Notepad++\notepad++.exe".into()));
-        assert!(!program.owns(&r"C:\Program Files\Notepad\notepad.exe".into()));
-        assert!(!program.owns(&r"C:\Windows\explorer.exe".into()));
+        let owns = program.owner();
+        assert!(owns(&r"C:\Program Files\Notepad++\notepad++.exe".into()));
+        assert!(!owns(&r"C:\Program Files\Notepad\notepad.exe".into()));
+        assert!(!owns(&r"C:\Windows\explorer.exe".into()));
     }
 }

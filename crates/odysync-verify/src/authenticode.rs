@@ -787,8 +787,7 @@ mod tests {
     #[tokio::test]
     async fn the_answer_is_the_one_powershell_gives() {
         let dir = tempfile::tempdir().unwrap();
-        // In no catalog, so both can only go by the file itself. Not every
-        // computer has all of them.
+        // Signed themselves. Not every computer has all of them.
         let programs = Path::new(r"C:\Program Files");
         let mut files: Vec<PathBuf> = [
             system32("vcruntime140.dll"),
@@ -800,13 +799,14 @@ mod tests {
         .filter(|f| f.is_file())
         .collect();
         assert!(!files.is_empty(), "nothing with only its own signature");
+        let signed_themselves = files.len();
         files.push(in_a_catalog());
         files.push(system32("notepad.exe"));
         files.push(copy_with_a_changed_byte(&signed_itself(), dir.path()));
         let list: Vec<String> = files.iter().map(|f| format!("'{}'", f.display())).collect();
         let script = format!(
             "{} | ForEach-Object {{ $s = Get-AuthenticodeSignature -LiteralPath $_; \
-             \"$($s.Status)|$($s.SignerCertificate.Subject)\" }}",
+             \"$($s.SignatureType)|$($s.Status)|$($s.SignerCertificate.Subject)\" }}",
             list.join(",")
         );
         let out = odysync_core::proc::powershell(&script, std::time::Duration::from_secs(60))
@@ -814,9 +814,15 @@ mod tests {
             .unwrap();
         let lines: Vec<&str> = out.stdout.lines().collect();
         assert_eq!(lines.len(), files.len(), "{}", out.stdout);
-        for (file, line) in files.iter().zip(lines) {
-            let (status, signer) = line.split_once('|').unwrap();
+        for (at, (file, line)) in files.iter().zip(lines).enumerate() {
+            let (kind, rest) = line.split_once('|').unwrap();
+            let (status, signer) = rest.split_once('|').unwrap();
             match check(file) {
+                // Some versions of Windows have such a file in a catalog as
+                // well. PowerShell then names the signer of the catalog.
+                SignatureStatus::Valid { .. } if at < signed_themselves && kind == "Catalog" => {
+                    assert_eq!(status, "Valid", "{file:?}");
+                }
                 SignatureStatus::Valid { subject } => {
                     assert_eq!((status, signer), ("Valid", subject.as_str()), "{file:?}");
                 }

@@ -389,9 +389,11 @@ mod imp {
 
         #[test]
         fn this_very_process_can_be_measured() {
-            let here = std::env::current_exe().unwrap();
+            // On a drive made with `subst` the list has the path behind it.
+            let real = |path: &Path| std::fs::canonicalize(path).ok();
+            let here = real(&std::env::current_exe().unwrap());
             let all = processes().unwrap();
-            let own = all.iter().find(|p| p.program == here).unwrap();
+            let own = all.iter().find(|p| real(&p.program) == here).unwrap();
             assert!(own.cost.private_bytes > 0 && own.cost.read_bytes > 0);
         }
 

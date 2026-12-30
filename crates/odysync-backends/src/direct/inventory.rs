@@ -387,6 +387,25 @@ pub fn running_through<'a>(parts: &[String], running: &'a [PathBuf]) -> Option<&
     })
 }
 
+/// `dir` and, where it leads elsewhere, the folder it really is.
+///
+/// Windows names a running program by its real path. One on a drive made with
+/// `subst`, or behind a junction, would otherwise count as closed.
+pub fn folders_of(dir: &Path) -> Vec<PathBuf> {
+    let mut folders = vec![dir.to_path_buf()];
+    if let Ok(real) = std::fs::canonicalize(dir) {
+        let text = real.to_string_lossy();
+        let real = match text.strip_prefix(r"\\?\UNC\") {
+            Some(share) => PathBuf::from(format!(r"\\{share}")),
+            None => PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text)),
+        };
+        if real != dir {
+            folders.push(real);
+        }
+    }
+    folders
+}
+
 /// The first running executable inside `dir`, if any.
 pub fn running_inside<'a>(dir: &Path, running: &'a [PathBuf]) -> Option<&'a PathBuf> {
     running
@@ -430,10 +449,27 @@ mod tests {
         let running = running_executables().await.expect("list");
         assert!(running.len() > 1);
         let own = std::env::current_exe().unwrap();
-        assert!(
-            running_inside(own.parent().unwrap(), &running).is_some(),
-            "this test is running, and from there"
-        );
+        let found = |dir: &Path| {
+            let folders = folders_of(dir);
+            folders
+                .iter()
+                .any(|d| running_inside(d, &running).is_some())
+        };
+        let folder = own.parent().unwrap();
+        assert!(found(folder), "this test is running, and from there");
+
+        // The same folder by another name, as with `subst`.
+        let dir = tempfile::tempdir().unwrap();
+        let link = dir.path().join("link");
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .args([&link, folder])
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+        assert!(running_inside(&link, &running).is_none());
+        assert!(found(&link));
+        std::fs::remove_dir(&link).unwrap();
     }
 
     #[test]

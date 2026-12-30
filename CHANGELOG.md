@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A program on a drive made with `subst`, or behind a junction, is no longer
+  updated while it is open.** Windows names a running program by its real path,
+  and Odysync only compared the other one.
+
 ## [3.8.0] - 2026-12-30
 
 ### Added

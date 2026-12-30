@@ -960,7 +960,9 @@ pub mod windows_apply {
             return Err(refusal::updating_itself(&entry.name));
         }
         let found = match &app.install_dir {
-            Some(dir) => inventory::running_inside(dir, &running),
+            Some(dir) => inventory::folders_of(dir)
+                .iter()
+                .find_map(|dir| inventory::running_inside(dir, &running)),
             None => None,
         }
         .or_else(|| inventory::running_named(&entry.processes, &running));
