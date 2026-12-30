@@ -907,6 +907,10 @@ fn parse_custom_builds(json: &str) -> Result<HashSet<String>> {
         #[serde(default)]
         profile: Option<String>,
     }
+    // `cargo install --list` creates the file empty when nothing is installed.
+    if json.trim().is_empty() {
+        return Ok(HashSet::new());
+    }
     let file: File = serde_json::from_str(json)
         .map_err(|e| Error::parse(".crates2.json", format!("JSON parse: {e}")))?;
     Ok(file
@@ -1930,6 +1934,7 @@ theirs v0.2.0 (https://github.com/x/theirs#0a1b2c3d):
         assert!(custom.contains("wasm-pack"));
         assert!(parse_custom_builds("broken").is_err());
         assert!(parse_custom_builds("{}").unwrap().is_empty());
+        assert!(parse_custom_builds("").unwrap().is_empty());
     }
 
     // npm.
