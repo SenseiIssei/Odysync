@@ -167,6 +167,7 @@ pub fn run() {
             programs::windows_apps,
             programs::remove_windows_app,
             tools::reveal_path,
+            tools::open_paypal,
             tools::open_kofi,
             tools::components_status,
             tools::component_install,

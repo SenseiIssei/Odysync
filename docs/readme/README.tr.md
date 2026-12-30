@@ -107,7 +107,7 @@ Windows. Her sürümden önce test makinelerinde gerçek kurulumlar yapılır. m
 
 ## Daha fazlası (İngilizce)
 
-[Tüm işlevler](../../docs/features.md) · [Tüm komutlar](../../docs/command-line.md) · [Kendin derle](../../docs/building.md) · [Gizlilik](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Tüm işlevler](../../docs/features.md) · [Tüm komutlar](../../docs/command-line.md) · [Kendin derle](../../docs/building.md) · [Gizlilik](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Bu çeviriyi henüz ana dili Türkçe olan biri gözden geçirmedi. Kulağa yanlış gelen bir şey varsa GitHub’da bana yazın.</sub>
 

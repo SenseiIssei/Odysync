@@ -38,5 +38,5 @@ report is written to a file for you and goes nowhere unless you share it.
 
 ## Links
 
-Links in the app, for example to a release page or to Ko-fi, open in your
+Links in the app, for example to a release page, PayPal or Ko-fi, open in your
 browser only when you click them.

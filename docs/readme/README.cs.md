@@ -107,7 +107,7 @@ Windows. Před každou verzí probíhají skutečné instalace na testovacích s
 
 ## Více v angličtině
 
-[Všechny funkce](../../docs/features.md) · [Všechny příkazy](../../docs/command-line.md) · [Sestavit si ho sám](../../docs/building.md) · [Soukromí](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Všechny funkce](../../docs/features.md) · [Všechny příkazy](../../docs/command-line.md) · [Sestavit si ho sám](../../docs/building.md) · [Soukromí](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Tento překlad zatím nezkontroloval žádný rodilý mluvčí. Pokud něco zní divně, napište mi na GitHubu.</sub>
 

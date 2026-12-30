@@ -107,7 +107,7 @@ Windows. Vóór elke versie draaien er echte installaties op testmachines. Op ma
 
 ## Meer, in het Engels
 
-[Alle functies](../../docs/features.md) · [Alle opdrachten](../../docs/command-line.md) · [Zelf bouwen](../../docs/building.md) · [Privacy](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Alle functies](../../docs/features.md) · [Alle opdrachten](../../docs/command-line.md) · [Zelf bouwen](../../docs/building.md) · [Privacy](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Deze vertaling is nog niet door een moedertaalspreker nagekeken. Klinkt er iets niet goed, laat het me weten op GitHub.</sub>
 

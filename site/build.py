@@ -171,7 +171,7 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 
 ## {t["more"]}
 
-[{t["functions"]}]({root}docs/features.md) · [{t["commands"]}]({root}docs/command-line.md) · [{t["build"]}]({root}docs/building.md) · [{t["privacy"]}]({root}docs/PRIVACY.md) · [MIT]({root}LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[{t["functions"]}]({root}docs/features.md) · [{t["commands"]}]({root}docs/command-line.md) · [{t["build"]}]({root}docs/building.md) · [{t["privacy"]}]({root}docs/PRIVACY.md) · [MIT]({root}LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 {unchecked}
 <sub>{t["names"]}</sub>
 
@@ -270,7 +270,7 @@ def comparison(lang, text, compare, programs):
 </div></section>
 </main>
 <footer><div class="wrap">
-<a href="{REPO}">{text["source"]}</a><a href="{REPO}/blob/main/docs/PRIVACY.md">{text["privacy"]}</a><a href="{REPO}/blob/main/LICENSE">MIT</a><a href="https://ko-fi.com/senseiissei">Ko-fi</a><span>{text["names"]}</span>
+<a href="{REPO}">{text["source"]}</a><a href="{REPO}/blob/main/docs/PRIVACY.md">{text["privacy"]}</a><a href="{REPO}/blob/main/LICENSE">MIT</a><a href="https://paypal.me/DevMercySF">PayPal</a><a href="https://ko-fi.com/senseiissei">Ko-fi</a><span>{text["names"]}</span>
 </div></footer>
 </body>
 </html>
@@ -404,7 +404,7 @@ def page(lang, text, programs, version, versus=None):
 </div></section>
 </main>
 <footer>{unchecked}<div class="wrap">
-<a href="{REPO}">{t["source"]}</a><a href="{REPO}/blob/main/docs/PRIVACY.md">{t["privacy"]}</a><a href="{REPO}/blob/main/LICENSE">MIT</a><a href="https://ko-fi.com/senseiissei">Ko-fi</a><span>{t["names"]}</span>
+<a href="{REPO}">{t["source"]}</a><a href="{REPO}/blob/main/docs/PRIVACY.md">{t["privacy"]}</a><a href="{REPO}/blob/main/LICENSE">MIT</a><a href="https://paypal.me/DevMercySF">PayPal</a><a href="https://ko-fi.com/senseiissei">Ko-fi</a><span>{t["names"]}</span>
 </div></footer>
 </body>
 </html>

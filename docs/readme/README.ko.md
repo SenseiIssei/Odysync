@@ -107,7 +107,7 @@ Windows입니다. 새 버전을 출시하기 전마다 테스트 컴퓨터에서
 
 ## 자세한 내용(영어)
 
-[모든 기능](../../docs/features.md) · [모든 명령](../../docs/command-line.md) · [직접 빌드하기](../../docs/building.md) · [개인정보 보호](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[모든 기능](../../docs/features.md) · [모든 명령](../../docs/command-line.md) · [직접 빌드하기](../../docs/building.md) · [개인정보 보호](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>아직 한국어 원어민이 이 번역을 검토하지 않았습니다. 어색한 부분이 있으면 GitHub에서 알려 주세요.</sub>
 

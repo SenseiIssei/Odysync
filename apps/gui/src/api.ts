@@ -607,6 +607,11 @@ export async function forgetKeptVersion(id: string): Promise<KeptVersions> {
   return invoke<KeptVersions>("forget_kept_version", { id });
 }
 
+/** Open the PayPal page in the default browser. */
+export async function openPaypal(): Promise<void> {
+  return invoke<void>("open_paypal");
+}
+
 /** Open the Ko-fi page in the default browser. */
 export async function openKofi(): Promise<void> {
   return invoke<void>("open_kofi");

@@ -1228,6 +1228,9 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     case "clear_update_history":
     case "reveal_path":
       return answer(undefined);
+    case "open_paypal":
+      window.open("https://paypal.me/DevMercySF", "_blank", "noopener");
+      return answer(undefined);
     case "open_kofi":
       window.open("https://ko-fi.com/senseiissei", "_blank", "noopener");
       return answer(undefined);
