@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "vortex",
+  "version": "2.12.0",
+  "checked_at": "2026-12-29T20:51:36.1167705Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/Nexus-Mods/Vortex/releases/download/v2.12.0/vortex-setup-2.12.0.exe",
+      "size_bytes": 383602560,
+      "sha256": "c8a6d6f426065945282cef67a75e714036becfcd7e862d70c29276b75c9d9bce",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Black Tree Gaming Ltd, O=Black Tree Gaming Ltd, L=Exeter, C=GB",
+      "kind": "nsis",
+      "file_version": "2.12.0",
+      "product_name": "Vortex"
+    }
+  ]
+}

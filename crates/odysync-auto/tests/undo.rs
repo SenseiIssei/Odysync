@@ -3,7 +3,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
+use odysync_auto::open_programs::processes;
 use odysync_auto::undo::Undo;
 use odysync_backends::direct::DirectBackend;
 use odysync_backends::direct::catalog::{Catalog, InstalledApp, Scope};
@@ -41,11 +43,15 @@ fn contents(folder: &Path) -> BTreeMap<PathBuf, String> {
     all
 }
 
-/// End what runs out of `folder`, as its user would.
+/// End what runs out of `folder`, as its user would: asked first, so that it
+/// writes down what it has to.
 fn close(folder: &Path) {
-    let script = "$in = $env:ODYSYNC_CLOSE.TrimEnd('\\') + '\\'; Get-Process | \
-                  Where-Object { $_.Path -and $_.Path.StartsWith($in, 'OrdinalIgnoreCase') } | \
-                  Stop-Process -Force; Start-Sleep 5";
+    let script = "$in = $env:ODYSYNC_CLOSE.TrimEnd('\\') + '\\'; \
+                  function Own { Get-Process | Where-Object { \
+                  $_.Path -and $_.Path.StartsWith($in, 'OrdinalIgnoreCase') } }; \
+                  Own | Where-Object MainWindowTitle | ForEach-Object { \
+                  Write-Host \"window: $($_.MainWindowTitle)\"; $null = $_.CloseMainWindow() }; \
+                  Start-Sleep 10; Own | Stop-Process -Force; Start-Sleep 5";
     std::process::Command::new("powershell.exe")
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("ODYSYNC_CLOSE", folder)
@@ -53,8 +59,41 @@ fn close(folder: &Path) {
         .unwrap();
 }
 
-/// `ODYSYNC_UNDO_TEST` is `<catalog id>=<newest version>`; the release before
-/// it is installed.
+fn is_below(path: &Path, folder: &Path) -> bool {
+    let lower = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+    lower(path).starts_with(lower(folder))
+}
+
+/// Start it, let it read and write its data, and close it. One that cannot read
+/// them says so and ends, or shows a window whose title is in the log.
+fn use_once(exe: &Path, folder: &Path) {
+    let version = installed_version(exe);
+    let mut started = std::process::Command::new(exe)
+        .current_dir(folder)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_secs(40));
+    // Some hand over to another process, so the first one does not count.
+    let running = processes(|p| is_below(p, folder)).unwrap();
+    println!("{version}: {} processes after 40 seconds", running.len());
+    assert!(!running.is_empty(), "{version} does not stay open");
+    drop(running);
+    close(folder);
+    started.wait().unwrap();
+}
+
+fn installed_version(exe: &Path) -> String {
+    let id = std::env::var("ODYSYNC_UNDO_TEST").unwrap();
+    let (entry, _) = id.split_once('=').unwrap();
+    let version = installed(entry).display_version.unwrap_or_default();
+    format!("{} {version}", exe.display())
+}
+
+/// `ODYSYNC_UNDO_EXE` is the program to start, `ODYSYNC_UNDO_TEST` is
+/// `<catalog id>=<newest version>`; the release before it is installed.
 #[tokio::test]
 #[ignore = "installs a program; only for the machines of the CI"]
 async fn a_real_update_is_taken_back() {
@@ -63,6 +102,20 @@ async fn a_real_update_is_taken_back() {
     let (entry, newest) = what.split_once('=').unwrap();
     let before = installed(entry);
     let folder = before.install_dir.clone().unwrap();
+    let exe = PathBuf::from(std::env::var_os("ODYSYNC_UNDO_EXE").unwrap());
+    assert!(
+        is_below(&exe, &folder) && exe.is_file(),
+        "{}",
+        exe.display()
+    );
+    if entry == "vscode" {
+        // Otherwise it updates itself while this is going on.
+        let settings = PathBuf::from(std::env::var_os("APPDATA").unwrap()).join(r"Code\User");
+        std::fs::create_dir_all(&settings).unwrap();
+        std::fs::write(settings.join("settings.json"), r#"{"update.mode": "none"}"#).unwrap();
+    }
+    // There have to be data that the newer version can change.
+    use_once(&exe, &folder);
     let files = contents(&folder);
     let old = before.display_version.clone().unwrap();
     println!(
@@ -79,7 +132,7 @@ async fn a_real_update_is_taken_back() {
         size_bytes: None,
         expected_sha256: None,
     };
-    let undo = Undo::here().unwrap();
+    let undo = Undo::here().unwrap().with_candidates();
     let outlook = undo.outlook(vec![candidate.clone()]).await;
     assert_eq!(outlook, [(candidate.id.clone(), None)], "said before");
 
@@ -108,6 +161,7 @@ async fn a_real_update_is_taken_back() {
     println!("{receipt:?}");
     assert!(receipt.url.starts_with("https://") && receipt.sha256.len() == 64);
     assert_ne!(contents(&folder), files, "the update changed something");
+    use_once(&exe, &folder);
 
     let id = candidate.id.to_string();
     let [(kept, why)] = &undo.list()[..] else {
@@ -131,8 +185,16 @@ async fn a_real_update_is_taken_back() {
     let after = installed(entry);
     assert_eq!(after.display_version.as_deref(), Some(old.as_str()));
     assert_eq!(after.uninstall, before.uninstall);
-    assert!(contents(&folder) == files, "every file is as it was");
+    let now = contents(&folder);
+    let other: Vec<_> = files
+        .keys()
+        .chain(now.keys())
+        .filter(|path| files.get(*path) != now.get(*path))
+        .collect();
+    assert!(other.is_empty(), "not as they were: {other:?}");
     assert!(undo.list().is_empty());
+    // With the data the newer version has left behind.
+    use_once(&exe, &folder);
     assert!(matches!(
         policy.evaluate(&candidate),
         Some(SkipReason::TakenBack { .. })

@@ -132,30 +132,45 @@ pub fn parse_native_id(native: &str) -> Option<(Scope, &str, Option<&str>)> {
 /// One per native id. A second uninstall entry for the same app is a
 /// leftover of an older version, not a second install; the newest one is what
 /// is on disk. Taking the first instead offered the same update for ever.
-fn recognised(catalog: &Catalog, installed: Vec<InstalledApp>) -> Vec<(InstalledApp, CatalogApp)> {
-    let mut out: Vec<(InstalledApp, CatalogApp)> = Vec::new();
-    for app in installed {
-        let Some(entry) = catalog.match_installed(&app) else {
-            continue;
-        };
-        let Some(app) = entry.recognise(app) else {
-            continue;
-        };
-        let id = native_id(entry, &app);
-        match out.iter_mut().find(|(a, e)| native_id(e, a) == id) {
-            Some((known, _)) if is_newer_entry(known, &app) => *known = app,
-            Some(_) => {}
-            None => out.push((app, entry.clone())),
+///
+/// Entry by entry, each gone before the next: their compiled patterns would
+/// take megabytes, and only the entries of installed programs are needed.
+fn recognised(catalog: Catalog, installed: Vec<InstalledApp>) -> Vec<(InstalledApp, CatalogApp)> {
+    let mut installed: Vec<Option<InstalledApp>> = installed.into_iter().map(Some).collect();
+    // With the place in `installed`, whose order stays.
+    let mut found: Vec<(usize, InstalledApp, CatalogApp)> = Vec::new();
+    for entry in catalog.apps {
+        let mine = found.len();
+        for (place, slot) in installed.iter_mut().enumerate() {
+            let Some(app) = slot.take_if(|app| entry.matches(app)) else {
+                continue;
+            };
+            let Some(app) = entry.recognise(app) else {
+                continue;
+            };
+            let id = native_id(&entry, &app);
+            let known = found[mine..]
+                .iter_mut()
+                .find(|(_, a, e)| native_id(e, a) == id);
+            match known {
+                Some((_, known, _)) if is_newer_entry(known, &app) => *known = app,
+                Some(_) => {}
+                None => found.push((place, app, entry.clone())),
+            }
         }
     }
-    out
+    found.sort_by_key(|(place, ..)| *place);
+    found
+        .into_iter()
+        .map(|(_, app, entry)| (app, entry))
+        .collect()
 }
 
 /// The installed programs the catalog knows, each with the id it has in the
 /// list of packages. Blocks while it reads.
 #[cfg(windows)]
 pub(crate) fn installed_packages() -> Vec<(InstalledApp, String)> {
-    recognised(&Catalog::embedded(), inventory::installed_apps())
+    recognised(Catalog::embedded(), inventory::installed_apps())
         .into_iter()
         .map(|(app, entry)| {
             let id = PackageId::new(BackendKind::Direct, native_id(&entry, &app)).to_string();
@@ -410,8 +425,7 @@ impl Backend for DirectBackend {
         #[cfg(not(target_os = "macos"))]
         let mac: Vec<UpdateCandidate> = Vec::new();
 
-        let catalog = Catalog::embedded();
-        let found = recognised(&catalog, installed_apps().await);
+        let found = recognised(Catalog::embedded(), installed_apps().await);
         if found.is_empty() {
             return Ok(mac);
         }
@@ -478,8 +492,7 @@ impl Backend for DirectBackend {
     }
 
     async fn list_installed(&self) -> Result<Vec<InstalledPackage>> {
-        let catalog = Catalog::embedded();
-        Ok(recognised(&catalog, installed_apps().await)
+        Ok(recognised(Catalog::embedded(), installed_apps().await)
             .into_iter()
             .map(|(app, entry)| InstalledPackage {
                 id: PackageId::new(BackendKind::Direct, native_id(&entry, &app))
@@ -1260,7 +1273,7 @@ mod tests {
             runtime("8.0.29", "x86"),
             runtime("10.0.10", "x64"),
         ];
-        let found = recognised(&catalog, installed.clone());
+        let found = recognised(catalog.clone(), installed.clone());
         let ids: Vec<String> = found.iter().map(|(a, e)| native_id(e, a)).collect();
         assert_eq!(
             ids,
@@ -1324,7 +1337,7 @@ mod tests {
         let installed = installed_apps().await;
         let count = installed.len();
         let start = std::time::Instant::now();
-        let found = recognised(&catalog::with_drafts(), installed);
+        let found = recognised(catalog::with_drafts(), installed);
         println!("{count} programs recognised in {:?}", start.elapsed());
         for (app, entry) in found {
             if matches!(entry.source, Source::Github { .. }) {
@@ -1372,6 +1385,34 @@ mod tests {
     }
 
     #[test]
+    fn programs_stay_in_the_order_of_the_computer_and_not_of_the_catalog() {
+        let catalog = Catalog::embedded();
+        let app = |id: &str, name: &str, publisher: &str| InstalledApp {
+            display_name: name.into(),
+            publisher: Some(publisher.into()),
+            ..catalog.find(id).unwrap().example(Scope::Machine, "x64")
+        };
+        let mut installed = vec![
+            app("vlc", "VLC media player", "VideoLAN"),
+            app("git", "Not in the catalog", "Nobody"),
+            app("git", "Git", "The Git Development Community"),
+            app(
+                "vscode",
+                "Microsoft Visual Studio Code",
+                "Microsoft Corporation",
+            ),
+        ];
+        let mut expected = ["vlc", "git", "vscode"];
+        for _ in 0..2 {
+            let found = recognised(catalog.clone(), installed.clone());
+            let ids: Vec<_> = found.iter().map(|(_, entry)| entry.id.as_str()).collect();
+            assert_eq!(ids, expected);
+            installed.reverse();
+            expected.reverse();
+        }
+    }
+
+    #[test]
     fn a_leftover_second_entry_does_not_produce_a_second_candidate() {
         let catalog = Catalog::embedded();
         let git = |dir: &str| InstalledApp {
@@ -1384,7 +1425,7 @@ mod tests {
             install_dir: Some(dir.into()),
             uninstall: None,
         };
-        let found = recognised(&catalog, vec![git("C:/a"), git("C:/b")]);
+        let found = recognised(catalog.clone(), vec![git("C:/a"), git("C:/b")]);
         assert_eq!(found.len(), 1);
 
         // The newest entry is the real one, whatever order the OS lists them.
@@ -1396,7 +1437,7 @@ mod tests {
             vec![git("C:/a"), newer.clone(), unreadable.clone()],
             vec![unreadable, newer.clone(), git("C:/a")],
         ] {
-            let found = recognised(&catalog, list.clone());
+            let found = recognised(catalog.clone(), list.clone());
             assert_eq!(found.len(), 1);
             assert_eq!(found[0].0.display_version.as_deref(), Some("2.56.1"));
             let entry = catalog.find("git").unwrap();

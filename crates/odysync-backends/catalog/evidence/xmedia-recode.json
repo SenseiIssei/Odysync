@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "xmedia-recode",
+  "version": "3.6.4.4",
+  "checked_at": "2026-12-29T20:54:02.4115827Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://www.xmedia-recode.de/download/XMediaRecode3644_x64_setup.exe",
+      "size_bytes": 23815432,
+      "sha256": "c513de5b1a39deb75eddd0af2d1d1cc560821828eb57441bb0bc9c798040edaa",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=Sebastian Dörfler, O=Sebastian Dörfler, L=Eschenbergen, C=DE",
+      "kind": "inno",
+      "file_version": "3.6.4.4",
+      "product_name": "XMedia Recode 64bit"
+    }
+  ]
+}

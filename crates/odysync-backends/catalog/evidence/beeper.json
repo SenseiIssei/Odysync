@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "beeper",
+  "version": "4.3.462",
+  "checked_at": "2026-12-29T20:52:26.6566366Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://beeper-desktop.download.beeper.com/builds/Beeper%20x64%204.3.462.exe",
+      "size_bytes": 157209984,
+      "sha256": "3f0039d6ee185f069332c61da660e347659210471ba6db15b3619e60c88058c7",
+      "hash_confirmed_by": [
+        "winget",
+        "publisher"
+      ],
+      "signer_subject": "CN=Automattic Inc., O=Automattic Inc., L=San Francisco, S=California, C=US",
+      "kind": "nsis",
+      "file_version": "4.3.462",
+      "product_name": "Beeper"
+    }
+  ]
+}

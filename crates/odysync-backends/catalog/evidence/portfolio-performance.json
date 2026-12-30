@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "portfolio-performance",
+  "version": "0.91.0",
+  "checked_at": "2026-12-29T20:54:06.322185Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/portfolio-performance/portfolio/releases/download/0.91.0/PortfolioPerformance-0.91.0-setup.exe",
+      "size_bytes": 115727048,
+      "sha256": "b41e524b6f831a74a2c896b42fe909933dcedfcfa6540645f4f7881ff985940c",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Andreas Buchen, O=MSM Mannheimer Software-Manufaktur UG (haftungsbeschränkt), L=Mannheim, S=Baden-Württemberg, C=DE",
+      "kind": "nsis",
+      "file_version": null,
+      "product_name": null
+    }
+  ]
+}

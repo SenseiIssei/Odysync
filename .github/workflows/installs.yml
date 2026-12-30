@@ -100,7 +100,8 @@ jobs:
 
       # Everything in the catalogue except these:
       # Git, PowerShell 7 and Node.js are part of the runner image
-      # and in use by it; the script cannot find an earlier VS Code or Node.js.
+      # and in use by it; the script cannot find an earlier Node.js. VS Code is
+      # updated below, where the update is taken back as well.
       # The browsers and runtimes are part of it as well. The script removes
       # them first and fails if it cannot. They are too large for every pull
       # request: Chrome alone is half a gigabyte, several times over.
@@ -123,6 +124,9 @@ jobs:
             apps="$apps,"'"wiztree","cpu-z","hwmonitor","xnview-mp","mp3tag","mediainfo","kdenlive","todoist","canva"'
             apps="$apps,"'"streamlabs-desktop","tuta","simplenote","logseq","prusaslicer","teamspeak3","plex"'
             apps="$apps,"'"faststone-viewer","modrinth"'
+            apps="$apps,"'"xnconvert","faststone-resizer","musicbrainz-picard","ausweisapp","vortex","naps2","revo-uninstaller"'
+            apps="$apps,"'"cyberduck","notion-calendar","beeper","ente-photos","thorium-reader","pdf-xchange-editor","pdfgear"'
+            apps="$apps,"'"pale-moon","picpick","xmedia-recode","portfolio-performance","session"'
             apps="$apps,"'"firefox","firefox-esr","firefox-esr-after-firefox","thunderbird","thunderbird-esr","chrome","vc-redist","dotnet-desktop"'
           fi
           if [ -n "$ONLY" ]; then
@@ -228,7 +232,8 @@ jobs:
   undo:
     name: an update that is taken back
     runs-on: windows-latest
-    timeout-minutes: 60
+    # Every program is installed twice, started three times and compared.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable

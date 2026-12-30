@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "id": "pdf-xchange-editor",
+  "version": "11.1.2.0",
+  "checked_at": "2026-12-29T20:53:09.4590884Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/52610627768",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://downloads.pdf-xchange.com/11.1.2.0/EditorV11.ARM64.msi",
+      "size_bytes": 324595712,
+      "sha256": "dfcc6ca89d2064539184cfdbc70e5033f6d6700c364b7b41ed5e1651a65c44ea",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, O=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, STREET=9622 Chemainus Rd, L=Chemainus, S=British Columbia, C=CA, OID.1.3.6.1.4.1.311.60.2.1.2=British Columbia, OID.1.3.6.1.4.1.311.60.2.1.3=CA, SERIALNUMBER=BC0831950, OID.2.5.4.15=Private Organization",
+      "kind": "msi",
+      "file_version": "11.1.2.0",
+      "product_name": "PDF-XChange Editor"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://downloads.pdf-xchange.com/11.1.2.0/EditorV11.x64.msi",
+      "size_bytes": 401981440,
+      "sha256": "e22a4e9bf57d32ab53b1a685804188b816074a4b0cdba628f1defc71d44bb8de",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, O=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, STREET=9622 Chemainus Rd, L=Chemainus, S=British Columbia, C=CA, OID.1.3.6.1.4.1.311.60.2.1.2=British Columbia, OID.1.3.6.1.4.1.311.60.2.1.3=CA, SERIALNUMBER=BC0831950, OID.2.5.4.15=Private Organization",
+      "kind": "msi",
+      "file_version": "11.1.2.0",
+      "product_name": "PDF-XChange Editor"
+    },
+    {
+      "scope": "machine",
+      "arch": "x86",
+      "url": "https://downloads.pdf-xchange.com/11.1.2.0/EditorV11.x86.msi",
+      "size_bytes": 303480832,
+      "sha256": "e7ec35b6128c4b6d0e16d63554c94e53b491817f4017e479690875af2be89098",
+      "hash_confirmed_by": [
+        "winget"
+      ],
+      "signer_subject": "CN=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, O=TRACKER SOFTWARE PRODUCTS (CANADA) LIMITED, STREET=9622 Chemainus Rd, L=Chemainus, S=British Columbia, C=CA, OID.1.3.6.1.4.1.311.60.2.1.2=British Columbia, OID.1.3.6.1.4.1.311.60.2.1.3=CA, SERIALNUMBER=BC0831950, OID.2.5.4.15=Private Organization",
+      "kind": "msi",
+      "file_version": "11.1.2.0",
+      "product_name": "PDF-XChange Editor"
+    }
+  ]
+}
