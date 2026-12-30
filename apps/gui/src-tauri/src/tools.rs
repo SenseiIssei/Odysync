@@ -140,6 +140,16 @@ pub async fn reveal_path(path: String) -> Result<(), String> {
     result.map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// The only web address `open_paypal` opens.
+const PAYPAL_URL: &str = "https://paypal.me/DevMercySF";
+
+/// Open the PayPal page in the default browser. The address is fixed here,
+/// so the web view cannot use this command to open anything else.
+#[tauri::command]
+pub async fn open_paypal() -> Result<(), String> {
+    browse(PAYPAL_URL).map_err(|e| e.to_string())
+}
+
 /// The only web address `open_kofi` opens.
 const KOFI_URL: &str = "https://ko-fi.com/senseiissei";
 

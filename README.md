@@ -107,7 +107,7 @@ Windows. Real installations run on test machines before every release. On macOS 
 
 ## More
 
-[All functions](docs/features.md) · [All commands](docs/command-line.md) · [Build it yourself](docs/building.md) · [Privacy](docs/PRIVACY.md) · [MIT](LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[All functions](docs/features.md) · [All commands](docs/command-line.md) · [Build it yourself](docs/building.md) · [Privacy](docs/PRIVACY.md) · [MIT](LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Program names belong to their makers.</sub>
 

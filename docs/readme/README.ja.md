@@ -107,7 +107,7 @@ Windows です。リリースのたびに、事前にテスト機で実際のイ
 
 ## 詳細（英語）
 
-[すべての機能](../../docs/features.md) · [すべてのコマンド](../../docs/command-line.md) · [自分でビルドする](../../docs/building.md) · [プライバシー](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[すべての機能](../../docs/features.md) · [すべてのコマンド](../../docs/command-line.md) · [自分でビルドする](../../docs/building.md) · [プライバシー](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>この翻訳は、まだ日本語を母語とする人の確認を受けていません。おかしなところがあれば、GitHub で教えてください。</sub>
 

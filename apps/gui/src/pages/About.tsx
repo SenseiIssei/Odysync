@@ -65,9 +65,14 @@ export default function About() {
           <p className="text-sm text-muted">
             {t("about.freeText")}
           </p>
-          <Button icon={<Coffee aria-hidden className="w-4 h-4" />} onClick={() => void api.openKofi()}>
-            {t("about.kofi")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button icon={<Coffee aria-hidden className="w-4 h-4" />} onClick={() => void api.openPaypal()}>
+              {t("about.paypal")}
+            </Button>
+            <Button onClick={() => void api.openKofi()}>
+              {t("about.kofi")}
+            </Button>
+          </div>
         </div>
       </Card>
 

@@ -107,7 +107,7 @@ Windows. Antes de cada versión se hacen instalaciones reales en equipos de prue
 
 ## Más, en inglés
 
-[Todas las funciones](../../docs/features.md) · [Todos los comandos](../../docs/command-line.md) · [Compilarlo tú mismo](../../docs/building.md) · [Privacidad](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Todas las funciones](../../docs/features.md) · [Todos los comandos](../../docs/command-line.md) · [Compilarlo tú mismo](../../docs/building.md) · [Privacidad](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Ningún hablante nativo ha revisado todavía esta traducción. Si algo suena mal, dímelo en GitHub.</sub>
 

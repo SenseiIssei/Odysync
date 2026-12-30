@@ -107,7 +107,7 @@ Windows. Перед выпуском каждой версии на тестов
 
 ## Подробнее на английском
 
-[Все функции](../../docs/features.md) · [Все команды](../../docs/command-line.md) · [Собрать самому](../../docs/building.md) · [Конфиденциальность](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Все функции](../../docs/features.md) · [Все команды](../../docs/command-line.md) · [Собрать самому](../../docs/building.md) · [Конфиденциальность](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Этот перевод ещё не проверял носитель языка. Если что-то звучит неправильно, напишите мне на GitHub.</sub>
 
