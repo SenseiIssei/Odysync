@@ -107,7 +107,7 @@ Windows। हर वर्शन से पहले टेस्ट मशी�
 
 ## और जानकारी (अंग्रेज़ी में)
 
-[सभी सुविधाएँ](../../docs/features.md) · [सभी कमांड](../../docs/command-line.md) · [खुद बिल्ड करें](../../docs/building.md) · [गोपनीयता](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[सभी सुविधाएँ](../../docs/features.md) · [सभी कमांड](../../docs/command-line.md) · [खुद बिल्ड करें](../../docs/building.md) · [गोपनीयता](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>इस अनुवाद को अभी किसी हिंदी मातृभाषी ने नहीं जाँचा है। कुछ अटपटा लगे तो मुझे GitHub पर बताइए।</sub>
 

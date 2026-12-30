@@ -171,7 +171,7 @@ gh attestation verify <file> -R SenseiIssei/Odysync
 
 ## {t["more"]}
 
-[{t["functions"]}]({root}docs/features.md) · [{t["commands"]}]({root}docs/command-line.md) · [{t["build"]}]({root}docs/building.md) · [{t["privacy"]}]({root}docs/PRIVACY.md) · [MIT]({root}LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[{t["functions"]}]({root}docs/features.md) · [{t["commands"]}]({root}docs/command-line.md) · [{t["build"]}]({root}docs/building.md) · [{t["privacy"]}]({root}docs/PRIVACY.md) · [MIT]({root}LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 {unchecked}
 <sub>{t["names"]}</sub>
 

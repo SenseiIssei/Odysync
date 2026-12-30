@@ -107,7 +107,7 @@ Windows。每次发布前都会在测试机上进行真实安装。macOS 和 Lin
 
 ## 更多内容（英文）
 
-[所有功能](../../docs/features.md) · [所有命令](../../docs/command-line.md) · [自行构建](../../docs/building.md) · [隐私](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[所有功能](../../docs/features.md) · [所有命令](../../docs/command-line.md) · [自行构建](../../docs/building.md) · [隐私](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>此翻译尚未经母语者校对。如有不通顺之处，请在 GitHub 上告诉我。</sub>
 

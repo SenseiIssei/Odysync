@@ -107,7 +107,7 @@ Windows. قبل كل إصدار تُجرى عمليات تثبيت حقيقية 
 
 ## المزيد بالإنجليزية
 
-[كل الوظائف](../../docs/features.md) · [كل الأوامر](../../docs/command-line.md) · [البناء من المصدر](../../docs/building.md) · [الخصوصية](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[كل الوظائف](../../docs/features.md) · [كل الأوامر](../../docs/command-line.md) · [البناء من المصدر](../../docs/building.md) · [الخصوصية](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>لم يراجع هذه الترجمة أي متحدث أصلي بعد. إذا بدا شيء غير سليم، فأخبرني على GitHub.</sub>
 

@@ -107,7 +107,7 @@ O Windows. Antes de cada versão, instalações reais rodam em máquinas de test
 
 ## Mais, em inglês
 
-[Todas as funções](../../docs/features.md) · [Todos os comandos](../../docs/command-line.md) · [Compilar por conta própria](../../docs/building.md) · [Privacidade](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Todas as funções](../../docs/features.md) · [Todos os comandos](../../docs/command-line.md) · [Compilar por conta própria](../../docs/building.md) · [Privacidade](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Nenhum falante nativo revisou esta tradução ainda. Se algo soar estranho, me avise no GitHub.</sub>
 

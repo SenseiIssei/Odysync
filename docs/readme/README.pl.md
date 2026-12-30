@@ -107,7 +107,7 @@ Windows. Przed każdą wersją na maszynach testowych odbywają się prawdziwe i
 
 ## Więcej po angielsku
 
-[Wszystkie funkcje](../../docs/features.md) · [Wszystkie polecenia](../../docs/command-line.md) · [Samodzielna kompilacja](../../docs/building.md) · [Prywatność](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Wszystkie funkcje](../../docs/features.md) · [Wszystkie polecenia](../../docs/command-line.md) · [Samodzielna kompilacja](../../docs/building.md) · [Prywatność](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Tego tłumaczenia nie sprawdził jeszcze nikt, dla kogo polski jest językiem ojczystym. Jeśli coś brzmi źle, napisz do mnie na GitHubie.</sub>
 

@@ -107,7 +107,7 @@ Windows. Vor jeder Version laufen dort echte Installationen auf Testrechnern. Un
 
 ## Mehr auf Englisch
 
-[Alle Funktionen](../../docs/features.md) · [Alle Befehle](../../docs/command-line.md) · [Selbst bauen](../../docs/building.md) · [Datenschutz](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Alle Funktionen](../../docs/features.md) · [Alle Befehle](../../docs/command-line.md) · [Selbst bauen](../../docs/building.md) · [Datenschutz](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Programmnamen gehören ihren Herstellern.</sub>
 

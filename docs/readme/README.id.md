@@ -107,7 +107,7 @@ Windows. Sebelum setiap versi, pemasangan sungguhan dijalankan di mesin uji. Di 
 
 ## Selengkapnya, dalam bahasa Inggris
 
-[Semua fungsi](../../docs/features.md) · [Semua perintah](../../docs/command-line.md) · [Membangunnya sendiri](../../docs/building.md) · [Privasi](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
+[Semua fungsi](../../docs/features.md) · [Semua perintah](../../docs/command-line.md) · [Membangunnya sendiri](../../docs/building.md) · [Privasi](../../docs/PRIVACY.md) · [MIT](../../LICENSE) · [GitHub Sponsors](https://github.com/sponsors/SenseiIssei) · [PayPal](https://paypal.me/DevMercySF) · [Ko-fi](https://ko-fi.com/senseiissei)
 
 <sub>Terjemahan ini belum diperiksa oleh penutur asli. Kalau ada yang terdengar janggal, beri tahu saya di GitHub.</sub>
 
