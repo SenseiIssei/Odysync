@@ -1045,6 +1045,9 @@ fn npm_error(parsed: &serde_json::Map<String, serde_json::Value>, what: &str) ->
         return Ok(());
     }
     let text = |key: &str| error.get(key).and_then(|v| v.as_str()).unwrap_or("");
+    if text("code") == "ENOENT" && is_missing_global_folder(text("summary")) {
+        return Ok(());
+    }
     Err(Error::CommandFailed {
         command: what.to_string(),
         code: 1,
@@ -1052,6 +1055,15 @@ fn npm_error(parsed: &serde_json::Map<String, serde_json::Value>, what: &str) ->
             .trim()
             .to_string(),
     })
+}
+
+/// On Windows `%APPDATA%\npm` is only there once something was installed for
+/// all projects. Until then npm fails instead of saying that there is nothing.
+fn is_missing_global_folder(summary: &str) -> bool {
+    summary
+        .strip_prefix("ENOENT: no such file or directory, lstat '")
+        .and_then(|rest| rest.strip_suffix(r"\npm'"))
+        .is_some_and(|above| !above.contains("node_modules"))
 }
 
 /// Parse `npm list -g --depth=0 --json`.
@@ -1992,6 +2004,26 @@ theirs v0.2.0 (https://github.com/x/theirs#0a1b2c3d):
         let installed = parse_npm_global_list(out).unwrap();
         assert_eq!(installed.len(), 1);
         assert_eq!(installed[0].id.native, "ok");
+    }
+
+    #[test]
+    fn npm_without_its_global_folder_has_nothing_installed() {
+        // Captured from npm 11 on Windows; only the user was replaced.
+        let missing = |path: &str| {
+            format!(
+                r#"{{"error": {{"code": "ENOENT", "summary": "ENOENT: no such file or directory, lstat '{path}'", "detail": "This is related to npm not being able to find a file."}}}}"#
+            )
+        };
+        let folder = missing(r"C:\\Users\\user\\AppData\\Roaming\\npm");
+        assert!(parse_npm_global_list(&folder).unwrap().is_empty());
+        assert!(parse_npm_outdated(&folder).unwrap().is_empty());
+        for other in [
+            r"C:\\npm\\node_modules\\npm",
+            r"C:\\npm\\node_modules\\lib\\package.json",
+        ] {
+            assert!(parse_npm_global_list(&missing(other)).is_err());
+            assert!(parse_npm_outdated(&missing(other)).is_err());
+        }
     }
 
     #[test]
