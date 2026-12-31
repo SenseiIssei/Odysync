@@ -269,7 +269,7 @@ jobs:
             artifacts/*.AppImage
 
       # A tool whose entire purpose is keeping other software current should be
-      # installable with `winget install Odysync`. The manifests are generated
+      # installable with `winget install SenseiIssei.Odysync`. The manifests are generated
       # here because the installer's SHA-256 is only known now; submitting them
       # to microsoft/winget-pkgs stays a manual step.
       - name: Generate winget manifests
@@ -329,6 +329,11 @@ jobs:
           License: MIT
           LicenseUrl: https://github.com/${GITHUB_REPOSITORY}/blob/main/LICENSE
           ShortDescription: Updates programs and drivers, and clears junk files.
+          Description: >-
+            Odysync updates selected Windows programs from their publishers' own releases
+            and refuses an installer that the expected publisher did not sign. It also
+            handles Windows Update, drivers with a backup first, uninstalling, junk files and startup
+            programs. App and command line. No ads, no account, no telemetry.
           Tags:
             - driver-updates
             - maintenance

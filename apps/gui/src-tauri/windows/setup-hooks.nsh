@@ -185,12 +185,14 @@
   "Odysync sedang bekerja. Menunggu sehingga selesai ..." \
   "Odysync sedang memasang kemas kini atau terbuka dalam terminal. Tunggu sebentar dan cuba lagi."
 
-; Seconds. A person is asked after a minute, a silent setup gives up later.
+; Seconds. A person is asked after a minute, a silent setup gives up later. Not
+; much later: up to 3.8.0 Odysync could start this setup itself, through winget,
+; and wait for it.
 !ifndef ODYSYNC_WAIT_ASKED
   !define ODYSYNC_WAIT_ASKED 60
 !endif
 !ifndef ODYSYNC_WAIT_SILENT
-  !define ODYSYNC_WAIT_SILENT 600
+  !define ODYSYNC_WAIT_SILENT 120
 !endif
 
 ; $R9 becomes 1 when FILE is there and cannot be opened. A program that runs
