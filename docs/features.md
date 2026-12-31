@@ -76,7 +76,7 @@ Package managers are asked again right before installing: if the version on offe
 ## Where Odysync is weaker today
 
 - **Few programs of its own.** The catalog has [106 entries](../crates/odysync-backends/src/direct/catalog.json). Without winget, Chocolatey or Scoop, many of your programs will not be recognised.
-- **No code signature**, and because of that no updates of Odysync itself: you install new versions by hand.
+- **No code signature**, and because of that no updates of Odysync itself: you install new versions by hand, or with `winget upgrade SenseiIssei.Odysync` while Odysync is closed.
 - **Windows is the best tested system.** Real installs run on Windows test machines before a release. Updating other apps on macOS has only been tested with made-up app bundles, and most Linux package managers only against their documented output.
 - **A way back for few programs.** Drivers are always saved first. Of the programs, three can be taken back so far. For the others there is at most a Windows restore point, and only when Odysync runs as administrator and System Protection is on.
 

@@ -11,6 +11,10 @@ Odysync はソフトとドライバーを更新し、不要なファイルを片
 
 **[Windows 版をダウンロード](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS、Linux、コマンドライン](https://github.com/SenseiIssei/Odysync/releases/latest) · [新しくなった点](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/ja/)
 
+```sh
+winget install SenseiIssei.Odysync
+```
+
 <sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · **日本語** · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>
