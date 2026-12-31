@@ -36,6 +36,11 @@ const SCAN_TIMEOUT: Duration = Duration::from_secs(180);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(45 * 60);
 const QUERY_TIMEOUT: Duration = Duration::from_secs(60);
 
+/// Odysync itself. Its setup waits until no update is being installed, so an
+/// Odysync that installs it would wait for a setup that waits for Odysync.
+/// That there is a newer version is said by [`crate::self_update`].
+const ODYSYNC: &str = "SenseiIssei.Odysync";
+
 pub struct WingetBackend {
     /// When true, target Microsoft Store packages instead of the winget source.
     store: bool,
@@ -163,6 +168,14 @@ impl Backend for WingetBackend {
         // winget resolves "latest" itself, which reintroduces the gap between
         // what policy approved and what actually gets installed.
         guard::precheck(candidate)?;
+        if candidate.id.native.eq_ignore_ascii_case(ODYSYNC) {
+            return Err(Error::unavailable(
+                self.display_name(),
+                format!(
+                    "Odysync cannot replace itself while it runs. Close it, then run winget upgrade {ODYSYNC}"
+                ),
+            ));
+        }
 
         let mut args = vec![
             "upgrade".to_string(),
@@ -235,7 +248,7 @@ fn candidates(kind: BackendKind, rows: &[table::Row]) -> Vec<UpdateCandidate> {
     let mut found: Vec<UpdateCandidate> = Vec::new();
     for row in rows {
         let same_id = |id: &str| id.eq_ignore_ascii_case(&row.id);
-        if found.iter().any(|c| same_id(&c.id.native)) {
+        if same_id(ODYSYNC) || found.iter().any(|c| same_id(&c.id.native)) {
             continue;
         }
         let same: Vec<&table::Row> = rows.iter().filter(|r| same_id(&r.id)).collect();
@@ -361,6 +374,25 @@ mod tests {
         assert!(!found[3].available.is_known());
         assert!(!found[4].available.is_known());
         assert!(!found[5].installed.is_known());
+    }
+
+    #[tokio::test]
+    async fn odysync_does_not_update_itself_while_it_runs() {
+        let rows = [
+            row("senseiissei.odysync", "3.4.1", "3.8.0"),
+            row("SenseiIssei.Other", "1.0", "1.1"),
+        ];
+        let found = candidates(BackendKind::Winget, &rows);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id.native, "SenseiIssei.Other");
+        // Nor when somebody asks for it by its name.
+        let own = UpdateCandidate {
+            id: PackageId::new(BackendKind::Winget, "SenseiIssei.Odysync"),
+            installed: Version::parse("3.4.1"),
+            available: Version::parse("3.8.0"),
+            ..found[0].clone()
+        };
+        assert!(WingetBackend::new().apply(&own).await.is_err());
     }
 
     #[test]

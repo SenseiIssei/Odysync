@@ -1224,9 +1224,7 @@ pub struct LogEntryDto {
 const LOG_TAIL_LINES: usize = 500;
 
 fn log_path() -> Result<std::path::PathBuf, String> {
-    let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync")
-        .ok_or_else(|| "could not resolve data directory".to_string())?;
-    Ok(dirs.data_dir().join("logs/odysync.log"))
+    crate::log_file::path().ok_or_else(|| "could not resolve data directory".to_string())
 }
 
 /// Split one `tracing` fmt line into timestamp / level / message.
@@ -1269,19 +1267,13 @@ fn parse_log_line(line: &str) -> LogEntryDto {
 #[tauri::command]
 pub async fn get_logs() -> Result<Vec<LogEntryDto>, String> {
     let path = log_path()?;
-    if !path.exists() {
-        return Ok(Vec::new());
-    }
-    // Off the async runtime: the log file grows without bound and reading it
-    // synchronously stalled every other command.
-    let content = tokio::task::spawn_blocking(move || std::fs::read_to_string(&path))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|e| e.to_string())?;
-
-    let lines: Vec<&str> = content.lines().filter(|l| !l.trim().is_empty()).collect();
-    let start = lines.len().saturating_sub(LOG_TAIL_LINES);
-    Ok(lines[start..].iter().map(|l| parse_log_line(l)).collect())
+    // Off the async runtime, so that no other command waits for the drive.
+    let lines =
+        tokio::task::spawn_blocking(move || crate::log_file::last_lines(&path, LOG_TAIL_LINES))
+            .await
+            .map_err(|e| e.to_string())?
+            .map_err(|e| e.to_string())?;
+    Ok(lines.iter().map(|l| parse_log_line(l)).collect())
 }
 
 #[tauri::command]

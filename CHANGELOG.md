@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.8.1] - 2026-12-31
+
 ### Fixed
 - **A program on a drive made with `subst`, or behind a junction, is no longer
   updated while it is open.** Windows names a running program by its real path,
   and Odysync only compared the other one.
 - **npm and Cargo no longer count as failed** when nothing was ever installed
   with `npm install -g` (Windows) or `cargo install`.
+- **Odysync no longer tries to update itself through winget.** Its setup waits
+  until Odysync is done, so both waited for each other for ten minutes and
+  nothing was installed. Close Odysync and run
+  `winget upgrade SenseiIssei.Odysync` instead. The setup also gives up after
+  two minutes now, for the versions up to 3.8.0 that still try.
+- **The log no longer grows without end.** From 1 MB on a new file is begun and
+  the one before it is kept. The log page reads only the end of it.
 
 ## [3.8.0] - 2026-12-30
 

@@ -5,6 +5,7 @@ mod care_state;
 mod commands;
 mod file_finds;
 mod fresh_installs;
+mod log_file;
 mod open_programs;
 mod programs;
 mod scanning;
@@ -23,12 +24,8 @@ use tracing_subscriber::prelude::*;
 const MAX_THREADS: usize = 4;
 
 pub fn run() {
-    let dirs = directories::ProjectDirs::from("dev", "SenseiIssei", "Odysync");
-    let file_writer = dirs.and_then(|d| {
-        let log = d.data_dir().join("logs").join("odysync.log");
-        let mut as_log = std::fs::OpenOptions::new();
-        as_log.append(true).create(true);
-        odysync_core::files::open(&log, &mut as_log)
+    let file_writer = log_file::path().and_then(|path| {
+        log_file::LogFile::open(path)
             .inspect_err(|e| eprintln!("nothing is logged: {e}"))
             .ok()
     });
