@@ -1,6 +1,6 @@
 /** The list of installed programs, put together from Windows' own and the update sources'. */
 import { getLocale } from "./i18n";
-import type { InstalledPackageDto, InstalledProgramDto } from "./types";
+import type { InstalledPackageDto, InstalledProgramDto, Updater } from "./types";
 
 export interface ProgramRow {
   /** Tells the rows apart. */
@@ -20,6 +20,10 @@ export interface ProgramRow {
   source: string | null;
   /** Whether Odysync updates it. */
   cared: boolean;
+  /** Who updates it if Odysync does not; null when nobody is known. */
+  updater: Updater | null;
+  /** The publisher's page. */
+  page: string | null;
 }
 
 export type SortBy = "name" | "publisher" | "size" | "date";
@@ -61,6 +65,8 @@ export function programRows(
       id,
       source: null,
       cared: id !== null,
+      updater: id === null ? known(p.updater) : null,
+      page: known(p.page),
     };
   });
   const cared = all.filter((r) => r.cared).length;
@@ -81,6 +87,8 @@ export function programRows(
       id,
       source: p.backend,
       cared: true,
+      updater: null,
+      page: null,
     });
   }
   const tells = programs.some((p) => p.package !== undefined);

@@ -59,6 +59,16 @@ describe("the list of programs", () => {
     expect(programRows([program("Git", { package: "direct:machine:git" })], [{ ...git, id: "direct:machine:git" }]).all).toHaveLength(1);
   });
 
+  it("names who else updates a program only where Odysync does not", () => {
+    const { all, cared } = programRows(
+      [program("Git", { package: "direct:machine:git", updater: "itself" }), program("Game", { package: null, updater: "steam" })],
+      [],
+    );
+    expect(all.map((r) => r.updater)).toEqual([null, "steam"]);
+    // That is not the work of Odysync, so it is not counted as such.
+    expect(cared).toBe(1);
+  });
+
   it("puts what is unknown last, whichever way it is sorted", () => {
     const { all } = programRows(
       [program("None", { size_bytes: null }), program("Zero", { size_bytes: 0 }), program("Big", { size_bytes: 9e9 }), program("Small")],

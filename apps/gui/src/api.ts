@@ -16,6 +16,7 @@ import type {
   HistoryEntryDto,
   HardwareInfoDto,
   HardwareReport,
+  MakerSetup,
   StartTimes,
   OptionalDriversDto,
   BackgroundReport,
@@ -218,6 +219,11 @@ export async function installedDetails(): Promise<InstalledProgramDto[]> {
 /** Opens the program's own uninstaller and answers when that is done. */
 export async function uninstallProgram(key: string): Promise<UninstallResult> {
   return invoke<UninstallResult>("uninstall_program", { key });
+}
+
+/** The publisher's page, which the program itself names. */
+export async function openInstalledPage(key: string): Promise<void> {
+  return invoke<void>("open_installed_page", { key });
 }
 
 /** What a program left on the disk. Only after `uninstallProgram`, with the same key. */
@@ -549,6 +555,11 @@ export async function hardwareReport(): Promise<HardwareReport> {
  */
 export async function openHardwarePage(id: string): Promise<void> {
   return invoke<void>("open_hardware_page", { id });
+}
+
+/** A maker's own program for drivers, by its id in winget. Answers when its setup is closed. */
+export async function installMakerProgram(id: string): Promise<MakerSetup> {
+  return invoke<MakerSetup>("install_maker_program", { package: id });
 }
 
 /** What Windows Update offers only by choice. As slow as an update scan. */

@@ -6,11 +6,14 @@
 //! is read from the registry at that moment.
 
 pub mod leftovers;
+mod updater;
 #[cfg(windows)]
 mod windows;
 
 use odysync_core::said::Said;
 use serde::Serialize;
+
+pub use updater::Updater;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct InstalledDetails {
@@ -21,6 +24,10 @@ pub struct InstalledDetails {
     /// The package Odysync keeps up to date itself, by the id it has in the
     /// list of packages. `None` when the catalog does not know the program.
     pub package: Option<String>,
+    /// What updates it without Odysync, as far as that can be seen.
+    pub updater: Option<Updater>,
+    /// The publisher's page, from the program's own entry.
+    pub page: Option<String>,
     pub publisher: Option<String>,
     /// As the program itself gave it.
     pub size_bytes: Option<u64>,
@@ -85,6 +92,20 @@ pub fn installed_details() -> Vec<InstalledDetails> {
     Vec::new()
 }
 
+/// The address of the publisher's page for the program with this key: http or
+/// https, and nothing in it that means something in a command line.
+pub fn page_of(key: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        windows::here().page(key)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = key;
+        None
+    }
+}
+
 /// Start the uninstaller of the program with this key and wait until it is
 /// done, which is as long as the user takes to answer it.
 pub fn uninstall_program(key: &str) -> Uninstalled {
@@ -111,6 +132,8 @@ mod tests {
             name: "App".into(),
             version: Some("1.2".into()),
             package: Some("direct:user:app".into()),
+            updater: Some(Updater::BattleNet),
+            page: Some("https://example.org".into()),
             publisher: None,
             size_bytes: Some(2048),
             installed_on: Some("2026-12-24".into()),
@@ -123,6 +146,8 @@ mod tests {
                 "name": "App",
                 "version": "1.2",
                 "package": "direct:user:app",
+                "updater": "battle_net",
+                "page": "https://example.org",
                 "publisher": null,
                 "size_bytes": 2048,
                 "installed_on": "2026-12-24",

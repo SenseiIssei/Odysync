@@ -283,7 +283,7 @@ fn finishes_with_restart(code: i32) -> bool {
 ///
 /// These are the documented APPINSTALLER_CLI_ERROR values; surfacing them by
 /// name is the difference between "it failed" and knowing a reboot is pending.
-fn describe_exit(code: i32, stderr: &str, stdout: &str) -> String {
+pub(crate) fn describe_exit(code: i32, stderr: &str, stdout: &str) -> String {
     // winget reports these as unsigned hex in its docs:
     // https://github.com/microsoft/winget-cli/blob/master/doc/windows/package-manager/winget/returnCodes.md
     let hint = match code as u32 {

@@ -1,5 +1,6 @@
 import { useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Layers, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Layers, RefreshCw, Trash2 } from "lucide-react";
+import * as api from "../api";
 import { LeftBehind } from "../components/LeftBehind";
 import { More } from "../components/More";
 import { NewPrograms } from "../components/NewPrograms";
@@ -22,7 +23,15 @@ import {
 import { errorText, formatDay, formatSize, labelled } from "../format";
 import { t, type Key } from "../i18n";
 import { programRows, sortRows, type ProgramRow, type SortBy } from "../programs";
-import type { UninstallResult } from "../types";
+import type { UninstallResult, Updater } from "../types";
+
+/** Names, the same in every language. */
+const LAUNCHER: Record<Exclude<Updater, "itself">, string> = {
+  steam: "Steam",
+  ubisoft: "Ubisoft Connect",
+  battle_net: "Battle.net",
+  office: "Microsoft Office",
+};
 
 /** Rows drawn at first, and added whenever the end of them comes into view. */
 const ROWS = 60;
@@ -86,6 +95,17 @@ function Programs({ choice }: { choice: ReactNode }) {
 
   const [asking, setAsking] = useState<string | null>(null);
   const { running: removing, last: result, gone } = uninstall;
+  const [pageError, setPageError] = useState<string | null>(null);
+
+  const openPage = async (key: string | null) => {
+    if (key === null) return;
+    setPageError(null);
+    try {
+      await api.openInstalledPage(key);
+    } catch (e) {
+      setPageError(errorText(e));
+    }
+  };
 
   const nameOf = (kind: string) => backends.data.find((b) => b.kind === kind)?.name ?? kind;
   const { all, cared, total } = useMemo(
@@ -178,6 +198,7 @@ function Programs({ choice }: { choice: ReactNode }) {
       />
 
       {error && <ErrorBar message={error} />}
+      {pageError && <ErrorBar message={pageError} />}
 
       <Card padded={false}>
         <div className="flex flex-wrap items-center gap-3 px-5 py-3 border-b border-line">
@@ -258,6 +279,13 @@ function Programs({ choice }: { choice: ReactNode }) {
                           )}
                           {r.source !== null && <Badge>{nameOf(r.source)}</Badge>}
                           {r.key !== null && r.cared && <Badge tone="success">{t("packages.cared")}</Badge>}
+                          {r.updater !== null && (
+                            <Badge>
+                              {r.updater === "itself"
+                                ? t("packages.ownUpdater")
+                                : t("packages.updatedBy", { name: LAUNCHER[r.updater] })}
+                            </Badge>
+                          )}
                         </div>
                         <div className="text-xs text-faint [overflow-wrap:anywhere]">
                           {r.publisher !== null ? (
@@ -275,6 +303,18 @@ function Programs({ choice }: { choice: ReactNode }) {
                         {r.date !== null ? formatDay(`${r.date}T00:00:00`) : <Unknown />}
                       </td>
                       <td className="py-2.5 pe-5 text-end whitespace-nowrap">
+                        {r.key !== null && !r.cared && r.page !== null && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title={r.page}
+                            aria-label={t("parts.pageName", { name: r.name })}
+                            icon={<ExternalLink className="w-3.5 h-3.5" />}
+                            onClick={() => void openPage(r.key)}
+                          >
+                            {t("parts.page")}
+                          </Button>
+                        )}
                         {r.key !== null && r.canUninstall && (
                           <Button
                             size="sm"

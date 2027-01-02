@@ -13,6 +13,7 @@
 
 #[cfg(any(windows, test))]
 mod devices;
+pub mod maker_programs;
 mod makers;
 
 #[cfg(any(windows, test))]
@@ -26,6 +27,7 @@ mod windows;
 use odysync_core::said::Said;
 use serde::Serialize;
 
+use maker_programs::MakerProgram;
 use makers::Maker;
 
 /// Usually all of it takes a fraction of a second.
@@ -79,6 +81,8 @@ pub struct HardwareUpdate {
     pub source: Option<&'static str>,
     /// The maker's page for drivers or support.
     pub url: Option<&'static str>,
+    /// The maker's own programs that look for newer versions.
+    pub programs: &'static [MakerProgram],
     pub said: Said,
 }
 
@@ -206,8 +210,16 @@ impl HardwareUpdate {
             way,
             source: None,
             url: maker.and_then(|m| m.page),
+            programs: &[],
             said: Said::new(id, en),
         }
+    }
+
+    /// Where Odysync and the system leave something to the maker, its own
+    /// program is the other official way.
+    fn or_by_the_maker(mut self, maker: Option<&Maker>) -> Self {
+        self.programs = maker.map_or(&[], |m| maker_programs::of(m.name));
+        self
     }
 
     fn odysync(source: &'static str, maker: Option<&Maker>) -> Self {
@@ -215,6 +227,21 @@ impl HardwareUpdate {
         Self {
             source: Some(source),
             ..Self::new(Way::Odysync, maker, "hardware.way.odysync", en)
+        }
+    }
+
+    /// Without a driver of a maker, and nothing that Windows Update would have.
+    #[cfg(any(windows, test))]
+    fn none_on_windows(maker: Option<&Maker>) -> Self {
+        let update = Self::none(maker).or_by_the_maker(maker);
+        if update.programs.is_empty() {
+            return update;
+        }
+        let en = "The manufacturer's own program looks for newer versions.";
+        Self {
+            way: Way::Maker,
+            said: Said::new("hardware.way.makerProgram", en),
+            ..update
         }
     }
 
@@ -235,6 +262,7 @@ impl HardwareUpdate {
         let en = "Windows Update offers a driver if the manufacturer submits it there. The \
                   manufacturer may have a newer one.";
         Self::new(Way::WindowsUpdate, maker, "hardware.way.windowsUpdate", en)
+            .or_by_the_maker(maker)
     }
 
     /// Of a BIOS or a drive. A flash that goes wrong costs the device, so
@@ -245,7 +273,7 @@ impl HardwareUpdate {
         }
         let en = "Only the manufacturer has firmware for this. Odysync shows the version but \
                   does not install firmware.";
-        Self::new(Way::Maker, maker, "hardware.way.firmware", en)
+        Self::new(Way::Maker, maker, "hardware.way.firmware", en).or_by_the_maker(maker)
     }
 
     fn board(maker: Option<&Maker>) -> Self {

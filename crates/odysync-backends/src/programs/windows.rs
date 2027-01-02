@@ -21,6 +21,7 @@ use windows::core::{HSTRING, Owned, PCWSTR, w};
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_NOTIFY, KEY_READ, KEY_WOW64_64KEY};
 
+use super::updater::{page, updater};
 use super::{InstalledDetails, Outcome, Uninstalled, no_uninstaller};
 use crate::com::Apartment;
 use crate::direct::catalog::{InstalledApp, Scope};
@@ -46,6 +47,8 @@ struct Entry {
     size_bytes: Option<u64>,
     installed_on: Option<String>,
     command: Option<String>,
+    folder: Option<PathBuf>,
+    page: Option<String>,
     /// The program asks not to be removed.
     no_remove: bool,
 }
@@ -187,6 +190,10 @@ impl Machine {
                     can_uninstall: self.how(list, &key, &entry).is_ok(),
                     key: format!(r"{place}\{key}"),
                     package: package_of(&packages, list, &entry),
+                    updater: updater(entry.command.as_deref(), entry.folder.as_deref(), &|path| {
+                        path.is_file()
+                    }),
+                    page: entry.page,
                     name: entry.name,
                     version: entry.version,
                     publisher: entry.publisher,
@@ -197,6 +204,12 @@ impl Machine {
         }
         out.sort_by_cached_key(|p| p.name.to_lowercase());
         out
+    }
+
+    /// The publisher's page of one program, read anew.
+    pub(super) fn page(&self, key: &str) -> Option<String> {
+        let (list, name) = parse_key(key)?;
+        read(&self.open(list, KEY_READ).ok()?, name)?.page
     }
 
     /// How to remove a program, or why not from here.
@@ -348,6 +361,10 @@ fn read(root: &RegKey, key: &str) -> Option<Entry> {
         size_bytes: number("EstimatedSize").and_then(|kb| kb.checked_mul(1024)),
         installed_on: text("InstallDate").as_deref().and_then(date),
         command: text("UninstallString"),
+        folder: text("InstallLocation").map(|f| PathBuf::from(f.trim_matches('"'))),
+        page: ["URLUpdateInfo", "URLInfoAbout", "HelpLink"]
+            .iter()
+            .find_map(|name| page(&text(name)?)),
         no_remove: number("NoRemove").is_some(),
     })
 }
