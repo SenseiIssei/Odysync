@@ -300,7 +300,7 @@ describe("choosing a language", () => {
   it("knows which way a language runs and what it calls itself", () => {
     for (const language of ["ar", "fa", "he", "ur"]) expect(directionOf(language)).toBe("rtl");
     for (const language of ["bn", "en", "ja", "zh-Hant"]) expect(directionOf(language)).toBe("ltr");
-    expect(LANGUAGES.map(languageName)).toEqual(expect.arrayContaining(["Deutsch", "English", "Filipino", "اردو", "தமிழ்"]));
+    expect(LANGUAGES.map(languageName)).toEqual(expect.arrayContaining(["Deutsch", "English", "Filipino", "اردو", "தமிழ்", "ქართული"]));
   });
 
   it("joins lists, sentences and percent the way of the language", async () => {

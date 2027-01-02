@@ -257,7 +257,7 @@
   "updates.fromBefore": "Daripada semakan sebelumnya",
   "updates.released": "dikeluarkan {when}",
   "updates.firstSeen": "pertama kali dilihat {when}",
-  "exploited.badge": "Menutup kelemahan yang digunakan oleh penyerang",
+  "exploited.badge": "Menutup kelemahan yang diserang",
   "exploited.count.other": "{n} kemas kini menutup kelemahan yang digunakan oleh penyerang",
   "exploited.hint": "Hanya ditunjukkan apabila penerbit sendiri menyatakan versi yang menutup kelemahan itu.",
   "exploited.checked": "Tarikh senarai kelemahan yang diketahui: {day}.",
