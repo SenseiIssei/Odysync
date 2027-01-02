@@ -443,6 +443,7 @@
   "settings.optional": "ਵਿਕਲਪਿਕ ਸਰੋਤ",
   "settings.optionalHint": "ਜਦੋਂ ਤੱਕ ਤੁਸੀਂ ਚਾਲੂ ਨਹੀਂ ਕਰਦੇ, ਬੰਦ ਹਨ। Odysync ਨੂੰ winget ਦੀ ਲੋੜ ਨਹੀਂ: ਇੰਸਟਾਲ ਕੀਤੇ ਪ੍ਰੋਗਰਾਮ ਸਿੱਧੇ ਆਪਣੇ ਪ੍ਰਕਾਸ਼ਕਾਂ ਤੋਂ ਅੱਪਡੇਟ ਹੁੰਦੇ ਹਨ।",
   "settings.notInstalled": "ਇੰਸਟਾਲ ਨਹੀਂ",
+  "settings.unused": "Odysync ਇਹਨਾਂ ਨੂੰ ਨਹੀਂ ਵਰਤਦਾ",
   "settings.use": "{name} ਵਰਤੋ",
   "settings.safety": "ਸੁਰੱਖਿਆ ਦੇ ਨਿਯਮ",
   "settings.stable": "ਸਿਰਫ਼ ਸਥਿਰ ਵਰਜਨ",

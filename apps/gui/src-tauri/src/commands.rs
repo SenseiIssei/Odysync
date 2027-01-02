@@ -144,6 +144,8 @@ pub struct BackendDto {
     pub name: String,
     /// Present and usable on this machine.
     pub available: bool,
+    /// Known by name only; whether it is installed is not looked up.
+    pub unused: bool,
     /// Switched on — by default, or by the user for an opt-in backend.
     pub enabled: bool,
     /// Off until the user switches it on (winget and what depends on it,
@@ -825,6 +827,7 @@ pub async fn list_backends(state: State<'_, AppState>) -> Result<Vec<BackendDto>
                 kind: kind.id().to_string(),
                 name: p.backend.display_name().to_string(),
                 available: p.available,
+                unused: p.backend.is_unused(),
                 enabled: p.enabled,
                 opt_in: !kind.enabled_by_default(),
                 verification: verification.label(),

@@ -485,6 +485,7 @@
   "settings.optional": "Додатни извори",
   "settings.optionalHint": "Искључени док их не укључите. Odysync-у не треба winget: инсталирани програми се ажурирају директно од њихових издавача.",
   "settings.notInstalled": "није инсталирано",
+  "settings.unused": "Odysync их не користи",
   "settings.use": "Користи {name}",
   "settings.safety": "Безбедносна правила",
   "settings.stable": "Само стабилна издања",

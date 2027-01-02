@@ -443,6 +443,7 @@
   "settings.optional": "वैकल्पिक सोर्स",
   "settings.optionalHint": "जब तक आप चालू न करें, ये बंद रहते हैं। Odysync को winget की ज़रूरत नहीं है: इंस्टॉल किए गए प्रोग्राम सीधे उनके पब्लिशर से अपडेट होते हैं।",
   "settings.notInstalled": "इंस्टॉल नहीं है",
+  "settings.unused": "Odysync इनका इस्तेमाल नहीं करता",
   "settings.use": "{name} इस्तेमाल करें",
   "settings.safety": "सुरक्षा के नियम",
   "settings.stable": "सिर्फ़ स्टेबल वर्शन",

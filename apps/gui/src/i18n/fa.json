@@ -443,6 +443,7 @@
   "settings.optional": "منابع اختیاری",
   "settings.optionalHint": "تا وقتی روشنشان نکنید خاموش‌اند. Odysync به winget نیازی ندارد: برنامه‌های نصب‌شده مستقیم از ناشرشان به‌روزرسانی می‌شوند.",
   "settings.notInstalled": "نصب نشده",
+  "settings.unused": "Odysync از این‌ها استفاده نمی‌کند",
   "settings.use": "استفاده از {name}",
   "settings.safety": "قانون‌های ایمنی",
   "settings.stable": "فقط نسخه‌های پایدار",

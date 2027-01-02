@@ -443,6 +443,7 @@
   "settings.optional": "Valgfrie kilder",
   "settings.optionalHint": "Av til du slår dem på. Odysync trenger ikke winget: Installerte programmer oppdateres direkte fra utgiverne.",
   "settings.notInstalled": "ikke installert",
+  "settings.unused": "Brukes ikke av Odysync",
   "settings.use": "Bruk {name}",
   "settings.safety": "Sikkerhetsregler",
   "settings.stable": "Bare stabile versjoner",

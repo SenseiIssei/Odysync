@@ -485,6 +485,7 @@
   "settings.optional": "Surse opționale",
   "settings.optionalHint": "Dezactivate până când le activați. Odysync nu are nevoie de winget: programele instalate se actualizează direct de la editorii lor.",
   "settings.notInstalled": "neinstalat",
+  "settings.unused": "Odysync nu le folosește",
   "settings.use": "Folosire {name}",
   "settings.safety": "Reguli de siguranță",
   "settings.stable": "Numai versiuni stabile",

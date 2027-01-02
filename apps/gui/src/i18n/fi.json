@@ -443,6 +443,7 @@
   "settings.optional": "Valinnaiset lähteet",
   "settings.optionalHint": "Pois käytöstä, kunnes otat ne käyttöön. Odysync ei tarvitse wingetiä: asennetut ohjelmat päivitetään suoraan julkaisijoilta.",
   "settings.notInstalled": "ei asennettu",
+  "settings.unused": "Odysync ei käytä näitä",
   "settings.use": "Käytä lähdettä {name}",
   "settings.safety": "Turvallisuussäännöt",
   "settings.stable": "Vain vakaat versiot",

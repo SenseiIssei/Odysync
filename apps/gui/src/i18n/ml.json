@@ -443,6 +443,7 @@
   "settings.optional": "ഐച്ഛിക ഉറവിടങ്ങൾ",
   "settings.optionalHint": "നിങ്ങൾ ഓണാക്കുന്നതുവരെ ഓഫാണ്. Odysync-ന് winget വേണ്ട: ഇൻസ്റ്റാൾ ചെയ്ത പ്രോഗ്രാമുകൾ നേരിട്ട് അവയുടെ പ്രസാധകരിൽ നിന്ന് അപ്ഡേറ്റ് ചെയ്യുന്നു.",
   "settings.notInstalled": "ഇൻസ്റ്റാൾ ചെയ്തിട്ടില്ല",
+  "settings.unused": "Odysync ഇവ ഉപയോഗിക്കുന്നില്ല",
   "settings.use": "{name} ഉപയോഗിക്കുക",
   "settings.safety": "സുരക്ഷാ നിയമങ്ങൾ",
   "settings.stable": "സ്ഥിരതയുള്ള പതിപ്പുകൾ മാത്രം",

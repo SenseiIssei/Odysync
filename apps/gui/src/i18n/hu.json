@@ -443,6 +443,7 @@
   "settings.optional": "Választható források",
   "settings.optionalHint": "Kikapcsolva, amíg be nem kapcsolja őket. Az Odysyncnek nincs szüksége a wingetre: a telepített programok közvetlenül a kiadóktól frissülnek.",
   "settings.notInstalled": "nincs telepítve",
+  "settings.unused": "Az Odysync nem használja ezeket",
   "settings.use": "Használat: {name}",
   "settings.safety": "Biztonsági szabályok",
   "settings.stable": "Csak stabil kiadások",

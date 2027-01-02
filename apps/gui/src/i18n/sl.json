@@ -527,6 +527,7 @@
   "settings.optional": "Izbirni viri",
   "settings.optionalHint": "Izklopljeni, dokler jih ne vklopite. Odysync ne potrebuje programa winget: nameščeni programi se posodabljajo neposredno od založnikov.",
   "settings.notInstalled": "ni nameščeno",
+  "settings.unused": "Odysync jih ne uporablja",
   "settings.use": "Uporabi {name}",
   "settings.safety": "Varnostna pravila",
   "settings.stable": "Samo stabilne izdaje",

@@ -485,6 +485,7 @@
   "settings.optional": "Fonts opcionals",
   "settings.optionalHint": "Desactivades fins que les activeu. L'Odysync no necessita el winget: els programes instal·lats s'actualitzen directament des dels seus editors.",
   "settings.notInstalled": "no instal·lat",
+  "settings.unused": "L'Odysync no les fa servir",
   "settings.use": "Fes servir {name}",
   "settings.safety": "Regles de seguretat",
   "settings.stable": "Només versions estables",

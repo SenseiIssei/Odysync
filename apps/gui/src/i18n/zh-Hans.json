@@ -401,6 +401,7 @@
   "settings.optional": "可选来源",
   "settings.optionalHint": "在你开启之前保持关闭。Odysync 不需要 winget：已安装的程序直接从发布者处更新。",
   "settings.notInstalled": "未安装",
+  "settings.unused": "Odysync 不使用",
   "settings.use": "使用 {name}",
   "settings.safety": "安全规则",
   "settings.stable": "仅限稳定版",

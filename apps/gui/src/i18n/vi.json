@@ -401,6 +401,7 @@
   "settings.optional": "Nguồn tùy chọn",
   "settings.optionalHint": "Tắt cho đến khi bạn bật. Odysync không cần winget: các chương trình đã cài đặt được cập nhật trực tiếp từ nhà phát hành.",
   "settings.notInstalled": "chưa cài đặt",
+  "settings.unused": "Odysync không dùng",
   "settings.use": "Dùng {name}",
   "settings.safety": "Quy tắc an toàn",
   "settings.stable": "Chỉ bản phát hành ổn định",

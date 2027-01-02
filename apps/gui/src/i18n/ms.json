@@ -401,6 +401,7 @@
   "settings.optional": "Sumber pilihan",
   "settings.optionalHint": "Dimatikan sehingga anda menghidupkannya. Odysync tidak memerlukan winget: program yang dipasang dikemas kini terus daripada penerbitnya.",
   "settings.notInstalled": "tidak dipasang",
+  "settings.unused": "Tidak digunakan oleh Odysync",
   "settings.use": "Gunakan {name}",
   "settings.safety": "Peraturan keselamatan",
   "settings.stable": "Keluaran stabil sahaja",

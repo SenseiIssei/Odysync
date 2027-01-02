@@ -443,6 +443,7 @@
   "settings.optional": "დამატებითი წყაროები",
   "settings.optionalHint": "გამორთულია, სანამ არ ჩართავთ. Odysync-ს winget არ სჭირდება: დაყენებული პროგრამები პირდაპირ მათი გამომცემლებისგან ახლდება.",
   "settings.notInstalled": "არ არის დაყენებული",
+  "settings.unused": "Odysync ამათ არ იყენებს",
   "settings.use": "გამოყენება: {name}",
   "settings.safety": "უსაფრთხოების წესები",
   "settings.stable": "მხოლოდ სტაბილური ვერსიები",

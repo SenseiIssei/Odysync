@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.9.0] - 2027-01-02
+
 ### Added
 - **Devices now offers the manufacturer's own update program,** where there is
   one in winget: Armoury Crate, Dell Command | Update, DeskUpdate, Epson Software
@@ -20,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that name a page of their publisher have a button for it.
 - **Eight more languages:** Azerbaijani, Georgian, Gujarati, Kannada, Kazakh,
   Malayalam, Punjabi and Swahili. That makes 56.
+
+### Fixed
+- **Update sources no longer calls a program not installed without having
+  looked.** That hit Armoury Crate and 21 other sources that Odysync knows by
+  name only. They are now listed apart, as not used by Odysync.
 
 ## [3.8.1] - 2026-12-31
 

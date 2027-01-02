@@ -443,6 +443,7 @@
   "settings.optional": "Vyanzo vya hiari",
   "settings.optionalHint": "Vimezimwa hadi uviwashe. Odysync haihitaji winget: programu zilizosakinishwa husasishwa moja kwa moja kutoka kwa wachapishaji wake.",
   "settings.notInstalled": "hakijasakinishwa",
+  "settings.unused": "Havitumiwi na Odysync",
   "settings.use": "Tumia {name}",
   "settings.safety": "Kanuni za usalama",
   "settings.stable": "Matoleo thabiti pekee",

@@ -443,6 +443,7 @@
   "settings.optional": "ঐচ্ছিক উৎস",
   "settings.optionalHint": "আপনি চালু না করা পর্যন্ত বন্ধ থাকে। Odysync-এর winget লাগে না: ইনস্টল করা প্রোগ্রাম সরাসরি প্রকাশকের কাছ থেকে আপডেট হয়।",
   "settings.notInstalled": "ইনস্টল করা নেই",
+  "settings.unused": "Odysync এগুলো ব্যবহার করে না",
   "settings.use": "{name} ব্যবহার করুন",
   "settings.safety": "নিরাপত্তার নিয়ম",
   "settings.stable": "শুধু স্থিতিশীল সংস্করণ",

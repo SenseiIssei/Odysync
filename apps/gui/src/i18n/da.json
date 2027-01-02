@@ -443,6 +443,7 @@
   "settings.optional": "Valgfrie kilder",
   "settings.optionalHint": "Slået fra, indtil du slår dem til. Odysync har ikke brug for winget: Installerede programmer opdateres direkte fra deres udgivere.",
   "settings.notInstalled": "ikke installeret",
+  "settings.unused": "Bruges ikke af Odysync",
   "settings.use": "Brug {name}",
   "settings.safety": "Sikkerhedsregler",
   "settings.stable": "Kun stabile versioner",

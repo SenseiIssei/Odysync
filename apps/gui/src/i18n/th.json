@@ -401,6 +401,7 @@
   "settings.optional": "แหล่งเสริม",
   "settings.optionalHint": "แหล่งเหล่านี้ปิดไว้จนกว่าคุณจะเปิดใช้ ทั้งนี้ Odysync ไม่จำเป็นต้องใช้ winget เพราะโปรแกรมที่ติดตั้งไว้จะอัปเดตจากผู้เผยแพร่โดยตรง",
   "settings.notInstalled": "ไม่ได้ติดตั้ง",
+  "settings.unused": "Odysync ไม่ได้ใช้",
   "settings.use": "ใช้ {name}",
   "settings.safety": "กฎความปลอดภัย",
   "settings.stable": "เฉพาะรุ่นเสถียร",

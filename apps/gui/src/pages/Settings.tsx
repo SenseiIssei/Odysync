@@ -130,8 +130,9 @@ export default function Settings() {
     }
   };
 
-  const standard = backends.data.filter((b) => !b.opt_in);
-  const optional = backends.data.filter((b) => b.opt_in);
+  const unused = backends.data.filter((b) => b.unused);
+  const standard = backends.data.filter((b) => !b.unused && !b.opt_in);
+  const optional = backends.data.filter((b) => !b.unused && b.opt_in);
   const platform = sysInfo.data?.platform ?? "windows";
 
   return (
@@ -198,6 +199,18 @@ export default function Settings() {
                   </div>
                   <SourceList backends={optional} isOn={isOn} setOn={setOn} />
                 </>
+              )}
+              {unused.length > 0 && (
+                <details className="border-t border-line">
+                  <summary className="cursor-pointer px-5 py-3 text-sm text-muted">
+                    {t("settings.unused")} (<bdi>{unused.length}</bdi>)
+                  </summary>
+                  <ul className="px-5 pb-4 text-sm text-muted space-y-1">
+                    {unused.map((b) => (
+                      <li key={b.kind}><bdi>{b.name}</bdi></li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </Card>
 

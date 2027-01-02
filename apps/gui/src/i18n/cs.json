@@ -527,6 +527,7 @@
   "settings.optional": "Volitelné zdroje",
   "settings.optionalHint": "Vypnuté, dokud je nezapnete. Odysync winget nepotřebuje: nainstalované programy se aktualizují přímo od vydavatelů.",
   "settings.notInstalled": "nenainstalováno",
+  "settings.unused": "Odysync je nepoužívá",
   "settings.use": "Používat: {name}",
   "settings.safety": "Bezpečnostní pravidla",
   "settings.stable": "Jen stabilní verze",

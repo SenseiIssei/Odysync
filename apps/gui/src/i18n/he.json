@@ -485,6 +485,7 @@
   "settings.optional": "מקורות אופציונליים",
   "settings.optionalHint": "כבויים עד שתפעילו אותם. Odysync לא צריך את winget: תוכנות מותקנות מתעדכנות ישירות מהמפרסמים שלהן.",
   "settings.notInstalled": "לא מותקן",
+  "settings.unused": "Odysync לא משתמש בהם",
   "settings.use": "שימוש ב-{name}",
   "settings.safety": "כללי בטיחות",
   "settings.stable": "רק גרסאות יציבות",

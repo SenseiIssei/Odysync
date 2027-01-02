@@ -443,6 +443,7 @@
   "settings.optional": "Zusätzliche Quellen",
   "settings.optionalHint": "Aus, bis du sie einschaltest. Odysync braucht winget nicht: Programme kommen direkt vom Hersteller.",
   "settings.notInstalled": "nicht installiert",
+  "settings.unused": "Von Odysync nicht genutzt",
   "settings.use": "{name} nutzen",
   "settings.safety": "Sicherheitsregeln",
   "settings.stable": "Nur fertige Versionen",

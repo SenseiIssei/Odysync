@@ -69,6 +69,14 @@ pub trait Backend: Send + Sync {
     /// updates from this source" instead of an error.
     async fn is_available(&self) -> bool;
 
+    /// Whether Odysync knows this source by name only and never uses it.
+    ///
+    /// It is not available then either, but that does not mean that its tool
+    /// is not installed: nobody looked.
+    fn is_unused(&self) -> bool {
+        false
+    }
+
     /// Enumerate packages with a newer version available.
     ///
     /// Implementations must report versions verbatim and must not filter on

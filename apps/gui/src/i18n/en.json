@@ -443,6 +443,7 @@
   "settings.optional": "Optional sources",
   "settings.optionalHint": "Off until you turn them on. Odysync does not need winget: installed programs are updated straight from their publishers.",
   "settings.notInstalled": "not installed",
+  "settings.unused": "Not used by Odysync",
   "settings.use": "Use {name}",
   "settings.safety": "Safety rules",
   "settings.stable": "Stable releases only",

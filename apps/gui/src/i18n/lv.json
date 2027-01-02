@@ -485,6 +485,7 @@
   "settings.optional": "Papildu avoti",
   "settings.optionalHint": "Izslēgti, līdz tos ieslēdzat. Odysync nav vajadzīgs winget: instalētās programmas tiek atjauninātas tieši no to izdevējiem.",
   "settings.notInstalled": "nav instalēts",
+  "settings.unused": "Odysync tos neizmanto",
   "settings.use": "Izmantot {name}",
   "settings.safety": "Drošības noteikumi",
   "settings.stable": "Tikai stabilas versijas",

@@ -485,6 +485,7 @@
   "settings.optional": "Fonti facoltative",
   "settings.optionalHint": "Disattivate finché non le attivi tu. Odysync non ha bisogno di winget: i programmi installati vengono aggiornati direttamente dai loro editori.",
   "settings.notInstalled": "non installato",
+  "settings.unused": "Non usate da Odysync",
   "settings.use": "Usa {name}",
   "settings.safety": "Regole di sicurezza",
   "settings.stable": "Solo versioni stabili",

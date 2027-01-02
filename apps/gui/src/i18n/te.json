@@ -443,6 +443,7 @@
   "settings.optional": "ఐచ్ఛిక మూలాలు",
   "settings.optionalHint": "మీరు ఆన్ చేసే వరకు ఆఫ్‌లో ఉంటాయి. Odysyncకు winget అవసరం లేదు: ఇన్‌స్టాల్ అయిన ప్రోగ్రామ్‌లు నేరుగా వాటి ప్రచురణకర్తల నుండి అప్‌డేట్ అవుతాయి.",
   "settings.notInstalled": "ఇన్‌స్టాల్ కాలేదు",
+  "settings.unused": "Odysync వీటిని ఉపయోగించదు",
   "settings.use": "{name} ఉపయోగించండి",
   "settings.safety": "భద్రతా నియమాలు",
   "settings.stable": "స్థిరమైన విడుదలలు మాత్రమే",
