@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Installed programs says who updates a program when Odysync does not:** Steam,
   Ubisoft Connect, Battle.net, Microsoft Office or an updater of its own. Those
   that name a page of their publisher have a button for it.
+- **Eight more languages:** Azerbaijani, Georgian, Gujarati, Kannada, Kazakh,
+  Malayalam, Punjabi and Swahili. That makes 56.
 
 ## [3.8.1] - 2026-12-31
 

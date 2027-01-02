@@ -272,7 +272,8 @@ function Programs({ choice }: { choice: ReactNode }) {
                   {isGone(r) ? null : (
                     <tr>
                       <td className="py-2.5 ps-5 pe-4 min-w-0">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {/* A few languages need a whole line for it. */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 [&>span]:whitespace-normal">
                           <bdi className="font-medium text-fg break-words [overflow-wrap:anywhere]">{r.name}</bdi>
                           {r.version && (
                             <bdi className="font-mono text-xs text-muted selectable">{r.version}</bdi>
@@ -280,11 +281,22 @@ function Programs({ choice }: { choice: ReactNode }) {
                           {r.source !== null && <Badge>{nameOf(r.source)}</Badge>}
                           {r.key !== null && r.cared && <Badge tone="success">{t("packages.cared")}</Badge>}
                           {r.updater !== null && (
-                            <Badge>
+                            <span className="text-xs text-muted">
                               {r.updater === "itself"
                                 ? t("packages.ownUpdater")
                                 : t("packages.updatedBy", { name: LAUNCHER[r.updater] })}
-                            </Badge>
+                            </span>
+                          )}
+                          {r.key !== null && !r.cared && r.page !== null && (
+                            <button
+                              type="button"
+                              title={r.page}
+                              aria-label={t("parts.pageName", { name: r.name })}
+                              onClick={() => void openPage(r.key)}
+                              className="grid h-6 w-6 place-items-center rounded text-muted hover:bg-raised hover:text-fg"
+                            >
+                              <ExternalLink aria-hidden className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                         <div className="text-xs text-faint [overflow-wrap:anywhere]">
@@ -303,18 +315,6 @@ function Programs({ choice }: { choice: ReactNode }) {
                         {r.date !== null ? formatDay(`${r.date}T00:00:00`) : <Unknown />}
                       </td>
                       <td className="py-2.5 pe-5 text-end whitespace-nowrap">
-                        {r.key !== null && !r.cared && r.page !== null && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            title={r.page}
-                            aria-label={t("parts.pageName", { name: r.name })}
-                            icon={<ExternalLink className="w-3.5 h-3.5" />}
-                            onClick={() => void openPage(r.key)}
-                          >
-                            {t("parts.page")}
-                          </Button>
-                        )}
                         {r.key !== null && r.canUninstall && (
                           <Button
                             size="sm"

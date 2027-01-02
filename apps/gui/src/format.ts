@@ -1,6 +1,6 @@
 /** Formatting helpers shared by every page. */
 
-import { getLocale, isolate, t, type Key } from "./i18n";
+import { getLocale, getNumberLocale, isolate, ownWords, t, type Key } from "./i18n";
 import { said } from "./i18n/backend";
 import type { Said } from "./types";
 
@@ -17,12 +17,14 @@ export function formatSize(bytes: number): string {
   }
   // Whole kilobytes, one decimal from megabytes up.
   const digits = unit >= 2 ? 1 : 0;
+  const fixed = { minimumFractionDigits: digits, maximumFractionDigits: digits };
+  const own = ownWords()?.numbers;
+  if (own) return `${value.toLocaleString(own.like, fixed)} ${own.sizes[unit]}`;
   const text = value.toLocaleString(getLocale(), {
     style: "unit",
     unit: UNITS[unit],
     unitDisplay: unit === 0 ? "long" : "short",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
+    ...fixed,
   });
   // Windows writes it with a capital.
   return text.replace("kB", "KB");
@@ -30,22 +32,33 @@ export function formatSize(bytes: number): string {
 
 /** A part of 1 as "50%", "50 %" or "%50". */
 export const formatPercent = (part: number): string =>
-  part.toLocaleString(getLocale(), { style: "percent" });
+  ownWords()?.numbers ? `${Math.round(part * 100)}%` : part.toLocaleString(getLocale(), { style: "percent" });
 
 export const formatCelsius = (degrees: number): string =>
-  degrees.toLocaleString(getLocale(), { style: "unit", unit: "celsius" });
+  degrees.toLocaleString(getNumberLocale(), { style: "unit", unit: "celsius" });
 
 /** How long something took, "1.4 sec". */
-export const formatSeconds = (ms: number): string =>
-  (ms / 1000).toLocaleString(getLocale(), {
+export function formatSeconds(ms: number): string {
+  const own = ownWords()?.numbers;
+  if (own) {
+    return `${(ms / 1000).toLocaleString(own.like, { maximumFractionDigits: 1 })} ${own.second}`;
+  }
+  return (ms / 1000).toLocaleString(getLocale(), {
     style: "unit",
     unit: "second",
     maximumFractionDigits: 1,
   });
+}
 
 /** "a, b, and c", the way the language joins a list. */
-export const formatList = (items: string[]): string =>
-  new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(items.map(isolate));
+export function formatList(items: string[]): string {
+  const and = ownWords()?.and;
+  if (and) {
+    const last = items.at(-1) ?? "";
+    return items.length < 2 ? last : `${items.slice(0, -1).join(", ")} ${and} ${last}`;
+  }
+  return new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(items.map(isolate));
+}
 
 /** Whole sentences one after the other; Chinese and Japanese put no space. */
 export const joinSentences = (sentences: string[]): string =>
@@ -58,12 +71,33 @@ export function formatDate(value: string | number): string {
   if (!value) return "-";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
+  if (ownWords()) return `${formatDay(d.getTime())}, ${formatTime(d)}`;
   return d.toLocaleString(getLocale(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** The day alone. */
-export const formatDay = (value: string | number): string =>
-  new Date(value).toLocaleDateString(getLocale(), { dateStyle: "medium" });
+export function formatDay(value: string | number): string {
+  const d = new Date(value);
+  const own = ownWords();
+  if (!own || Number.isNaN(d.getTime())) {
+    return d.toLocaleDateString(getLocale(), { dateStyle: "medium" });
+  }
+  return own.date
+    .replace("{d}", String(d.getDate()))
+    .replace("{m}", own.months.split(" ")[d.getMonth()])
+    .replace("{y}", String(d.getFullYear()));
+}
+
+const formatTime = (d: Date): string =>
+  d.toLocaleTimeString(getNumberLocale(), { timeStyle: "short" });
+
+/** "today", "yesterday", "3 days ago". */
+function daysAgo(days: number): string {
+  const own = ownWords();
+  if (!own) return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-days, "day");
+  if (days === 0) return own.today;
+  return days === 1 ? own.yesterday : own.daysAgo.replace("{n}", String(days));
+}
 
 /** "winget: no answer", a name and what there is to say about it. */
 export const labelled = (label: string, text: string): string => t("word.labelled", { label, text });
@@ -75,12 +109,12 @@ export function formatRecent(value: string | number): string {
   const midnight = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((midnight(d) - midnight(new Date())) / 86_400_000);
   if (days !== 0 && days !== -1) {
-    return d.toLocaleDateString(getLocale(), { dateStyle: "medium" });
+    return formatDay(d.getTime());
   }
-  const day = new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(days, "day");
+  const day = daysAgo(-days);
   return t("word.dayTime", {
     day,
-    time: d.toLocaleTimeString(getLocale(), { timeStyle: "short" }),
+    time: formatTime(d),
   });
 }
 
@@ -92,7 +126,7 @@ export function formatAge(value: string): string {
   // A clock that is wrong does not make it come from the future.
   const days = Math.max(0, Math.round((midnight(new Date()) - midnight(d)) / 86_400_000));
   if (days > 30) return formatDay(value);
-  return new Intl.RelativeTimeFormat(getLocale(), { numeric: "auto" }).format(-days, "day");
+  return daysAgo(days);
 }
 
 /** Codes the command layer rejects with, in words. */

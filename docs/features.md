@@ -45,7 +45,7 @@
 | Waiting three days before automatic care installs a new version; security updates do not wait | yes | yes | yes |
 | System info, schedules, profiles, update history | yes | yes | yes |
 | Access for agents: `odysync mcp`, a [Model Context Protocol server](mcp.md) without a port; it only looks unless you allow changes | yes | yes | yes |
-| 48 languages in the app, following your system; the command line is in English | yes | yes | yes |
+| 56 languages in the app, following your system; the command line is in English | yes | yes | yes |
 
 Everything is in the app and on the command line, except the security audit, the update history, taking an update back, the list of restore points, leftover folders, Windows apps, files in use and the privacy settings. Those are in the app only.
 
