@@ -8,10 +8,7 @@
 //! firmware. Each package was looked up in winget, and its download is on a
 //! server of that maker.
 
-use std::time::Duration;
-
 use odysync_core::error::{Error, Result};
-use odysync_core::proc;
 use serde::Serialize;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -55,7 +52,8 @@ static PROGRAMS: &[MakerProgram] = &[
 ];
 
 /// The setup is the maker's and waits for answers.
-const LIMIT: Duration = Duration::from_secs(60 * 60);
+#[cfg(windows)]
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// What `maker` offers, on Windows. Nothing elsewhere.
 pub(super) fn of(maker: &str) -> &'static [MakerProgram] {
@@ -82,6 +80,7 @@ pub enum Setup {
     Cancelled,
 }
 
+#[cfg(any(windows, test))]
 fn args(package: &str) -> [&str; 9] {
     [
         "install",
@@ -99,6 +98,7 @@ fn args(package: &str) -> [&str; 9] {
 }
 
 /// Install one of the programs above. Any other package is refused.
+#[cfg(windows)]
 pub async fn install(package: &str) -> Result<Setup> {
     let Some(known) = PROGRAMS.iter().find(|p| p.package == package) else {
         return Err(Error::unavailable(
@@ -106,7 +106,7 @@ pub async fn install(package: &str) -> Result<Setup> {
             "This is not a program of a hardware manufacturer that Odysync knows.",
         ));
     };
-    let out = proc::run("winget", &args(known.package), LIMIT).await?;
+    let out = odysync_core::proc::run("winget", &args(known.package), LIMIT).await?;
     result(out.code).unwrap_or_else(|| {
         Err(Error::CommandFailed {
             command: format!("winget install --id {} --exact", known.package),
@@ -116,7 +116,17 @@ pub async fn install(package: &str) -> Result<Setup> {
     })
 }
 
+/// There is no winget here, and nothing that offers this.
+#[cfg(not(windows))]
+pub async fn install(_package: &str) -> Result<Setup> {
+    Err(Error::unavailable(
+        "winget",
+        "winget only exists on Windows.",
+    ))
+}
+
 /// `None` for a failure.
+#[cfg(any(windows, test))]
 fn result(code: i32) -> Option<Result<Setup>> {
     match code as u32 {
         0 | 0x8A150109 | 0x8A15010B => Some(Ok(Setup::Done)),
