@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "id": "yaak",
+  "version": "2026.9.1",
+  "checked_at": "2027-01-02T16:26:07.8737694Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/53323981306",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "arm64",
+      "url": "https://github.com/mountain-loop/yaak/releases/download/v2026.9.1/Yaak_2026.9.1_arm64-setup.exe",
+      "size_bytes": 41822440,
+      "sha256": "85ec061096a0b1eb6f9d14ac1295a38b2557ebd2a9d5a60f071a4f6310efd824",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "CN=Mountain Loop Labs Inc, O=Mountain Loop Labs Inc, L=100 Mile House, S=British Columbia, C=CA",
+      "kind": "nsis",
+      "file_version": "2026.9.1",
+      "product_name": "Yaak"
+    },
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/mountain-loop/yaak/releases/download/v2026.9.1/Yaak_2026.9.1_x64-setup.exe",
+      "size_bytes": 46732096,
+      "sha256": "823084c8833add90c5ffd35bf38f49d2b9867f054920b2f22e00662b88a05750",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=Mountain Loop Labs Inc, O=Mountain Loop Labs Inc, L=100 Mile House, S=British Columbia, C=CA",
+      "kind": "nsis",
+      "file_version": "2026.9.1",
+      "product_name": "Yaak"
+    }
+  ]
+}

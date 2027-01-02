@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Devices offers the update program of 20 more manufacturers,** among them
   Brother, Creative, DisplayLink, Elgato, Focusrite, Garmin, NZXT, Poly, Razer,
   Seagate, Shure and Yubico. That makes 44 programs of 36 manufacturers.
+- **Seven more programs straight from their publisher,** 113 in all: Anytype,
+  AppFlowy, ElegooSlicer, Jan, KopiaUI, Standard Notes and Yaak.
 
 ## [3.9.0] - 2027-01-02
 

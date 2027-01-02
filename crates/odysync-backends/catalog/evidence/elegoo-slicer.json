@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "elegoo-slicer",
+  "version": "1.5.3.5",
+  "checked_at": "2027-01-02T16:25:31.7772035Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/53323981306",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/elegooofficial/ElegooSlicer/releases/download/v1.5.3.5/ElegooSlicer_Windows_Installer_V1.5.3.5.exe",
+      "size_bytes": 146638832,
+      "sha256": "6ab32643709cb8bc122b7aefff526695c7a7016767d97324efb1b35b862d91ab",
+      "hash_confirmed_by": [
+        "publisher",
+        "winget"
+      ],
+      "signer_subject": "CN=\"Shenzhen Elegoo Technology Co., Ltd.\", O=\"Shenzhen Elegoo Technology Co., Ltd.\", L=SHENZHEN, S=GUANGDONG, C=CN, OID.1.3.6.1.4.1.311.60.2.1.1=SHENZHEN, OID.1.3.6.1.4.1.311.60.2.1.2=GUANGDONG, OID.1.3.6.1.4.1.311.60.2.1.3=CN, SERIALNUMBER=91440300326696829M, OID.2.5.4.15=Private Organization",
+      "kind": "nsis",
+      "file_version": "1.5.3.5",
+      "product_name": "ElegooSlicer"
+    }
+  ]
+}

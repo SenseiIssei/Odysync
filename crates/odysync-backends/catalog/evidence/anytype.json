@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "anytype",
+  "version": "0.58.0",
+  "checked_at": "2027-01-02T16:25:23.1268407Z",
+  "run": "https://github.com/SenseiIssei/Odysync/actions/runs/53323981306",
+  "files": [
+    {
+      "scope": "machine",
+      "arch": "x64",
+      "url": "https://github.com/anyproto/anytype-ts/releases/download/v0.58.0/Anytype.Setup.0.58.0.exe",
+      "size_bytes": 269910216,
+      "sha256": "ede5e6cf3f3a223fc9f749c0538057145579607954cabdcdca96b3a5a861ea8c",
+      "hash_confirmed_by": [
+        "publisher"
+      ],
+      "signer_subject": "E=association@anytype.io, CN=Any Association, O=Any Association, L=Zug, S=Zug, C=CH",
+      "kind": "nsis",
+      "file_version": "0.58.0",
+      "product_name": "Anytype"
+    }
+  ]
+}

@@ -294,6 +294,25 @@ fn new_entries_recognise_real_names_and_nothing_beside_them() {
         ("AusweisApp", "Governikus GmbH & Co. KG", Msi, "ausweisapp"),
         ("Vortex", "Black Tree Gaming Ltd.", Other, "vortex"),
         ("NAPS2", "NAPS2 Software", Inno, "naps2"),
+        // As real installs of 2027-01-02 registered them.
+        ("Anytype 0.58.0", "Any Association", Other, "anytype"),
+        ("AppFlowy", "AppFlowy-IO", Inno, "appflowy"),
+        (
+            "ElegooSlicer 1.5.3.5",
+            "Shenzhen Elegoo Technology Co.,Ltd",
+            Other,
+            "elegoo-slicer",
+        ),
+        ("Jan", "Menlo Research Pte. Ltd.", Other, "jan"),
+        ("Jan", "Somebody", Other, ""),
+        ("KopiaUI 0.23.1", "Kopia Authors", Other, "kopia-ui"),
+        (
+            "Standard Notes 3.203.0",
+            "Standard Notes",
+            Other,
+            "standard-notes",
+        ),
+        ("Yaak", "Yaak", Other, "yaak"),
         (
             "Revo Uninstaller 2.7.5",
             "VS Revo Group, Ltd.",

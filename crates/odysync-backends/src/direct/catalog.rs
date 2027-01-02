@@ -1175,6 +1175,13 @@ mod tests {
             ("ausweisapp", MSI.to_string()),
             ("vortex", NSIS.to_string()),
             ("naps2", INNO.to_string()),
+            ("anytype", NSIS.to_string()),
+            ("appflowy", INNO.to_string()),
+            ("elegoo-slicer", NSIS.to_string()),
+            ("jan", NSIS.to_string()),
+            ("kopia-ui", NSIS.to_string()),
+            ("standard-notes", NSIS.to_string()),
+            ("yaak", NSIS.to_string()),
             ("revo-uninstaller", INNO.to_string()),
             (
                 "cyberduck",
@@ -1246,15 +1253,15 @@ mod tests {
             ("kdenlive", Scope::User) => " /CurrentUser",
             ("kdenlive", Scope::Machine) => " /AllUsers",
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq"
-                | "thorium-reader",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "kopia-ui"
+                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta"
+                | "logseq" | "thorium-reader",
                 Scope::User,
             ) => " /currentuser",
             (
-                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "beekeeper-studio"
-                | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta" | "logseq"
-                | "thorium-reader",
+                "obsidian" | "dbeaver" | "drawio" | "joplin" | "bruno" | "kopia-ui"
+                | "beekeeper-studio" | "trezor-suite" | "podman-desktop" | "rocket-chat" | "tuta"
+                | "logseq" | "thorium-reader",
                 Scope::Machine,
             ) => " /allusers",
             ("vivaldi", Scope::Machine) => " --system-level",
