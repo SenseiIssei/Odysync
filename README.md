@@ -11,6 +11,10 @@ Free and open source. No ads, no account, no telemetry.
 
 **[Download for Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux and command line](https://github.com/SenseiIssei/Odysync/releases/latest) · [What is new](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/)
 
+```sh
+winget install SenseiIssei.Odysync
+```
+
 <sub>**English** · [Deutsch](docs/readme/README.de.md) · [Español](docs/readme/README.es.md) · [Français](docs/readme/README.fr.md) · [Português](docs/readme/README.pt.md) · [Italiano](docs/readme/README.it.md) · [Nederlands](docs/readme/README.nl.md) · [Polski](docs/readme/README.pl.md) · [Čeština](docs/readme/README.cs.md) · [Русский](docs/readme/README.ru.md) · [Українська](docs/readme/README.uk.md) · [Türkçe](docs/readme/README.tr.md) · [العربية](docs/readme/README.ar.md) · [简体中文](docs/readme/README.zh.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [हिन्दी](docs/readme/README.hi.md) · [Bahasa Indonesia](docs/readme/README.id.md)</sub>
 
 <picture>

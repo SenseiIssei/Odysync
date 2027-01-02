@@ -11,6 +11,10 @@ Odysync 更新软件和驱动，清理垃圾文件，也可以全部自动完成
 
 **[下载 Windows 版](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS、Linux 和命令行](https://github.com/SenseiIssei/Odysync/releases/latest) · [更新内容](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/zh/)
 
+```sh
+winget install SenseiIssei.Odysync
+```
+
 <sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · **简体中文** · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>

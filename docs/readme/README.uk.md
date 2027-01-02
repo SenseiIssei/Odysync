@@ -11,6 +11,10 @@ Odysync оновлює програми й драйвери та видаляє 
 
 **[Завантажити для Windows](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux і командний рядок](https://github.com/SenseiIssei/Odysync/releases/latest) · [Що нового](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/uk/)
 
+```sh
+winget install SenseiIssei.Odysync
+```
+
 <sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · **Українська** · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [हिन्दी](README.hi.md) · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>

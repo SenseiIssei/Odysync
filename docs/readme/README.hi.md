@@ -11,6 +11,10 @@ Odysync प्रोग्राम और ड्राइवर अपडेट
 
 **[Windows के लिए डाउनलोड करें](https://github.com/SenseiIssei/Odysync/releases/latest)** · [macOS, Linux और कमांड लाइन](https://github.com/SenseiIssei/Odysync/releases/latest) · [नया क्या है](https://github.com/SenseiIssei/Odysync/releases/latest) · [Website](https://senseiissei.github.io/Odysync/hi/)
 
+```sh
+winget install SenseiIssei.Odysync
+```
+
 <sub>[English](../../README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Русский](README.ru.md) · [Українська](README.uk.md) · [Türkçe](README.tr.md) · [العربية](README.ar.md) · [简体中文](README.zh.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · **हिन्दी** · [Bahasa Indonesia](README.id.md)</sub>
 
 <picture>

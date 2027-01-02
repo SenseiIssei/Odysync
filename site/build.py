@@ -17,6 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 URL = "https://senseiissei.github.io/Odysync/"
+WINGET = "winget install SenseiIssei.Odysync"
 REPO = "https://github.com/SenseiIssei/Odysync"
 # Code in the address, name in the menu, tag for the browser where it differs.
 LANGUAGES = {
@@ -115,6 +116,10 @@ def readme(lang, text, programs):
 {t["free"]}
 
 **[{t["get"]}]({REPO}/releases/latest)** · [{t["others"]}]({REPO}/releases/latest) · [{t["changes"]}]({REPO}/releases/latest) · [Website]({URL}{PAGES[lang]})
+
+```sh
+{WINGET}
+```
 
 <sub>{links}</sub>
 
@@ -390,7 +395,7 @@ def page(lang, text, programs, version, versus=None):
 <h2>{t["download"]}</h2>
 <p class="muted">{t["version"].replace("{version}", version)} <a href="{REPO}/releases/latest">{t["changes"]}</a></p>
 <dl class="files">
-<div><dt>Windows 10, 11</dt><dd>{link(f"Odysync_{version}_x64-setup.exe", t["setup"])} {link("odysync-windows-x86_64.zip", t["cli"])}</dd></div>
+<div><dt>Windows 10, 11</dt><dd>{link(f"Odysync_{version}_x64-setup.exe", t["setup"])} {link("odysync-windows-x86_64.zip", t["cli"])} <code dir="ltr">{WINGET}</code></dd></div>
 <div><dt>macOS</dt><dd>{link(f"Odysync_{version}_aarch64.dmg", "App, Apple Silicon")} {link("odysync-macos-arm64.tar.gz", t["cli"])} {link("odysync-macos-x86_64.tar.gz", t["cli"] + ", Intel")}</dd></div>
 <div><dt>Linux (x64)</dt><dd>{link(f"Odysync_{version}_amd64.deb", "<bdi dir=ltr>.deb</bdi>")} {link(f"Odysync-{version}-1.x86_64.rpm", "<bdi dir=ltr>.rpm</bdi>")} {link(f"Odysync_{version}_amd64.AppImage", "<bdi dir=ltr>.AppImage</bdi>")} {link("odysync-linux-x86_64.tar.gz", t["cli"])}</dd></div>
 </dl>
