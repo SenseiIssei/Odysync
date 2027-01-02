@@ -443,6 +443,7 @@
   "settings.optional": "اختیاری ماخذ",
   "settings.optionalHint": "جب تک آپ آن نہ کریں، آف رہتے ہیں۔ Odysync کو winget کی ضرورت نہیں: انسٹال شدہ پروگرام براہ راست اپنے ناشرین سے اپ ڈیٹ ہوتے ہیں۔",
   "settings.notInstalled": "انسٹال نہیں",
+  "settings.unused": "Odysync انہیں استعمال نہیں کرتا",
   "settings.use": "{name} استعمال کریں",
   "settings.safety": "حفاظتی اصول",
   "settings.stable": "صرف مستحکم ریلیز",

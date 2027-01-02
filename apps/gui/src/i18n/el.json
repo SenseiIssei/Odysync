@@ -443,6 +443,7 @@
   "settings.optional": "Προαιρετικές πηγές",
   "settings.optionalHint": "Ανενεργές μέχρι να τις ενεργοποιήσετε. Το Odysync δεν χρειάζεται το winget: τα εγκατεστημένα προγράμματα ενημερώνονται απευθείας από τους εκδότες τους.",
   "settings.notInstalled": "δεν είναι εγκατεστημένο",
+  "settings.unused": "Δεν χρησιμοποιούνται από το Odysync",
   "settings.use": "Χρήση: {name}",
   "settings.safety": "Κανόνες ασφαλείας",
   "settings.stable": "Μόνο σταθερές εκδόσεις",

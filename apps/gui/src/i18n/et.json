@@ -443,6 +443,7 @@
   "settings.optional": "Valikulised allikad",
   "settings.optionalHint": "Väljas, kuni te need sisse lülitate. Odysync ei vaja wingetit: installitud programmid värskendatakse otse nende väljaandjatelt.",
   "settings.notInstalled": "pole installitud",
+  "settings.unused": "Odysync neid ei kasuta",
   "settings.use": "Kasuta: {name}",
   "settings.safety": "Ohutusreeglid",
   "settings.stable": "Ainult stabiilsed versioonid",

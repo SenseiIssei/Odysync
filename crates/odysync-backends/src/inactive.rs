@@ -4,7 +4,8 @@
 //! contract: the tool installs a set instead of one approved item, has no
 //! command line at all, or nobody publishes the version to compare with. A
 //! source that cannot work must not look like one that found nothing, so they
-//! are never available, never listed, and refuse to install if called anyway.
+//! are never available, listed apart as unused, and refuse to install if called
+//! anyway.
 //! The kinds stay in the model because configuration files name them.
 //!
 //! One returns from here when it can install exactly one approved item and
@@ -12,8 +13,8 @@
 
 /// A backend that exists in the model but cannot keep the contract: its tool
 /// cannot install one exact item, or nobody publishes the version to compare
-/// with. It is never available, so it is never listed as an update source, and
-/// it refuses to install anything if it is called anyway.
+/// with. It is never available, so it is never used as an update source, and it
+/// refuses to install anything if it is called anyway.
 macro_rules! inactive_backend {
     ($(#[$meta:meta])* $name:ident, $kind:ident, $display:literal, $why:literal) => {
         $(#[$meta])*
@@ -43,6 +44,10 @@ macro_rules! inactive_backend {
 
             async fn is_available(&self) -> bool {
                 false
+            }
+
+            fn is_unused(&self) -> bool {
+                true
             }
 
             async fn scan(
@@ -306,6 +311,7 @@ mod tests {
             let name = backend.display_name().to_string();
             assert!(!name.is_empty());
             assert!(!backend.is_available().await, "{name}");
+            assert!(backend.is_unused(), "{name}");
             assert!(backend.scan().await.unwrap().is_empty(), "{name}");
             assert!(
                 matches!(

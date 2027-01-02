@@ -401,6 +401,7 @@
   "settings.optional": "선택적 출처",
   "settings.optionalHint": "켜기 전에는 사용하지 않습니다. Odysync에는 winget이 필요하지 않습니다. 설치된 프로그램은 게시자에게서 직접 업데이트합니다.",
   "settings.notInstalled": "설치 안 됨",
+  "settings.unused": "Odysync가 사용하지 않음",
   "settings.use": "{name} 사용",
   "settings.safety": "안전 규칙",
   "settings.stable": "안정 버전만",

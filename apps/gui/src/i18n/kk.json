@@ -443,6 +443,7 @@
   "settings.optional": "Қосымша дереккөздер",
   "settings.optionalHint": "Сіз қосқанша өшірулі. Odysync үшін winget қажет емес: орнатылған бағдарламалар тікелей жариялаушыларынан жаңартылады.",
   "settings.notInstalled": "орнатылмаған",
+  "settings.unused": "Odysync бұларды пайдаланбайды",
   "settings.use": "{name} пайдалану",
   "settings.safety": "Қауіпсіздік ережелері",
   "settings.stable": "Тек тұрақты нұсқалар",

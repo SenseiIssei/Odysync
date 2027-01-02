@@ -443,6 +443,7 @@
   "settings.optional": "Əlavə mənbələr",
   "settings.optionalHint": "Siz açana qədər bağlıdır. Odysync üçün winget lazım deyil: quraşdırılmış proqramlar birbaşa naşirlərindən yenilənir.",
   "settings.notInstalled": "quraşdırılmayıb",
+  "settings.unused": "Odysync istifadə etmir",
   "settings.use": "İstifadə et: {name}",
   "settings.safety": "Təhlükəsizlik qaydaları",
   "settings.stable": "Yalnız sabit buraxılışlar",

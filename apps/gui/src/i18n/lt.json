@@ -527,6 +527,7 @@
   "settings.optional": "Papildomi šaltiniai",
   "settings.optionalHint": "Išjungti, kol jų neįjungsite. „Odysync“ nereikia „winget“: įdiegtos programos atnaujinamos tiesiai iš jų leidėjų.",
   "settings.notInstalled": "neįdiegta",
+  "settings.unused": "„Odysync“ jų nenaudoja",
   "settings.use": "Naudoti {name}",
   "settings.safety": "Saugos taisyklės",
   "settings.stable": "Tik stabilios versijos",

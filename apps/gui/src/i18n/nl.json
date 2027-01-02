@@ -443,6 +443,7 @@
   "settings.optional": "Optionele bronnen",
   "settings.optionalHint": "Uit totdat jij ze inschakelt. Odysync heeft winget niet nodig: geïnstalleerde programma's worden rechtstreeks bij hun uitgever bijgewerkt.",
   "settings.notInstalled": "niet geïnstalleerd",
+  "settings.unused": "Niet gebruikt door Odysync",
   "settings.use": "{name} gebruiken",
   "settings.safety": "Veiligheidsregels",
   "settings.stable": "Alleen stabiele versies",

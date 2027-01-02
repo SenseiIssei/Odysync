@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Eight more languages:** Azerbaijani, Georgian, Gujarati, Kannada, Kazakh,
   Malayalam, Punjabi and Swahili. That makes 56.
 
+### Fixed
+- **Update sources no longer calls a program not installed without having
+  looked.** That hit Armoury Crate and 21 other sources that Odysync knows by
+  name only. They are now listed apart, as not used by Odysync.
+
 ## [3.8.1] - 2026-12-31
 
 ### Fixed

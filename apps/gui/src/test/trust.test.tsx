@@ -80,6 +80,7 @@ const firmwareSource: BackendDto = {
   verification_detail: "",
   attended: true,
   developer: false,
+  unused: false,
 };
 
 beforeEach(async () => {
@@ -411,6 +412,20 @@ describe("restore points", () => {
 });
 
 describe("settings", () => {
+  it("never calls a source that Odysync does not use not installed", async () => {
+    const source = (await api.listBackends())[0];
+    vi.mocked(api.listBackends).mockResolvedValueOnce([
+      { ...source, kind: "scoop", name: "Scoop", available: false, unused: false },
+      { ...source, kind: "asus-armoury", name: "ASUS Armoury Crate", available: false, unused: true },
+    ]);
+    withStore(<Settings />);
+    const summary = await screen.findByText(/^Not used by Odysync/, {}, slow);
+    expect(summary.closest("details")?.textContent).toContain("ASUS Armoury Crate");
+    expect(screen.getAllByText("not installed")).toHaveLength(1);
+    expect(screen.queryByRole("switch", { name: "Use ASUS Armoury Crate" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Use Scoop" })).toBeTruthy();
+  });
+
   it("lets Enter through in the exclusion list and stores it parsed", async () => {
     withStore(<Settings />);
     const box = (await screen.findByLabelText(

@@ -611,6 +611,7 @@
   "settings.optional": "مصادر اختيارية",
   "settings.optionalHint": "متوقفة إلى أن تفعّلها. لا يحتاج Odysync إلى winget: فالبرامج المثبتة تُحدَّث من ناشريها مباشرة.",
   "settings.notInstalled": "غير مثبّت",
+  "settings.unused": "لا يستخدمها Odysync",
   "settings.use": "استخدام {name}",
   "settings.safety": "قواعد السلامة",
   "settings.stable": "الإصدارات المستقرة فقط",

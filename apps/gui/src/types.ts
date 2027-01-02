@@ -85,6 +85,8 @@ export interface BackendDto {
   kind: string;
   name: string;
   available: boolean;
+  /** Known by name only: whether it is installed is not looked up. */
+  unused: boolean;
   enabled: boolean;
   /** Off until switched on: winget and what depends on it, feature upgrades. */
   opt_in: boolean;

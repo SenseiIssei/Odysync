@@ -527,6 +527,7 @@
   "settings.optional": "Dodatkowe źródła",
   "settings.optionalHint": "Wyłączone, dopóki ich nie włączysz. Odysync nie potrzebuje winget: zainstalowane programy są aktualizowane prosto od wydawców.",
   "settings.notInstalled": "niezainstalowane",
+  "settings.unused": "Odysync ich nie używa",
   "settings.use": "Używaj: {name}",
   "settings.safety": "Zasady bezpieczeństwa",
   "settings.stable": "Tylko wersje stabilne",

@@ -401,6 +401,7 @@
   "settings.optional": "追加の入手元",
   "settings.optionalHint": "オンにするまで使用しません。Odysyncにwingetは必要ありません。インストール済みアプリは発行元から直接更新します。",
   "settings.notInstalled": "未インストール",
+  "settings.unused": "Odysyncが使わないもの",
   "settings.use": "{name}を使用",
   "settings.safety": "安全のためのルール",
   "settings.stable": "安定版のみ",

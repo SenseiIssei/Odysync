@@ -443,6 +443,7 @@
   "settings.optional": "Mga opsyonal na pinagmulan",
   "settings.optionalHint": "Naka-off hanggang i-on mo. Hindi kailangan ng Odysync ang winget: direktang ina-update ang mga naka-install na program mula sa mga publisher ng mga ito.",
   "settings.notInstalled": "hindi naka-install",
+  "settings.unused": "Hindi ginagamit ng Odysync",
   "settings.use": "Gamitin ang {name}",
   "settings.safety": "Mga tuntunin sa kaligtasan",
   "settings.stable": "Mga stable na release lang",

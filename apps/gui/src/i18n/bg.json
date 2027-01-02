@@ -443,6 +443,7 @@
   "settings.optional": "Допълнителни източници",
   "settings.optionalHint": "Изключени, докато не ги включите. Odysync не се нуждае от winget: инсталираните програми се актуализират направо от издателите им.",
   "settings.notInstalled": "не е инсталиран",
+  "settings.unused": "Odysync не ги използва",
   "settings.use": "Използване на {name}",
   "settings.safety": "Правила за безопасност",
   "settings.stable": "Само стабилни версии",

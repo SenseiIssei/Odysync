@@ -443,6 +443,7 @@
   "settings.optional": "Valfria källor",
   "settings.optionalHint": "Av tills du slår på dem. Odysync behöver inte winget: installerade program uppdateras direkt från sina utgivare.",
   "settings.notInstalled": "inte installerat",
+  "settings.unused": "Används inte av Odysync",
   "settings.use": "Använd {name}",
   "settings.safety": "Säkerhetsregler",
   "settings.stable": "Bara stabila versioner",

@@ -401,6 +401,7 @@
   "settings.optional": "Sumber opsional",
   "settings.optionalHint": "Nonaktif sampai Anda mengaktifkannya. Odysync tidak memerlukan winget: program yang terinstal diperbarui langsung dari penerbitnya.",
   "settings.notInstalled": "tidak terinstal",
+  "settings.unused": "Tidak digunakan oleh Odysync",
   "settings.use": "Gunakan {name}",
   "settings.safety": "Aturan keamanan",
   "settings.stable": "Hanya rilis stabil",

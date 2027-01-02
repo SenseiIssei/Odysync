@@ -217,7 +217,8 @@ const backends: BackendDto[] = [
   b("pip", "Python pip", true, true, false, "verified by pip"),
   b("npm", "Node.js npm (global)", true, true, false, "verified by npm"),
   b("cargo", "Rust cargo", true, true, false, "verified by cargo"),
-  b("vscode-extension", "VS Code extensions", true, true, false, "verified by VS Code"),
+  { ...b("asus-armoury", "ASUS Armoury Crate", false, true, false, "verified by ASUS Armoury Crate"), unused: true },
+  { ...b("vscode-extension", "VS Code extensions", false, true, false, "verified by VS Code"), unused: true },
 ];
 
 function b(
@@ -232,6 +233,7 @@ function b(
     kind,
     name,
     available,
+    unused: false,
     enabled,
     opt_in,
     verification,
