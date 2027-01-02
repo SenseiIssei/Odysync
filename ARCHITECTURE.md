@@ -34,7 +34,7 @@ odysync-backends   every update source and every maintenance tool
   ├─ windows_update/, gpu/, fwupd: drivers, firmware and the OS itself
   ├─ guard, scan: what every source's apply and every scan go through
   ├─ inactive: sources known by name that cannot keep the contract, and why
-  ├─ homebrew, apt, dnf, pacman, zypper, flatpak, snap, nix, …
+  ├─ homebrew, macports, apt, dnf, pacman, zypper, flatpak, snap, nix, …
   ├─ cleanup, components, devices, startup_items, system_info
   └─ winget, chocolatey, scoop: optional
 

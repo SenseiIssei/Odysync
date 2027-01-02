@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Four more sources of updates:** MacPorts and the Mac App Store on macOS,
+  programs installed with `uv tool` and global packages of pnpm everywhere. For
+  the App Store Odysync needs [mas](https://github.com/mas-cli/mas) and only
+  shows what is new, as nobody but Apple's own app can install it. MacPorts only
+  renews its list of ports when Odysync runs with administrator rights.
+- **Devices offers the update program of 20 more manufacturers,** among them
+  Brother, Creative, DisplayLink, Elgato, Focusrite, Garmin, NZXT, Poly, Razer,
+  Seagate, Shure and Yubico. That makes 44 programs of 36 manufacturers.
+
 ## [3.9.0] - 2027-01-02
 
 ### Added

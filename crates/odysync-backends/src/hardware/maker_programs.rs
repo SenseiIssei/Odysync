@@ -35,19 +35,46 @@ static PROGRAMS: &[MakerProgram] = &[
     program("MSI", "MSI Center", "MSI.MSICenter"),
     program("ASUS", "Armoury Crate", "Asus.ArmouryCrate"),
     program("Dell", "Dell Command | Update", "Dell.CommandUpdate"),
+    program("Dell", "Dell Display and Peripheral Manager", "Dell.DisplayAndPeripheralManager"),
     program("HP", "HP Support Assistant", "HP.SupportAssistant"),
     program("Lenovo", "Lenovo System Update", "Lenovo.SystemUpdate"),
+    program("Lenovo", "Lenovo Dock Manager", "Lenovo.DockManager"),
     program("Fujitsu", "DeskUpdate", "FujitsuClientComputingLimited.DeskUpdate"),
     program("Intel", "Intel Driver & Support Assistant", "Intel.IntelDriverAndSupportAssistant"),
+    program("Creative", "Creative App", "CreativeTechnology.CreativeApp"),
+    program("Seagate", "SeaTools", "Seagate.SeaTools"),
     program("SanDisk", "SanDisk Dashboard", "SanDisk.Dashboard"),
     program("Crucial", "Crucial Storage Executive", "Crucial.StorageExecutive"),
     program("Kingston", "Kingston SSD Manager", "Kingston.SSDManager"),
     program("Epson", "Epson Software Updater", "EPSON.SoftwareUpdater"),
+    program("Brother", "iPrint&Scan", "Brother.iPrintScan"),
+    program("DYMO", "DYMO Connect", "DYMO.DYMOConnect"),
     program("Logitech", "Logi Options+", "Logitech.OptionsPlus"),
     program("Logitech", "Logitech G HUB", "Logitech.GHUB"),
+    program("Logitech", "Logi Tune", "Logitech.LogiTune"),
+    program("Razer", "Razer Synapse 4", "RazerInc.RazerInstaller.Synapse4"),
     program("Corsair", "iCUE", "Corsair.iCUE.5"),
     program("SteelSeries", "SteelSeries GG", "SteelSeries.GG"),
+    program("Elgato", "Stream Deck", "Elgato.StreamDeck"),
+    program("Elgato", "Camera Hub", "Elgato.CameraHub"),
+    program("Elgato", "Wave Link", "Elgato.WaveLink"),
+    program("NZXT", "NZXT CAM", "NZXT.CAM"),
+    program("Turtle Beach", "Turtle Beach Audio Hub", "TurtleBeach.AudioHub"),
+    program("8BitDo", "8BitDo Ultimate Software V2", "8BitDo.UltimateSoftwareV2"),
     program("Jabra", "Jabra Direct", "Jabra.Direct"),
+    program("Poly", "Plantronics Hub", "Poly.PlantronicsHub"),
+    program("EPOS", "EPOS Connect", "EPOS.EPOSConnect"),
+    program("Focusrite", "Focusrite Control 2", "FocusriteAudioEngineeringLtd.FocusriteControl2"),
+    program("Focusrite", "Focusrite Control", "FocusriteAudioEngineeringLtd.FocusriteControl"),
+    program("PreSonus", "Universal Control", "PreSonus.UniversalControl"),
+    program("RODE", "RODE Central", "RODE.RODECentral"),
+    program("RODE", "RODECaster App", "RODE.RODECasterApp"),
+    program("Shure", "Shure Update Utility", "Shure.UpdateUtility"),
+    program("Yamaha", "Yamaha Steinberg USB Driver", "Yamaha.SteinbergUSBDriver"),
+    program("DisplayLink", "DisplayLink Graphics", "DisplayLink.GraphicsDriver"),
+    program("3Dconnexion", "3DxWare", "3Dconnexion.3DxWare.10"),
+    program("Yubico", "Yubico Authenticator", "Yubico.Authenticator"),
+    program("Garmin", "Garmin Express", "Garmin.Express"),
     program("Wacom", "Wacom Tablet", "Wacom.WacomTabletDriver"),
 ];
 
@@ -152,7 +179,7 @@ mod tests {
             let plain = |c: char| c.is_ascii_alphanumeric() || c == '.';
             assert!(p.package.contains('.') && p.package.chars().all(plain));
         }
-        assert_eq!(of("Logitech").len(), 2);
+        assert_eq!(of("Logitech").len(), 3);
         assert!(of("Realtek").is_empty());
     }
 

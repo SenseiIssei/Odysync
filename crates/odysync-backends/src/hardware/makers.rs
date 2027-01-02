@@ -82,6 +82,7 @@ static MAKERS: &[Maker] = makers![
     "Ricoh", Some("https://support.ricoh.com/"), [], [0x05ca], ["ricoh"], [];
     "Xerox", Some("https://www.support.xerox.com/"), [], [0x0924], ["xerox"], [];
     "Kyocera", Some("https://www.kyoceradocumentsolutions.com/"), [], [0x0482], ["kyocera"], [];
+    "DYMO", None, [], [0x0922], ["dymo"], [];
 
     // What is plugged in.
     "Logitech", Some("https://support.logi.com/"), [], [0x046d], ["logitech", "logi"], [];
@@ -91,6 +92,19 @@ static MAKERS: &[Maker] = makers![
     "SteelSeries", None, [], [0x1038], ["steelseries"], [];
     "Jabra", Some("https://www.jabra.com/support"), [], [0x0b0e], ["jabra", "gn netcom", "gn audio"], [];
     "Wacom", Some("https://www.wacom.com/en-us/support/product-support/drivers"), [], [0x056a], ["wacom"], [];
+    "NZXT", Some("https://support.nzxt.com/"), [], [0x1e71], ["nzxt"], [];
+    "Turtle Beach", Some("https://support.turtlebeach.com/"), [], [0x10f5], ["turtle beach"], [];
+    "Poly", Some("https://support.hp.com/us-en/poly"), [], [0x047f], ["plantronics", "poly"], [];
+    "EPOS", Some("https://www.eposaudio.com/en/support"), [], [0x1395], ["epos"], [];
+    "Focusrite", None, [], [0x1235], ["focusrite", "novation"], [];
+    "PreSonus", None, [], [0x194f], ["presonus"], [];
+    "RODE", None, [], [0x19f7], ["rode", "røde"], [];
+    "Shure", Some("https://www.shure.com/en-US/support"), [], [0x14ed], ["shure"], [];
+    "Yamaha", Some("https://usa.yamaha.com/support/"), [], [0x0499], ["yamaha"], [];
+    "DisplayLink", Some("https://www.synaptics.com/products/displaylink-graphics/downloads"), [], [0x17e9], ["displaylink"], [];
+    "3Dconnexion", None, [], [0x256f], ["3dconnexion"], [];
+    "Yubico", Some("https://support.yubico.com/"), [], [0x1050], ["yubico"], [];
+    "Garmin", None, [], [0x091e], ["garmin"], [];
     "8BitDo", Some("https://support.8bitdo.com/"), [], [0x2dc8], ["8bitdo"], [];
     "TP-Link", Some("https://www.tp-link.com/support/download/"), [], [0x2357], ["tp-link"], [];
     "Sony", None, [0x104d], [0x054c], ["sony"], [];

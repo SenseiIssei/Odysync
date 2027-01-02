@@ -134,6 +134,8 @@ pub fn time_limit(kind: BackendKind, general: Duration) -> Duration {
         | BackendKind::WindowsDrivers => general.max(WINDOWS_UPDATE_MIN),
         BackendKind::Pip
         | BackendKind::Homebrew
+        | BackendKind::MacPorts
+        | BackendKind::MacAppStore
         | BackendKind::Nix
         | BackendKind::Chocolatey
         | BackendKind::Apt

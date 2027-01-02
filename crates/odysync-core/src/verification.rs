@@ -164,6 +164,11 @@ pub fn verification_of(kind: BackendKind) -> Verification {
         Zypper => by("zypper", "package GPG signatures against the enabled repo keys"),
         Pacman => by("pacman", "package signatures against the pacman keyring"),
         Homebrew => by("Homebrew", "the SHA-256 declared in each formula"),
+        MacPorts => by(
+            "MacPorts",
+            "the signature on each ready build and the checksums in each port",
+        ),
+        MacAppStore => by("App Store", "Apple's own signatures"),
         Flatpak => by("Flatpak", "OSTree commit signatures on every remote"),
         Snap => by("snapd", "the assertions Canonical signs for each snap"),
         Nix => by(
@@ -183,6 +188,8 @@ pub fn verification_of(kind: BackendKind) -> Verification {
         // ── Language ecosystems ─────────────────────────────────────────────
         Pip => by("pip", "the hashes PyPI serves alongside each wheel"),
         Npm => by("npm", "the integrity field in the registry's packument"),
+        Pnpm => by("pnpm", "the integrity field in the registry's packument"),
+        UvTool => by("uv", "the hashes PyPI serves alongside each wheel"),
         Cargo => by("cargo", "the checksum crates.io records for each crate"),
         Go => by(
             "the Go toolchain",

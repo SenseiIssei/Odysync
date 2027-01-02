@@ -244,19 +244,32 @@ fn a_printer_is_one_that_puts_something_on_paper() {
     assert_eq!(item.manufacturer.as_deref(), Some("Canon"));
     assert_eq!((item.update.way, item.date), (Way::System, None));
 
+    let lexmark = Printer {
+        name: "Office".into(),
+        port: "USB001".into(),
+        driver: "Lexmark Example series".into(),
+        maker: "Lexmark".into(),
+        provider: "Lexmark".into(),
+        version: "1.2".into(),
+        ..Printer::default()
+    };
+    let item = printer(&lexmark).unwrap();
+    assert_eq!(item.name, "Lexmark Example series");
+    assert_eq!(item.update.way, Way::None);
+    assert!(item.update.url.is_some());
+
+    // Brother has a program that looks for updates.
     let brother = Printer {
         name: "Office".into(),
         port: "USB001".into(),
-        driver: "Brother HL-L2350DW series".into(),
+        driver: "Brother Example series".into(),
         maker: "Brother".into(),
         provider: "Brother".into(),
         version: "1.2".into(),
         ..Printer::default()
     };
-    let item = printer(&brother).unwrap();
-    assert_eq!(item.name, "Brother HL-L2350DW series");
-    assert_eq!(item.update.way, Way::None);
-    assert!(item.update.url.is_some());
+    let update = printer(&brother).unwrap().update;
+    assert_eq!((update.way, update.programs.len()), (Way::Maker, 1));
 
     let pdf = Printer {
         attributes: 163,
@@ -265,7 +278,7 @@ fn a_printer_is_one_that_puts_something_on_paper() {
     assert!(printer(&pdf).is_none());
     let file = Printer {
         port: "nul:".into(),
-        ..brother
+        ..lexmark
     };
     assert!(printer(&file).is_none());
 }

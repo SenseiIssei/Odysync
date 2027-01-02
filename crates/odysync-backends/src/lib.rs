@@ -38,8 +38,10 @@ pub mod hardware;
 pub mod homebrew;
 pub mod inactive;
 pub mod lang_backends;
+pub mod mac_app_store;
 pub mod mac_firmware;
 pub mod mac_software_update;
+pub mod macports;
 pub mod maintenance;
 pub mod nix;
 pub mod offline;
@@ -47,6 +49,7 @@ pub mod offline;
 pub mod optional_drivers;
 pub mod orphans;
 pub mod pacman;
+pub mod pnpm;
 pub mod privacy;
 pub mod programs;
 pub mod scan;
@@ -61,6 +64,7 @@ pub mod snap;
 pub mod startup_items;
 pub mod system_info;
 mod tls;
+pub mod uv_tools;
 pub mod windows_apps;
 #[cfg(windows)]
 pub mod windows_drivers;
@@ -118,6 +122,8 @@ fn all_backends() -> Vec<Box<dyn Backend>> {
     v.push(Box::new(lang_backends::PipBackend::new()));
     v.push(Box::new(lang_backends::CargoBackend::new()));
     v.push(Box::new(lang_backends::NpmBackend::new()));
+    v.push(Box::new(pnpm::PnpmBackend::new()));
+    v.push(Box::new(uv_tools::UvToolBackend::new()));
     v.push(Box::new(lang_backends::GoBackend::new()));
     v.push(Box::new(inactive::DotnetToolBackend::new()));
     v.push(Box::new(inactive::VscodeExtensionBackend::new()));
@@ -152,6 +158,8 @@ fn all_backends() -> Vec<Box<dyn Backend>> {
 
     #[cfg(target_os = "macos")]
     {
+        v.push(Box::new(macports::MacPortsBackend::new()));
+        v.push(Box::new(mac_app_store::MacAppStoreBackend::new()));
         v.push(Box::new(mac_firmware::MacFirmwareBackend::new()));
         v.push(Box::new(
             mac_software_update::MacSoftwareUpdateBackend::new(),
@@ -298,6 +306,8 @@ mod tests {
 
         #[cfg(target_os = "macos")]
         {
+            assert!(kinds.contains(&BackendKind::MacPorts));
+            assert!(kinds.contains(&BackendKind::MacAppStore));
             assert!(kinds.contains(&BackendKind::MacFirmware));
             assert!(kinds.contains(&BackendKind::MacSoftwareUpdate));
         }

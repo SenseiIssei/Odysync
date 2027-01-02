@@ -11,8 +11,9 @@
 | Automatic care without a console window, with a pause and a report of the last runs | yes | no | no |
 | Disk and battery health: SMART/NVMe status, wear, temperature, battery capacity | yes | yes | yes (smartctl) |
 | Programs, direct from the publisher: signature-pinned installers from GitHub releases and vendor feeds | 106 programs | Sparkle apps | no |
-| System package managers: Homebrew, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | yes | yes | yes |
-| Language ecosystems: pip, npm, cargo and Go tools; PowerShell modules on Windows | yes | yes | yes |
+| System package managers: Homebrew, MacPorts, apt, dnf, pacman, zypper, Flatpak, Snap, Nix, Chocolatey, Scoop | yes | yes | yes |
+| Language ecosystems: pip, uv, npm, pnpm, cargo and Go tools; PowerShell modules on Windows | yes | yes | yes |
+| Mac App Store: shows what has an update, when [mas](https://github.com/mas-cli/mas) is there; the App Store installs it | no | shown | no |
 | OS updates: Windows Update (security, quality, Defender), `softwareupdate` | yes | yes | via package manager |
 | Drivers: Windows Update drivers, NVIDIA straight from NVIDIA, `fwupd` firmware | yes | firmware | yes `fwupd` |
 | Driver backup and restore: the current driver is saved before every driver update; export the driver store, roll back | yes | no | no |
@@ -37,7 +38,7 @@
 | Restore points, disk optimisation, system file repair | yes | no | no |
 | What startup programs cost: memory, data read and processor time, measured on your computer | yes | no | no |
 | Devices: maker, model and driver or firmware version of what is built in and plugged in (`odysync hardware`) | yes | no | yes |
-| The manufacturer's own update program for a device, from winget, where there is one: 17 programs of 16 makers | yes | no | no |
+| The manufacturer's own update program for a device, from winget, where there is one: 44 programs of 36 makers | yes | no | no |
 | Optional drivers from Windows Update, one at a time and only when you pick one | yes | no | no |
 | Taking an update back: at first DBeaver, GIMP, Greenshot, HeidiSQL, Podman Desktop and Visual Studio Code, installed for one user only | yes | no | no |
 | Disk space: every folder with all that is in it, largest first | yes | yes | yes |

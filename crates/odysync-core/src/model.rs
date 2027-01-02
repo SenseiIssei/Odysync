@@ -25,6 +25,10 @@ pub enum BackendKind {
     WindowsFeatureUpdate,
     /// macOS: Homebrew formulae and casks.
     Homebrew,
+    /// macOS: MacPorts.
+    MacPorts,
+    /// macOS: apps from the Mac App Store, read with `mas`.
+    MacAppStore,
     /// macOS: `softwareupdate` system updates.
     MacSoftwareUpdate,
     /// Linux: Debian/Ubuntu apt.
@@ -83,6 +87,10 @@ pub enum BackendKind {
     Cargo,
     /// Cross-platform: Node.js npm global packages.
     Npm,
+    /// Cross-platform: pnpm global packages.
+    Pnpm,
+    /// Cross-platform: programs installed with `uv tool`.
+    UvTool,
     /// Cross-platform: Go modules.
     Go,
     /// Cross-platform: .NET dotnet global tools.
@@ -131,6 +139,8 @@ impl BackendKind {
         BackendKind::WindowsDefenderUpdate,
         BackendKind::WindowsFeatureUpdate,
         BackendKind::Homebrew,
+        BackendKind::MacPorts,
+        BackendKind::MacAppStore,
         BackendKind::MacSoftwareUpdate,
         BackendKind::Apt,
         BackendKind::Dnf,
@@ -160,6 +170,8 @@ impl BackendKind {
         BackendKind::Pip,
         BackendKind::Cargo,
         BackendKind::Npm,
+        BackendKind::Pnpm,
+        BackendKind::UvTool,
         BackendKind::Go,
         BackendKind::DotnetTool,
         BackendKind::VscodeExtension,
@@ -223,6 +235,10 @@ impl BackendKind {
             BackendKind::Pip => "pip",
             BackendKind::Cargo => "cargo",
             BackendKind::Npm => "npm",
+            BackendKind::Pnpm => "pnpm",
+            BackendKind::UvTool => "uv-tool",
+            BackendKind::MacPorts => "macports",
+            BackendKind::MacAppStore => "mac-app-store",
             BackendKind::Go => "go",
             BackendKind::DotnetTool => "dotnet-tool",
             BackendKind::VscodeExtension => "vscode-extension",
@@ -248,6 +264,7 @@ impl BackendKind {
             | BackendKind::Apt
             | BackendKind::Dnf
             | BackendKind::Pacman
+            | BackendKind::MacPorts
             | BackendKind::MacSoftwareUpdate
             | BackendKind::NvidiaGpu
             | BackendKind::AmdGpu
@@ -286,6 +303,9 @@ impl BackendKind {
             BackendKind::Pip => false,
             BackendKind::Cargo => false,
             BackendKind::Npm => false,
+            BackendKind::Pnpm => false,
+            BackendKind::UvTool => false,
+            BackendKind::MacAppStore => false,
             BackendKind::Go => false,
             BackendKind::DotnetTool => false,
             BackendKind::VscodeExtension => false,
@@ -363,7 +383,7 @@ impl BackendKind {
         )
     }
 
-    /// Global packages of programming languages — pip, npm, cargo, go, .NET
+    /// Global packages of programming languages — pip, npm, pnpm, uv, cargo, go, .NET
     /// tools, PowerShell modules.
     ///
     /// Other code depends on their exact versions: a background upgrade of a
@@ -375,6 +395,8 @@ impl BackendKind {
             self,
             BackendKind::Pip
                 | BackendKind::Npm
+                | BackendKind::Pnpm
+                | BackendKind::UvTool
                 | BackendKind::Cargo
                 | BackendKind::Go
                 | BackendKind::DotnetTool
@@ -809,6 +831,10 @@ mod tests {
             | BackendKind::Pip
             | BackendKind::Cargo
             | BackendKind::Npm
+            | BackendKind::Pnpm
+            | BackendKind::UvTool
+            | BackendKind::MacPorts
+            | BackendKind::MacAppStore
             | BackendKind::Go
             | BackendKind::DotnetTool
             | BackendKind::VscodeExtension
