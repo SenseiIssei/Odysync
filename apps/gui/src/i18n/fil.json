@@ -285,7 +285,7 @@
   "updates.fromBefore": "Mula sa nakaraang pagsusuri",
   "updates.released": "inilabas {when}",
   "updates.firstSeen": "unang nakita {when}",
-  "exploited.badge": "Isinasara ang butas na ginagamit ng mga umaatake",
+  "exploited.badge": "Isinasara ang butas na inaatake",
   "exploited.count.one": "{n} update ang nagsasara ng butas na ginagamit ng mga umaatake",
   "exploited.count.other": "{n} update ang nagsasara ng mga butas na ginagamit ng mga umaatake",
   "exploited.hint": "Ipinapakita lang kung ang publisher mismo ang nagsasabi kung aling bersyon ang nagsasara ng butas.",

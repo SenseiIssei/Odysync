@@ -72,10 +72,12 @@ export function directionOf(language: Language): "ltr" | "rtl" {
   return script === "Arab" || script === "Hebr" ? "rtl" : "ltr";
 }
 
+/** The browser engine of the window has no names, dates or lists in Georgian. */
+const OWN_NAME: Record<string, string> = { ka: "ქართული" };
+
 /** A language in its own words, "Deutsch", for the choice in Settings. */
 export function languageName(language: Language): string {
+  if (Object.hasOwn(OWN_NAME, language)) return OWN_NAME[language];
   const name = new Intl.DisplayNames(language, { type: "language" }).of(language) ?? language;
-  // Georgian has no capitals at the start of a name; its big letters are for whole words.
-  if (parse(language)?.script === "Geor") return name;
   return name.charAt(0).toLocaleUpperCase(language) + name.slice(1);
 }
