@@ -104,5 +104,12 @@
   "picpick": "NGWIN.PicPick",
   "xmedia-recode": "XMediaRecode.XMediaRecode",
   "portfolio-performance": null,
-  "session": null
+  "session": null,
+  "anytype": "AnyAssociation.Anytype",
+  "appflowy": "AppFlowy.AppFlowy",
+  "elegoo-slicer": "Elegoo.ElegooSlicer",
+  "jan": "Jan.Jan",
+  "kopia-ui": "Kopia.KopiaUI",
+  "standard-notes": "StandardNotes.StandardNotes",
+  "yaak": "Yaak.app"
 }
