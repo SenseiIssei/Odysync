@@ -931,6 +931,7 @@ async fn hardware(page: usize) -> Answer {
             "update_from": i.update.way,
             "source": i.update.source,
             "manufacturer_page": i.update.url,
+            "manufacturer_programs_in_winget": i.update.programs,
             "update_note": i.update.said.en,
         })
     });

@@ -21,6 +21,7 @@ import {
   resolveLanguage,
   type Language,
 } from "./languages";
+import { OWN_WORDS, type OwnWords } from "./own-words";
 
 export type Key = keyof typeof en;
 /**
@@ -37,6 +38,7 @@ const STORAGE_KEY = "odysync.language";
 let messages: Record<string, string> = {};
 let current: Language = "en";
 let locale = "en";
+let numbers = "en";
 let plurals = new Intl.PluralRules("en");
 let rightToLeft = false;
 let choice: LanguageChoice = "system";
@@ -67,6 +69,8 @@ async function apply(next: LanguageChoice) {
   // Versions, the tray and the texts themselves are written with 0 to 9, so
   // Persian, Bengali and Marathi do not mix them with digits of their own.
   locale = new Intl.Locale(region, { numberingSystem: "latn" }).toString();
+  const like = OWN_WORDS[language]?.numbers?.like;
+  numbers = like ? `${like}-u-nu-latn` : locale;
   plurals = new Intl.PluralRules(language);
   const direction = directionOf(language);
   rightToLeft = direction === "rtl";
@@ -111,6 +115,10 @@ export function useLanguage(): Language {
 export const languageChoice = () => choice;
 /** For `Intl` and the `toLocale…` functions. */
 export const getLocale = () => locale;
+/** The same for numbers and the time of day. */
+export const getNumberLocale = () => numbers;
+/** What the engine has no words for in this language. */
+export const ownWords = (): OwnWords | undefined => OWN_WORDS[current];
 export const isRightToLeft = () => rightToLeft;
 
 /**
@@ -126,7 +134,7 @@ function fill(message: string, params?: Params): string {
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => {
     const value = params[name];
     if (value === undefined) return whole;
-    if (typeof value === "number") return value.toLocaleString(locale);
+    if (typeof value === "number") return value.toLocaleString(numbers);
     return isolate(value);
   });
 }

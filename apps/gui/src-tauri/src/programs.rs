@@ -28,6 +28,23 @@ pub async fn installed_details() -> Result<Vec<InstalledDetails>, String> {
     blocking(programs::installed_details).await
 }
 
+/// Open the publisher's page of one program. The window names the program, not
+/// the address.
+#[tauri::command]
+pub async fn open_installed_page(key: String) -> Result<(), Said> {
+    let page = tauri::async_runtime::spawn_blocking(move || programs::page_of(&key)).await;
+    let Some(page) = page.ok().flatten() else {
+        return Err(Said::new(
+            "programs.page.unknown",
+            "This program is no longer there, or it names no page. Read the list again.",
+        ));
+    };
+    crate::tools::browse(&page).map_err(|e| {
+        let en = "The page could not be opened: {detail}";
+        Said::new("hardware.page.failed", en).with("detail", e.to_string())
+    })
+}
+
 /// Start a program's own uninstaller and answer once it is done.
 #[tauri::command]
 pub async fn uninstall_program(

@@ -25,6 +25,7 @@ import type {
   DriverRestoreDto,
   HardwareInfoDto,
   HardwareReport,
+  MakerSetup,
   StartTimes,
   OptionalDriver,
   OptionalDriversDto,
@@ -459,6 +460,8 @@ let programs: InstalledProgramDto[] = [
   program("Telegram Desktop", "7.2.4", "Telegram FZ-LLC", 187, "2026-10-01", "direct:user:telegram-desktop"),
   program("Adobe Photoshop 2026", "27.1.0", "Adobe Inc.", 4710, "2026-03-29"),
   program("Epson Scan 2", "6.7.61", "Seiko Epson Corporation", null, "2024-11-05"),
+  { ...program("Example Game", null, "Example Studio", 8200, "2026-11-14"), updater: "steam", page: "https://example.com" },
+  { ...program("Example Chat", "1.0.9", "Example Inc.", 140, "2026-10-02"), updater: "itself" },
   program("Old Photo Album", null, null, null, null),
   program("Microsoft Edge", "150.0.4012.62", "Microsoft Corporation", null, "2026-10-10", null, false),
 ];
@@ -1012,17 +1015,17 @@ const WAY = {
 };
 const parts: HardwareReport = {
   items: [
-    { id: "firmware", kind: "firmware", name: "Example Board", manufacturer: "ASUS", count: 1, version: "1.20", version_of: "firmware", driver_by: null, date: "2026-08-14", update: { way: "maker", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.firmware } },
-    { id: "board", kind: "mainboard", name: "Example Board", manufacturer: "ASUS", count: 1, version: null, version_of: null, driver_by: null, date: null, update: { way: "none", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.board } },
-    { id: "pci:10de:0001", kind: "graphics", name: "NVIDIA Example Card", manufacturer: "NVIDIA", count: 1, version: "616.92", version_of: "driver", driver_by: "NVIDIA", date: "2026-10-06", update: { way: "odysync", source: "nvidia-gpu", url: "https://www.nvidia.com/drivers", said: WAY.odysync } },
-    { id: "pci:1002:0002", kind: "graphics", name: "AMD Example Graphics", manufacturer: "AMD", count: 1, version: "32.0.21042.62", version_of: "driver", driver_by: "AMD", date: "2026-07-22", update: { way: "windows_update", source: null, url: "https://www.amd.com/en/support/download/drivers.html", said: WAY.windowsUpdate } },
-    { id: "pci:1022:0006", kind: "chipset", name: "AMD USB 3.2 eXtensible Host Controller", manufacturer: "AMD", count: 3, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, said: WAY.windows } },
-    { id: "pci:14c3:0003", kind: "network", name: "Example Wi-Fi 7 Adapter", manufacturer: "MediaTek", count: 1, version: "5.5.0.3548", version_of: "driver", driver_by: "MediaTek", date: "2026-05-19", update: { way: "windows_update", source: null, url: "https://www.asus.com/support/download-center/", said: WAY.windowsUpdate } },
-    { id: "hda:10ec:0004", kind: "sound", name: "Example USB Audio", manufacturer: "Realtek", count: 1, version: "6.0.9998.1", version_of: "driver", driver_by: "Realtek", date: "2026-09-02", update: { way: "windows_update", source: null, url: null, said: WAY.windowsUpdate } },
-    { id: "drive:example", kind: "drive", name: "Example SSD 2TB", manufacturer: "Samsung", count: 2, version: "1.0.4", version_of: "firmware", driver_by: null, date: null, update: { way: "maker", source: null, url: "https://semiconductor.samsung.com/consumer-storage/support/tools/", said: WAY.firmware } },
-    { id: "drive:noname", kind: "drive", name: "USB Flash Disk", manufacturer: null, count: 1, version: null, version_of: "firmware", driver_by: null, date: null, update: { way: "none", source: null, url: null, said: WAY.none } },
-    { id: "usb:046d:0005", kind: "usb", name: "Example Mouse Receiver", manufacturer: "Logitech", count: 1, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: "https://support.logi.com", said: WAY.windows } },
-    { id: "usb:1234:5678", kind: "usb", name: "USB Keyboard", manufacturer: null, count: 2, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, said: WAY.windows } },
+    { id: "firmware", kind: "firmware", name: "Example Board", manufacturer: "ASUS", count: 1, version: "1.20", version_of: "firmware", driver_by: null, date: "2026-08-14", update: { way: "maker", source: null, url: "https://www.asus.com/support/download-center/", programs: [{ name: "Armoury Crate", package: "Asus.ArmouryCrate" }], said: WAY.firmware } },
+    { id: "board", kind: "mainboard", name: "Example Board", manufacturer: "ASUS", count: 1, version: null, version_of: null, driver_by: null, date: null, update: { way: "none", source: null, url: "https://www.asus.com/support/download-center/", programs: [], said: WAY.board } },
+    { id: "pci:10de:0001", kind: "graphics", name: "NVIDIA Example Card", manufacturer: "NVIDIA", count: 1, version: "616.92", version_of: "driver", driver_by: "NVIDIA", date: "2026-10-06", update: { way: "odysync", source: "nvidia-gpu", url: "https://www.nvidia.com/drivers", programs: [], said: WAY.odysync } },
+    { id: "pci:1002:0002", kind: "graphics", name: "AMD Example Graphics", manufacturer: "AMD", count: 1, version: "32.0.21042.62", version_of: "driver", driver_by: "AMD", date: "2026-07-22", update: { way: "windows_update", source: null, url: "https://www.amd.com/en/support/download/drivers.html", programs: [], said: WAY.windowsUpdate } },
+    { id: "pci:1022:0006", kind: "chipset", name: "AMD USB 3.2 eXtensible Host Controller", manufacturer: "AMD", count: 3, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, programs: [], said: WAY.windows } },
+    { id: "pci:14c3:0003", kind: "network", name: "Example Wi-Fi 7 Adapter", manufacturer: "MediaTek", count: 1, version: "5.5.0.3548", version_of: "driver", driver_by: "MediaTek", date: "2026-05-19", update: { way: "windows_update", source: null, url: "https://www.asus.com/support/download-center/", programs: [], said: WAY.windowsUpdate } },
+    { id: "hda:10ec:0004", kind: "sound", name: "Example USB Audio", manufacturer: "Realtek", count: 1, version: "6.0.9998.1", version_of: "driver", driver_by: "Realtek", date: "2026-09-02", update: { way: "windows_update", source: null, url: null, programs: [], said: WAY.windowsUpdate } },
+    { id: "drive:example", kind: "drive", name: "Example SSD 2TB", manufacturer: "Samsung", count: 2, version: "1.0.4", version_of: "firmware", driver_by: null, date: null, update: { way: "maker", source: null, url: "https://semiconductor.samsung.com/consumer-storage/support/tools/", programs: [], said: WAY.firmware } },
+    { id: "drive:noname", kind: "drive", name: "USB Flash Disk", manufacturer: null, count: 1, version: null, version_of: "firmware", driver_by: null, date: null, update: { way: "none", source: null, url: null, programs: [], said: WAY.none } },
+    { id: "usb:046d:0005", kind: "usb", name: "Example Mouse Receiver", manufacturer: "Logitech", count: 1, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: "https://support.logi.com", programs: [{ name: "Logi Options+", package: "Logitech.OptionsPlus" }, { name: "Logitech G HUB", package: "Logitech.GHUB" }], said: WAY.windows } },
+    { id: "usb:1234:5678", kind: "usb", name: "USB Keyboard", manufacturer: null, count: 2, version: "10.0.26100.1", version_of: "driver", driver_by: "Microsoft", date: null, update: { way: "system", source: null, url: null, programs: [], said: WAY.windows } },
   ],
   notes: [],
 };
@@ -1453,6 +1456,10 @@ export async function demoInvoke<T>(command: string, args?: Record<string, unkno
     }
     case "hardware":
       return answer(parts);
+    case "install_maker_program":
+      await wait(1500);
+      return answer("done" satisfies MakerSetup);
+    case "open_installed_page":
     case "open_hardware_page":
       return answer(null);
     case "optional_drivers":

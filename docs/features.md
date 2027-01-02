@@ -26,6 +26,7 @@
 | Leftovers of programs that are gone: broken shortcuts and entries, removed only when you pick them, with undo | yes | no | no |
 | Programs that are open: ask them to close and update them, or wait until you close them; nothing is forced | yes | no | no |
 | Installed programs: publisher, size and date, and uninstalling with the program's own uninstaller | yes | no | no |
+| Programs Odysync does not update: whether Steam, another launcher or an updater of their own does, and the publisher's page | yes | no | no |
 | Installing programs of the catalog that are not there yet, and a list of programs to take along to another computer | yes | no | no |
 | What an uninstalled program left behind: folders with exactly its name, nothing ticked, moved to the Recycle Bin | yes | no | no |
 | Windows apps: a list without the parts of Windows, and uninstalling for the signed-in user | yes | no | no |
@@ -36,6 +37,7 @@
 | Restore points, disk optimisation, system file repair | yes | no | no |
 | What startup programs cost: memory, data read and processor time, measured on your computer | yes | no | no |
 | Devices: maker, model and driver or firmware version of what is built in and plugged in (`odysync hardware`) | yes | no | yes |
+| The manufacturer's own update program for a device, from winget, where there is one: 17 programs of 16 makers | yes | no | no |
 | Optional drivers from Windows Update, one at a time and only when you pick one | yes | no | no |
 | Taking an update back: at first DBeaver, GIMP, Greenshot, HeidiSQL, Podman Desktop and Visual Studio Code, installed for one user only | yes | no | no |
 | Disk space: every folder with all that is in it, largest first | yes | yes | yes |
@@ -43,7 +45,7 @@
 | Waiting three days before automatic care installs a new version; security updates do not wait | yes | yes | yes |
 | System info, schedules, profiles, update history | yes | yes | yes |
 | Access for agents: `odysync mcp`, a [Model Context Protocol server](mcp.md) without a port; it only looks unless you allow changes | yes | yes | yes |
-| 48 languages in the app, following your system; the command line is in English | yes | yes | yes |
+| 56 languages in the app, following your system; the command line is in English | yes | yes | yes |
 
 Everything is in the app and on the command line, except the security audit, the update history, taking an update back, the list of restore points, leftover folders, Windows apps, files in use and the privacy settings. Those are in the app only.
 

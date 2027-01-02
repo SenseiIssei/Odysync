@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Devices now offers the manufacturer's own update program,** where there is
+  one in winget: Armoury Crate, Dell Command | Update, DeskUpdate, Epson Software
+  Updater, HP Support Assistant, iCUE, Intel Driver & Support Assistant, Jabra
+  Direct, Kingston SSD Manager, Lenovo System Update, Logi Options+, Logitech G
+  HUB, MSI Center, SanDisk Dashboard, SteelSeries GG, Crucial Storage Executive
+  and Wacom Tablet. Its setup opens and asks you, and nothing is installed
+  unless you choose it.
+- **Installed programs says who updates a program when Odysync does not:** Steam,
+  Ubisoft Connect, Battle.net, Microsoft Office or an updater of its own. Those
+  that name a page of their publisher have a button for it.
+- **Eight more languages:** Azerbaijani, Georgian, Gujarati, Kannada, Kazakh,
+  Malayalam, Punjabi and Swahili. That makes 56.
+
 ## [3.8.1] - 2026-12-31
 
 ### Fixed

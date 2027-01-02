@@ -569,6 +569,10 @@ pub fn hardware(report: &odysync_backends::hardware::HardwareReport, style: &Sty
         if let Some(url) = item.update.url {
             let _ = writeln!(out, "    {}", style.dim(url));
         }
+        for p in item.update.programs {
+            let line = format!("{}: winget install {}", p.name, p.package);
+            let _ = writeln!(out, "    {}", style.dim(&line));
+        }
     }
     for note in &report.notes {
         let _ = writeln!(out, "\n{}", style.dim(&note.to_string()));

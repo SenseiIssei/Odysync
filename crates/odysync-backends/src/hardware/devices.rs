@@ -94,11 +94,17 @@ impl Raw {
             driver_by: (!self.provider.is_empty()).then(|| self.provider.clone()),
             date: honest_date(self.date.clone()),
             update: if none {
-                HardwareUpdate::none(maker)
+                HardwareUpdate::none_on_windows(maker)
             } else if nvidia {
                 HardwareUpdate::odysync("nvidia-gpu", maker)
             } else if self.by_microsoft() && kind != HardwareKind::Graphics {
-                HardwareUpdate::windows(maker)
+                let update = HardwareUpdate::windows(maker);
+                // A mouse works with the driver of Windows and still has
+                // firmware of its own.
+                match kind {
+                    HardwareKind::Usb => update.or_by_the_maker(maker),
+                    _ => update,
+                }
             } else {
                 HardwareUpdate::windows_update(maker)
             },
@@ -258,7 +264,7 @@ pub fn printer(printer: &Printer) -> Option<HardwareItem> {
     // Windows Update no longer takes new printer drivers of makers.
     item.update = match raw.by_microsoft() && !raw.version.is_empty() {
         true => HardwareUpdate::windows(maker),
-        false => HardwareUpdate::none(maker),
+        false => HardwareUpdate::none_on_windows(maker),
     };
     Some(item)
 }

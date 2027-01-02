@@ -9,6 +9,7 @@ vi.mock("../api", async (original) => {
     folderSizes: vi.fn(real.folderSizes),
     stopFolderSizes: vi.fn(real.stopFolderSizes),
     openHardwarePage: vi.fn(async () => undefined),
+    installMakerProgram: vi.fn(async () => "done" as const),
     undoUpdate: vi.fn(real.undoUpdate),
     undoOutlook: vi.fn(real.undoOutlook),
     getSystemInfo: vi.fn(real.getSystemInfo),
@@ -105,6 +106,21 @@ describe("devices", () => {
     fireEvent.click(screen.getByRole("button", { name: /page for NVIDIA Example Card/ }));
     // The id, not an address.
     expect(api.openHardwarePage).toHaveBeenCalledWith("pci:10de:0001");
+  });
+
+  it("offers the maker's own program, and installs it only when asked", async () => {
+    withStore(<Devices />);
+    // A mouse with the driver of Windows still has firmware of its own.
+    const button = await screen.findByRole("button", { name: "Install Logitech G HUB" }, slow);
+    expect(api.installMakerProgram).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await screen.findByText(/Logitech G HUB is installed/);
+    expect(api.installMakerProgram).toHaveBeenCalledWith("Logitech.GHUB");
+
+    vi.mocked(api.installMakerProgram).mockResolvedValueOnce("cancelled");
+    fireEvent.click(screen.getByRole("button", { name: "Install Armoury Crate" }));
+    await screen.findByText("Armoury Crate was not installed.");
+    expect(screen.queryByText(/is installed\./)).toBeNull();
   });
 });
 

@@ -14,7 +14,7 @@ import {
   WarningBar,
 } from "../components/ui";
 import { errorText, formatDate } from "../format";
-import { getLocale, t } from "../i18n";
+import { t } from "../i18n";
 
 export default function Backup() {
   const { backup, sysInfo } = useStore();
@@ -50,7 +50,7 @@ export default function Backup() {
     setError(null);
     setSuccess(null);
     try {
-      const name = description.trim() || `Odysync, ${new Date().toLocaleString(getLocale())}`;
+      const name = description.trim() || `Odysync, ${formatDate(Date.now())}`;
       await api.createBackup(name);
       setSuccess(t("restore.created"));
       setDescription("");

@@ -432,9 +432,19 @@ export interface HardwareItem {
     way: "odysync" | "system" | "windows_update" | "maker" | "none";
     source: string | null;
     url: string | null;
+    /** The maker's own programs that look for newer versions. */
+    programs: MakerProgram[];
     said: Said;
   };
 }
+
+export interface MakerProgram {
+  name: string;
+  /** Its id in winget. */
+  package: string;
+}
+
+export type MakerSetup = "done" | "already_there" | "cancelled";
 
 export interface HardwareReport {
   items: HardwareItem[];
@@ -538,7 +548,13 @@ export interface InstalledProgramDto {
   can_uninstall: boolean;
   /** The package of an update source this is, `backend:id`; null for none. */
   package?: string | null;
+  /** What updates it without Odysync, as far as that can be seen. */
+  updater?: Updater | null;
+  /** The publisher's page; opened by the key, not by this. */
+  page?: string | null;
 }
+
+export type Updater = "steam" | "ubisoft" | "battle_net" | "office" | "itself";
 
 export interface UninstallResult {
   outcome: "gone" | "still_there" | "cancelled" | "failed";

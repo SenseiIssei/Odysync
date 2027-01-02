@@ -160,9 +160,9 @@ pub async fn open_kofi() -> Result<(), String> {
     browse(KOFI_URL).map_err(|e| e.to_string())
 }
 
-/// `address` in the default browser. One that is part of this program, never
-/// one that somebody passed in.
-pub(crate) fn browse(address: &'static str) -> std::io::Result<()> {
+/// `address` in the default browser. One that is part of this program or that
+/// `programs::page_of` let through, never one that the window passed in.
+pub(crate) fn browse(address: &str) -> std::io::Result<()> {
     let opener = if cfg!(windows) {
         "explorer.exe"
     } else if cfg!(target_os = "macos") {
@@ -219,6 +219,26 @@ pub async fn open_hardware_page(id: String) -> Result<(), Said> {
         let en = "The page could not be opened: {detail}";
         Said::new("hardware.page.failed", en).with("detail", e.to_string())
     })
+}
+
+/// Install a maker's own program for drivers. Its setup opens and asks the user.
+#[tauri::command]
+pub async fn install_maker_program(
+    package: String,
+    state: tauri::State<'_, crate::state::AppState>,
+) -> Result<odysync_backends::hardware::maker_programs::Setup, Said> {
+    // An installer like any other: one at a time, and quitting asks first.
+    let busy = |_| {
+        Said::new(
+            "optionalDrivers.busy",
+            "Odysync is installing something else. Try again when that has finished.",
+        )
+    };
+    let _claim = state.claim_apply().map_err(busy)?;
+    let _lock = crate::state::apply_lock().map_err(busy)?;
+    odysync_backends::hardware::maker_programs::install(&package)
+        .await
+        .map_err(|e| e.said())
 }
 
 #[tauri::command]

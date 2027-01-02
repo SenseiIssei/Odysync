@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { ExternalLink, MonitorCog, RefreshCw } from "lucide-react";
+import { Download, ExternalLink, MonitorCog, RefreshCw } from "lucide-react";
 import * as api from "../api";
-import { Button, Card, EmptyState, ErrorBar, InfoBar, PageHeader, ResourceView } from "../components/ui";
+import { Button, Card, EmptyState, ErrorBar, InfoBar, PageHeader, ResourceView, SuccessBar } from "../components/ui";
 import { errorText, formatDay } from "../format";
 import { t, tn, type Key } from "../i18n";
 import { said } from "../i18n/backend";
 import { useOnDemand, useStore } from "../store-context";
-import type { HardwareItem, HardwareKind } from "../types";
+import type { HardwareItem, HardwareKind, MakerProgram, MakerSetup } from "../types";
 
 /** In the order they are shown. */
 const KINDS: [HardwareKind, Key][] = [
@@ -29,7 +29,22 @@ export default function Devices() {
   const { parts } = useStore();
   useOnDemand(parts);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<MakerProgram | null>(null);
+  const [setup, setSetup] = useState<{ name: string; end: MakerSetup } | null>(null);
   const report = parts.data;
+
+  const install = async (program: MakerProgram) => {
+    setError(null);
+    setSetup(null);
+    setBusy(program);
+    try {
+      setSetup({ name: program.name, end: await api.installMakerProgram(program.package) });
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const openPage = async (item: HardwareItem) => {
     setError(null);
@@ -56,6 +71,11 @@ export default function Devices() {
         }
       />
       {error && <ErrorBar message={error} />}
+      {busy && <InfoBar message={t("parts.setupOpen", { name: busy.name })} />}
+      {setup?.end === "cancelled" && <InfoBar message={t("outcome.failed", { name: setup.name })} />}
+      {setup && setup.end !== "cancelled" && (
+        <SuccessBar message={t("parts.setupDone", { name: setup.name })} />
+      )}
 
       <ResourceView resource={parts} loadingLabel={t("parts.loading")}>
         {report?.notes.map((n) => <InfoBar key={n.en} message={said(n)} />)}
@@ -68,7 +88,14 @@ export default function Devices() {
           const items = report?.items.filter((i) => i.kind === kind) ?? [];
           return (
             items.length > 0 && (
-              <Kind key={kind} label={t(label)} items={items} onPage={(i) => void openPage(i)} />
+              <Kind
+                key={kind}
+                label={t(label)}
+                items={items}
+                busy={busy}
+                onPage={(i) => void openPage(i)}
+                onInstall={(p) => void install(p)}
+              />
             )
           );
         })}
@@ -77,28 +104,34 @@ export default function Devices() {
   );
 }
 
-type OnPage = (item: HardwareItem) => void;
+interface Actions {
+  /** The program whose setup is open. */
+  busy: MakerProgram | null;
+  onPage: (item: HardwareItem) => void;
+  onInstall: (program: MakerProgram) => void;
+}
 
-function Kind({ label, items, onPage }: { label: string; items: HardwareItem[]; onPage: OnPage }) {
+function Kind({ label, items, ...actions }: { label: string; items: HardwareItem[] } & Actions) {
   // Nothing to do or decide there, and often the longest part of the list.
-  const system = items.filter((i) => i.update.way === "system");
-  const own = items.filter((i) => i.update.way !== "system");
+  const isSystem = (i: HardwareItem) => i.update.way === "system" && i.update.programs.length === 0;
+  const system = items.filter(isSystem);
+  const own = items.filter((i) => !isSystem(i));
   return (
     <Card title={label} padded={false}>
-      {own.length > 0 && <Items items={own} onPage={onPage} />}
+      {own.length > 0 && <Items items={own} {...actions} />}
       {system.length > 0 && (
         <details className="border-t border-line">
           <summary className="cursor-pointer px-5 py-3 text-sm text-muted">
             {tn("parts.system", system.length)}
           </summary>
-          <Items items={system} onPage={onPage} />
+          <Items items={system} {...actions} />
         </details>
       )}
     </Card>
   );
 }
 
-function Items({ items, onPage }: { items: HardwareItem[]; onPage: OnPage }) {
+function Items({ items, busy, onPage, onInstall }: { items: HardwareItem[] } & Actions) {
   return (
     <ul className="divide-y divide-line border-t border-line">
       {items.map((i) => (
@@ -113,18 +146,33 @@ function Items({ items, onPage }: { items: HardwareItem[]; onPage: OnPage }) {
             {i.version_of !== null && <p className="text-fg tabular-nums selectable"><bdi>{versionLine(i)}</bdi>{i.date && <> · <bdi>{formatDay(`${i.date}T00:00`)}</bdi></>}</p>}
             <p className="text-muted">{said(i.update.said)}</p>
           </div>
-          {i.update.url !== null && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<ExternalLink className="w-3.5 h-3.5" />}
-              title={i.update.url}
-              aria-label={t("parts.pageName", { name: i.name })}
-              onClick={() => onPage(i)}
-            >
-              {t("parts.page")}
-            </Button>
-          )}
+          <div className="flex flex-col items-end gap-1">
+            {i.update.programs.map((p) => (
+              <Button
+                key={p.package}
+                size="sm"
+                variant="ghost"
+                icon={<Download className="w-3.5 h-3.5" />}
+                busy={busy?.package === p.package}
+                disabled={busy !== null}
+                onClick={() => onInstall(p)}
+              >
+                {t("parts.getProgram", { name: p.name })}
+              </Button>
+            ))}
+            {i.update.url !== null && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<ExternalLink className="w-3.5 h-3.5" />}
+                title={i.update.url}
+                aria-label={t("parts.pageName", { name: i.name })}
+                onClick={() => onPage(i)}
+              >
+                {t("parts.page")}
+              </Button>
+            )}
+          </div>
         </li>
       ))}
     </ul>
