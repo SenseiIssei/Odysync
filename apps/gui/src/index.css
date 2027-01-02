@@ -131,7 +131,7 @@ h3,
 :root:lang(th) {
   --script-font: "Leelawadee UI";
 }
-:root:is(:lang(hi), :lang(bn), :lang(mr), :lang(ta), :lang(te)) {
+:root:is(:lang(hi), :lang(bn), :lang(mr), :lang(ta), :lang(te), :lang(gu), :lang(kn), :lang(ml), :lang(pa)) {
   --script-font: "Nirmala UI";
 }
 
@@ -146,7 +146,11 @@ h3,
     :lang(bn),
     :lang(mr),
     :lang(ta),
-    :lang(te)
+    :lang(te),
+    :lang(gu),
+    :lang(kn),
+    :lang(ml),
+    :lang(pa)
   )
   * {
   letter-spacing: normal;
